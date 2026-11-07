@@ -15,25 +15,6 @@ const SRC = $("#src-sum").textContent.replace(/^\n/, "").replace(/\n$/, "").spli
 const srcLine = (n) => (SRC[n - 1] || "").trim();
 
 /* =========================================================== code listings */
-const JAVA_KEYWORDS = new Set("import public class static void new while for int long return if else throw throws boolean double try catch private null true false".split(" "));
-
-function highlightJava(line) {
-  const frag = document.createDocumentFragment();
-  if (/^\s*(\/\*\*|\*|\*\/)/.test(line)) { frag.append(el("span", { class: "tk-com", text: line })); return frag; }
-  const re = /(\/\/.*$)|("(?:[^"\\]|\\.)*")|(\b[A-Za-z_]\w*\b)|(\b\d+\b)/g;
-  let last = 0, m;
-  while ((m = re.exec(line))) {
-    if (m.index > last) frag.append(line.slice(last, m.index));
-    if (m[1]) frag.append(el("span", { class: "tk-com", text: m[1] }));
-    else if (m[2]) frag.append(el("span", { class: "tk-str", text: m[2] }));
-    else if (m[3]) frag.append(JAVA_KEYWORDS.has(m[3]) ? el("span", { class: "tk-kw", text: m[3] }) : /^[A-Z]/.test(m[3]) ? el("span", { class: "tk-type", text: m[3] }) : m[3]);
-    else frag.append(el("span", { class: "tk-num", text: m[4] }));
-    last = re.lastIndex;
-  }
-  if (last < line.length) frag.append(line.slice(last));
-  return frag;
-}
-
 // pre.code[data-src="sum"]: the lecture's listing, numbered; data-from / data-to keep a range.
 function renderCode(pre) {
   const from = Number(pre.dataset.from || 1), to = Number(pre.dataset.to || SRC.length);
@@ -42,9 +23,7 @@ function renderCode(pre) {
     const row = el("span", { class: "ln" });
     row.dataset.line = String(n);
     row.append(el("span", { class: "no", text: String(n) }));
-    const src = el("span", { class: "src" });
-    src.append(highlightJava(SRC[n - 1] || " "));
-    row.append(src);
+    row.append(el("span", { class: "src", text: SRC[n - 1] || " " }));
     code.append(row);
   }
   pre.replaceChildren(code);
@@ -352,7 +331,7 @@ function setupEdgeLab() {
         const n = Number(row.dataset.line);
         if (n < lo || n > hi) return;
         row.classList.toggle("removed", !on);
-        $(".src", row).replaceChildren(on ? highlightJava(SRC[n - 1]) : " ");
+        $(".src", row).textContent = on ? SRC[n - 1] : " ";
       });
     });
     neg.textContent = c.neg ? "Lines 40–43: precision not negative (on)" : "Lines 40–43 removed";

@@ -800,6 +800,157 @@ function refreshCounts() {
   });
 }
 
+/* =========================================================== code blocks */
+// Weeks put plain text in pre.code (or .ln rows, or .code-lines items); this colors it and gives every line its own
+// block, so a long line wraps under its own indent instead of scrolling off a phone. Listings a widget redraws later
+// are formatted again by the observer in boot().
+const CODE_BLOCKS = "pre.code, .code-lines";
+const KEYWORDS = new Set(("abstract assert async await boolean break byte case catch char class const continue default do " +
+  "double else enum export extends false final finally float for function if implements import instanceof int interface " +
+  "let long new null package private protected public return short static super switch this throw throws true try " +
+  "typeof undefined var void while yield").split(" "));
+
+// lexer(line, state) -> [[kind | null, text], ...] and the state the next line starts in (an open comment, say).
+// rules: [sticky regex, kind or (match, rest of line) => kind, state it opens, only at the start of the line]
+function lexer(rules, closers = {}) {
+  return (line, state) => {
+    const toks = [];
+    let i = 0, plain = "";
+    const push = (kind, text) => {
+      if (!kind) { plain += text; return; }
+      if (plain) toks.push([null, plain]);
+      plain = "";
+      toks.push([kind, text]);
+    };
+    if (state) {
+      const re = closers[state];
+      re.lastIndex = 0;
+      const m = re.exec(line);
+      if (!m) return [[[state, line]], state];
+      push(state, m[0]);
+      i = m[0].length;
+      state = null;
+    }
+    scan: while (i < line.length) {
+      for (const [re, kind, opens, atStart] of rules) {
+        if (atStart && i) continue;
+        re.lastIndex = i;
+        const m = re.exec(line);
+        if (!m || !m[0]) continue;
+        push(typeof kind === "function" ? kind(m[0], line.slice(re.lastIndex)) : kind, m[0]);
+        i = re.lastIndex;
+        if (opens) state = opens;
+        continue scan;
+      }
+      plain += line[i++];
+    }
+    if (plain) toks.push([null, plain]);
+    return [toks, state];
+  };
+}
+const wordKind = (w, rest) => KEYWORDS.has(w) ? "kw" : /^[A-Z]/.test(w) ? "type" : /^\s*\(/.test(rest) ? "fn" : null;
+const lexHtml = lexer([
+  [/<!--.*?-->/y, "com"], [/<!--.*/y, "com", "com"],
+  [/<\/?[A-Za-z][\w-]*|<![A-Za-z]+|\/?>/y, "kw"],
+  [/[\w-]+(?==)/y, "type"],
+  [/"[^"]*"|'[^']*'/y, "str"],
+], { com: /.*?-->/y });
+const lexHttpHead = lexer([
+  [/\b(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)\b|HTTP\/[\d.]+/y, "kw"],
+  [/[\w-]+(?=:)/y, "type", null, true],
+  [/\d+/y, "num"],
+]);
+const LEXERS = {
+  // Java, JavaScript and the lectures' pseudocode
+  c: lexer([
+    [/\s*\*(?:[\s/].*)?$/y, "com", null, true], // the middle or end of a /** comment
+    [/\/\*.*?\*\//y, "com"], [/\/\*.*/y, "com", "com"],
+    [/\/\/.*/y, "com"],
+    [/\{\{.*?\}\}/y, "assert"], [/\{\{.*/y, "assert", "assert"],
+    [/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`/y, "str"],
+    [/@\w+/y, "tag"],
+    [/[A-Za-z_$][\w$]*/y, wordKind],
+    [/\d+(?:\.\d+)?/y, "num"],
+  ], { com: /.*?\*\//y, assert: /.*?\}\}/y }),
+  html: lexHtml,
+  // the request or status line, headers, then an HTML body after the blank line
+  http: (line, state) => {
+    if (state && state.startsWith("body")) {
+      const [toks, next] = lexHtml(line, state.slice(5) || null);
+      return [toks, "body:" + (next || "")];
+    }
+    if (!line.trim() && state === "head") return [[[null, line]], "body:"];
+    return [lexHttpHead(line, null)[0], "head"];
+  },
+  text: (line) => [[[null, line]], null],
+};
+
+function codeLines(block) {
+  if (block.matches(".code-lines")) return $$(":scope > li > span:first-child", block);
+  const rows = $$(".ln", block);
+  if (rows.length) return rows.map((r) => $(".src", r) || r);
+  const box = $(":scope > code", block) || block;
+  if (!$(":scope > .line", box)) {
+    const lines = [el("span", { class: "line" })];
+    for (const node of [...box.childNodes]) {
+      if (node.nodeType !== Node.TEXT_NODE) { lines.at(-1).append(node); continue; }
+      node.data.split("\n").forEach((part, k) => {
+        if (k) lines.push(el("span", { class: "line" }));
+        if (part) lines.at(-1).append(part);
+      });
+    }
+    if (lines.length > 1 && !lines.at(-1).textContent) lines.pop();
+    box.replaceChildren(...lines);
+  }
+  return $$(":scope > .line", box);
+}
+
+function tokenEl(kind, text) {
+  const span = el("span", { class: `tk-${kind}` });
+  if (kind === "com") text.split(/(@\w+)/).forEach((p, k) => p && span.append(k % 2 ? el("span", { class: "tk-tag", text: p }) : p));
+  else span.textContent = text;
+  return span;
+}
+
+// Safe to run again on a block it already formatted: text already in a token is left alone.
+function formatCode(block) {
+  const lines = codeLines(block);
+  const text = lines.map((l) => l.textContent).join("\n").trimStart();
+  const lang = block.dataset.lang || (text.startsWith("<") ? "html" : /^(?:GET|POST|PUT|PATCH|DELETE|HTTP\/)/.test(text) ? "http" : "c");
+  const lex = LEXERS[lang] || LEXERS.text;
+  let state = null;
+  for (const line of lines) {
+    const indent = line.textContent.match(/^[ \t]*/)[0].replace(/\t/g, "    ").length;
+    if (indent) line.style.setProperty("--ind", String(indent));
+    const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+    const texts = [];
+    for (let n; (n = walk.nextNode());) texts.push(n);
+    for (const node of texts) {
+      if (node.parentElement.closest(".no, .cm, .assertion, .tally, [class*='tk-']")) continue;
+      const [toks, next] = lex(node.data, state);
+      state = next;
+      if (toks.some(([kind]) => kind)) node.replaceWith(...toks.map(([kind, t]) => kind ? tokenEl(kind, t) : t));
+    }
+  }
+}
+
+function watchCode() {
+  const opts = { childList: true, subtree: true };
+  const obs = new MutationObserver((records) => {
+    const blocks = new Set();
+    for (const r of records) {
+      const hit = r.target.closest && r.target.closest(CODE_BLOCKS);
+      if (hit) blocks.add(hit);
+      for (const n of r.addedNodes) if (n.nodeType === Node.ELEMENT_NODE) $$(CODE_BLOCKS, n).concat(n.matches(CODE_BLOCKS) ? [n] : []).forEach((b) => blocks.add(b));
+    }
+    if (!blocks.size) return;
+    obs.disconnect();
+    blocks.forEach(formatCode);
+    obs.observe(document.body, opts);
+  });
+  obs.observe(document.body, opts);
+}
+
 /* =========================================================== what widgets get */
 const api = { $, $$, el, store, G, show, go, renderMath, toast, REDRAW, currentId, reduceMotion, specFor, ITEMS, refreshCounts };
 window.Study = api;
@@ -817,6 +968,8 @@ function boot() {
   setupChecks();
   setupQuizzes();
   renderMath(document.body); // before widgets measure text
+  $$(CODE_BLOCKS).forEach(formatCode);
+  watchCode();
   if (WEEK.widgets) WEEK.widgets(api);
   addEventListener("hashchange", () => show(location.hash.slice(1)));
   // A fresh load with #page lets the browser jump to that section after math and fonts change the layout.

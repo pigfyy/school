@@ -21,31 +21,6 @@ const Sim = window.SpecSim;
 })();
 
 /* =========================================================== code listings */
-const JAVA_KEYWORDS = new Set("import public class static void new while for int long return if else throw boolean".split(" "));
-
-function highlightJava(line) {
-  const frag = document.createDocumentFragment();
-  const re = /(\/\/.*$|^\s*\/?\*.*$)|("(?:[^"\\]|\\.)*")|(@[a-z]+)|(\b[A-Za-z_]\w*\b)|(\b\d+\b)/g;
-  let last = 0, m;
-  while ((m = re.exec(line))) {
-    if (m.index > last) frag.append(line.slice(last, m.index));
-    if (m[1]) { frag.append(highlightDoc(m[1])); }
-    else if (m[2]) frag.append(el("span", { class: "tk-str", text: m[2] }));
-    else if (m[3]) frag.append(el("span", { class: "tk-tag", text: m[3] }));
-    else if (m[4]) frag.append(JAVA_KEYWORDS.has(m[4]) ? el("span", { class: "tk-kw", text: m[4] }) : /^[A-Z]/.test(m[4]) && !/^(Spec|S[123])$/.test(m[4]) ? el("span", { class: "tk-type", text: m[4] }) : m[4]);
-    else frag.append(el("span", { class: "tk-num", text: m[5] }));
-    last = re.lastIndex;
-  }
-  if (last < line.length) frag.append(line.slice(last));
-  return frag;
-}
-
-function highlightDoc(text) { // a comment line; @tags inside it stand out
-  const span = el("span", { class: "tk-com" });
-  text.split(/(@[a-z]+)/).forEach((p) => span.append(/^@[a-z]+$/.test(p) ? el("span", { class: "tk-tag", text: p }) : p));
-  return span;
-}
-
 // data-src="x" uses <script id="src-x">; lines numbered from data-start (default 1) unless the listing has none.
 // Lines starting with § are assertions, shown unnumbered. data-from/data-to keep a range; data-hl highlights.
 const NUMBERED = new Set(["sum", "sum-long", "sum-asserted", "sum-pieces", "across"]);
@@ -70,8 +45,7 @@ function renderCode(pre) {
     const row = el("span", { class: `ln${isAssert ? " assertion" : ""}${hl.has(ln) ? " hl" : ""}` });
     if (numbered) row.append(el("span", { class: "no", text: ln === null ? "" : String(ln) }));
     const src = el("span", { class: "src" });
-    if (isAssert) src.textContent = body || " ";
-    else src.append(highlightJava(body || " "));
+    src.textContent = body || " ";
     row.append(src);
     if (ln !== null) row.dataset.line = String(ln);
     code.append(row);
@@ -321,7 +295,7 @@ function setupEdge() {
   $$("#edge-panel [data-guard]").forEach((b) => b.addEventListener("click", () => {
     variant = b.dataset.guard;
     $$("#edge-panel [data-guard]").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
-    $('.ln[data-line="10"] .src', code).replaceChildren(highlightJava(`        while (in.${variant === "orig" ? "hasNextInt" : "hasNext"}()) {`));
+    $('.ln[data-line="10"] .src', code).textContent = `        while (in.${variant === "orig" ? "hasNextInt" : "hasNext"}()) {`;
     $('.ln[data-line="10"]', code).classList.toggle("hl", variant !== "orig");
     go();
   }));

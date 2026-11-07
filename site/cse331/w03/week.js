@@ -11,23 +11,6 @@ window.WEEK.widgets = function ({ $, $$, el }) {
   const C = window.CalcSim;
 
   /* =========================================================== code listings */
-  const KW = new Set("import public class static void new while for int long return if else throw throws boolean try catch private null true false extends super continue break".split(" "));
-  function highlight(line) {
-    const frag = document.createDocumentFragment();
-    if (/^\s*(\/\*\*|\*|\*\/)/.test(line)) { frag.append(el("span", { class: "tk-com", text: line })); return frag; }
-    const re = /(\/\/.*$)|("(?:[^"\\]|\\.)*"|'[^']*')|(\b[A-Za-z_]\w*\b)|(\b\d+\b)/g;
-    let last = 0, m;
-    while ((m = re.exec(line))) {
-      if (m.index > last) frag.append(line.slice(last, m.index));
-      if (m[1]) frag.append(el("span", { class: "tk-com", text: m[1] }));
-      else if (m[2]) frag.append(el("span", { class: "tk-str", text: m[2] }));
-      else if (m[3]) frag.append(KW.has(m[3]) ? el("span", { class: "tk-kw", text: m[3] }) : /^[A-Z]/.test(m[3]) ? el("span", { class: "tk-type", text: m[3] }) : m[3]);
-      else frag.append(el("span", { class: "tk-num", text: m[4] }));
-      last = re.lastIndex;
-    }
-    if (last < line.length) frag.append(line.slice(last));
-    return frag;
-  }
   const SOURCES = {};
   $$("script[type='text/plain'][id^='src-']").forEach((s) => { SOURCES[s.id.slice(4)] = s.textContent.replace(/^\n/, "").replace(/\n$/, "").split("\n"); });
   $$("pre.code[data-src]").forEach((pre) => {
@@ -37,7 +20,7 @@ window.WEEK.widgets = function ({ $, $$, el }) {
     for (let n = from; n <= Math.min(to, src.length); n++) {
       const row = el("span", { class: "ln" });
       row.dataset.line = String(n);
-      row.append(el("span", { class: "no", text: String(n) }), el("span", { class: "src" }, highlight(src[n - 1] || " ")));
+      row.append(el("span", { class: "no", text: String(n) }), el("span", { class: "src", text: src[n - 1] || " " }));
       code.append(row);
     }
     pre.replaceChildren(code);
@@ -260,7 +243,7 @@ window.WEEK.widgets = function ({ $, $$, el }) {
     function draw() {
       const L = LOOPS[sel.value], I = INV[L.kind];
       arrLabel.hidden = L.kind !== "array"; nLabel.hidden = L.kind !== "n";
-      codeBox.replaceChildren(el("code", {}, ...L.lines.flatMap((l, k) => [k === 2 ? el("span", { class: "tk-com", text: `{{ Inv: ${I.text} }}\n` }) : "", highlight(l), "\n"])));
+      codeBox.replaceChildren(el("code", { text: L.lines.flatMap((l, k) => k === 2 ? [`{{ Inv: ${I.text} }}`, l] : [l]).join("\n") }));
       let input;
       if (L.kind === "array") {
         const parts = arr.value.split(",").map((x) => x.trim()).filter((x) => x !== "");
