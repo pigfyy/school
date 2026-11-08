@@ -1,23 +1,13 @@
-// The site on this machine, like the live one: site/ straight from disk, and saved answers through the real
-// deploy/worker.mjs with a local SQLite file standing in for the Site's database.
-// bun dev [port]   → http://localhost:8400/, answers kept in .scratch/local.sqlite
-import { Database } from "bun:sqlite";
-import { existsSync, mkdirSync, readFileSync, statSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import worker from "../deploy/worker.mjs";
+// The site on this machine, like the live one: site/ straight from disk, and /api/* through server/app.mjs.
+// bun dev [port]           → http://localhost:8400/ on the real Neon database (DATABASE_URL, which Bun loads from .env.local)
+// bun dev --local [port]   → the same on a scratch PGlite database in .scratch/pglite; a first run adds the user dev / dev
+import { existsSync, statSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { addUser, createApp } from "../server/app.mjs";
+import { neonDb, pgliteDb } from "../server/db.mjs";
+import { LOCAL_DIR } from "./db.mjs";
 
-const repo = resolve(import.meta.dir, "..");
-const site = join(repo, "site");
-
-// The two calls worker.mjs makes on the Site's database: prepare(sql).bind(...).first() / .run(), shaped like D1's results.
-export function localDb(file) {
-  if (file !== ":memory:") mkdirSync(dirname(file), { recursive: true });
-  const db = new Database(file, { create: true });
-  if (!db.query("SELECT name FROM sqlite_master WHERE name = 'state'").get()) db.exec(readFileSync(join(repo, "deploy/drizzle/0000_state.sql"), "utf8"));
-  return {
-    prepare: (sql) => ({ bind: (...args) => ({ first: async () => db.query(sql).get(...args), run: async () => ({ meta: { changes: db.query(sql).run(...args).changes } }) }) }),
-  };
-}
+const site = join(resolve(import.meta.dir, ".."), "site");
 
 function staticFile(url) {
   let path;
@@ -31,27 +21,30 @@ function staticFile(url) {
   return new Response(Bun.file(path), { headers: { "cache-control": "no-store" } });
 }
 
-// db: a SQLite file path or ":memory:" to serve the save API; null for no API (the store then keeps answers in localStorage only).
+// db: a database from server/db.mjs to serve the API; null for no API (the store then keeps answers in localStorage only).
 export function serve({ port = 8400, db = null } = {}) {
-  const env = db && { DB: localDb(db) };
+  const app = db && createApp(db);
   return Bun.serve({
     port,
     hostname: "127.0.0.1",
     fetch(req) {
       const url = new URL(req.url);
       if (!url.pathname.startsWith("/api/")) return staticFile(url);
-      if (!env) return new Response("not found", { status: 404 });
-      // The live Site adds the signed-in user's identity; locally there is one user.
-      const headers = new Headers(req.headers);
-      headers.set("oai-authenticated-user-id", "local");
-      headers.set("oai-authenticated-user-email", "local@localhost");
-      return worker.fetch(new Request(req, { headers }), env);
+      if (!app) return new Response("not found", { status: 404 });
+      return app.fetch(req);
     },
   });
 }
 
 if (import.meta.main) {
-  const db = join(repo, ".scratch/local.sqlite");
-  const server = serve({ port: Number(process.argv[2]) || 8400, db });
-  console.log(`http://localhost:${server.port}/   (answers saved in ${db})`);
+  const args = process.argv.slice(2);
+  const port = Number(args.find((a) => a !== "--local")) || 8400;
+  const local = args.includes("--local") || !process.env.DATABASE_URL;
+  if (local && !args.includes("--local")) console.log("DATABASE_URL is not set (it lives in .env.local), so this uses the local PGlite database.");
+  const db = local ? await pgliteDb(LOCAL_DIR) : neonDb(process.env.DATABASE_URL);
+  if (local && !(await db.query("SELECT 1 FROM users", [])).length) await addUser(db, "dev", "dev");
+  const server = serve({ port, db });
+  console.log(local
+    ? `http://localhost:${server.port}/   answers in local PGlite (${LOCAL_DIR}); sign in as dev / dev, or stop this and run bun tools/db.mjs --local add-user <name>`
+    : `http://localhost:${server.port}/   answers in the REAL Neon database (${new URL(process.env.DATABASE_URL).host}), the one the live site and Dot use; bun dev --local for a scratch one`);
 }
