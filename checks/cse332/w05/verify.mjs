@@ -170,6 +170,9 @@ function checkScenario(sort, arr, extra = {}) {
       ok(sp(s.a) === sp(x.a) && s.min === x.m && s.comparisons === x.cmps, `${t}: ${sp(x.a)}`);
       ok(s.say.startsWith(`i = ${x.i}: the smallest of a[${x.i}..${a.length - 1}] is ${st[k].a[x.m]}, at index ${x.m} (${plural(x.cmps, "comparison")}).`), `${t}: narrated`);
       checkSwaps(t, s.say, st[k].a);
+      const lastStep = k === tr.length - 1;
+      const want = Object.fromEntries(s.a.map((_, j) => [j, j < x.i || (lastStep && j > x.i) ? "sorted" : j === x.i ? "cur" : x.m !== x.i && j === x.m ? "moved" : undefined]).filter(([, r]) => r));
+      ok(JSON.stringify(Object.fromEntries(Object.entries(s.marks).sort())) === JSON.stringify(want), `${t}: sorted prefix, the swapped-in item marked current${lastStep ? ", the last item sorted" : ""}`);
     });
   } else if (sort === "bucket") {
     const k = Number(extra.k), st = Sim.bucketSteps(arr, k), r = bucketOut(a, k);
@@ -414,6 +417,7 @@ for (const it of items) {
   if (want === undefined) continue;
   ok(G.grade(spec, want).status === "correct", `${it.id}: expected ${want} is graded correct against key ${it.answer}`);
   if (it.type === "text") ok(G.grade(spec, want.split(" ").join(", ")).status === "correct", `${it.id}: the comma-separated form is accepted too`);
+  if (it.type === "text" && want.includes(" ")) ok(G.grade(spec, `[${want.split(" ").join(", ")}]`).status === "correct" && G.grade(spec, `{ ${want} }`).status === "correct", `${it.id}: the bracketed forms are accepted too`);
   if (it.type === "bigo") ok(G.relate(want, it.answer).theta, `${it.id}: key ${it.answer} is the class`);
   if (it.type === "choice") ok(new RegExp(`(^|\\|)${want}:`).test(attr(it.tag, "data-options")), `${it.id}: ${want} is one of the options`);
   for (const [wrong, tag] of Object.entries(spec.miscon || {})) { ok(G.grade(spec, wrong).status !== "correct", `${it.id}: misconception ${wrong} is graded wrong`); ok(messages.has(tag), `${it.id}: tag ${tag} has a message`); tagsUsed.add(tag); }
@@ -462,5 +466,8 @@ for (const t of messages) ok(tagsUsed.has(t), `message ${t} is used by some answ
   for (const p of pages.filter((x) => /-(goals)$/.test(x))) { const sec = html.slice(html.indexOf(`id="${p}"`), html.indexOf("</section>", html.indexOf(`id="${p}"`))); ok(sec.includes("What this") && /<ol class="goals">/.test(sec), `${p}: point and linked list of pages`); }
 }
 
+for (const [m, p] of [[1, 1], [9, 1], [10, 2], [99, 2], [100, 3], [999, 3], [1000, 4], [804, 3]]) ok(Math.floor(Math.log10(m) + 1e-9) + 1 === p && String(m).length === p, `radix: m = ${m} has ${p} base-10 digits, so ${p} passes`);
+
 console.log(`verify-answers: ${pass} passed, ${fail} failed (${keys} auto-graded answer keys, ${mcs} multiple-choice items)`);
 process.exit(fail ? 1 : 0);
+

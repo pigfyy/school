@@ -655,6 +655,7 @@
       .replace(/\s+/g, " ")
       .replace(/\[\s*/g, "[").replace(/\s*\]/g, "]").replace(/\s*,\s*/g, ", ")
       .replace(/[.;!]$/, "")
+      .replace(/^[[{]\s*([^[\]{}]*?)\s*[\]}]$/, "$1") // a list typed as [2, 4] or {2, 4} is the list 2, 4
       .toLowerCase();
   }
 

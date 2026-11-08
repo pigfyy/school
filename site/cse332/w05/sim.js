@@ -266,7 +266,11 @@
       total += c;
       [a[i], a[m]] = [a[m], a[i]];
       const last = i === a.length - 2 ? ` The last item, ${a[i + 1]}, is the largest: sorted.` : "";
-      steps.push({ a: a.slice(), marks: markAll(range(0, i), "sorted", m !== i ? { [m]: "moved", [i]: "cur" } : { [i]: "cur" }), ptrs: m !== i ? { [i]: "i", [m]: "min" } : { [i]: "i = min" }, line: [1, 2, 3, 4], i, min: m, comparisons: c, total,
+      const marks = markAll(range(0, i - 1), "sorted");
+      if (m !== i) marks[m] = "moved";
+      marks[i] = "cur";
+      if (last) marks[i + 1] = "sorted";
+      steps.push({ a: a.slice(), marks, ptrs: m !== i ? { [i]: "i", [m]: "min" } : { [i]: "i = min" }, line: [1, 2, 3, 4], i, min: m, comparisons: c, total,
         say: `i = ${i}: the smallest of a[${i}..${a.length - 1}] is ${y}, at index ${m} (${plural(c, "comparison")}). ${m === i ? `It is already at index ${i}: swap a[${i}] with itself.` : `Swap a[${i}] = ${x} and a[${m}] = ${y}.`}${last}` });
     }
     return Object.assign(steps, { total });
