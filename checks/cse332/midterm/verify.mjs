@@ -196,6 +196,104 @@ const EXPECT = {};
   ok(afterIns.join(" ") === "23 19 20 16 4 18 1 5" && afterDel.join(" ") === "20 16 18 5 4 1", "25au Q7b: the official arrays");
 }
 
+/* ================================================================ 25wi */
+{
+  const P = "cse332-mt-25wi";
+  // Q1
+  Object.assign(EXPECT, { [`${P}-q1.a`]: "N", [`${P}-q1.d`]: "N", [`${P}-q1.f`]: "log N", [`${P}-q1.h`]: "N^2" });
+  { const T = (n) => (n === 1 ? 1 : T(n - 1) + 1); ok([10, 100, 1000].every((n) => T(n) === n), "25wi Q1b: T(N) = N"); EXPECT[`${P}-q1.b`] = "N"; }
+  ok([8, 1024, 2 ** 20].every((n) => 2 ** Math.log2(n) === n) && sameCls("n^2 + log n + n", "n^2"), "25wi Q1c: 2^(log N) = N, so f(N) is in O(N²)");
+  EXPECT[`${P}-q1.c`] = "N^2";
+  ok(sameCls("2n log(n^2) + n log(log(n))", "n log n"), "25wi Q1e: f(N) is in O(N log N)");
+  EXPECT[`${P}-q1.e`] = "N log N";
+  { const before = [50, 40, 30, 20, 10], steps = []; heapInsert(before, 5, maxCmp, steps); ok(steps.length === 1, "25wi Q1g: a key smaller than every key never moves up in a max heap: O(1)"); EXPECT[`${P}-q1.g`] = "1"; }
+  ok(2 ** 5 === 32, "25wi Q1i: the smallest heap of height 5 is 31 full nodes plus one: 32");
+  EXPECT[`${P}-q1.i`] = String((2 ** 5 - 1) + 1);
+  { // smallest c with 2n^3 + 4 <= c n^3 for every n >= 1: the ratio (2n^3 + 4) / n^3 is largest at n = 1
+    const need = Math.max(...Array.from({ length: 1000 }, (_, i) => (2 * (i + 1) ** 3 + 4) / (i + 1) ** 3));
+    ok(need === 6, "25wi Q1j: with n0 = 1 the smallest c is 6"); EXPECT[`${P}-q1.j`] = String(need);
+  }
+
+  // Q2: the exam's code with a step counter
+  const sunny = (n) => { let c = 0; for (let i = 1; i < n; i++) { for (let j = 1; j < n * n; j += n) c++; for (let k = 1; k < n * n * n; k = 2 * k) c++; } return c; };
+  const snowy = (n) => { const q = [n]; let c = 0; while (q.length) { const v = q.shift(); c++; if (v > 1) q.push(Math.floor(v / 2), Math.floor(v / 2)); } return c; };
+  const swim = (n) => { let c = 0; for (let i = 0; i < n; i += 2) { if (i % 2 === 1) for (let j = 0; j < n * n * n; j++) c++; else for (let j = 0; j < i; j++) c++; } return c; };
+  const ski = (n) => { let c = 0; for (let i = 0; i < n * n; i++) { if (i % 10 === 0) for (let j = 0; j < i; j++) c++; } return c; };
+  ok(flat(sunny, (n) => n * n, [256, 512, 1024, 2048], 1.5), "25wi Q2a: sunny is Θ(n²)");
+  ok(flat(snowy, (n) => n, [2 ** 12, 2 ** 14, 2 ** 16, 2 ** 18], 1.2), "25wi Q2b: snowy is Θ(n)");
+  ok(flat(swim, (n) => n * n, [400, 800, 1600, 3200], 1.2), "25wi Q2c: swim is Θ(n²)");
+  ok(flat(ski, (n) => n ** 4, [40, 80, 160, 240], 1.2), "25wi Q2d: ski is Θ(n⁴)");
+  Object.assign(EXPECT, { [`${P}-q2.a`]: "n^2", [`${P}-q2.b`]: "n", [`${P}-q2.c`]: "n^2", [`${P}-q2.d`]: "n^4" });
+
+  // Q3
+  ok(G.relate("n", "n^2").o, "25wi Q3a/b: anything O(n) or Θ(n) is O(n²)");
+  ok(G.relate("log n", "log n").o && !G.relate("n", "log n").o, "25wi Q3c: O(n) is sometimes O(log n)");
+  ok(!G.relate("n", "n^2").omega, "25wi Q3d/g: an O(n) function is never Θ(n²) or Ω(n²)");
+  // log(n^(1/log n)) = (1/log n) · log n = 1, so the hypothesis is just Ω(1)
+  ok([4, 64, 1024].every((n) => Math.abs(Math.log2(n ** (1 / Math.log2(n))) - 1) < 1e-9), "25wi Q3e: log(n^(1/log n)) = 1");
+  ok(G.relate("n", "n^(2/3)").omega && !G.relate("1", "n^(2/3)").omega, "25wi Q3e: an Ω(1) function is sometimes Ω(n^(2/3))");
+  ok(G.relate("n", "n").omega && !G.relate("log n", "n").omega, "25wi Q3f: Ω(log n) is sometimes Ω(n)");
+  ok(G.relate("n", "n").theta && !G.relate("n^2", "n").theta, "25wi Q3i: f = n, h = n with g = n or g = n²: g is sometimes Θ(h)");
+  Object.assign(EXPECT, Object.fromEntries([["a", "always"], ["b", "always"], ["c", "sometimes"], ["d", "never"], ["e", "sometimes"], ["f", "sometimes"], ["g", "never"], ["h", "always"], ["i", "sometimes"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
+
+  // Q4: run fun; count its calls by branch
+  { let elseRuns = 0, calls = 0; const memo = new Map();
+    const fun = (n) => { calls++; if (n < 5) return n; if (memo.has(n)) return memo.get(n); let r; if (fun(Math.trunc(n / 2)) < 10) { fun(n - 3); r = fun(Math.trunc(n / 2)); } else { elseRuns++; r = fun(n - 7); } memo.set(n, r); return r; };
+    const outs = Array.from({ length: 300 }, (_, n) => fun(n));
+    ok(outs.every((v) => v < 5) && elseRuns === 0, "25wi Q4: fun always returns less than 5, so the loop branch never runs: T(n) = 2T(n/2) + T(n-3) + c1");
+    ok(fun(5) < 5 && calls > 0, "25wi Q4: n = 5 already takes the recursive branch (the exam's line says n > 5)"); }
+
+  // Q5: T(1) = 1, T(N) = 2T(N/3) + N^2, N = 3^k
+  for (let k = 0; k <= 10; k++) {
+    const N = 3 ** k, T = (n) => (n === 1 ? 1 : 2 * T(n / 3) + n * n);
+    let levels = 0; for (let i = 0; i <= k; i++) levels += 2 ** i * 9 ** (k - i); // N^2 (2/9)^i at levels 0..k
+    ok(T(N) === levels, `25wi Q5: T(3^${k}) is the sum of N²(2/9)^i over levels 0..log3 N`);
+    ok(T(N) >= N * N && T(N) <= (9 / 7) * N * N, `25wi Q5d: N² <= T(3^${k}) <= 9N²/7, so Θ(N²)`);
+  }
+  Object.assign(EXPECT, { [`${P}-q5.b`]: "2^i*n^2/9^i", [`${P}-q5.c`]: "log_3(n)", [`${P}-q5.d`]: "N^2" });
+  ok(right(`${P}-q5.c`, "log3 N") && !right(`${P}-q5.c`, "log_4 n"), "25wi Q5c: log base 3 accepted, base 4 not");
+
+  // Q6: the heap 23 25 55 81 49 64 79 98 95 70 68
+  const H = [23, 25, 55, 81, 49, 64, 79, 98, 95, 70, 68];
+  ok(heapOK(H, minCmp) && !heapOK(H, maxCmp) && arrIn(H) && heapIn(H), "25wi Q6a/b: a min heap, drawn as array and tree");
+  EXPECT[`${P}-q6.a`] = "min";
+  const after = (x) => heapInsert(H, x, minCmp, []);
+  const parentOf = (a, v) => { const i = a.indexOf(v); return i > 0 ? a[(i - 1) >> 1] : null; };
+  for (let x = -20; x <= 150; x++) {
+    const a = after(x), steps = [];
+    heapInsert(H, x, minCmp, steps);
+    // i) some 70 is a child of 64; ii) 79's parent is not 55; iv) no swap at all
+    const i70 = a.some((v, i) => v === 70 && i > 0 && a[(i - 1) >> 1] === 64);
+    ok(right(`${P}-q6.c1`, x) === i70, `25wi Q6c-i: inserting ${x} ${i70 ? "makes" : "doesn't make"} 70 a child of 64`);
+    ok(right(`${P}-q6.c2`, x) === (parentOf(a, 79) !== 55), `25wi Q6c-ii: inserting ${x}, 79's parent is ${parentOf(a, 79)}`);
+    ok(right(`${P}-q6.c4`, x) === (steps.length === 1), `25wi Q6c-iv: inserting ${x} percolates ${steps.length - 1} times`);
+    const kids49 = [1, 2].map((d) => a[2 * a.indexOf(49) + d]).filter((v) => v !== undefined).length;
+    ok(kids49 === 2, `25wi Q6c-iii: after inserting ${x}, 49 still has two children`);
+  }
+  ok(right(`${P}-q6.c3`, "Impossible") && !right(`${P}-q6.c3`, "70"), "25wi Q6c-iii: impossible is the answer");
+  [[70, after(70)], [50, after(50)], [64, after(64)]].forEach(([x, a]) => ok(arrIn(a), `25wi Q6c: the array after inserting ${x} is drawn`));
+  ok(heapIn(after(70)) && heapIn(after(50)), "25wi Q6c: the trees after inserting 70 and 50 are drawn");
+  Object.assign(EXPECT, { [`${P}-q6.c1`]: "Insert(70)", [`${P}-q6.c2`]: "-4", [`${P}-q6.c3`]: "impossible", [`${P}-q6.c4`]: "100" });
+
+  // Q7
+  const start = parse("3(2,6(4,9))"), done = avlFrom(start, [5]);
+  const pre = (t) => (!t ? [] : [t[0], ...pre(t[1]), ...pre(t[2])]);
+  ok(done.log.length === 1 && done.log[0] === "double", "25wi Q7b: inserting 5 takes one double rotation");
+  ok(shapeIn(bstIns(start, 5)) && shapeIn("3(2,4(,6(5,9)))") && shapeIn(done.t), "25wi Q7a: the insert, the official intermediate tree and the final tree are drawn");
+  ok(str(rotL([3, [2, null, null], rotR(bstIns(start, 5)[2])])) === str(done.t) && str([3, [2, null, null], rotR(bstIns(start, 5)[2])]) === "3(2,4(,6(5,9)))", "25wi Q7a: right at 6 then left at 3 gives the final tree");
+  EXPECT[`${P}-q7.a`] = pre(done.t).join(" "); EXPECT[`${P}-q7.b`] = "double";
+  ok(!right(`${P}-q7.a`, pre(bstIns(start, 5)).join(" ")), "25wi Q7a: the unrotated tree is graded wrong");
+  const M = (h) => (h < 0 ? 0 : h === 0 ? 1 : M(h - 1) + M(h - 2) + 1), full = (h) => 2 ** (h + 1) - 1;
+  ok([0, 1, 2, 3, 4, 5, 6].map(M).join(" ") === "1 2 4 7 12 20 33" && [0, 1, 2, 3, 4, 5, 6].map(full).join(" ") === "1 3 7 15 31 63 127", "25wi Q7: the official min/max node table");
+  const minH = (n) => { let h = 0; while (full(h) < n) h++; return h; };
+  const maxH = (n) => { let h = 0; while (M(h + 1) <= n) h++; return h; };
+  let rm = 0; while (minH(21 - rm) === minH(21)) rm++;
+  let addMin = 0; while (minH(21 + addMin) === minH(21)) addMin++;
+  let addMax = 0; while (maxH(21 + addMax) === maxH(21)) addMax++;
+  Object.assign(EXPECT, { [`${P}-q7.c`]: String(minH(21)), [`${P}-q7.d`]: String(rm), [`${P}-q7.e`]: String(addMin), [`${P}-q7.f`]: String(addMax) });
+  ok(minH(21) === 4 && rm === 6 && addMin === 11 && addMax === 12 && maxH(21) === 5, "25wi Q7c-f: 4, 6, 11, 12 (and the maximum height is 5)");
+}
+
 /* ---------------------------------------------------------------- 1. every auto part: expected value, own key, miscons */
 for (const [pid, spec] of SPECS) {
   if (spec.type === "self") continue;

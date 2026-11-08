@@ -2,31 +2,43 @@
    - Parts in place: each .answer-spec stays right under its exam part (the engine gathers them into one box; they
      are moved back), and each .part-ans gets its own Show answer button, remembered in the problem's saved record.
    - svg.htree[data-shape="7(3(2,5),10)"] or [data-heap="23 16 20"] draws a binary tree; .arr[data-arr] an array;
-     svg.rtree[data-levels="N|N/4|N/16"][data-branch="3"] the first levels of a recursion tree.
+     svg.rtree[data-levels="N|N/4|N/16"][data-branch="3"] the first levels of a recursion tree, with an optional
+     data-work="N²|N²/9|…" written under each call.
    - .exam-timer[data-exam]: a 60-minute countdown per exam that survives a reload. */
 "use strict";
 window.WEEK = window.WEEK || {};
 
+const range = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => String(lo + i));
+// log base b of n, however it is typed: log_3 n, log3(n), log base 3 of n, …
+const logBase = (b) => [`log_${b} n`, ...[`log${b}`, `log_${b}`, `log_{${b}}`, `log${"₀₁₂₃₄₅₆₇₈₉"[b]}`, `log base ${b} of`, `log base ${b}`].flatMap((p) => ["n", "(n)"].flatMap((a) => [`${p}${a}`, `${p} ${a}`]))].join("|");
+const PRESENT_AU = { 2: "key-present", 3: "key-present", 5: "key-present", 7: "key-present", 10: "key-present" };
+window.WEEK.keys = {
+  // 25au Q6: any integer key at most 1 causes a single rotation; 8, 9 and any integer from 11 up cause none.
+  "cse332-mt-25au-q6.b": { type: "text", answer: ["1", ...range(-10000, 0)].join("|"), miscon: PRESENT_AU },
+  "cse332-mt-25au-q6.c": { type: "text", answer: ["11", "8", "9", ...range(12, 10000)].join("|"), miscon: PRESENT_AU },
+  "cse332-mt-25au-q5.c": { type: "text", answer: logBase(4) },
+  "cse332-mt-25wi-q5.c": { type: "text", answer: logBase(3) },
+  // 25wi Q6c: ii) any number below 55 moves up past 55; iv) any number from 64 up stays under 64
+  "cse332-mt-25wi-q6.c2": { type: "text", answer: ["54", ...range(-10000, 53)].join("|"), miscon: { 55: "equal-no-swap" } },
+  "cse332-mt-25wi-q6.c4": { type: "text", answer: ["64", ...range(65, 10000)].join("|") },
+};
+
 // The engine builds each problem's answer boxes in one place; a slot marks where each box sat in the exam.
+// These pages have no hints, so a plain wrong answer points to Show answer instead.
 document.querySelectorAll(".task .answer-spec").forEach((spec) => {
   const slot = document.createElement("span");
   slot.className = "spec-slot";
   spec.before(slot);
+  const pid = `${spec.closest(".task").dataset.id}.${spec.dataset.part}`;
+  window.WEEK.keys[pid] = { wrongMessage: "Not quite. Try again, or press Show answer.", ...window.WEEK.keys[pid] };
 });
 
-const range = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => String(lo + i));
-window.WEEK.keys = {
-  // 25au Q6: any integer key at most 1 causes a single rotation; 8, 9 and any integer from 11 up cause none.
-  "cse332-mt-25au-q6.b": { type: "text", answer: ["1", ...range(-10000, 0)].join("|"), miscon: { 2: "key-present", 3: "key-present", 5: "key-present", 7: "key-present", 10: "key-present" } },
-  "cse332-mt-25au-q6.c": { type: "text", answer: ["11", "8", "9", ...range(12, 10000)].join("|"), miscon: { 2: "key-present", 3: "key-present", 5: "key-present", 7: "key-present", 10: "key-present" } },
-  // 25au Q5c: log base 4 of n, however it is typed
-  "cse332-mt-25au-q5.c": {
-    type: "text",
-    answer: ["log_4 n", ...["log4", "log_4", "log_{4}", "log₄", "log base 4 of", "log base 4"].flatMap((p) => ["n", "(n)"].flatMap((a) => [`${p}${a}`, `${p} ${a}`]))].join("|"),
-  },
-};
-
 window.WEEK.messages = {
+  "not-tight": "That's a valid upper bound, but not the tightest one.",
+  "too-small": "That bound grows too slowly. Find the dominant term.",
+  "simplify-terms": "Correct bound. The exam wants it simplified, though: drop the non-dominant terms.",
+  "simplify-constant": "Correct bound. The exam wants it simplified, though: drop the constant factor.",
+  "simplify-base": "Correct bound. The exam wants it simplified, though: log bases don't change a Big-O bound, so write log n.",
   "poly-beats-log": "Any positive power of N, however small, eventually grows faster than a log.",
   "count-not-cost": "That counts the inserts. Each insert also costs the log of the tree's size at the time.",
   "distinct-keys": "That assumes every key is different. Can a heap hold the same value twice?",
@@ -39,6 +51,11 @@ window.WEEK.messages = {
   "key-present": "That key is already in the tree. Inserting it again only updates its value: no new node.",
   "no-percolate-up": "That's the array before percolating up. Compare the new item with its parent.",
   "no-percolate-down": "That's the array right after moving the last item to the root. Percolate it down.",
+  "equal-no-swap": "A new key moves up only past a parent that is strictly larger. An equal key stays put.",
+  "half-in-loop": "The loop steps i by 2 from 0, so i is always even. Which branch runs?",
+  "first-rotation-only": "That's the tree after the first rotation. The insert needs one more.",
+  "no-rotation": "That's the plain BST insert. Check every node on the way back up: is each one still balanced?",
+  "max-not-min": "That's the tallest an AVL tree with 21 nodes can be. The question asks for the shortest.",
 };
 
 window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW }) {
@@ -160,11 +177,11 @@ window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW }) {
     pictures.push(() => drawTree(svg, t, marks));
   });
   $$("svg.rtree").forEach((svg) => {
-    const levels = svg.dataset.levels.split("|"), b = Number(svg.dataset.branch || 2);
+    const levels = svg.dataset.levels.split("|"), b = Number(svg.dataset.branch || 2), work = svg.dataset.work ? svg.dataset.work.split("|") : null;
     svg.setAttribute("role", "img");
     if (!svg.hasAttribute("aria-label")) svg.setAttribute("aria-label", levels.map((s, i) => `level ${i}: ${b ** i} call${i ? "s" : ""} on ${s}`).join("; "));
     pictures.push(() => {
-      const last = b ** (levels.length - 1), w = 52, W = last * w + 16, dy = 64, H = levels.length * dy;
+      const last = b ** (levels.length - 1), w = 52, W = Math.max(last * w, 260) + 16, dy = work ? 78 : 64, H = levels.length * dy;
       svg.replaceChildren();
       svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
       const at = (lev, k) => ({ x: 8 + (W - 16) * ((k + 0.5) / b ** lev), y: 20 + lev * dy });
@@ -175,6 +192,7 @@ window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW }) {
           if (lev) { const q = at(lev - 1, Math.floor(k / b)); lines.append(svgEl("line", { x1: q.x, y1: q.y + 12, x2: p.x, y2: p.y - 12, class: "av-edge" })); }
           const g = svgEl("g", { class: "rt-node", transform: `translate(${p.x.toFixed(1)},${p.y})` });
           g.append(svgEl("rect", { x: -22, y: -12, width: 44, height: 24, rx: 12 }), svgEl("text", { y: 4.5, "text-anchor": "middle" }, label));
+          if (work) g.append(svgEl("text", { y: 28, "text-anchor": "middle", class: "rt-work" }, work[lev]));
           boxes.append(g);
         }
       });
