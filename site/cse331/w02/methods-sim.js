@@ -215,7 +215,7 @@
         if (a[i] === x) {
           steps.push({ line: "2-3", lab: `i = ${i}`, mth: `${i} <= ${hi} is true; a[${i}] = ${a[i]} == ${x} is true`, note: where });
           const m = []; for (let j = lo; j < hi; j++) if (a[j] === x) m.push(j);
-          steps.push({ line: "4", lab: "return", mth: String(i), note: m.includes(i) ? "right" : `wrong: ${x} isn't in the range, so D promises ${m.length ? "a match" : "-1"}` });
+          steps.push({ line: "4", lab: "return", mth: String(i), note: m.includes(i) ? "right" : `wrong: ${x} isn't in the range, so the spec promises ${m.length ? "a match" : "-1"}` });
           return { result: i, steps };
         }
         steps.push({ line: "2-3", lab: `i = ${i}`, mth: `${i} <= ${hi} is true; a[${i}] = ${a[i]} == ${x} is false`, note: where });

@@ -169,7 +169,7 @@
   </table>
   </div>
   <div class="rule">
-    <p><strong>Two kinds of testing.</strong> <strong>Manual testing:</strong> you run the program and watch what it does. <strong>Automated testing:</strong> another program runs it and checks the result, every time. A JUnit test is automated, and no AI is involved.</p>
+    <p><strong>Two kinds of testing.</strong> <strong>Manual testing:</strong> you run the program and watch what it does. <strong>Automated testing:</strong> another program runs it and checks the result, every time. A JUnit test (Java's usual testing library, used from Lecture 4 on) is automated.</p>
   </div>
 
   <div class="check" data-id="cse331-w2-l3-qc-manual-kind">
@@ -189,6 +189,7 @@
   <p class="where">Lecture 3 · <span class="today-chip" data-date="2026-10-05">Mon Oct 5</span> · back to Lecture 2</p>
   <h1>Stronger and weaker specs</h1>
   <div class="rule">
+    <p><strong>Words from Lecture 2.</strong> A method's <strong>client</strong> is the code that calls it. A spec's <strong>precondition</strong> (its <code>@requires</code>) is what the client must make true before the call; its <strong>postcondition</strong> (what it returns, and any other promise) is what the method promises in return.</p>
     <p><strong>Definition.</strong> A specification S1 is <strong>stronger</strong> than a specification S2 if every implementation that meets S1 also meets S2. Then S2 is <strong>weaker</strong> than S1. Two specs that are neither stronger nor weaker than each other are <strong>incomparable</strong>.</p>
   </div>
   <div class="proof">
@@ -201,38 +202,38 @@
 
   <div class="example">
     <p class="example-head">Worked example</p>
-    <p class="example-q">Lecture 2's <code>indexOf(a, lo, hi, x)</code> searches <code>a</code> from index <code>lo</code> up to, not including, <code>hi</code>. Is B stronger than D?</p>
-    <pre class="code">// Spec B
+    <p class="example-q">Lecture 2's <code>indexOf(a, lo, hi, x)</code> searches <code>a</code> from index <code>lo</code> up to, not including, <code>hi</code>. Two of its specs: is the smallest-index spec stronger than the some-match spec?</p>
+    <pre class="code">// the smallest-index spec
 // @requires 0 &lt;= lo &lt;= hi &lt;= a.length
 // @return the smallest index i with lo &lt;= i &lt; hi and a[i] == x,
 //     or -1 if there is none
 
-// Spec D
+// the some-match spec
 // @requires 0 &lt;= lo &lt;= hi &lt;= a.length
 // @return some index i with lo &lt;= i &lt; hi and a[i] == x,
 //     or -1 if there is none</pre>
     <div class="steps board"><ol>
       <li><span class="lab">1. precondition</span><span class="mth">the same <code>@requires</code></span><span class="note">so only the postconditions need comparing</span></li>
-      <li><span class="lab">2. postcondition</span><span class="mth">the smallest matching index is some matching index</span><span class="note">and both promise −1 when there is none, so B's is stronger</span></li>
-      <li><span class="lab">so</span><span class="mth">B is stronger than D</span><span class="note">every implementation that meets B meets D</span></li>
+      <li><span class="lab">2. postcondition</span><span class="mth">the smallest matching index is some matching index</span><span class="note">and both promise −1 when there is none, so the smallest-index promise is stronger</span></li>
+      <li><span class="lab">so</span><span class="mth">smallest-index is stronger than some-match</span><span class="note">every implementation that meets smallest-index meets some-match</span></li>
     </ol></div>
   </div>
-  <p class="line">Lecture 2's implementation 1 searches from the front; implementation 4 searches from the back. Run both on <code>{5, 1, 5, 2, 5}</code> with <code>x = 5</code>, the whole range:</p>
+  <p class="line">Two of Lecture 2's implementations: the <strong>front-to-back search</strong> (<code>for (int i = lo; i &lt; hi; i++)</code>) and the <strong>back-to-front search</strong> (<code>for (int i = hi - 1; i &gt;= lo; i--)</code>). Each returns the first match it meets. Run both on <code>{5, 1, 5, 2, 5}</code> with <code>x = 5</code>, the whole range:</p>
   <div class="table-wrap">
   <table class="vals">
-    <thead><tr><th></th><th>returns</th><th>meets B?</th><th>meets D?</th></tr></thead>
-    <tr><th>Impl 1</th><td>0</td><td class="yes">yes</td><td class="yes">yes</td></tr>
-    <tr><th>Impl 4</th><td>4</td><td class="no">no</td><td class="yes">yes</td></tr>
+    <thead><tr><th></th><th>returns</th><th>meets smallest-index?</th><th>meets some-match?</th></tr></thead>
+    <tr><th>front-to-back</th><td>0</td><td class="yes">yes</td><td class="yes">yes</td></tr>
+    <tr><th>back-to-front</th><td>4</td><td class="no">no</td><td class="yes">yes</td></tr>
   </table>
   </div>
   <div class="rule"><p><strong>The rule in use.</strong> A stronger spec promises more, so fewer implementations meet it. Strengthening a spec can't break a client, but it can break the implementation. Weakening it can't break the implementation, but it can break a client that relied on a dropped promise.</p></div>
 
   <div class="check" data-id="cse331-w2-l3-qc-add-requires-d">
-    <p>Quick check: add <code>and x occurs in a[lo..hi]</code> to D's <code>@requires</code> and change nothing else. Compared with D, the new spec is</p>
+    <p>Quick check: add <code>and x occurs in a[lo..hi]</code> to the some-match spec's <code>@requires</code> and change nothing else. Compared with the some-match spec, the new spec is</p>
     <div class="opts">
       <label data-option="stronger"><input type="radio" name="cse331-w2-l3-qc-add-requires-d"> stronger<span class="why" hidden>It asks more of the client, so its precondition is stronger. Rule 1 wants a weaker precondition for a stronger spec.</span></label>
-      <label data-option="weaker"><input type="radio" name="cse331-w2-l3-qc-add-requires-d"> weaker<span class="why" hidden>Right. Its precondition is stronger and its promise is the same where it applies, so D is the stronger one. This new spec is Lecture 2's A.</span></label>
-      <label data-option="incomparable"><input type="radio" name="cse331-w2-l3-qc-add-requires-d"> incomparable<span class="why" hidden>Every implementation that meets D meets the new spec too: on every call the new spec allows, D promises the same thing.</span></label>
+      <label data-option="weaker"><input type="radio" name="cse331-w2-l3-qc-add-requires-d"> weaker<span class="why" hidden>Right. Its precondition is stronger and its promise is the same where it applies, so the some-match spec is the stronger one.</span></label>
+      <label data-option="incomparable"><input type="radio" name="cse331-w2-l3-qc-add-requires-d"> incomparable<span class="why" hidden>Every implementation that meets the some-match spec meets the new spec too: on every call the new spec allows, the two promise the same thing. Is it the other way round as well?</span></label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -491,7 +492,7 @@ echo $?</pre>
     <div class="solution"><div class="steps"><ol>
       <li><code>fail</code> prints on standard error (line 96) and exits with status 1 (line 97).</li>
       <li>An <code>int</code> runs from −2147483648 to 2147483647. With no numbers, <code>sum</code> stays 0 and line 83 prints <code>0</code>: the sum of no integers is 0.</li>
-      <li>The paragraph: "Each integer must be from -2147483648 to 2147483647. Sum prints its result on standard output and exits with status 0. On a mistake, Sum prints one line on standard error, starting "Sum: ", and exits with status 1. It stops at the first mistake: an unknown option or more than one file; an N in --precision=N that is not an integer from 0 to 2147483647; --precision without -a; a file that can't be read; a word that is not an integer in range; -a with nothing to average. One exception: if Sum finds no mistake, a precision too large for Java to print, such as 2147483647, ends in a stack trace, with exit status 1."</li>
+      <li>The paragraph: "Each integer must be from -2147483648 to 2147483647. Sum prints its result on standard output and exits with status 0. On a mistake, Sum prints one line on standard error, starting "Sum: ", and exits with status 1. It stops at the first mistake: an unknown option or more than one file; a precision (the number after --precision=) that is not an integer from 0 to 2147483647; --precision without -a; a file that can't be read; a word that is not an integer in range; -a with nothing to average. One exception: if Sum finds no mistake, a precision too large for Java to print, such as 2147483647, ends in a stack trace, with exit status 1."</li>
       <li>That last sentence is true but unpleasant, and it points at a change to the code: a largest precision, stated in the manual and checked in <code>main</code>.</li>
       <li class="answer">1; standard error; −2147483648; <code>0</code>.</li>
     </ol></div></div>
@@ -546,14 +547,11 @@ echo $?</pre>
 
   <article class="task" data-id="cse331-w2-l3-p-split">
     <h2>6. Split Sum at the edge</h2>
-    <p class="prompt">This is the lecture's exercise 3, in short. <code>main</code> keeps all the code that deals with the user. A new method <code>answer(sum, count, average, precisionGiven, precision)</code>, called only by <code>main</code> after its checks, returns what <code>Sum</code> prints. Here are four of <code>main</code>'s checks:</p>
-    <ul class="manuals">
-      <li><b>A.</b> Lines 73–75: there is at least one number to average.</li>
-      <li><b>B.</b> Lines 40–43: the precision isn't negative.</li>
-      <li><b>C.</b> Line 61: each word of input is an <code>int</code>.</li>
-      <li><b>D.</b> Lines 46–49: at most one file is named.</li>
-    </ul>
-    <div class="answer-spec" data-part="relies" data-label="Which checks can <code>answer</code>'s precondition rely on? Type the letters." data-placeholder="letters, e.g. AB"></div>
+    <p class="prompt">This is the lecture's exercise 3, in short. <code>main</code> keeps all the code that deals with the user. A new method <code>answer(sum, count, average, precisionGiven, precision)</code>, called only by <code>main</code> after its checks, returns what <code>Sum</code> prints. For each of four checks in <code>main</code>: can <code>answer</code>'s precondition rely on it?</p>
+    <div class="answer-spec" data-part="relies-count" data-label="Lines 73–75: there is at least one number to average"></div>
+    <div class="answer-spec" data-part="relies-negative" data-label="Lines 40–43: the precision isn't negative"></div>
+    <div class="answer-spec" data-part="relies-int" data-label="Line 61: each word of input is an <code>int</code>"></div>
+    <div class="answer-spec" data-part="relies-file" data-label="Lines 46–49: at most one file is named"></div>
     <div class="answer-spec" data-part="main-pre" data-label="May <code>main</code> have a precondition about what the user types?"></div>
     <div class="answer-spec" data-part="why" data-long data-label="Why may <code>answer</code> have a precondition when <code>main</code> can't?" data-placeholder="Because answer's client is …"></div>
     <ol class="hints">
@@ -561,11 +559,11 @@ echo $?</pre>
       <li>Who calls <code>answer</code>, and who runs <code>main</code>?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>answer</code> divides by <code>count</code> only when it averages, and builds a format from <code>precision</code> only when it formats an average. So its precondition can require <code>count &gt; 0, if average is true</code> (check A: with no <code>-a</code>, an empty input is fine and sums to 0) and <code>0 &lt;= precision &lt;= 100, if average and precisionGiven are true</code> (check B).</li>
-      <li>The upper limit is a check <code>Sum</code> lacks. A precision of 2147483647 passes check B and ends in a stack trace. So <code>main</code> needs one more check: a precision above the largest gets a message and status 1. The largest, 100 here, is a choice; the manual must state it.</li>
-      <li>Checks C and D guard <code>main</code>'s own work, reading the arguments and the input. <code>answer</code> never sees a word or a file name.</li>
+      <li><code>answer</code> divides by <code>count</code> only when it averages, and builds a format from <code>precision</code> only when it formats an average. So its precondition can require <code>count &gt; 0, if average is true</code> (the at-least-one-number check: with no <code>-a</code>, an empty input is fine and sums to 0) and <code>0 &lt;= precision &lt;= 100, if average and precisionGiven are true</code> (the not-negative check).</li>
+      <li>The upper limit is a check <code>Sum</code> lacks. A precision of 2147483647 passes the not-negative check and ends in a stack trace. So <code>main</code> needs one more check: a precision above the largest gets a message and status 1. The largest, 100 here, is a choice; the manual must state it.</li>
+      <li>The <code>int</code> check and the one-file check guard <code>main</code>'s own work, reading the input and the arguments. <code>answer</code> never sees a word or a file name.</li>
       <li>The user owes <code>Sum</code> nothing, so <code>main</code> can require nothing of what the user types. <code>answer</code>'s only client is <code>main</code>, code that can be held to a promise. The same conditions are checks at the edge and preconditions inside.</li>
-      <li class="answer">AB; no.</li>
+      <li class="answer">Yes; yes; no; no; no.</li>
     </ol></div></div>
   </article>
 
@@ -585,7 +583,7 @@ echo $?</pre>
     <li>The six tags, and how changing each one moves a spec's strength. <a href="#s1-tags">The parts of a spec</a></li>
     <li>The <code>a[i..j]</code> notation, and checking one implementation of <code>removeValue</code> against its specs. <a href="#s1-remove">Reading an @effects spec</a></li>
   </ol>
-  <p class="line">Then <a href="#s1-practice">Section 1 practice</a>: the section's two tasks and the slides' square-root question.</p>
+  <p class="line">Then <a href="#s1-practice">Section 1 practice</a>: the section's two tasks and its square-root question.</p>
   <nav class="pager"></nav>
 </section>
 
@@ -630,39 +628,39 @@ public static int removeValue(int[] a, int n, int x)</pre>
 
   <div class="example">
     <p class="example-head">Worked example</p>
-    <p class="example-q">The section slides' question: which square-root spec is stronger?</p>
-    <pre class="code">/** Returns the square root of a given number x      (S1)
+    <p class="example-q">The section's square-root spec, and the same spec with its <code>@requires</code> replaced by a <code>@throws</code>. Which is stronger?</p>
+    <pre class="code">/** Returns the square root of a given number x   (the non-negative-root spec)
  * @requires x &gt;= 0
- * @return the integer y such that y^2 = x
+ * @return the integer y such that y^2 = x and y &gt;= 0
  */
 
-/** Returns the square root of a given number x      (S2)
- * @requires x &gt;= 0
+/** Returns the square root of a given number x   (the throws-on-negative spec)
+ * @throws IllegalArgumentException if x &lt; 0
  * @return the integer y such that y^2 = x and y &gt;= 0
  */</pre>
     <div class="steps board"><ol>
-      <li><span class="lab">@requires</span><span class="mth">the same: <code>x &gt;= 0</code></span><span class="note">compare only what they promise</span></li>
-      <li><span class="lab">@return</span><span class="mth">S2 adds <code>y &gt;= 0</code></span><span class="note">for x = 4, S1 allows 2 or −2; S2 allows only 2</span></li>
-      <li><span class="lab">so</span><span class="mth">S2 is stronger</span><span class="note">an implementation that returns −2 meets S1 and not S2</span></li>
+      <li><span class="lab">precondition</span><span class="mth"><code>x &gt;= 0</code> against none at all</span><span class="note">the throws-on-negative spec allows every <code>x</code>: a weaker precondition</span></li>
+      <li><span class="lab">x &gt;= 0</span><span class="mth">both <code>@return</code>s are the same</span><span class="note">where the non-negative-root spec's precondition holds, the two promise the same root</span></li>
+      <li><span class="lab">x &lt; 0</span><span class="mth">only one says what happens</span><span class="note">the <code>@throws</code> promises an exception; the other spec promises nothing there</span></li>
+      <li><span class="lab">so</span><span class="mth">throws-on-negative is stronger</span><span class="note">a weaker precondition, and the same promise or more wherever the other's precondition holds</span></li>
     </ol></div>
   </div>
 
-  <div class="check" data-id="cse331-w2-s1-qc-add-requires">
-    <p>Quick check: a method's spec has no rule about the order of its list <code>lst</code>. You add <code>@requires lst is sorted</code> and change nothing else. Compared with the old spec, the new one is</p>
+  <div class="check" data-id="cse331-w2-s1-qc-modifies-part">
+    <p>Quick check: <code>removeValue</code>'s spec above has <code>@modifies a</code>. Is that tag part of its precondition or its postcondition?</p>
     <div class="opts">
-      <label data-option="stronger"><input type="radio" name="cse331-w2-s1-qc-add-requires"> stronger<span class="why" hidden>Asking more of the client makes the precondition stronger, and that makes the spec weaker.</span></label>
-      <label data-option="weaker"><input type="radio" name="cse331-w2-s1-qc-add-requires"> weaker<span class="why" hidden>Right. It allows fewer inputs and promises nothing more.</span></label>
-      <label data-option="incomparable"><input type="radio" name="cse331-w2-s1-qc-add-requires"> incomparable<span class="why" hidden>Every implementation of the old spec meets the new one: on sorted lists, it does what the old spec promised.</span></label>
+      <label data-option="pre"><input type="radio" name="cse331-w2-s1-qc-modifies-part"> Precondition<span class="why" hidden>The precondition is what the client must make true before the call: <code>@param</code> and <code>@requires</code>. <code>@modifies</code> is about what the call may do.</span></label>
+      <label data-option="post"><input type="radio" name="cse331-w2-s1-qc-modifies-part"> Postcondition<span class="why" hidden>Right. It says what the method may change, so it describes the call and what comes after it, like <code>@return</code> and <code>@effects</code>.</span></label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <div class="check" data-id="cse331-w2-s1-qc-throws-to-requires">
-    <p>Quick check: spec E for <code>indexOf</code> returns the smallest matching index and has <code>@throws NoSuchElementException if no such index exists</code>. E2 is E with that <code>@throws</code> replaced by <code>@requires x occurs in a[lo..hi]</code>. Compared with E, E2 is</p>
+    <p>Quick check: the other way round. One spec for <code>indexOf</code> returns the smallest matching index and has <code>@throws NoSuchElementException if no such index exists</code>. A new spec replaces that <code>@throws</code> with <code>@requires x occurs in a[lo..hi]</code>. Compared with the old spec, the new one is</p>
     <div class="opts">
-      <label data-option="stronger"><input type="radio" name="cse331-w2-s1-qc-throws-to-requires"> stronger<span class="why" hidden>E2 says nothing about a call without a match, where E promises an exception. It promises less.</span></label>
+      <label data-option="stronger"><input type="radio" name="cse331-w2-s1-qc-throws-to-requires"> stronger<span class="why" hidden>The new spec says nothing about a call without a match, where the old one promises an exception. It promises less.</span></label>
       <label data-option="weaker"><input type="radio" name="cse331-w2-s1-qc-throws-to-requires"> weaker<span class="why" hidden>Right. A <code>@throws</code> still promises what happens; a <code>@requires</code> promises nothing on those inputs.</span></label>
-      <label data-option="incomparable"><input type="radio" name="cse331-w2-s1-qc-throws-to-requires"> incomparable<span class="why" hidden>Every implementation of E meets E2: on calls E2 allows, the two promise the same thing.</span></label>
+      <label data-option="incomparable"><input type="radio" name="cse331-w2-s1-qc-throws-to-requires"> incomparable<span class="why" hidden>Every implementation of the old spec meets the new one: on calls the new spec allows, the two promise the same thing.</span></label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -681,8 +679,8 @@ public static int removeValue(int[] a, int n, int x)</pre>
     <div class="cell"><span class="ptr"></span><b>4</b><span class="idx">2</span></div>
     <div class="cell out"><span class="ptr"></span><b>6</b><span class="idx">3</span></div>
   </div>
-  <div class="prose"><p><code>removeValue(a, n, x)</code> removes <code>x</code> from <code>a[0..n]</code> and returns the new length. The section gives four specs. The first in full:</p></div>
-  <pre class="code">// Spec A
+  <div class="prose"><p><code>removeValue(a, n, x)</code> removes <code>x</code> from <code>a[0..n]</code> and returns the new length. The section gives four specs. The first, the <strong>first-x spec</strong>, in full:</p></div>
+  <pre class="code">// the first-x spec
 // @effects if x does not occur in a[0..n], leaves a unchanged;
 //   otherwise, if the first occurrence of x in a[0..n] is at index i,
 //   then the new values in a[0..n-1] will be the old values of a[0..i]
@@ -691,27 +689,27 @@ public static int removeValue(int[] a, int n, int x)</pre>
 // @return n - 1 if x was removed, else n</pre>
   <div class="table-wrap">
   <table class="plain">
-    <tr><th>A</th><td>remove the <em>first</em> <code>x</code>; keep the rest in order</td></tr>
-    <tr><th>B</th><td>remove <em>one</em> <code>x</code>; the rest may be <em>reordered</em></td></tr>
-    <tr><th>C</th><td>remove <em>all</em> <code>k</code> copies of <code>x</code>, keep the rest in order; return <code>n - k</code></td></tr>
-    <tr><th>D</th><td>like A, with <code>@requires a[0..n] contains no duplicates</code></td></tr>
+    <tr><th>first-x</th><td>remove the <em>first</em> <code>x</code>; keep the rest in order</td></tr>
+    <tr><th>any-order</th><td>remove <em>one</em> <code>x</code>; the rest may be <em>reordered</em></td></tr>
+    <tr><th>remove-all</th><td>remove <em>all</em> <code>k</code> copies of <code>x</code>, keep the rest in order; return <code>n - k</code></td></tr>
+    <tr><th>no-duplicates</th><td>like first-x, with <code>@requires a[0..n] contains no duplicates</code></td></tr>
   </table>
   </div>
 
   <div class="example">
     <p class="example-head">Worked example</p>
-    <p class="example-q">Implementation 4 overwrites the first <code>x</code> with the last element. Run it on <code>a = {4, 8, 4, 6}</code>, <code>n = 4</code>, <code>x = 4</code>. Does it meet spec A? Spec B?</p>
+    <p class="example-q">One of the section's implementations copies the last element over the first <code>x</code>. Run it on <code>a = {4, 8, 4, 6}</code>, <code>n = 4</code>, <code>x = 4</code>. Does it meet the first-x spec? The any-order spec?</p>
     <div class="code-step" data-trace="removeValue4 4,8,4,6 4 4"></div>
     <div class="steps board"><ol>
-      <li><span class="lab">A wants</span><span class="mth"><code>a[0..3] = {8, 4, 6}</code></span><span class="note">the first 4 gone, the rest in their old order</span></li>
-      <li><span class="lab">we got</span><span class="mth"><code>a[0..3] = {6, 8, 4}</code></span><span class="note">6 jumped ahead of 8 and 4: A is not met</span></li>
-      <li><span class="lab">B wants</span><span class="mth">some order of <code>{8, 4, 6}</code></span><span class="note"><code>{6, 8, 4}</code> is one, and it returned <code>n - 1 = 3</code>: B is met</span></li>
+      <li><span class="lab">first-x wants</span><span class="mth"><code>a[0..3] = {8, 4, 6}</code></span><span class="note">the first 4 gone, the rest in their old order</span></li>
+      <li><span class="lab">we got</span><span class="mth"><code>a[0..3] = {6, 8, 4}</code></span><span class="note">6 jumped ahead of 8 and 4: first-x is not met</span></li>
+      <li><span class="lab">any-order wants</span><span class="mth">some order of <code>{8, 4, 6}</code></span><span class="note"><code>{6, 8, 4}</code> is one, and it returned <code>n - 1 = 3</code>: any-order is met</span></li>
     </ol></div>
   </div>
   <div class="rule"><p><strong>The rule.</strong> To check an implementation against a spec, find one input where they could differ, run it, and compare what the code did with what <code>@effects</code> and <code>@return</code> promise. One input where it breaks a promise is enough to say no.</p></div>
 
   <div class="check" data-id="cse331-w2-s1-qc-impl3-spec-a">
-    <p>Quick check: implementation 3 searches from the back and removes the <em>last</em> <code>x</code>, shifting the later elements left. On <code>a = {4, 8, 4, 6}</code>, <code>n = 4</code>, <code>x = 4</code>, it leaves <code>a[0..3] = {4, 8, 6}</code>. Does implementation 3 meet spec A?</p>
+    <p>Quick check: another implementation searches from the back and removes the <em>last</em> <code>x</code>, shifting the later elements left. On <code>a = {4, 8, 4, 6}</code>, <code>n = 4</code>, <code>x = 4</code>, it leaves <code>a[0..3] = {4, 8, 6}</code>. Does it meet the first-x spec?</p>
     <div class="row"><input type="text" aria-label="Your answer"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -722,7 +720,7 @@ public static int removeValue(int[] a, int n, int x)</pre>
 <section class="page" id="s1-practice" data-title="Section 1 practice">
   <p class="where">Section 1 · <span class="today-chip" data-date="2026-10-06">Tue Oct 6</span></p>
   <h1>Section 1 practice</h1>
-  <div class="prose"><p>The section's Task 1 and Task 2, then the slides' square-root question taken one step further. Use Lecture 3's rule: S1 is stronger than S2 when its precondition is weaker or the same and, wherever S2's precondition holds, its postcondition is stronger or the same.</p></div>
+  <div class="prose"><p>The section's Task 1 and Task 2, then its square-root question taken one step further. Use Lecture 3's rule: S1 is stronger than S2 when its precondition is weaker or the same and, wherever S2's precondition holds, its postcondition is stronger or the same.</p></div>
   <div data-progress-bar></div>
 
   <h2 class="practice-group">Comparing specs</h2>
@@ -730,13 +728,13 @@ public static int removeValue(int[] a, int n, int x)</pre>
 
   <article class="task" data-id="cse331-w2-s1-indexof-table">
     <h2>1. Five specs for indexOf</h2>
-    <p class="prompt">Task 1. <code>indexOf(int[] a, int lo, int hi, int x)</code> searches <code>a[lo..hi]</code> for <code>x</code>. The five specs:</p>
+    <p class="prompt">Task 1 compares five specs of one method. <code>indexOf(int[] a, int lo, int hi, int x)</code> searches <code>a[lo..hi]</code> for <code>x</code>. The section names the specs A to E; in this problem only, the letters mean these:</p>
     <div class="table-wrap">
     <table class="plain">
       <tr><th>A</th><td><code>@requires 0 &lt;= lo &lt;= hi &lt;= a.length and x occurs in a[lo..hi]</code>; returns an index <code>i</code> with <code>lo &lt;= i &lt; hi</code> and <code>a[i] == x</code></td></tr>
-      <tr><th>B</th><td><code>@requires 0 &lt;= lo &lt;= hi &lt;= a.length</code>; returns the <em>smallest</em> such index, or −1 if none</td></tr>
-      <tr><th>C</th><td>same <code>@requires</code> as B; returns the <em>largest</em> such index, or −1 if none</td></tr>
-      <tr><th>D</th><td>same <code>@requires</code> as B; returns <em>some</em> such index, or −1 if none</td></tr>
+      <tr><th>B</th><td><code>@requires 0 &lt;= lo &lt;= hi &lt;= a.length</code>; returns the <em>smallest</em> such index, or −1 if none (the smallest-index spec)</td></tr>
+      <tr><th>C</th><td>same <code>@requires</code> as B; returns the <em>largest</em> such index, or −1 if none (the largest-index spec)</td></tr>
+      <tr><th>D</th><td>same <code>@requires</code> as B; returns <em>some</em> such index, or −1 if none (the some-match spec)</td></tr>
       <tr><th>E</th><td>same <code>@requires</code> as B; returns the smallest such index; <code>@throws NoSuchElementException</code> if none</td></tr>
     </table>
     </div>
@@ -761,7 +759,13 @@ public static int removeValue(int[] a, int n, int x)</pre>
 
   <article class="task" data-id="cse331-w2-s1-removevalue-strength">
     <h2>2. Comparing the removeValue specs</h2>
-    <p class="prompt"><code>removeValue(a, n, x)</code> removes <code>x</code> from <code>a[0..n]</code> and returns the new length, with <code>@requires 0 &lt;= n &lt;= a.length</code>. <b>A</b>: remove the first <code>x</code>, keep the rest in order, return <code>n - 1</code> (or <code>n</code> and leave <code>a</code> alone if there's no <code>x</code>). <b>B</b>: remove one <code>x</code>; the rest may be reordered. <b>C</b>: remove all <code>k</code> copies of <code>x</code>, keep the rest in order, return <code>n - k</code>. <b>D</b>: like A, but also <code>@requires a[0..n] contains no duplicates</code>.</p>
+    <p class="prompt">Task 2 compares four specs of another method. <code>removeValue(a, n, x)</code> removes <code>x</code> from <code>a[0..n]</code> and returns the new length, with <code>@requires 0 &lt;= n &lt;= a.length</code>. The section names these specs A to D too; in problems 2 and 4, the letters mean these:</p>
+    <ul class="manuals">
+      <li><b>A.</b> The first-x spec: remove the first <code>x</code>, keep the rest in order, return <code>n - 1</code> (or return <code>n</code> and leave <code>a</code> alone if there's no <code>x</code>).</li>
+      <li><b>B.</b> The any-order spec: remove one <code>x</code>; the rest may be reordered.</li>
+      <li><b>C.</b> The remove-all spec: remove all <code>k</code> copies of <code>x</code>, keep the rest in order, return <code>n - k</code>.</li>
+      <li><b>D.</b> The no-duplicates spec: like A, but also <code>@requires a[0..n] contains no duplicates</code>.</li>
+    </ul>
     <div class="answer-spec" data-part="a-b" data-options="stronger:Stronger|weaker:Weaker|incomparable:Incomparable" data-label="A compared with B"></div>
     <div class="answer-spec" data-part="a-c" data-options="stronger:Stronger|weaker:Weaker|incomparable:Incomparable" data-label="A compared with C"></div>
     <div class="answer-spec" data-part="c-d" data-options="stronger:Stronger|weaker:Weaker|incomparable:Incomparable" data-label="C compared with D"></div>
@@ -795,7 +799,7 @@ public static int removeValue(int[] a, int n, int x)</pre>
 
   <article class="task" data-id="cse331-w2-s1-run-impls">
     <h2>3. Run the four implementations</h2>
-    <p class="prompt">Task 2's four implementations of <code>removeValue(a, n, x)</code>. Run each on <code>a = {4, 8, 4, 6}</code>, <code>n = 4</code>, <code>x = 4</code>.</p>
+    <p class="prompt">Task 2's four implementations of <code>removeValue(a, n, x)</code>, which removes <code>x</code> from the first <code>n</code> elements of <code>a</code> and returns the new length. The section numbers them 1 to 4, as the comments say. Run each on <code>a = {4, 8, 4, 6}</code>, <code>n = 4</code>, <code>x = 4</code>.</p>
     <div class="code-grid">
     <pre class="code">// Impl 1: keep every element that isn't x
 int w = 0;
@@ -853,14 +857,14 @@ return n;</pre>
 
   <article class="task" data-id="cse331-w2-s1-which-specs">
     <h2>4. Which specs does each implementation meet?</h2>
-    <p class="prompt">Task 2's table: list the specs each implementation meets. Type letters only, like <code>AB</code>. The specs, from problem 2 (all <code>@requires 0 &lt;= n &lt;= a.length</code>; with no <code>x</code>, return <code>n</code> and leave <code>a</code> alone):</p>
+    <p class="prompt">Task 2's table: list the <code>removeValue</code> specs each implementation meets. Type letters only, like <code>AB</code>. The specs (all <code>@requires 0 &lt;= n &lt;= a.length</code>; with no <code>x</code>, return <code>n</code> and leave <code>a</code> alone):</p>
     <ul class="manuals">
-      <li><b>A.</b> Remove the first <code>x</code>, keep the rest in order, return <code>n - 1</code>.</li>
-      <li><b>B.</b> Remove one <code>x</code>; the rest may be in any order. Return <code>n - 1</code>.</li>
-      <li><b>C.</b> Remove all <code>k</code> copies of <code>x</code>, keep the rest in order, return <code>n - k</code>.</li>
-      <li><b>D.</b> A, plus <code>@requires a[0..n]</code> has no duplicates.</li>
+      <li><b>A.</b> The first-x spec: remove the first <code>x</code>, keep the rest in order, return <code>n - 1</code>.</li>
+      <li><b>B.</b> The any-order spec: remove one <code>x</code>; the rest may be in any order. Return <code>n - 1</code>.</li>
+      <li><b>C.</b> The remove-all spec: remove all <code>k</code> copies of <code>x</code>, keep the rest in order, return <code>n - k</code>.</li>
+      <li><b>D.</b> The no-duplicates spec: A, plus <code>@requires a[0..n]</code> has no duplicates.</li>
     </ul>
-    <p class="prompt">The implementations, from problem 3. Each returns the new length.</p>
+    <p class="prompt">The implementations, numbered as the section numbers them. Each returns the new length.</p>
     <ul class="manuals">
       <li><b>Impl 1.</b> Copies every element that isn't <code>x</code> to the front, in order.</li>
       <li><b>Impl 2.</b> Finds the first <code>x</code> and shifts everything after it one place left.</li>
@@ -885,23 +889,28 @@ return n;</pre>
     </ol></div></div>
   </article>
 
-  <h2 class="practice-group">The slides' square roots</h2>
+  <h2 class="practice-group">Square roots</h2>
   <p class="note">Lesson: <a href="#s1-tags">The parts of a spec</a></p>
 
   <article class="task" data-id="cse331-w2-s1-sqrt-specs">
     <h2>5. Square roots, three ways</h2>
-    <p class="prompt"><b>S1</b>: <code>@requires x &gt;= 0</code>; returns an integer <code>y</code> with <code>y^2 = x</code>. <b>S2</b>: the same, and <code>y &gt;= 0</code>. <b>S3</b>: S2 with its <code>@requires</code> replaced by <code>@throws IllegalArgumentException if x &lt; 0</code>.</p>
-    <div class="answer-spec" data-part="s2-s1" data-options="stronger:Stronger|weaker:Weaker|incomparable:Incomparable" data-label="S2 compared with S1"></div>
-    <div class="answer-spec" data-part="s3-s2" data-options="stronger:Stronger|weaker:Weaker|incomparable:Incomparable" data-label="S3 compared with S2"></div>
-    <div class="answer-spec" data-part="minus-two" data-options="all:S1, S2 and S3|s1:S1 only|s1s2:S1 and S2 only|none:None of them" data-label="An implementation returns −2 for x = 4. On that call it meets"></div>
+    <p class="prompt">The section's two square-root specs, and the one from <a href="#s1-tags">The parts of a spec</a>:</p>
+    <ul class="manuals">
+      <li><b>Any-root.</b> <code>@requires x &gt;= 0</code>; returns an integer <code>y</code> with <code>y^2 = x</code>.</li>
+      <li><b>Non-negative-root.</b> The same, and <code>y &gt;= 0</code>.</li>
+      <li><b>Throws-on-negative.</b> Non-negative-root with its <code>@requires</code> replaced by <code>@throws IllegalArgumentException if x &lt; 0</code>.</li>
+    </ul>
+    <div class="answer-spec" data-part="s2-s1" data-options="stronger:Stronger|weaker:Weaker|incomparable:Incomparable" data-label="Non-negative-root compared with any-root"></div>
+    <div class="answer-spec" data-part="s3-s1" data-options="stronger:Stronger|weaker:Weaker|incomparable:Incomparable" data-label="Throws-on-negative compared with any-root"></div>
+    <div class="answer-spec" data-part="minus-two" data-options="all:All three|s1:Any-root only|s1s2:Any-root and non-negative-root only|none:None of them" data-label="An implementation returns −2 for x = 4. On that call it meets"></div>
     <ol class="hints">
-      <li>S2 and S3 agree on every <code>x &gt;= 0</code>. What does each promise for <code>x = -1</code>?</li>
+      <li>Compare one rule at a time: which precondition is weaker, and wherever any-root's precondition holds, which promise is stronger?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>S1 and S2 share a precondition, and S2 promises more (<code>y &gt;= 0</code>). S2 is stronger.</li>
-      <li>S3 has no precondition, which is weaker than <code>x &gt;= 0</code>, and promises what S2 does on every <code>x &gt;= 0</code>. S3 is stronger.</li>
-      <li>(−2)² = 4, so −2 meets S1. S2 and S3 need <code>y &gt;= 0</code>.</li>
-      <li class="answer">Stronger; stronger; S1 only.</li>
+      <li>Any-root and non-negative-root share a precondition, and non-negative-root promises more (<code>y &gt;= 0</code>). Non-negative-root is stronger.</li>
+      <li>Throws-on-negative has no precondition, which is weaker than <code>x &gt;= 0</code>. On every <code>x &gt;= 0</code> it promises a root with <code>y &gt;= 0</code>, which is a root. Throws-on-negative is stronger.</li>
+      <li>(−2)² = 4, so −2 meets any-root. The other two need <code>y &gt;= 0</code>.</li>
+      <li class="answer">Stronger; stronger; any-root only.</li>
     </ol></div></div>
   </article>
 
@@ -922,7 +931,7 @@ return n;</pre>
     <li>Four tips for which inputs to try. <a href="#l4-inputs">Choosing inputs</a></li>
     <li>A test that checks more than the spec promises can fail correct code. <a href="#l4-spec-based">Specification-based tests</a></li>
   </ol>
-  <p class="line">Then <a href="#l4-practice">Lecture 4 practice</a>. Every example uses Lecture 2's <code>indexOf</code> under spec D.</p>
+  <p class="line">Then <a href="#l4-practice">Lecture 4 practice</a>. Every example tests Lecture 2's <code>indexOf(a, lo, hi, x)</code> under the <strong>some-match spec</strong>: it returns some index <code>i</code> with <code>lo &lt;= i &lt; hi</code> and <code>a[i] == x</code>, or −1 if there is none.</p>
   <nav class="pager"></nav>
 </section>
 
@@ -945,13 +954,13 @@ return n;</pre>
 
   <div class="example">
     <p class="example-head">Worked example</p>
-    <p class="example-q">The lecture's first JUnit test of <code>indexOf</code> under spec D ("some index <code>i</code> with <code>lo &lt;= i &lt; hi</code> and <code>a[i] == x</code>, or −1 if there is none"). Step through it.</p>
+    <p class="example-q">The lecture's first JUnit test of <code>indexOf(a, lo, hi, x)</code>, under the some-match spec: return some index <code>i</code> with <code>lo &lt;= i &lt; hi</code> and <code>a[i] == x</code>, or −1 if there is none. Step through it.</p>
     <div class="code-step">
       <pre class="code"><div class="ln" data-line="1"><span class="no">1</span><span class="src">@Test</span></div><div class="ln" data-line="2"><span class="no">2</span><span class="src">void findsTheOnlyMatch() {</span></div><div class="ln" data-line="3"><span class="no">3</span><span class="src">    int[] a = {3, 0, 7};</span></div><div class="ln" data-line="4"><span class="no">4</span><span class="src">    assertEquals(2, IndexOf.indexOf(a, 0, 3, 7));</span></div><div class="ln" data-line="5"><span class="no">5</span><span class="src">}</span></div></pre>
       <ol>
         <li data-line="3-4"><span class="lab">1. input</span><span class="mth"><code>{3, 0, 7}</code>, lo 0, hi 3, x 7</span><span class="note">the whole array; 7 occurs once</span></li>
-        <li data-line="4"><span class="lab">2. expected</span><span class="mth"><code>2</code>, written first</span><span class="note">the only index in the range holding 7 is 2, so D promises exactly 2</span></li>
-        <li data-line="4"><span class="lab">3. run</span><span class="mth"><code>IndexOf.indexOf(a, 0, 3, 7)</code> returns 2</span><span class="note">implementation 1 searches from the front</span></li>
+        <li data-line="4"><span class="lab">2. expected</span><span class="mth"><code>2</code>, written first</span><span class="note">the only index in the range holding 7 is 2, so the spec promises exactly 2</span></li>
+        <li data-line="4"><span class="lab">3. run</span><span class="mth"><code>IndexOf.indexOf(a, 0, 3, 7)</code> returns 2</span><span class="note">the lecture's implementation searches from the front and stops at the first 7</span></li>
         <li data-line="4"><span class="lab">4. compare</span><span class="mth"><code>assertEquals(2, 2)</code>: pass</span><span class="note">if they differed, JUnit would stop the test and report a failure</span></li>
       </ol>
     </div>
@@ -995,10 +1004,10 @@ return n;</pre>
       <li><strong>Cover each case and each boundary.</strong> One input per case the spec describes, plus inputs at the edges between cases. Mistakes cluster at boundaries.</li>
     </ol>
   </div>
-  <div class="prose"><p>Filled in for <code>indexOf</code> under D, on small arrays:</p></div>
+  <div class="prose"><p>Filled in for <code>indexOf(a, lo, hi, x)</code> under the some-match spec (some index <code>i</code> with <code>lo &lt;= i &lt; hi</code> and <code>a[i] == x</code>, or −1), on small arrays:</p></div>
   <div class="table-wrap">
   <table class="vals" id="indexof-cases">
-    <thead><tr><th>case or boundary</th><th><code>a</code></th><th>lo, hi</th><th>x</th><th>D expects</th></tr></thead>
+    <thead><tr><th>case or boundary</th><th><code>a</code></th><th>lo, hi</th><th>x</th><th>the spec allows</th></tr></thead>
     <tr data-call="3,0,7 0 3 7" data-expect="2"><td>x once in the range</td><td><code>{3, 0, 7}</code></td><td>0, 3</td><td>7</td><td>2</td></tr>
     <tr data-call="5,1,5,2,5 0 5 5" data-expect="0|2|4"><td>x more than once</td><td><code>{5, 1, 5, 2, 5}</code></td><td>0, 5</td><td>5</td><td>0, 2 or 4</td></tr>
     <tr data-call="3,0,7 0 3 42" data-expect="-1"><td>x absent</td><td><code>{3, 0, 7}</code></td><td>0, 3</td><td>42</td><td>−1</td></tr>
@@ -1027,7 +1036,7 @@ return n;</pre>
 <section class="page" id="l4-spec-based" data-title="Specification-based tests">
   <p class="where">Lecture 4 · <span class="today-chip" data-date="2026-10-07">Wed Oct 7</span></p>
   <h1>Specification-based tests</h1>
-  <div class="prose"><p>On <code>{5, 1, 5, 2, 5}</code> with <code>x = 5</code>, D allows 0, 2 or 4. Two tests of that input:</p></div>
+  <div class="prose"><p>The some-match spec promises some index <code>i</code> in the range with <code>a[i] == x</code>, or −1 if there is none. On <code>{5, 1, 5, 2, 5}</code> with <code>x = 5</code>, it allows 0, 2 or 4. Two tests of that input:</p></div>
   <pre class="code">@Test
 void findsTheFirstMatch() {
     int[] a = {5, 1, 5, 2, 5};
@@ -1043,15 +1052,15 @@ void findsSomeMatch() {
 
   <div class="example">
     <p class="example-head">Worked example</p>
-    <p class="example-q">Run both tests against implementation 1 (searches from the front) and implementation 4 (searches from the back). Both meet D.</p>
+    <p class="example-q">Run both tests against two of Lecture 2's implementations: the <strong>front-to-back search</strong> (<code>for (int i = lo; i &lt; hi; i++)</code>) and the <strong>back-to-front search</strong> (<code>for (int i = hi - 1; i &gt;= lo; i--)</code>). Each returns the first match it meets, so both meet the some-match spec.</p>
     <div class="table-wrap">
     <table class="vals">
       <thead><tr><th></th><th>returns</th><th>First­Match</th><th>Some­Match</th></tr></thead>
-      <tr><th>Impl 1</th><td>0</td><td class="yes">passes</td><td class="yes">passes</td></tr>
-      <tr><th>Impl 4</th><td>4</td><td class="no">fails</td><td class="yes">passes</td></tr>
+      <tr><th>front-to-back</th><td>0</td><td class="yes">passes</td><td class="yes">passes</td></tr>
+      <tr><th>back-to-front</th><td>4</td><td class="no">fails</td><td class="yes">passes</td></tr>
     </table>
     </div>
-    <p class="line">JUnit reports <code>expected: &lt;0&gt; but was: &lt;4&gt;</code>. <code>findsTheFirstMatch</code> failed a correct implementation, because it checked something D never promised: the <em>first</em> match. <code>findsSomeMatch</code> checks exactly D's promise.</p>
+    <p class="line">JUnit reports <code>expected: &lt;0&gt; but was: &lt;4&gt;</code>. <code>findsTheFirstMatch</code> failed a correct implementation, because it checked something the spec never promised: the <em>first</em> match. <code>findsSomeMatch</code> checks exactly the spec's promise.</p>
   </div>
   <div class="rule">
     <p><strong>Definition.</strong> A <strong>specification-based test</strong> checks only behavior that the specification promises, so it passes on every correct implementation. An <strong>implementation-based test</strong> also checks behavior the specification does not promise, so it can fail on a correct implementation.</p>
@@ -1059,7 +1068,7 @@ void findsSomeMatch() {
   <div class="rule warn"><p><strong>What tests tell us.</strong> A passing test confirms a claim about its own run. A failing one is a counterexample. Short of testing every allowed input, no set of tests confirms a claim about every run: testing can refute it, never confirm it.</p></div>
 
   <div class="check" data-id="cse331-w2-l4-qc-failing-spec-test">
-    <p>Quick check: a specification-based test of D fails on some implementation of <code>indexOf</code>. Can that implementation be correct against D?</p>
+    <p>Quick check: a specification-based test of the some-match spec fails on some implementation of <code>indexOf</code>. Can that implementation be correct against the some-match spec?</p>
     <div class="row"><input type="text" aria-label="Your answer"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -1070,22 +1079,22 @@ void findsSomeMatch() {
 <section class="page" id="l4-practice" data-title="Lecture 4 practice">
   <p class="where">Lecture 4 · <span class="today-chip" data-date="2026-10-07">Wed Oct 7</span></p>
   <h1>Lecture 4 practice</h1>
-  <div class="prose"><p>Every problem tests <code>indexOf(a, lo, hi, x)</code> under spec D: <code>@requires 0 &lt;= lo &lt;= hi &lt;= a.length</code>; returns some index <code>i</code> with <code>lo &lt;= i &lt; hi</code> and <code>a[i] == x</code>, or −1 if there is none.</p></div>
+  <div class="prose"><p>Every problem tests <code>indexOf(a, lo, hi, x)</code> under the <strong>some-match spec</strong>: <code>@requires 0 &lt;= lo &lt;= hi &lt;= a.length</code>; returns some index <code>i</code> with <code>lo &lt;= i &lt; hi</code> and <code>a[i] == x</code>, or −1 if there is none.</p></div>
   <div data-progress-bar></div>
 
   <h2 class="practice-group">A test in four steps</h2>
   <p class="note">Lesson: <a href="#l4-test">A test in four steps</a></p>
 
   <article class="task" data-id="cse331-w2-l4-expected">
-    <h2>1. Expected answers from D</h2>
-    <p class="prompt">Step 2 for five tests on <code>a = {4, 9, 4}</code>. Work each out from D alone, before any code runs.</p>
+    <h2>1. Expected answers from the spec</h2>
+    <p class="prompt">Step 2 for five tests on <code>a = {4, 9, 4}</code>. Work each out from the some-match spec alone (some index <code>i</code> with <code>lo &lt;= i &lt; hi</code> and <code>a[i] == x</code>, or −1), before any code runs.</p>
     <div class="cells" aria-label="a = {4, 9, 4}">
       <div class="cell"><b>4</b><span class="idx">0</span></div>
       <div class="cell"><b>9</b><span class="idx">1</span></div>
       <div class="cell"><b>4</b><span class="idx">2</span></div>
     </div>
     <div class="answer-spec" data-part="x9" data-label="<code>indexOf(a, 0, 3, 9)</code> must return"></div>
-    <div class="answer-spec" data-part="x4-count" data-label="<code>indexOf(a, 0, 3, 4)</code>: how many different answers does D allow?"></div>
+    <div class="answer-spec" data-part="x4-count" data-label="<code>indexOf(a, 0, 3, 4)</code>: how many different answers does the spec allow?"></div>
     <div class="answer-spec" data-part="empty" data-label="<code>indexOf(a, 1, 1, 4)</code> must return"></div>
     <div class="answer-spec" data-part="lo" data-label="<code>indexOf(a, 1, 3, 4)</code> must return"></div>
     <div class="answer-spec" data-part="hi" data-label="<code>indexOf(a, 0, 2, 4)</code> must return"></div>
@@ -1094,11 +1103,11 @@ void findsSomeMatch() {
       <li><code>lo == hi</code> is an empty range: no index is in it.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>Range 0 to 3: 9 is only at index 1. D promises 1.</li>
-      <li>Range 0 to 3: 4 is at 0 and 2. D allows either, so 2 answers. A test here must accept both.</li>
+      <li>Range 0 to 3: 9 is only at index 1. The spec promises 1.</li>
+      <li>Range 0 to 3: 4 is at 0 and 2. The spec allows either, so 2 answers. A test here must accept both.</li>
       <li>Range 1 to 1 is empty, so there's no match: −1.</li>
-      <li>Range 1 to 3 holds indices 1 and 2. The 4 at index 0 is outside; the one at 2 is in. D promises 2.</li>
-      <li>Range 0 to 2 holds indices 0 and 1. The 4 at index 2 sits at <code>hi</code>, outside. D promises 0.</li>
+      <li>Range 1 to 3 holds indices 1 and 2. The 4 at index 0 is outside; the one at 2 is in. The spec promises 2.</li>
+      <li>Range 0 to 2 holds indices 0 and 1. The 4 at index 2 sits at <code>hi</code>, outside. The spec promises 0.</li>
       <li class="answer">1; 2; −1; 2; 0.</li>
     </ol></div></div>
   </article>
@@ -1110,39 +1119,39 @@ void findsSomeMatch() {
     <h2>2. Which inputs find the off-by-one?</h2>
     <p class="prompt">This implementation's loop runs one step too far:</p>
     <pre class="code" data-src="indexOfLate"></pre>
-    <p class="prompt">Which of these tests (the lecture's exercise 1) make it return the wrong answer or throw? Type the letters.</p>
+    <p class="prompt">Which of these eight tests (the lecture's exercise 1) make it return the wrong answer or throw? Type the test numbers.</p>
     <div class="table-wrap">
     <table class="plain small">
-      <tr><th></th><th><code>a</code></th><th>lo, hi</th><th>x</th></tr>
-      <tr><th>A</th><td><code>{3, 0, 7}</code></td><td>0, 3</td><td>7</td></tr>
-      <tr><th>B</th><td><code>{3, 0, 7}</code></td><td>0, 3</td><td>42</td></tr>
-      <tr><th>C</th><td><code>{5, 1, 5, 2, 5}</code></td><td>0, 5</td><td>5</td></tr>
-      <tr><th>D</th><td><code>{3, 0, 7}</code></td><td>1, 1</td><td>0</td></tr>
-      <tr><th>E</th><td><code>{}</code></td><td>0, 0</td><td>3</td></tr>
-      <tr><th>F</th><td><code>{7, 0, 3}</code></td><td>0, 3</td><td>7</td></tr>
-      <tr><th>G</th><td><code>{7, 0, 3}</code></td><td>1, 3</td><td>7</td></tr>
-      <tr><th>H</th><td><code>{3, 0, 7}</code></td><td>0, 2</td><td>7</td></tr>
+      <tr><th>test</th><th><code>a</code></th><th>lo, hi</th><th>x</th></tr>
+      <tr><th>1</th><td><code>{3, 0, 7}</code></td><td>0, 3</td><td>7</td></tr>
+      <tr><th>2</th><td><code>{3, 0, 7}</code></td><td>0, 3</td><td>42</td></tr>
+      <tr><th>3</th><td><code>{5, 1, 5, 2, 5}</code></td><td>0, 5</td><td>5</td></tr>
+      <tr><th>4</th><td><code>{3, 0, 7}</code></td><td>1, 1</td><td>0</td></tr>
+      <tr><th>5</th><td><code>{}</code></td><td>0, 0</td><td>3</td></tr>
+      <tr><th>6</th><td><code>{7, 0, 3}</code></td><td>0, 3</td><td>7</td></tr>
+      <tr><th>7</th><td><code>{7, 0, 3}</code></td><td>1, 3</td><td>7</td></tr>
+      <tr><th>8</th><td><code>{3, 0, 7}</code></td><td>0, 2</td><td>7</td></tr>
     </table>
     </div>
-    <div class="answer-spec" data-part="failing-rows" data-label="Tests that catch the mistake" data-placeholder="letters, e.g. AB"></div>
+    <div class="answer-spec" data-part="catching-tests" data-label="Tests that catch the mistake" data-placeholder="test numbers, e.g. 1, 3"></div>
     <ol class="hints">
       <li>The extra step looks at index <code>hi</code>. It matters only if the loop gets that far: when does it return early?</li>
       <li>At index <code>hi</code>, either the array ends (an exception) or the element is <code>x</code> (a wrong match) or neither.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>A, C and F find <code>x</code> inside the range and return before the extra step. They pass.</li>
-      <li>B, E and G reach <code>i = hi</code>, which is <code>a.length</code>: <code>ArrayIndexOutOfBoundsException</code>.</li>
-      <li>D looks at <code>a[1] = 0</code>, finds <code>x</code>, and returns 1 where D promises −1 for the empty range. H looks at <code>a[2] = 7</code> and returns 2 where D promises −1.</li>
-      <li class="answer">BDEGH.</li>
+      <li>Tests 1, 3 and 6 find <code>x</code> inside the range and return before the extra step. They pass.</li>
+      <li>Tests 2, 5 and 7 reach <code>i = hi</code>, which is <code>a.length</code>: <code>ArrayIndexOutOfBoundsException</code>.</li>
+      <li>Test 4 looks at <code>a[1] = 0</code>, finds <code>x</code>, and returns 1 where the spec promises −1 for the empty range. Test 8 looks at <code>a[2] = 7</code> and returns 2 where the spec promises −1.</li>
+      <li class="answer">2, 4, 5, 7, 8.</li>
     </ol></div></div>
   </article>
 
-  <div class="check" data-id="cse331-w2-q2-boundary">
-    <p>Quick check: <code>a</code> is longer than <code>hi</code>, so <code>a[hi]</code> exists. Which of these inputs catches a loop that runs <code>while (i &lt;= hi)</code>?</p>
+  <div class="check" data-id="cse331-w2-l4-qc-separately">
+    <p>Quick check: a method <code>count(a, x)</code> counts the <code>x</code>'s in <code>a</code> by calling <code>indexOf</code>. You test <code>count</code> on its own, as the second tip says. What may <code>count</code>'s tests assume about <code>indexOf</code>?</p>
     <div class="opts">
-      <label data-option="o0"><input type="radio" name="cse331-w2-q2-boundary"> <code>x</code> at <code>lo</code><span class="why" hidden>The loop finds <code>x</code> at once and returns before the extra step.</span></label>
-      <label data-option="o1"><input type="radio" name="cse331-w2-q2-boundary"> <code>x</code> at <code>hi</code>, just outside the range<span class="why" hidden>Right. The extra step looks at index <code>hi</code>, where <code>x</code> must not be found.</span></label>
-      <label data-option="o2"><input type="radio" name="cse331-w2-q2-boundary"> <code>x</code> in the middle of the range<span class="why" hidden>It returns from inside the range before reaching <code>hi</code>.</span></label>
+      <label data-option="meets-spec"><input type="radio" name="cse331-w2-l4-qc-separately"> That it meets its spec<span class="why" hidden>Right. <code>indexOf</code> has tests of its own; <code>count</code>'s tests rely only on what its spec promises.</span></label>
+      <label data-option="front"><input type="radio" name="cse331-w2-l4-qc-separately"> That it searches from the front<span class="why" hidden>That's one implementation's behavior. If its spec doesn't promise it, a test that relies on it can fail when <code>indexOf</code> changes.</span></label>
+      <label data-option="nothing"><input type="radio" name="cse331-w2-l4-qc-separately"> Nothing: they must test <code>indexOf</code> too<span class="why" hidden>Testing <code>indexOf</code> is its own tests' job. Each method's tests assume the methods it calls meet their specs.</span></label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -1150,18 +1159,18 @@ void findsSomeMatch() {
 
   <article class="task" data-id="cse331-w2-l4-break-precondition">
     <h2>3. A test that breaks the precondition</h2>
-    <p class="prompt">A test calls <code>indexOf(a, 0, 4, 7)</code> on <code>a = {3, 0, 7}</code> and expects −1. Implementation 1 searches from the front (<code>for (int i = lo; i &lt; hi; i++)</code>); implementation 4 searches from the back (<code>for (int i = hi - 1; i &gt;= lo; i--)</code>). Both meet D.</p>
-    <div class="answer-spec" data-part="promises" data-label="Does D promise anything for this call?"></div>
-    <div class="answer-spec" data-part="impl1" data-label="Implementation 1 returns"></div>
-    <div class="answer-spec" data-part="impl4" data-label="Does implementation 4 throw <code>ArrayIndexOutOfBoundsException</code>?"></div>
+    <p class="prompt">A test calls <code>indexOf(a, 0, 4, 7)</code> on <code>a = {3, 0, 7}</code> and expects −1. Two implementations, each returning the first match it meets: the front-to-back search (<code>for (int i = lo; i &lt; hi; i++)</code>) and the back-to-front search (<code>for (int i = hi - 1; i &gt;= lo; i--)</code>). Both meet the some-match spec.</p>
+    <div class="answer-spec" data-part="promises" data-label="Does the some-match spec promise anything for this call?"></div>
+    <div class="answer-spec" data-part="impl1" data-label="The front-to-back search returns"></div>
+    <div class="answer-spec" data-part="impl4" data-label="Does the back-to-front search throw <code>ArrayIndexOutOfBoundsException</code>?"></div>
     <ol class="hints">
-      <li>Read D's <code>@requires</code>. What is <code>a.length</code>, and what is <code>hi</code>?</li>
-      <li>Implementation 4 starts at index <code>hi - 1</code>.</li>
+      <li>Read the spec's <code>@requires</code>. What is <code>a.length</code>, and what is <code>hi</code>?</li>
+      <li>The back-to-front search starts at index <code>hi - 1</code>.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>hi = 4</code> is past <code>a.length = 3</code>, so the call breaks the precondition. D promises nothing: no answer is right or wrong.</li>
-      <li>Implementation 1 finds 7 at index 2 before it reaches the end, and returns 2. Implementation 4 starts at index 3 and throws.</li>
-      <li class="answer">No; 2; yes. The test fails a correct implementation and checks nothing about D. That's tip 1.</li>
+      <li><code>hi = 4</code> is past <code>a.length = 3</code>, so the call breaks the precondition. The spec promises nothing: no answer is right or wrong.</li>
+      <li>The front-to-back search finds 7 at index 2 before it reaches the end, and returns 2. The back-to-front search starts at index 3 and throws.</li>
+      <li class="answer">No; 2; yes. The test fails a correct implementation and checks nothing about the spec. That's the first tip: test only the inputs the spec allows.</li>
     </ol></div></div>
   </article>
 
@@ -1170,19 +1179,32 @@ void findsSomeMatch() {
 
   <article class="task" data-id="cse331-w2-l4-spec-based-which">
     <h2>4. Which tests are specification-based?</h2>
-    <p class="prompt">The lecture's exercise 2. Four tests of <code>indexOf</code>. <b>A</b>: on <code>{3, 0, 7}</code>, range 0 to 3, x = 7, expects 2. <b>B</b>: same array and range, x = 42, expects −1. <b>C</b>: on <code>{5, 1, 5, 2, 5}</code>, range 0 to 5, x = 5, expects 0. <b>D</b>: same input as C, checks only that the answer is in the range and holds 5. Spec B promises the smallest matching index, spec C the largest, spec D some (all three return −1 if none). Under each spec, which tests are specification-based?</p>
-    <div class="answer-spec" data-part="under-b" data-label="Under spec B (smallest)" data-placeholder="letters, e.g. AB"></div>
-    <div class="answer-spec" data-part="under-c" data-label="Under spec C (largest)" data-placeholder="letters, e.g. AB"></div>
-    <div class="answer-spec" data-part="under-d" data-label="Under spec D (some)" data-placeholder="letters, e.g. AB"></div>
-    <div class="answer-spec" data-part="c-expects" data-label="Under spec C, test C should expect"></div>
+    <p class="prompt">The lecture's exercise 2: one test can be specification-based under one spec and not under another. Three specs for <code>indexOf(a, lo, hi, x)</code>, all with <code>@requires 0 &lt;= lo &lt;= hi &lt;= a.length</code> and all returning −1 if <code>a[lo..hi]</code> has no <code>x</code>:</p>
+    <ul class="manuals">
+      <li><b>Smallest-index.</b> Returns the smallest matching index.</li>
+      <li><b>Largest-index.</b> Returns the largest matching index.</li>
+      <li><b>Some-match.</b> Returns some matching index.</li>
+    </ul>
+    <p class="prompt">Four tests:</p>
+    <ul class="manuals">
+      <li><b>Expects 2.</b> <code>indexOf({3, 0, 7}, 0, 3, 7)</code> must return 2.</li>
+      <li><b>Expects −1.</b> <code>indexOf({3, 0, 7}, 0, 3, 42)</code> must return −1.</li>
+      <li><b>Expects 0.</b> <code>indexOf({5, 1, 5, 2, 5}, 0, 5, 5)</code> must return 0.</li>
+      <li><b>In range.</b> <code>indexOf({5, 1, 5, 2, 5}, 0, 5, 5)</code> must return an index from 0 to 4 that holds 5.</li>
+    </ul>
+    <div class="answer-spec" data-part="t-expects-2" data-options="all:All three|smallest:Smallest-index only|smallest-some:Smallest-index and some-match only|none:None of them" data-label="The test that expects 2 is specification-based under"></div>
+    <div class="answer-spec" data-part="t-expects-minus-1" data-options="all:All three|smallest:Smallest-index only|smallest-some:Smallest-index and some-match only|none:None of them" data-label="The test that expects −1 is specification-based under"></div>
+    <div class="answer-spec" data-part="t-expects-0" data-options="all:All three|smallest:Smallest-index only|smallest-some:Smallest-index and some-match only|none:None of them" data-label="The test that expects 0 is specification-based under"></div>
+    <div class="answer-spec" data-part="t-in-range" data-options="all:All three|smallest:Smallest-index only|smallest-some:Smallest-index and some-match only|none:None of them" data-label="The in-range test is specification-based under"></div>
+    <div class="answer-spec" data-part="c-expects" data-label="Under the largest-index spec, what should the test that expects 0 expect instead?"></div>
     <ol class="hints">
-      <li>On <code>{5, 1, 5, 2, 5}</code>, x = 5: spec B promises 0, spec C promises 4, spec D allows 0, 2 or 4.</li>
+      <li>A test is specification-based under a spec when it passes on every answer that spec allows. On <code>{5, 1, 5, 2, 5}</code>, x = 5: smallest-index allows only 0, largest-index only 4, some-match 0, 2 or 4.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>Tests A and B have one right answer under every spec (one match, or none). Specification-based under all three.</li>
-      <li>Test C expects 0: what B promises. Under C, which promises 4, it fails every correct implementation. Under D, it fails implementation 4.</li>
-      <li>Test D checks only "in range and holds 5", true of every answer B, C or D allows.</li>
-      <li class="answer">Under B: ABCD. Under C: ABD. Under D: ABD. Under C, test C should expect 4.</li>
+      <li>The tests that expect 2 and −1 have one right answer under every spec (one match, or none). Specification-based under all three.</li>
+      <li>The test that expects 0 checks what smallest-index promises. Under largest-index, which promises 4, it fails every correct implementation. Under some-match, it fails a correct implementation that returns 4.</li>
+      <li>The in-range test checks only "in range and holds 5", true of every answer any of the three allows.</li>
+      <li class="answer">All three; all three; smallest-index only; all three; 4.</li>
     </ol></div></div>
   </article>
 
@@ -1279,7 +1301,7 @@ void findsSomeMatch() {
   <div class="rule"><p><strong>The rule.</strong> Line 4 should read <code data-repair="pow 4">r = r * b;</code>. One run of the body hides the mistake, since <code>r</code> starts at 1. The third test, <code>assertEquals(8, pow(2, 3))</code>, finds it. <strong>Recursion</strong> follows the same rule, counting recursive calls: some test makes zero, some one, some more than one.</p></div>
 
   <div class="check" data-id="cse331-w2-l5-qc-indexof-zero">
-    <p>Quick check: the lecture's four tests of <code>indexOf</code> run its loop body 3, 3, 1 and 1 times. For loop coverage, how many times must the missing test run the body?</p>
+    <p>Quick check: four tests of a method run its only loop's body 3, 3, 1 and 1 times. For loop coverage, how many times must a fifth test run the body?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -1362,7 +1384,7 @@ void findsSomeMatch() {
     <p class="prompt"><code>sumUpTo(n)</code> has <code>@requires 0 &lt;= n</code> and returns 1 + 2 + … + n.</p>
     <pre class="code" data-src="sumUpTo"></pre>
     <div class="answer-spec" data-part="fewest" data-label="The fewest tests that give loop coverage"></div>
-    <div class="answer-spec" data-part="plan" data-long data-template="Test 1: n = __, expects __, body runs __ times.&#10;Test 2: n = __, expects __, body runs __ times.&#10;Test 3: n = __, expects __, body runs __ times.&#10;Statement and branch coverage: __" data-label="Your tests, with expected answers from the spec"></div>
+    <div class="answer-spec" data-part="plan" data-long data-template="First test: n = __, expects __, body runs __ times.&#10;Second test: n = __, expects __, body runs __ times.&#10;Third test: n = __, expects __, body runs __ times.&#10;Statement and branch coverage: __" data-label="Your tests, with expected answers from the spec"></div>
     <ol class="hints">
       <li>Each test fixes <code>n</code>. How many times does the body run for a given <code>n</code>?</li>
     </ol>
@@ -1381,8 +1403,8 @@ void findsSomeMatch() {
     <h2>3. The mistake in isPrime</h2>
     <p class="prompt">The lecture's <code>isPrime</code>, whose table <code>SMALL</code> is right for every <code>n</code> below 100:</p>
     <pre class="code" data-src="isPrime"></pre>
-    <p class="prompt">Which of these does it get wrong? <b>A</b>: 100. <b>B</b>: 121. <b>C</b>: 143 = 11 · 13. <b>D</b>: 169. <b>E</b>: 289. Then count runs of the loop body.</p>
-    <div class="answer-spec" data-part="wrong" data-label="Inputs it gets wrong" data-placeholder="letters, e.g. AB"></div>
+    <p class="prompt">Which of these inputs does it get wrong: 100, 121, 143 = 11 · 13, 169, 289? Then count runs of the loop body.</p>
+    <div class="answer-spec" data-part="wrong-inputs" data-label="Inputs it gets wrong" data-placeholder="the numbers, e.g. 100, 143"></div>
     <div class="answer-spec" data-part="runs-10007" data-label="Runs of the loop body on 10007, a prime"></div>
     <div class="answer-spec" data-part="runs-100" data-label="Runs of the loop body on 100"></div>
     <ol class="hints">
@@ -1394,7 +1416,7 @@ void findsSomeMatch() {
       <li>121 = 11², 169 = 13² and 289 = 17²: the loop stops just before the one divisor that matters, and returns true. Wrong.</li>
       <li>143 = 11 · 13, and 11 · 11 = 121 &lt; 143, so <code>k = 11</code> is tried and divides it. Right.</li>
       <li>10007: the body runs for <code>k = 2</code> to 100 (100 · 100 = 10000 &lt; 10007; 101 · 101 = 10201 is not), so 99 runs.</li>
-      <li class="answer">BDE; 99; 1. Tests on 100 and 10007 give the loop more than one run and complete the list, and still miss the mistake.</li>
+      <li class="answer">121, 169, 289; 99; 1. Tests on 100 and 10007 give the loop more than one run and complete the list, and still miss the mistake.</li>
     </ol></div></div>
   </article>
 
@@ -1406,7 +1428,7 @@ void findsSomeMatch() {
 
   <article class="task" data-id="cse331-w2-l5-count-impls">
     <h2>4. Coverage is not correctness</h2>
-    <p class="prompt">The lecture's exercise 1. <code>count(a, x)</code> counts how often <code>x</code> occurs in <code>a</code> by calling <code>indexOf</code> (spec D: some matching index in <code>a[lo..hi]</code>, or −1) again and again:</p>
+    <p class="prompt">The lecture's exercise 1. <code>count(a, x)</code> counts how often <code>x</code> occurs in <code>a</code> by calling <code>indexOf(a, lo, hi, x)</code> again and again. <code>indexOf</code> meets the some-match spec: it returns some index <code>i</code> with <code>lo &lt;= i &lt; hi</code> and <code>a[i] == x</code>, or −1 if there is none.</p>
     <pre class="code">static int count(int[] a, int x) {
     int c = 0;
     int i = indexOf(a, 0, a.length, x);
@@ -1416,18 +1438,18 @@ void findsSomeMatch() {
     }
     return c;
 }</pre>
-    <p class="prompt">Run <code>count({5, 1, 5, 2, 5}, 5)</code> with two implementations of D: one that searches from the front, and one that searches from the back.</p>
-    <div class="answer-spec" data-part="front" data-label="With the front search, <code>count</code> returns"></div>
+    <p class="prompt">Run <code>count({5, 1, 5, 2, 5}, 5)</code> with two implementations of the some-match spec: the front-to-back search (<code>for (int i = lo; i &lt; hi; i++)</code>) and the back-to-front search (<code>for (int i = hi - 1; i &gt;= lo; i--)</code>). Each returns the first match it meets.</p>
+    <div class="answer-spec" data-part="front" data-label="With the front-to-back search, <code>count</code> returns"></div>
     <div class="answer-spec" data-part="front-body" data-label="… and the <code>while</code> body runs this many times"></div>
-    <div class="answer-spec" data-part="back" data-label="With the back search, <code>count</code> returns"></div>
+    <div class="answer-spec" data-part="back" data-label="With the back-to-front search, <code>count</code> returns"></div>
     <ol class="hints">
-      <li>Front search: 0, then search from index 1, and so on.</li>
-      <li>Back search: the first answer is 4. Then <code>indexOf(a, 5, 5, 5)</code>: what range is that?</li>
+      <li>Front-to-back: 0, then search from index 1, and so on.</li>
+      <li>Back-to-front: the first answer is 4. Then <code>indexOf(a, 5, 5, 5)</code>: what range is that?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>Front search finds 0, then 2, then 4, then −1. The body runs 3 times, and <code>count</code> returns 3.</li>
-      <li>Back search finds 4. The next search is over the empty range 5 to 5, so −1. The body runs once, and <code>count</code> returns 1.</li>
-      <li class="answer">3; 3; 1. With the front search, tests can complete the list and all pass. <code>count</code> is still wrong against D, which never promised the first match.</li>
+      <li>The front-to-back search finds 0, then 2, then 4, then −1. The body runs 3 times, and <code>count</code> returns 3.</li>
+      <li>The back-to-front search finds 4. The next search is over the empty range 5 to 5, so −1. The body runs once, and <code>count</code> returns 1.</li>
+      <li class="answer">3; 3; 1. With the front-to-back search, tests can complete the list and all pass. <code>count</code> is still wrong against the some-match spec, which never promised the first match.</li>
     </ol></div></div>
   </article>
 

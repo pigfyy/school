@@ -25,7 +25,7 @@
       m("yes", "nan-is-failure", "Nothing called fail and nothing threw, so main finished. What status does Java give that?"),
     ] },
     "cse331-w2-l3-qc-precondition-inside": { type: "yesno", answer: "yes", misconceptions: [
-      m("no", "no-preconditions-anywhere", "The user owes Sum nothing, but average's only client is main, and main checked count first."),
+      m("no", "no-preconditions-anywhere", "The user owes Sum nothing. Who calls average, and what has that caller already checked?"),
     ] },
     "cse331-w2-l3-quiz-why-stderr": { type: "choice", answer: "keep-results-separate" },
 
@@ -115,10 +115,17 @@
       m("1.5|1.50", "check-skipped", "The check on line 40 runs while the arguments are read, before any input."),
       m("Sum: --precision must be an integer, got: -1", "parse-fails", "parseInt accepts -1. Which check catches it?"),
     ] },
-    "cse331-w2-l3-p-split.relies": { type: "letters", allowed: "ABCD", answer: "AB", misconceptions: [
-      m("A", "forgot-precision", "answer also builds a format from the precision. Which value of it would break line 78?"),
-      m("B", "forgot-count", "answer also divides by the count. Which value would break that?"),
-      m("ABCD|ABC|ABD", "all-checks", "Some checks guard main's own work. Does answer ever see a word of input or a file name?"),
+    "cse331-w2-l3-p-split.relies-count": { type: "yesno", answer: "yes", misconceptions: [
+      m("no", "forgot-count", "answer divides by the count when it averages. Which count would break that, and which check rules it out?"),
+    ] },
+    "cse331-w2-l3-p-split.relies-negative": { type: "yesno", answer: "yes", misconceptions: [
+      m("no", "forgot-precision", "answer builds a format from the precision. Which value of it would break line 78?"),
+    ] },
+    "cse331-w2-l3-p-split.relies-int": { type: "yesno", answer: "no", misconceptions: [
+      m("yes", "all-checks", "This check guards main's own reading of the input. Does answer ever see a word of input?"),
+    ] },
+    "cse331-w2-l3-p-split.relies-file": { type: "yesno", answer: "no", misconceptions: [
+      m("yes", "all-checks", "This check guards main's own reading of the arguments. Does answer ever see a file name?"),
     ] },
     "cse331-w2-l3-p-split.main-pre": { type: "yesno", answer: "no", misconceptions: [
       m("yes", "user-has-obligations", "Who runs main? The user owes Sum nothing."),
@@ -126,10 +133,10 @@
     "cse331-w2-l3-p-split.why": { type: "self" },
 
     /* ================================================================ Section 1 */
-    "cse331-w2-s1-qc-add-requires": { type: "choice", answer: "weaker" },
+    "cse331-w2-s1-qc-modifies-part": { type: "choice", answer: "post" },
     "cse331-w2-s1-qc-throws-to-requires": { type: "choice", answer: "weaker" },
     "cse331-w2-s1-qc-impl3-spec-a": { type: "yesno", answer: "no", misconceptions: [
-      m("yes", "any-occurrence", "A says which 4 to remove: the first. Which one did implementation 3 remove?"),
+      m("yes", "any-occurrence", "The first-x spec says which 4 to remove. Which one did this implementation remove?"),
     ] },
     "cse331-w2-q2-strength-rule": { type: "choice", answer: "o0" },
     "cse331-w2-s1-indexof-table.a-d": strength("weaker", [m("stronger", "fewer-inputs-stronger", "A asks more of the client. Does a stronger precondition make a spec stronger or weaker?")]),
@@ -143,40 +150,47 @@
     "cse331-w2-s1-removevalue-strength.c-d": strength("stronger", [m("weaker|incomparable", "remove-all-differs", "Where D's precondition holds, there's at most one x. What does C promise then?")]),
     "cse331-w2-s1-removevalue-strength.b-d": strength("incomparable", [m("stronger", "b-weaker-pre", "B has the weaker precondition, but does it promise the order D promises?"), m("weaker", "d-promises-more", "D promises more on inputs without duplicates, but what does it promise on inputs with them?")]),
     "cse331-w2-s1-run-impls.impl1-return": { type: "int", answer: "2", misconceptions: [m("3", "removes-one", "Impl 1 removes every 4, not just one.")] },
-    "cse331-w2-s1-run-impls.impl1-first": { type: "int", answer: "8", misconceptions: [m("4", "unchanged", "Impl 1 copies each non-4 to position w, starting at 0.")] },
+    "cse331-w2-s1-run-impls.impl1-first": { type: "int", answer: "8", misconceptions: [m("4", "unchanged", "Impl 1 writes over a[0] when w is 0. Follow r from 0: what is the first element it copies?")] },
     "cse331-w2-s1-run-impls.impl3-first": { type: "int", answer: "4", misconceptions: [m("8", "removes-first", "Impl 3 searches from the back. Which 4 does it find first?")] },
-    "cse331-w2-s1-run-impls.impl4-first": { type: "int", answer: "6", misconceptions: [m("8", "shifts", "Impl 4 doesn't shift. It copies a[n - 1] over the 4.")] },
+    "cse331-w2-s1-run-impls.impl4-first": { type: "int", answer: "6", misconceptions: [m("8", "shifts", "Impl 4 doesn't shift anything. Read the line inside its if: what does it copy over the first 4?")] },
     "cse331-w2-s1-which-specs.impl1": { type: "letters", allowed: "ABCD", answer: "CD", misconceptions: [m("C", "forgot-d", "Under D's precondition there is at most one x. Is removing all of them different from removing the one?")] },
     "cse331-w2-s1-which-specs.impl2": { type: "letters", allowed: "ABCD", answer: "ABD", misconceptions: [m("AD|A", "forgot-b", "B allows any order, and keeping the old order is one of them.")] },
     "cse331-w2-s1-which-specs.impl3": { type: "letters", allowed: "ABCD", answer: "BD", misconceptions: [m("B", "forgot-d", "Under D there's only one x, so the last x is the first x."), m("ABD", "last-is-first", "A asks for the first x to go. On {4, 8, 4, 6}, which one did Impl 3 remove?")] },
     "cse331-w2-s1-which-specs.impl4": { type: "letters", allowed: "ABCD", answer: "B", misconceptions: [m("BD|ABD", "order-kept", "D keeps the order like A. Did Impl 4 keep it?")] },
     "cse331-w2-s1-which-specs.why-d": { type: "self" },
-    "cse331-w2-s1-sqrt-specs.s2-s1": strength("stronger", [m("weaker", "more-text-weaker", "S2 promises everything S1 does, and y >= 0 besides.")]),
-    "cse331-w2-s1-sqrt-specs.s3-s2": strength("stronger", [m("weaker", "throws-is-failure", "A @throws still promises what happens on that input. S2 promises nothing there.")]),
-    "cse331-w2-s1-sqrt-specs.minus-two": { type: "choice", answer: "s1", misconceptions: [m("all|s1s2", "negative-root", "S2 and S3 both promise y >= 0.")] },
+    "cse331-w2-s1-sqrt-specs.s2-s1": strength("stronger", [m("weaker", "more-text-weaker", "Does every root with y >= 0 also meet the any-root promise?")]),
+    "cse331-w2-s1-sqrt-specs.s3-s1": strength("stronger", [
+      m("weaker", "throws-is-failure", "A @throws still promises what happens on that input. What does any-root promise for x = -1?"),
+      m("incomparable", "throw-breaks-match", "For x < 0 any-root promises nothing, so a throw can't break it. For x >= 0, is a non-negative root a root?"),
+    ]),
+    "cse331-w2-s1-sqrt-specs.minus-two": { type: "choice", answer: "s1", misconceptions: [m("all|s1s2", "negative-root", "Read each @return again. Which ones say y >= 0?")] },
 
     /* ================================================================ Lecture 4 */
     "cse331-w2-q2-expected-source": { type: "choice", answer: "o1" },
     "cse331-w2-l4-qc-end-to-end": { type: "choice", answer: "end-to-end" },
     "cse331-w2-l4-qc-boolean": { type: "int", answer: "2", misconceptions: [m("1", "one-test", "A boolean has two values, and the spec allows both.")] },
     "cse331-w2-l4-qc-failing-spec-test": { type: "yesno", answer: "no", misconceptions: [m("yes", "tests-can-be-wrong", "A specification-based test passes on every correct implementation. So what does a failure say?")] },
-    "cse331-w2-q2-boundary": { type: "choice", answer: "o1" },
+    "cse331-w2-l4-qc-separately": { type: "choice", answer: "meets-spec" },
     "cse331-w2-l4-expected.x9": { type: "int", answer: "1" },
-    "cse331-w2-l4-expected.x4-count": { type: "int", answer: "2", misconceptions: [m("1", "first-only", "D promises some match, not the first. How many indices in the range hold 4?")] },
+    "cse331-w2-l4-expected.x4-count": { type: "int", answer: "2", misconceptions: [m("1", "first-only", "The spec promises some match, not the first. How many indices in the range hold 4?")] },
     "cse331-w2-l4-expected.empty": { type: "int", answer: "-1", misconceptions: [m("1", "empty-not-empty", "Range 1 to 1 holds no index at all: lo == hi.")] },
     "cse331-w2-l4-expected.lo": { type: "int", answer: "2", misconceptions: [m("0", "lo-minus-one", "Index 0 is before lo = 1, outside the range.")] },
     "cse331-w2-l4-expected.hi": { type: "int", answer: "0", misconceptions: [m("2", "hi-inclusive", "hi is not in the range: a[0..2] is indices 0 and 1."), m("-1", "missed-lo", "Index 0 is in the range 0 to 2.")] },
-    "cse331-w2-l4-boundary-hunt.failing-rows": { type: "letters", allowed: "ABCDEFGH", answer: "BDEGH", misconceptions: [
-      m("DH", "forgot-throws", "Some tests make the extra step read past the end of the array. That counts too."),
-      m("BEG", "forgot-wrong-match", "Some tests find x at index hi, where D promises −1."),
+    "cse331-w2-l4-boundary-hunt.catching-tests": { type: "set", tokens: ["1", "2", "3", "4", "5", "6", "7", "8"], answer: "2,4,5,7,8", misconceptions: [
+      m("4,8", "forgot-throws", "Some tests make the extra step read past the end of the array. That counts too."),
+      m("2,5,7", "forgot-wrong-match", "Some tests find x at index hi, outside the range, where the spec promises −1."),
     ] },
     "cse331-w2-l4-break-precondition.promises": { type: "yesno", answer: "no", misconceptions: [m("yes", "promise-minus-one", "Check the @requires: is hi <= a.length here?")] },
     "cse331-w2-l4-break-precondition.impl1": { type: "int", answer: "2", misconceptions: [m("-1", "test-expectation", "That's what the test expects. What does the loop find first?")] },
-    "cse331-w2-l4-break-precondition.impl4": { type: "yesno", answer: "yes", misconceptions: [m("no", "starts-in-range", "Implementation 4 starts at hi - 1 = 3. Is there an a[3]?")] },
-    "cse331-w2-l4-spec-based-which.under-b": { type: "letters", allowed: "ABCD", answer: "ABCD", misconceptions: [m("ABD", "c-never-spec-based", "Spec B promises the smallest index. What is it on {5, 1, 5, 2, 5}?")] },
-    "cse331-w2-l4-spec-based-which.under-c": { type: "letters", allowed: "ABCD", answer: "ABD", misconceptions: [m("ABCD", "c-under-c", "Spec C promises the largest index, 4. Test C expects 0.")] },
-    "cse331-w2-l4-spec-based-which.under-d": { type: "letters", allowed: "ABCD", answer: "ABD", misconceptions: [m("ABCD", "first-is-some", "D allows 0, 2 or 4. Does test C accept all three?")] },
-    "cse331-w2-l4-spec-based-which.c-expects": { type: "int", answer: "4", misconceptions: [m("0", "smallest", "That's spec B's promise. C promises the largest.")] },
+    "cse331-w2-l4-break-precondition.impl4": { type: "yesno", answer: "yes", misconceptions: [m("no", "starts-in-range", "The back-to-front search starts at hi - 1 = 3. Is there an a[3]?")] },
+    "cse331-w2-l4-spec-based-which.t-expects-2": { type: "choice", answer: "all", misconceptions: [m("smallest|smallest-some|none", "one-match-differs", "On {3, 0, 7} with x = 7 there is one match. How many answers does each spec allow?")] },
+    "cse331-w2-l4-spec-based-which.t-expects-minus-1": { type: "choice", answer: "all", misconceptions: [m("smallest|smallest-some|none", "absent-differs", "42 isn't in the range. What does each spec promise then?")] },
+    "cse331-w2-l4-spec-based-which.t-expects-0": { type: "choice", answer: "smallest", misconceptions: [
+      m("smallest-some|all", "first-is-some", "Some-match allows 0, 2 or 4. Does a test that demands 0 pass on all three?"),
+      m("none", "never-spec-based", "Which spec promises exactly 0 on {5, 1, 5, 2, 5}?"),
+    ] },
+    "cse331-w2-l4-spec-based-which.t-in-range": { type: "choice", answer: "all", misconceptions: [m("smallest|smallest-some|none", "in-range-too-strict", "Take each answer a spec allows: 0, 2 or 4. Is each in the range and holding 5?")] },
+    "cse331-w2-l4-spec-based-which.c-expects": { type: "int", answer: "4", misconceptions: [m("0", "smallest", "That's the smallest matching index. Which index does largest-index promise?")] },
 
     /* ================================================================ Lecture 5 */
     "cse331-w2-q2-fewest-tests": { type: "int", answer: "2", misconceptions: [m("1", "one-test", "A method that always returns the same value passes any single test that expects that value.")] },
@@ -192,11 +206,11 @@
     "cse331-w2-l5-find-the-mistake.powrec": { type: "int", answer: "2", misconceptions: [m("8", "correct-answer", "That's the right answer. What happens to the value the recursive call returns?")] },
     "cse331-w2-l5-plan-tests.fewest": { type: "int", answer: "3", misconceptions: [m("2", "two-is-enough", "Two is the least for any method, but loop coverage needs three different counts here, and one test gives one count.")] },
     "cse331-w2-l5-plan-tests.plan": { type: "self" },
-    "cse331-w2-l5-isprime.wrong": { type: "letters", allowed: "ABCDE", answer: "BDE", misconceptions: [
-      m("BCDE", "all-odd-composites", "143 = 11 · 13. Does the loop reach k = 11 when n = 143?"),
-      m("ABDE", "hundred-wrong", "100 is even. What happens when k = 2?"),
+    "cse331-w2-l5-isprime.wrong-inputs": { type: "set", tokens: ["100", "121", "143", "169", "289"], answer: "121,169,289", misconceptions: [
+      m("121,143,169,289", "all-odd-composites", "143 = 11 · 13. Does the loop reach k = 11 when n = 143?"),
+      m("100,121,169,289", "hundred-wrong", "100 is even. What happens when k = 2?"),
     ] },
-    "cse331-w2-l5-isprime.runs-10007": { type: "int", answer: "99", misconceptions: [m("100", "count-from-1", "k starts at 2."), m("98", "stops-early", "100 · 100 = 10000 < 10007, so k = 100 runs too.")] },
+    "cse331-w2-l5-isprime.runs-10007": { type: "int", answer: "99", misconceptions: [m("100", "count-from-1", "k starts at 2."), m("98", "stops-early", "Check the last k you counted, and the one after it: is k · k still below 10007?")] },
     "cse331-w2-l5-isprime.runs-100": { type: "int", answer: "1", misconceptions: [m("0", "table-for-100", "The table covers n < 100. 100 isn't."), m("8|9", "no-early-return", "The body returns as soon as k divides n.")] },
     "cse331-w2-q2-first-bad-prime": { type: "int", answer: "121", misconceptions: [
       m("100|101", "near-100", "Check it: 100 is even, and 101 is prime. Both come out right."),

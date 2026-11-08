@@ -13,6 +13,8 @@
 //   9. Every stepper's narration, step by step, against the real Java run under the debugger (Tracer.java): the lines
 //      each step lights up, every value, comparison and result it states. Every repair the page proposes, compiled
 //      into Methods.java and run against the spec.
+//  10. Names: every letter or number name the pages show (spec D, test A, impl 4, S1) is defined in the same problem,
+//      quick check or page, and means one thing all week.
 // Stack traces: the site shows the frames the lecture notes print (JDK 25). This machine's JDK prints other
 // line numbers inside java.base, so for exceptions the test compares the exception line and the Sum.main frame.
 // Usage: bun checks/cse331/w02/verify.mjs   (java 17+; uses javac, else `java -m jdk.compiler`)
@@ -454,7 +456,8 @@ const javaRun = (calls) => execFileSync("java", [...JOPTS, "-cp", join(work, "me
     const sqRel = relOf((a, b) => xs.every((x) => !SQ[b].pre(x) || (SQ[a].pre(x) && OUT.every((y) => !SQ[a].ok(x, y) || SQ[b].ok(x, y)))));
     const met = ["S1", "S2", "S3"].filter((s) => SQ[s].ok(4, -2));
     keyIs("cse331-w2-s1-sqrt-specs.s2-s1", sqRel("S2", "S1"), "enumerated");
-    keyIs("cse331-w2-s1-sqrt-specs.s3-s2", sqRel("S3", "S2"), "enumerated");
+    ok("page", sqRel("S3", "S2") === "stronger", "#s1-tags worked example: throws-on-negative is stronger than non-negative-root");
+    keyIs("cse331-w2-s1-sqrt-specs.s3-s1", sqRel("S3", "S1"), "enumerated");
     keyIs("cse331-w2-s1-sqrt-specs.minus-two", met.join() === "S1" ? "s1" : met.join(), "enumerated"); }
 
   /* ---- Lecture 4 */
@@ -470,15 +473,21 @@ const javaRun = (calls) => execFileSync("java", [...JOPTS, "-cp", join(work, "me
     keyIs("cse331-w2-l4-expected.empty", one(1, 1, 4).join(), "D");
     keyIs("cse331-w2-l4-expected.lo", one(1, 3, 4).join(), "D");
     keyIs("cse331-w2-l4-expected.hi", one(0, 2, 4).join(), "D"); }
-  { const rows = { A: [[3, 0, 7], 0, 3, 7], B: [[3, 0, 7], 0, 3, 42], C: [[5, 1, 5, 2, 5], 0, 5, 5], D: [[3, 0, 7], 1, 1, 0], E: [[], 0, 0, 3], F: [[7, 0, 3], 0, 3, 7], G: [[7, 0, 3], 1, 3, 7], H: [[3, 0, 7], 0, 2, 7] };
-    const failing = Object.entries(rows).filter(([, [a, lo, hi, x]]) => { const m = matches(a, lo, hi, x); const o = java1(`indexOfLate ${a.length ? a.join(",") : "-"} ${lo} ${hi} ${x}`); return m.length ? !m.map(String).includes(o) : o !== "-1"; }).map(([k]) => k).join("");
-    keyIs("cse331-w2-l4-boundary-hunt.failing-rows", failing, "Java");
+  { const rows = { 1: [[3, 0, 7], 0, 3, 7], 2: [[3, 0, 7], 0, 3, 42], 3: [[5, 1, 5, 2, 5], 0, 5, 5], 4: [[3, 0, 7], 1, 1, 0], 5: [[], 0, 0, 3], 6: [[7, 0, 3], 0, 3, 7], 7: [[7, 0, 3], 1, 3, 7], 8: [[3, 0, 7], 0, 2, 7] };
+    const art = /data-id="cse331-w2-l4-boundary-hunt">([\s\S]*?)<\/article>/.exec(html)[1];
+    const shown = [...art.matchAll(/<tr><th>(\d)<\/th><td><code>\{([^}]*)\}<\/code><\/td><td>(\d+), (\d+)<\/td><td>(\d+)<\/td><\/tr>/g)].map((r) => `${r[1]} ${r[2].replace(/ /g, "")} ${r[3]} ${r[4]} ${r[5]}`);
+    ok("page", shown.join(";") === Object.entries(rows).map(([k, [a, lo, hi, x]]) => `${k} ${a.join(",")} ${lo} ${hi} ${x}`).join(";"), `#l4-practice problem 2 shows the eight tests verify.mjs runs: ${shown.join("; ")}`);
+    const failing = Object.entries(rows).filter(([, [a, lo, hi, x]]) => { const m = matches(a, lo, hi, x); const o = java1(`indexOfLate ${a.length ? a.join(",") : "-"} ${lo} ${hi} ${x}`); return m.length ? !m.map(String).includes(o) : o !== "-1"; }).map(([k]) => k).join(",");
+    keyIs("cse331-w2-l4-boundary-hunt.catching-tests", failing, "Java");
     ok("page", java1("indexOfLate 3,0,7 0 2 7") === "2", "#l4-inputs stepper: the late loop returns 2 on {3, 0, 7}, 0, 2, 7"); }
   { const specOk = { B: (m, r) => (m.length ? r === m[0] : r === -1), C: (m, r) => (m.length ? r === m[m.length - 1] : r === -1), D: (m, r) => (m.length ? m.includes(r) : r === -1) };
-    const tests = { A: [[3, 0, 7], 0, 3, 7, (r) => r === 2], B: [[3, 0, 7], 0, 3, 42, (r) => r === -1], C: [[5, 1, 5, 2, 5], 0, 5, 5, (r) => r === 0], D: [[5, 1, 5, 2, 5], 0, 5, 5, (r, a) => r >= 0 && r < 5 && a[r] === 5] };
-    for (const [sp, part] of [["B", "under-b"], ["C", "under-c"], ["D", "under-d"]]) {
-      const got = Object.entries(tests).filter(([, [a, lo, hi, x, t]]) => { const m = matches(a, lo, hi, x); return [-1, ...Array.from({ length: hi - lo }, (_, i) => lo + i)].filter((r) => specOk[sp](m, r)).every((r) => t(r, a)); }).map(([k]) => k).join("");
-      keyIs(`cse331-w2-l4-spec-based-which.${part}`, got, `enumerated under ${sp}`);
+    const tests = { "t-expects-2": [[3, 0, 7], 0, 3, 7, (r) => r === 2], "t-expects-minus-1": [[3, 0, 7], 0, 3, 42, (r) => r === -1], "t-expects-0": [[5, 1, 5, 2, 5], 0, 5, 5, (r) => r === 0], "t-in-range": [[5, 1, 5, 2, 5], 0, 5, 5, (r, a) => r >= 0 && r < 5 && a[r] === 5] };
+    const OPTION = { BCD: "all", B: "smallest", BD: "smallest-some", "": "none" };
+    for (const [part, [a, lo, hi, x, t]] of Object.entries(tests)) {
+      const m = matches(a, lo, hi, x);
+      const under = "BCD".split("").filter((sp) => [-1, ...Array.from({ length: hi - lo }, (_, i) => lo + i)].filter((r) => specOk[sp](m, r)).every((r) => t(r, a))).join("");
+      ok("keys", under in OPTION, `${part}: specification-based under ${under}, which is one of the options`);
+      keyIs(`cse331-w2-l4-spec-based-which.${part}`, OPTION[under], `enumerated under smallest-index, largest-index, some-match`);
     }
     keyIs("cse331-w2-l4-spec-based-which.c-expects", matches([5, 1, 5, 2, 5], 0, 5, 5).pop(), "C's largest index"); }
   keyIs("cse331-w2-l4-break-precondition.impl1", java1("indexOf1 3,0,7 0 4 7"), "Java");
@@ -493,8 +502,8 @@ const javaRun = (calls) => execFileSync("java", [...JOPTS, "-cp", join(work, "me
   keyIs("cse331-w2-l5-find-the-mistake.pow", java1("pow 3 2"), "Java");
   keyIs("cse331-w2-l5-find-the-mistake.powrec", java1("powRec 2 3"), "Java");
   const loopRuns = (n) => M.trace.isPrime(n).steps.filter((s) => /^k = /.test(s.lab) && s.line !== "5").length;
-  { const wrong = Object.entries({ A: 100, B: 121, C: 143, D: 169, E: 289 }).filter(([, n]) => java1(`isPrime ${n}`) !== String(M.primeTrue(n))).map(([k]) => k).join("");
-    keyIs("cse331-w2-l5-isprime.wrong", wrong, "Java");
+  { const wrong = [100, 121, 143, 169, 289].filter((n) => java1(`isPrime ${n}`) !== String(M.primeTrue(n))).join(",");
+    keyIs("cse331-w2-l5-isprime.wrong-inputs", wrong, "Java");
     keyIs("cse331-w2-l5-isprime.runs-10007", loopRuns(10007), "counted");
     keyIs("cse331-w2-l5-isprime.runs-100", loopRuns(100), "counted");
     let first = 1; while (M.isPrime(first) === M.primeTrue(first)) first++;
@@ -742,6 +751,87 @@ const javaRun = (calls) => execFileSync("java", [...JOPTS, "-cp", join(work, "me
     }
   }
   console.log(`page: ${counts.keys || 0} key checks, ${counts.page || 0} claims, ${counts.steppers || 0} stepper checks, ${counts.narration || 0} narration checks (${facts} stated facts matched to the debugger's runs), ${counts.repairs || 0} repair checks`);
+}
+
+/* ---------------------------------------------------------------- 10. names: no letter or number name travels */
+// The rendered text of every problem, quick check and page (labels, placeholders, options, keys.js feedback and
+// stepper narration included) may use a single capital letter, a letter-digit name (S1, M2) or "impl"/"implementation"
+// plus a number only where the same unit says what it stands for. NAMES lists those units; each name means one thing.
+{
+  const html = readFileSync(join(here, "../../../site/cse331/w02/index.html"), "utf8");
+  const keys = (req("../../../site/cse331/w02/keys.js").WEEK || globalThis.WEEK).keys;
+  const weekJs = readFileSync(join(here, "../../../site/cse331/w02/week.js"), "utf8");
+  const ent = (t) => t.replace(/&nbsp;/g, " ").replace(/&#10;/g, "\n").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  const rendered = (h) => {
+    const attrs = [...h.matchAll(/\b(?:data-label|data-template|data-placeholder|aria-label|title)="([^"]*)"/g)].map((m) => ent(m[1]));
+    const opts = [...h.matchAll(/data-options="([^"]*)"/g)].flatMap((m) => ent(m[1]).split("|").map((o) => o.slice(o.indexOf(":") + 1)));
+    const body = h.replace(/<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>|<kbd[\s\S]*?<\/kbd>/g, " ").replace(/<[^>]+>/g, " ");
+    return [ent(body), ...attrs, ...opts].map((t) => t.replace(/<code[\s\S]*?<\/code>/g, " ").replace(/<[^>]+>/g, " ")).join("\n");
+  };
+  const narration = (h) => [...h.matchAll(/data-trace="([^"]+)"/g)].flatMap((m) => {
+    const [name, ...args] = m[1].split(" ");
+    return M.trace[name](...args.map((a) => (a.includes(",") ? a.split(",").map(Number) : Number(a)))).steps.map((st) => `${st.lab}\n${st.note}`);
+  }).join("\n");
+  const feedback = (id) => Object.entries(keys).filter(([k]) => k === id || k.startsWith(id + ".")).flatMap(([, k]) => (k.misconceptions || []).map((mc) => mc.message)).join("\n");
+  const units = [];
+  for (const page of html.matchAll(/<section class="page" id="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)) {
+    let rest = page[2];
+    const cut = (re) => { for (const u of rest.matchAll(re)) units.push({ id: u[1], page: page[1], html: u[0] }); rest = rest.replace(re, " "); };
+    cut(/<article class="task" data-id="([^"]+)">[\s\S]*?<\/article>/g);
+    cut(/<div class="check" data-id="([^"]+)">[\s\S]*?<p class="feedback" role="status"><\/p>\s*<\/div>/g);
+    units.push({ id: page[1], page: page[1], html: rest });
+  }
+  for (const u of units) u.text = `${rendered(u.html)}\n${narration(u.html)}\n${feedback(u.id)}`;
+  // week.js: the text its widgets show (text: "…" and the strings passed to out.replaceChildren and el())
+  units.push({ id: "week.js", page: "home", html: "", text: [...weekJs.matchAll(/text: (["`])((?:(?!\1)[^\\]|\\.)*)\1|, (`)([^`]*)`/g)].map((m) => m[2] ?? m[4]).join("\n") });
+
+  // "A" and "I" also start sentences; they count as names only before punctuation or a word that follows a name
+  const REF_NEXT = /^(?:\s*(?:$|[.,;:)!?])|\s+(?:and|or|vs\.?|compared|is|are|meets|to|than|wants|asks|has|promises|allows|only)\b)/;
+  const namesIn = (text) => {
+    const out = new Map();
+    const add = (n, i) => { if (!out.has(n)) out.set(n, text.slice(Math.max(0, i - 40), i + 40).replace(/\s+/g, " ")); };
+    for (const m of text.matchAll(/(?<![\w'’.\-\/[=⌃])([A-Z])(?![\w'’\-\]])/g)) if (!"AI".includes(m[1]) || REF_NEXT.test(text.slice(m.index + 1))) add(m[1], m.index);
+    for (const m of text.matchAll(/(?<![\w-])([A-Z]\d)(?![\w-])/g)) add(m[1], m.index);
+    for (const m of text.matchAll(/\b(impl(?:ementation)?s?)\.?\s+(\d)\b/gi)) add(`impl ${m[2]}`, m.index);
+    return out;
+  };
+  // unit id -> names it may use, what they mean, and the markup in that unit that states it
+  const at = (re) => (h) => re.test(h);
+  const listed = (names, mark) => Object.fromEntries(names.map((n) => [n, mark(n)]));
+  const th = (n) => at(new RegExp(`<th>${n}</th><td>`)), bold = (n) => at(new RegExp(`<b>${n}\\.</b>`));
+  const implCode = (n) => at(new RegExp(`// Impl ${n.slice(5)}: `)), implBold = (n) => at(new RegExp(`<b>Impl ${n.slice(5)}\\.</b>`));
+  const generic = at(/\bS1\b[^.]{0,60}\bS2\b/);
+  const IMPLS = ["impl 1", "impl 2", "impl 3", "impl 4"];
+  const NAMES = {
+    "cse331-w2-s1-indexof-table": { means: "indexOf spec (Section 1, Task 1)", names: listed(["A", "B", "C", "D", "E"], th) },
+    "cse331-w2-s1-removevalue-strength": { means: "removeValue spec (Section 1, Task 2)", names: listed(["A", "B", "C", "D"], bold) },
+    "cse331-w2-s1-which-specs": { means: "removeValue spec (Section 1, Task 2)", names: { ...listed(["A", "B", "C", "D"], bold), ...listed(IMPLS, implBold) } },
+    "cse331-w2-s1-run-impls": { means: "removeValue spec (Section 1, Task 2)", names: listed(IMPLS, implCode) },
+    "cse331-w2-l3-compare-manuals": { means: "Sum manual", names: listed(["M1", "M2"], bold) },
+    "l3-strength": { means: "two specs being compared", names: { S1: generic, S2: generic } },
+    "s1-practice": { means: "two specs being compared", names: { S1: generic, S2: generic } },
+    "cse331-w2-q2-strength-rule": { means: "two specs being compared", names: { S1: generic, S2: generic } },
+    "cheatsheet": { means: "two specs being compared", names: { S1: generic, S2: generic } },
+  };
+  // The section's own letters: Task 1's A-E are indexOf specs and Task 2's A-D are removeValue specs. Each problem
+  // lists its specs in full; nowhere else in the week does a letter name anything.
+  const COURSE_CLASH = new Set(["A", "B", "C", "D"]);
+  const meaning = {};
+  let found = 0;
+  for (const u of units) {
+    const allow = NAMES[u.id] || { names: {} };
+    for (const [n, where] of namesIn(u.text)) {
+      found++;
+      ok("names", n in allow.names, `${u.id} (#${u.page}) uses "${n}" without saying what it is: …${where}…`);
+      if (!(n in allow.names)) continue;
+      ok("names", allow.names[n](u.html), `${u.id} (#${u.page}) uses "${n}" but doesn't define it in its own markup`);
+      const kind = n.startsWith("impl") ? `${allow.means}: implementation` : allow.means;
+      (meaning[n] ||= new Set()).add(kind.replace(" spec (Section 1, Task 2): implementation", " implementation"));
+    }
+  }
+  for (const [n, kinds] of Object.entries(meaning)) ok("names", kinds.size === 1 || (COURSE_CLASH.has(n) && kinds.size === 2), `"${n}" means ${kinds.size} things in the week: ${[...kinds].join("; ")}`);
+  for (const id of Object.keys(NAMES)) ok("names", units.some((u) => u.id === id), `NAMES lists ${id}, which is on the page`);
+  console.log(`names: ${units.length} units searched, ${found} letter or number names found, each defined where it's used`);
 }
 
 rmSync(work, { recursive: true, force: true });
