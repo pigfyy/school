@@ -27,7 +27,7 @@ export default {
     if (url.pathname.startsWith('/api/')) {
       const user = request.headers.get('oai-authenticated-user-id');
       if (!user) return json({ error: 'Unauthorized' }, 401);
-      const match = /^\/api\/state\/([a-z0-9-]+)\/(w\d{2})$/.exec(url.pathname);
+      const match = /^\/api\/state\/([a-z0-9-]+)\/(w\d{2}|midterm)$/.exec(url.pathname);
       if (!match) return json({ error: 'Not found' }, 404);
       const [, course, week] = match;
       if (request.method === 'GET') {

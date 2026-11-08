@@ -18,7 +18,9 @@
                                    Add data-template="Let c = __ and n₀ = __.&#10;…" for a proof box: 8+ rows that grow to
                                    fit, monospace, math preview; an empty answer starts as that skeleton to type into.
                                    A task with a proof box keeps its work box folded as "Scratch paper" below the
-                                   buttons, and "Show solution" opens every step at once
+                                   buttons, and "Show solution" opens every step at once (unless the task has
+                                   data-one-step). A task with data-part-checks grades a choice or Enter in that part
+                                   only; ITEMS.get(id).check([part, …]) does the same for any parts
      [data-progress-bar]           optional empty div: where the page's problem progress bar goes
      .steps                        step-by-step reveal. li[data-ask="plain text"] puts that question on the button
                                    that reveals the step, then heads the step with it
@@ -555,7 +557,7 @@ function buildTask(task) {
       input = el("textarea", { id: domId, rows: String(rows), spellcheck: p.template ? "false" : "true", class: p.template ? "proof-box" : null, placeholder: d.placeholder || "your answer" });
     } else if (choices) {
       input = el("input", { type: "hidden", id: domId });
-      p.choice = choiceButtons(choices, (v) => { input.value = v; input.dispatchEvent(new Event("input")); check(); });
+      p.choice = choiceButtons(choices, (v) => { input.value = v; input.dispatchEvent(new Event("input")); check(own(p)); });
     } else input = el("input", { type: "text", id: domId, autocomplete: "off", spellcheck: "false", placeholder: d.placeholder || PLACEHOLDER[p.type] || (d.choices ? JSON.parse(d.choices).join(" or ") : ""), class: p.type === "java" ? "mono" : null });
     p.spec.classList.add("ans-row");
     if (p.type === "self" && input.tagName === "TEXTAREA") p.spec.classList.add("self");
@@ -587,7 +589,7 @@ function buildTask(task) {
       fb.textContent = ""; fb.className = "feedback";
       render();
     });
-    if (p.type !== "self" && input.tagName === "INPUT") input.addEventListener("keydown", (e) => { if (e.key === "Enter") check(); });
+    if (p.type !== "self" && input.tagName === "INPUT") input.addEventListener("keydown", (e) => { if (e.key === "Enter") check(own(p)); });
     return input;
   });
 
@@ -675,28 +677,33 @@ function buildTask(task) {
     }
     return results;
   }
-  function check() {
-    if (auto.every((p) => isBlank(inputs[parts.indexOf(p)].value))) {
-      fb.className = "feedback"; fb.textContent = auto.length > 1 ? "Answer at least one part first." : "Type an answer first.";
+  // A task with data-part-checks grades a choice or an Enter in one part alone; elsewhere they check the whole task.
+  function own(p) { return task.hasAttribute("data-part-checks") ? [p.part] : null; }
+  // only: the parts to grade and save (a part's own Check); the other parts keep what they had.
+  function check(only) {
+    const scope = only ? auto.filter((p) => only.includes(p.part)) : auto;
+    if (!scope.length) return;
+    if (scope.every((p) => isBlank(inputs[parts.indexOf(p)].value))) {
+      const say = only ? scope[scope.length - 1].fb : fb; // a part's own Check answers under that part
+      say.className = only ? "part-fb" : "feedback"; say.textContent = scope.length > 1 ? "Answer at least one part first." : "Type an answer first.";
       return;
     }
     const results = gradeParts();
-    const unread = auto.filter((p) => { const r = results.get(p.part); return r.ok === null && !r.skip && !r.blank; });
+    const unread = scope.filter((p) => { const r = results.get(p.part); return r.ok === null && !r.skip && !r.blank; });
     if (unread.length) {
       unread.forEach((p) => { p.fb.className = "part-fb bad"; p.fb.textContent = results.get(p.part).note || G.UNREADABLE[p.type] || "Couldn't read that."; inputs[parts.indexOf(p)].classList.add("bad"); });
-      fb.className = "feedback bad"; fb.textContent = "Some boxes couldn't be read. See the notes under them.";
+      if (!only) { fb.className = "feedback bad"; fb.textContent = "Some boxes couldn't be read. See the notes under them."; }
       return;
     }
-    const right = auto.filter((p) => results.get(p.part).ok === true).length;
-    const all = right === auto.length, anyWrong = auto.some((p) => results.get(p.part).ok === false);
     const s = get();
     const answer = {}, partsOut = { ...s.parts };
-    for (const p of parts) {
+    for (const p of only ? scope : parts) {
       const r = results.get(p.part);
       answer[p.part] = { raw: inputs[parts.indexOf(p)].value, normalized: r ? r.normalized ?? null : null, correct: r ? r.ok : null, feedback: r && r.ok !== true ? r.tag || null : null };
       partsOut[p.part] = { raw: answer[p.part].raw, normalized: answer[p.part].normalized, correct: answer[p.part].correct, note: r ? r.note || null : null, tag: r ? r.tag || null : null };
     }
-    store.attempt(id, "problem", { type: "check", answer, correct: all, hintsShown: s.hintsRevealed || 0, solutionSeen: Boolean(s.solutionViewed) });
+    const all = auto.every((p) => partsOut[p.part]?.correct === true), anyWrong = auto.some((p) => partsOut[p.part]?.correct === false);
+    store.attempt(id, "problem", { type: "check", answer, correct: only ? scope.every((p) => answer[p.part].correct === true) : all, hintsShown: s.hintsRevealed || 0, solutionSeen: Boolean(s.solutionViewed) });
     store.put(id, "problem", { ...s, title, parts: partsOut, result: all ? "right" : anyWrong ? "wrong" : null });
     restore();
   }
@@ -708,7 +715,7 @@ function buildTask(task) {
     store.put(id, "problem", { ...s, title, selfMark: mark });
     render();
   }
-  checkBtn.addEventListener("click", check);
+  checkBtn.addEventListener("click", () => check());
   hintBtn.addEventListener("click", () => {
     const s = get();
     const k = Math.min(hintItems.length, (s.hintsRevealed || 0) + 1);
@@ -722,7 +729,8 @@ function buildTask(task) {
     const s = get();
     const tried = parts.some((p) => !isBlank(written(p))) || !isBlank(work.value) || liveAttempts(s).length > 0;
     solutionOpen = true;
-    if (solution) $$(".steps", solution).forEach((st) => { if (proof) st._all(); else if (st._shown() === 0) st._reveal(); });
+    const allAtOnce = proof && !task.hasAttribute("data-one-step");
+    if (solution) $$(".steps", solution).forEach((st) => { if (allAtOnce) st._all(); else if (st._shown() === 0) st._reveal(); });
     store.event(id, "problem", "solution", { answeredFirst: Boolean(tried) });
     store.put(id, "problem", { ...s, title, solutionViewed: true });
     render();
@@ -764,7 +772,7 @@ function buildTask(task) {
     render();
   }
   TASKS.set(id, { hasAuto, hasSelf });
-  ITEMS.set(id, { restore });
+  ITEMS.set(id, { restore, check });
   restore();
 }
 function boundDetail(b, spec) {
