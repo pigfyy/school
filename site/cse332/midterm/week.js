@@ -1,0 +1,230 @@
+/* CSE 332 practice midterms: answer keys the markup can't hold, wrong-answer feedback, and this folder's widgets.
+   - Parts in place: each .answer-spec stays right under its exam part (the engine gathers them into one box; they
+     are moved back), and each .part-ans gets its own Show answer button, remembered in the problem's saved record.
+   - svg.htree[data-shape="7(3(2,5),10)"] or [data-heap="23 16 20"] draws a binary tree; .arr[data-arr] an array;
+     svg.rtree[data-levels="N|N/4|N/16"][data-branch="3"] the first levels of a recursion tree.
+   - .exam-timer[data-exam]: a 60-minute countdown per exam that survives a reload. */
+"use strict";
+window.WEEK = window.WEEK || {};
+
+// The engine builds each problem's answer boxes in one place; a slot marks where each box sat in the exam.
+document.querySelectorAll(".task .answer-spec").forEach((spec) => {
+  const slot = document.createElement("span");
+  slot.className = "spec-slot";
+  spec.before(slot);
+});
+
+const range = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => String(lo + i));
+window.WEEK.keys = {
+  // 25au Q6: any integer key at most 1 causes a single rotation; 8, 9 and any integer from 11 up cause none.
+  "cse332-mt-25au-q6.b": { type: "text", answer: ["1", ...range(-10000, 0)].join("|"), miscon: { 2: "key-present", 3: "key-present", 5: "key-present", 7: "key-present", 10: "key-present" } },
+  "cse332-mt-25au-q6.c": { type: "text", answer: ["11", "8", "9", ...range(12, 10000)].join("|"), miscon: { 2: "key-present", 3: "key-present", 5: "key-present", 7: "key-present", 10: "key-present" } },
+  // 25au Q5c: log base 4 of n, however it is typed
+  "cse332-mt-25au-q5.c": {
+    type: "text",
+    answer: ["log_4 n", ...["log4", "log_4", "log_{4}", "log₄", "log base 4 of", "log base 4"].flatMap((p) => ["n", "(n)"].flatMap((a) => [`${p}${a}`, `${p} ${a}`]))].join("|"),
+  },
+};
+
+window.WEEK.messages = {
+  "poly-beats-log": "Any positive power of N, however small, eventually grows faster than a log.",
+  "count-not-cost": "That counts the inserts. Each insert also costs the log of the tree's size at the time.",
+  "distinct-keys": "That assumes every key is different. Can a heap hold the same value twice?",
+  "best-is-worst": "That's the worst case. In the best case, where in the tree could the key already be?",
+  "cube-exponent": "Cubing changes the base of an exponential: (3^N)^3 is not in O(3^N).",
+  "one-removal": "That's one removal. How many removals are there?",
+  "bst-unbalanced": "A plain binary search tree has no balance rule, so it can be a long chain.",
+  "inner-every-time": "That gives the inner loop n steps on every outer pass. It runs n / i times, and i doubles each pass.",
+  "levels-times-top": "That multiplies the top level's work by the number of levels. Here each level does less work than the one above.",
+  "key-present": "That key is already in the tree. Inserting it again only updates its value: no new node.",
+  "no-percolate-up": "That's the array before percolating up. Compare the new item with its parent.",
+  "no-percolate-down": "That's the array right after moving the last item to the root. Percolate it down.",
+};
+
+window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW }) {
+  /* ---------------------------------------------------------------- parts in place, one Show answer each */
+  $$(".task[data-id]").forEach((task) => {
+    const id = task.dataset.id;
+    const specs = $$(".answer-spec", task);
+    $$(".spec-slot", task).forEach((slot, i) => slot.replaceWith(specs[i]));
+    // the shared Check button, feedback and work box go below the last part
+    const myWork = $(".my-work", task), actions = $(".task-actions", task);
+    if (actions && !myWork.contains(actions)) actions.before(myWork);
+    else task.insertBefore(myWork, $(".hints", task) || $(".solution", task) || null);
+
+    const checkAll = $(".check-btn", task);
+    const reveals = $$(":scope > .part-ans", task).map((ans) => {
+      const part = ans.dataset.part;
+      const mine = [];
+      for (let n = ans.previousElementSibling; n && !n.matches(".part-ans"); n = n.previousElementSibling) if (n.matches(".answer-spec")) mine.push(n);
+      const typed = mine.some((s) => $("input[type=text]", s));
+      const btn = el("button", { class: "btn", type: "button", "aria-expanded": "false" });
+      const row = el("div", { class: "part-tools" });
+      if (typed && checkAll) {
+        const check = el("button", { class: "btn primary", type: "button", text: "Check" });
+        check.addEventListener("click", () => checkAll.click());
+        row.append(check);
+      }
+      row.append(btn);
+      ans.before(row);
+      btn.addEventListener("click", () => {
+        const s = store.get(id) || { parts: {}, work: "", hintsRevealed: 0 };
+        const open = !(s.shown || {})[part];
+        if (open) store.event(id, "problem", "reveal", { part });
+        store.put(id, "problem", { ...s, title: s.title || task.closest(".page").dataset.title, shown: { ...(s.shown || {}), [part]: open } });
+        paint();
+      });
+      return { ans, btn, part };
+    });
+    function paint() {
+      const shown = (store.get(id) || {}).shown || {};
+      reveals.forEach(({ ans, btn, part }) => {
+        ans.hidden = !shown[part];
+        btn.textContent = shown[part] ? "Hide answer" : "Show answer";
+        btn.setAttribute("aria-expanded", String(Boolean(shown[part])));
+      });
+    }
+    const item = ITEMS.get(id);
+    if (item) { const restore = item.restore; item.restore = () => { restore(); paint(); }; }
+    $$(".task-actions .btn.quiet", task).forEach((b) => b.addEventListener("click", paint));
+    paint();
+  });
+
+  /* ---------------------------------------------------------------- pictures */
+  const NS = "http://www.w3.org/2000/svg";
+  const svgEl = (tag, attrs = {}, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const narrow = () => innerWidth < 600;
+  // "7(3(2,5),10)": a key, then (left,right) with either side left empty; a leaf is just its key
+  function parseShape(s) {
+    let i = 0;
+    const tree = () => {
+      if (i >= s.length || s[i] === "," || s[i] === ")") return null;
+      let j = i; while (j < s.length && !"(),".includes(s[j])) j++;
+      const n = { key: s.slice(i, j).trim(), left: null, right: null };
+      i = j;
+      if (s[i] === "(") { i++; n.left = tree(); i++; n.right = tree(); i++; }
+      return n;
+    };
+    return tree();
+  }
+  function heapTree(arr) {
+    const nodes = arr.map((key, i) => ({ key, left: null, right: null, i }));
+    nodes.forEach((n, i) => { n.left = nodes[2 * i + 1] || null; n.right = nodes[2 * i + 2] || null; });
+    return nodes[0] || null;
+  }
+  const kf = (k) => String(k).replace(/^-/, "−");
+  function drawTree(svg, t, marks) {
+    const d = narrow() ? { gap: 38, dy: 54, r: 15, pad: 22, top: 22 } : { gap: 46, dy: 60, r: 17, pad: 26, top: 24 };
+    const spots = new Map();
+    let rank = 0, depth = 0;
+    const walk = (x, dep) => { if (!x) return; depth = Math.max(depth, dep); walk(x.left, dep + 1); spots.set(x, { x: d.pad + (rank++ + 0.5) * d.gap, y: d.top + dep * d.dy }); walk(x.right, dep + 1); };
+    walk(t, 0);
+    const W = Math.max(rank, 3) * d.gap + 2 * d.pad, H = d.top + depth * d.dy + d.r + 10;
+    const off = ((Math.max(rank, 3) - rank) * d.gap) / 2;
+    svg.replaceChildren();
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.style.width = `${W}px`;
+    if (!t) { svg.append(svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle", class: "av-empty" }, "(empty)")); return; }
+    const lines = svgEl("g"), nodes = svgEl("g");
+    for (const [x, p] of spots) {
+      for (const c of [x.left, x.right]) if (c) { const q = spots.get(c); lines.append(svgEl("line", { x1: p.x + off, y1: p.y, x2: q.x + off, y2: q.y, class: "av-edge" })); }
+      const cls = ["av-node", marks(x)].filter(Boolean).join(" ");
+      const g = svgEl("g", { class: cls, transform: `translate(${(p.x + off).toFixed(1)},${p.y.toFixed(1)})` });
+      g.append(svgEl("circle", { r: d.r }), svgEl("text", { y: 5, "text-anchor": "middle" }, kf(x.key)));
+      nodes.append(g);
+    }
+    svg.append(lines, nodes);
+  }
+  function say(t) {
+    if (!t) return "An empty tree.";
+    const parts = [`Root ${kf(t.key)}.`];
+    const w = (x) => { if (!x || (!x.left && !x.right)) return; parts.push(`${kf(x.key)}: left ${x.left ? kf(x.left.key) : "empty"}, right ${x.right ? kf(x.right.key) : "empty"}.`); w(x.left); w(x.right); };
+    w(t);
+    return parts.join(" ");
+  }
+  const list = (s) => (s || "").split(",").map((x) => x.trim()).filter(Boolean);
+  const pictures = [];
+  $$("svg.htree").forEach((svg) => {
+    const heap = svg.dataset.heap != null;
+    const t = heap ? heapTree(svg.dataset.heap.trim().split(/\s+/)) : parseShape(svg.dataset.shape);
+    const roles = ["new", "bad", "cmp"].map((r) => [r, new Set(list(svg.dataset[r]))]);
+    // heap pictures mark array indices (keys can repeat); shape pictures mark keys
+    const marks = (x) => roles.filter(([, s]) => s.has(heap ? String(x.i) : x.key)).map(([r]) => r).join(" ");
+    if (!svg.hasAttribute("aria-label")) svg.setAttribute("aria-label", say(t));
+    svg.setAttribute("role", "img");
+    pictures.push(() => drawTree(svg, t, marks));
+  });
+  $$("svg.rtree").forEach((svg) => {
+    const levels = svg.dataset.levels.split("|"), b = Number(svg.dataset.branch || 2);
+    svg.setAttribute("role", "img");
+    if (!svg.hasAttribute("aria-label")) svg.setAttribute("aria-label", levels.map((s, i) => `level ${i}: ${b ** i} call${i ? "s" : ""} on ${s}`).join("; "));
+    pictures.push(() => {
+      const last = b ** (levels.length - 1), w = 52, W = last * w + 16, dy = 64, H = levels.length * dy;
+      svg.replaceChildren();
+      svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+      const at = (lev, k) => ({ x: 8 + (W - 16) * ((k + 0.5) / b ** lev), y: 20 + lev * dy });
+      const lines = svgEl("g"), boxes = svgEl("g");
+      levels.forEach((label, lev) => {
+        for (let k = 0; k < b ** lev; k++) {
+          const p = at(lev, k);
+          if (lev) { const q = at(lev - 1, Math.floor(k / b)); lines.append(svgEl("line", { x1: q.x, y1: q.y + 12, x2: p.x, y2: p.y - 12, class: "av-edge" })); }
+          const g = svgEl("g", { class: "rt-node", transform: `translate(${p.x.toFixed(1)},${p.y})` });
+          g.append(svgEl("rect", { x: -22, y: -12, width: 44, height: 24, rx: 12 }), svgEl("text", { y: 4.5, "text-anchor": "middle" }, label));
+          boxes.append(g);
+        }
+      });
+      svg.append(lines, boxes);
+    });
+  });
+  $$(".arr[data-arr]").forEach((box) => {
+    const vals = box.dataset.arr.trim().split(/\s+/), slots = Math.max(vals.length, Number(box.dataset.slots || 0));
+    const hot = new Set(list(box.dataset.cmp)), fresh = new Set(list(box.dataset.new));
+    box.setAttribute("role", "img");
+    box.setAttribute("aria-label", `Array: ${vals.join(", ")}`);
+    for (let i = 0; i < slots; i++) {
+      const v = vals[i];
+      box.append(el("span", { class: `arr-cell${v == null ? " empty" : ""}${hot.has(String(i)) ? " cmp" : ""}${fresh.has(String(i)) ? " new" : ""}` }, el("b", { text: v == null ? "" : kf(v) }), el("i", { text: String(i) })));
+    }
+  });
+  const paintAll = () => pictures.forEach((p) => p());
+  paintAll();
+  let wasNarrow = narrow();
+  REDRAW.add(() => { if (narrow() !== wasNarrow) { wasNarrow = !wasNarrow; paintAll(); } });
+
+  /* ---------------------------------------------------------------- 60-minute timer, one per exam */
+  const LIMIT = 60 * 60 * 1000;
+  const timers = $$(".exam-timer[data-exam]");
+  const keyOf = (exam) => `cse332-midterm-timer-${exam}`;
+  const read = (exam) => { try { return JSON.parse(localStorage.getItem(keyOf(exam))) || { used: 0, since: null }; } catch { return { used: 0, since: null }; } };
+  const write = (exam, s) => { try { localStorage.setItem(keyOf(exam), JSON.stringify(s)); } catch { /* private mode */ } };
+  const used = (s) => s.used + (s.since ? Date.now() - s.since : 0);
+  const clock = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
+  timers.forEach((box) => {
+    const exam = box.dataset.exam;
+    const face = el("span", { class: "tm-face", role: "timer" });
+    const go = el("button", { class: "btn primary", type: "button" });
+    const reset = el("button", { class: "btn quiet", type: "button", text: "Reset" });
+    box.append(el("span", { class: "tm-label", text: "60-minute timer" }), face, go, reset);
+    go.addEventListener("click", () => {
+      const s = read(exam);
+      write(exam, s.since ? { used: used(s), since: null } : { used: s.used, since: Date.now() });
+      tick();
+    });
+    reset.addEventListener("click", () => { write(exam, { used: 0, since: null }); tick(); });
+    box._paint = () => {
+      const s = read(exam), left = LIMIT - used(s);
+      face.textContent = left > 0 ? `${clock(left)} left` : "Time's up";
+      box.classList.toggle("running", Boolean(s.since));
+      box.classList.toggle("over", left <= 0);
+      go.textContent = s.since ? "Pause" : s.used ? "Resume" : "Start";
+      reset.hidden = !s.used && !s.since;
+    };
+  });
+  function tick() { timers.forEach((b) => b._paint()); }
+  if (timers.length) { tick(); setInterval(tick, 1000); }
+};

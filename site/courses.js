@@ -1,5 +1,6 @@
 /* The course catalog. The landing page and every week's course/week switcher are built from this.
-   To add a week: add { id: "wNN", title, dates, posted: true } to its course and create site/<course>/wNN/. */
+   To add a week: add { id: "wNN", title, dates, posted: true } to its course and create site/<course>/wNN/.
+   An id that isn't wNN (cse332's "midterm") is an extra page: the landing page lists it by title, not as a week. */
 window.COURSES = {
   term: "Autumn 2026",
   courses: [
@@ -29,6 +30,7 @@ window.COURSES = {
         { id: "w04", title: "AVL trees and hashing", dates: "Oct 19 – Oct 23", posted: true },
         { id: "w05", title: "Sorting", dates: "Oct 26 – Oct 30", posted: true },
         { id: "w06", dates: "Nov 2 – Nov 6" },
+        { id: "midterm", title: "Practice midterms", dates: "Midterm Mon Nov 9", posted: true },
         { id: "w07", dates: "Nov 9 – Nov 13" },
         { id: "w08", dates: "Nov 16 – Nov 20" },
         { id: "w09", dates: "Nov 23 – Nov 27" },
