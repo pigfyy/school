@@ -10,6 +10,9 @@
 //   7. Methods.java (Section 1, Lectures 4-5) vs methods-sim.js: the same method text, the same answers on every
 //      small input.
 //   8. The page: every answer key in keys.js, every Sum run and code stepper the page shows, recomputed.
+//   9. Every stepper's narration, step by step, against the real Java run under the debugger (Tracer.java): the lines
+//      each step lights up, every value, comparison and result it states. Every repair the page proposes, compiled
+//      into Methods.java and run against the spec.
 // Stack traces: the site shows the frames the lecture notes print (JDK 25). This machine's JDK prints other
 // line numbers inside java.base, so for exceptions the test compares the exception line and the Sum.main frame.
 // Usage: bun checks/cse331/w02/verify.mjs   (java 17+; uses javac, else `java -m jdk.compiler`)
@@ -31,9 +34,10 @@ const ok = (group, cond, msg) => { checks++; counts[group] = (counts[group] || 0
 /* ---------------------------------------------------------------- compile */
 const work = mkdtempSync(join(tmpdir(), "cse331-w2-"));
 const hasJavac = spawnSync("javac", ["-version"]).status === 0;
-function compile(src, outDir) {
+function compile(src, outDir, ...more) {
   mkdirSync(outDir, { recursive: true });
-  const [cmd, args] = hasJavac ? ["javac", ["-d", outDir, src]] : ["java", ["-m", "jdk.compiler/com.sun.tools.javac.Main", "-d", outDir, src]];
+  const files = ["-g", "-d", outDir, src, ...more];
+  const [cmd, args] = hasJavac ? ["javac", files] : ["java", ["-m", "jdk.compiler/com.sun.tools.javac.Main", ...files]];
   execFileSync(cmd, args, { stdio: ["ignore", "ignore", "inherit"] });
 }
 const CP = { orig: join(work, "orig"), noneg: join(work, "noneg"), nocount: join(work, "nocount"), l1: join(work, "l1"), fmt: join(work, "fmt") };
@@ -520,7 +524,224 @@ const javaRun = (calls) => execFileSync("java", [...JOPTS, "-cp", join(work, "me
     for (const s of t.steps) for (const r of String(s.line).split(",")) { const [a, b = a] = r.split("-").map(Number); ok("steppers", a >= 1 && b <= src.length && src[a - 1].trim() && src[b - 1].trim(), `stepper ${m[1]} highlights real lines (${s.line})`); }
     ok("steppers", t.steps.at(-1).mth === sim.split(" ")[0], `stepper ${m[1]}'s last step shows the result`);
   }
-  console.log(`page: ${counts.keys || 0} key checks, ${counts.page || 0} claims, ${counts.steppers || 0} stepper checks`);
+
+  /* ---- claims the review found wrong, now stated on the page */
+  ok("page", /data-session='\[\["java Sum -a --precision=2147483647","1\\n"\]\]'/.test(html), "#l3-manual shows the out-of-memory run that group 6 compares with Java");
+  { const oom = S.run(["-a", "--precision=2147483647"], { stdin: "1\n" });
+    ok("page", oom.how === "exception" && oom.stdout === "" && oom.status === 1 && /OutOfMemoryError/.test(oom.stderr), "#l3-manual: nothing on standard output, a stack trace, status 1"); }
+  { const empty = run([], "");
+    ok("page", empty.stdout === "0\n" && empty.status === 0, "#l3-practice problem 6: with no -a, empty input sums to 0 with status 0, so count > 0 holds only if average is true"); }
+  { const late = [...html.matchAll(/<span data-late="([^"]+)">([^<]+)<\/span>/g)];
+    ok("page", late.length === 3, "#l4-inputs names three catching rows");
+    for (const [, call, text] of late) {
+      const got = java1(`indexOfLate ${call}`);
+      const said = /throws/.test(text) ? M.THROW : /returns (-?\d+)/.exec(text)?.[1];
+      ok("page", got === said, `#l4-inputs: indexOfLate ${call} ${text} (Java: ${got})`);
+    }
+    const catching = [...html.matchAll(/<tr data-call="([^"]+)" data-expect="([^"]+)">/g)].filter(([, c, want]) => !want.split("|").includes(java1(`indexOfLate ${c}`))).map((r) => r[1]);
+    ok("page", catching.sort().join() === late.map((l) => l[1]).sort().join(), `#l4-inputs: the table rows the late loop gets wrong (${catching.join("; ")}) are the ones the rule names`); }
+
+  /* ---- 9. narration, step by step, against the Java run under the debugger */
+  const traceDir = join(work, "trace");
+  compile(join(here, "java", "Tracer.java"), traceDir, join(here, "java", "Methods.java"), join(here, "java", "Sum.java"));
+  const traceJava = (cls, method, javaArgs, stdin, cwd) => {
+    const out = execFileSync("java", ["-cp", traceDir, "Tracer", cls, method, ...JOPTS, "-cp", traceDir, ...javaArgs], { input: stdin, cwd, encoding: "utf8", maxBuffer: 1 << 26 });
+    const rows = out.trim().split("\n").map((l) => JSON.parse(l));
+    return { lines: new Set(rows[0].lines), events: rows.filter((r) => "line" in r), ret: rows.find((r) => "return" in r)?.return };
+  };
+  const decode = (s) => s.replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  const lineList = (spec) => String(spec).split(",").flatMap((r) => { const [a, b = a] = r.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, j) => a + j); });
+  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  // A narration expression: numbers, the method's variables, a[i], {list}, + - * %, comparisons. Anything else is prose.
+  const expr = (src, vars) => {
+    const s = src.trim();
+    if (!s || s.includes("..") || !/^[\w\s[\]{}(),+\-*%<>=!]*$/.test(s) || /(^|[^<>=!])=($|[^=])/.test(s)) return null;
+    const ids = s.match(/[A-Za-z_]\w*/g) || [];
+    if (ids.some((id) => !vars.has(id) && id !== "true" && id !== "false")) return null;
+    const js = s.replace(/\{/g, "[").replace(/\}/g, "]").replace(/[A-Za-z_]\w*/g, (id) => (vars.has(id) ? `S[${JSON.stringify(id)}]` : id));
+    try { return new Function("S", `return (${js});`); } catch { return null; }
+  };
+  const CMP = /\s(<=|>=|==|!=|<|>)\s/;
+  // "x = 1 + 1 = 2", "11 * 11 = 121 < 121 is false", "a[3] is past the end": a check on one state, or null for prose
+  const claim = (text, vars) => {
+    const past = /^(\w+)\[(.+)\] is past the end$/.exec(text.trim());
+    if (past) { const i = expr(past[2], vars); return vars.has(past[1]) && i && ((S) => i(S) >= S[past[1]].length); }
+    let t = text.trim(), want;
+    const is = /^(.*) is (true|false)$/.exec(t);
+    if (is) { t = is[1]; want = is[2] === "true"; }
+    const segs = t.split(" = "), last = segs.at(-1), cmp = CMP.exec(last);
+    if (segs.length < 2 && !cmp) return null;
+    const fs = segs.map((g) => expr(g, vars)), left = cmp && expr(last.slice(0, cmp.index), vars);
+    if (fs.some((f) => !f) || (cmp && !left)) return null;
+    return (S) => { try {
+      for (let i = 0; i + 1 < segs.length; i++) if (!same(fs[i](S), i + 2 === segs.length && cmp ? left(S) : fs[i + 1](S))) return false;
+      return cmp ? fs.at(-1)(S) === (want ?? true) : want === undefined || fs.at(-1)(S) === want;
+    } catch { return false; } };
+  };
+  const clauses = (text) => { const out = []; let depth = 0, cur = ""; for (let i = 0; i < text.length; i++) { const c = text[i]; depth += c === "{" ? 1 : c === "}" ? -1 : 0; if (!depth && /^(; |, |: )/.test(text.slice(i, i + 2))) { out.push(cur); cur = ""; i++; } else cur += c; } return [...out, cur].filter((c) => c.trim()); };
+  // the longest run of words in a clause of prose that states a checkable fact
+  const proseClaim = (text, vars) => { const w = text.trim().split(/\s+/); for (let n = w.length; n > 0; n--) for (let s = 0; s + n <= w.length; s++) { const c = claim(w.slice(s, s + n).join(" "), vars); if (c) return { c, text: w.slice(s, s + n).join(" ") }; } return null; };
+
+  // Split the run's steps among the narration's steps, in order: each narration step takes the next run of steps whose
+  // lines it lights up, must light up no line with code that the run doesn't reach there, and each fact it states must
+  // hold at one of its steps or just after. gaps: the narration may skip lines (the Sum stepper does).
+  function fit(tr, steps, gaps) {
+    const E = tr.events, N = E.length;
+    const at = (j) => (j < N ? E[j].vars : { ...E[N - 1].vars, $ret: tr.ret });
+    const memo = new Map();
+    let reached = 0;
+    const f = (k, e) => {
+      const key = `${k},${e}`;
+      if (memo.has(key)) return memo.get(key);
+      reached = Math.max(reached, k);
+      let res = false;
+      const s = steps[k];
+      if (k === steps.length) res = gaps || e === N;
+      else if (!s.exec.size) res = s.claims.every(({ c }) => c(at(e))) && f(k + 1, e);
+      else for (let start = e; start < N && !res && (gaps || start === e); start++) {
+        const seen = new Set();
+        for (let end = start; end < N && s.lines.has(E[end].line); end++) {
+          seen.add(E[end].line);
+          if ([...s.exec].every((l) => seen.has(l)) && s.claims.every(({ c }) => { for (let j = start; j <= end + 1; j++) if (c(at(j))) return true; return false; }) && f(k + 1, end + 1)) { res = true; break; }
+        }
+      }
+      memo.set(key, res);
+      return res;
+    };
+    return { ok: f(0, 0), reached };
+  }
+  const stepClaims = (st, vars, { strict, ret }) => {
+    const out = [];
+    for (const c of clauses(st.lab)) { const k = claim(c, vars); if (k) out.push({ c: k, text: c }); }
+    for (const c of clauses(st.mth)) {
+      const k = claim(c, vars);
+      if (k) out.push({ c: k, text: c });
+      else if (ret && st.lab === "return") out.push({ c: (S) => "$ret" in S && String(S.$ret) === c.trim(), text: `returns ${c}` });
+      else if (strict) ok("narration", false, `unchecked narration "${c}" (${st.lab})`);
+    }
+    for (const c of clauses(st.note)) { const k = proseClaim(c, vars); if (k) out.push(k); }
+    return out;
+  };
+
+  let facts = 0;
+  { // the traced steppers: Methods.java's own method, run under the debugger
+    const JDI = { isPrime: ["Methods", "isPrime"], min: ["Methods", "min"], quadrant: ["Methods", "quadrant"], pow: ["Methods", "pow"], indexOfLate: ["Methods$Late", "indexOf"], removeValue4: ["Methods$Remove4", "removeValue"] };
+    const SPEC = {
+      isPrime: { ok: (n, r) => r === M.primeTrue(n) },
+      min: { ok: (a, b, r) => r === Math.min(a, b), want: (a, b) => Math.min(a, b) },
+      quadrant: { ok: (x, y, r) => r === (x > 0 ? (y > 0 ? 1 : 4) : y > 0 ? 2 : 3), want: (x, y) => (x > 0 ? (y > 0 ? 1 : 4) : y > 0 ? 2 : 3) },
+      pow: { ok: (b, n, r) => r === b ** n, want: (b, n) => b ** n },
+      indexOfLate: { ok: (a, lo, hi, x, r) => { const m = matches(a, lo, hi, x); return m.length ? m.includes(r) : r === -1; }, want: (a, lo, hi, x) => { const m = matches(a, lo, hi, x); return m.length === 0 ? -1 : m.length === 1 ? m[0] : undefined; } },
+      removeValue4: {},
+    };
+    const javaSrc = readFileSync(join(here, "java", "Methods.java"), "utf8");
+    const startLine = (name) => { for (const ind of ["    ", "        "]) { const i = javaSrc.indexOf(M.SRC[name].split("\n").map((l) => ind + l).join("\n")); if (i >= 0) return javaSrc.slice(0, i).split("\n").length; } return NaN; };
+    for (const m of html.matchAll(/data-trace="([^"]+)"/g)) {
+      const [name, ...args] = m[1].split(" ");
+      const parsed = args.map((a) => (a.includes(",") ? a.split(",").map(Number) : Number(a)));
+      const t = M.trace[name](...parsed);
+      const tr = traceJava(JDI[name][0], JDI[name][1], ["Methods"], `${name} ${args.join(" ")}\n`, work);
+      const base = startLine(name) - 1;
+      tr.events = tr.events.map((e) => ({ ...e, line: e.line - base }));
+      tr.lines = new Set([...tr.lines].map((l) => l - base));
+      const vars = new Set(tr.events.flatMap((e) => Object.keys(e.vars)));
+      const steps = t.steps.map((st) => {
+        const lines = new Set(lineList(st.line));
+        return { lines, exec: new Set([...lines].filter((l) => tr.lines.has(l))), claims: stepClaims(st, vars, { strict: true, ret: true }), st };
+      });
+      const ret = tr.ret, spec = SPEC[name];
+      const last = t.steps.at(-1);
+      ok("narration", name === "removeValue4" ? `${ret} {${t.array.join(",")}}` === java1(`removeValue4 ${args.join(" ")}`) : String(ret) === java1(`${name} ${args.join(" ")}`), `debugger run of ${m[1]} returns what Methods.java prints`);
+      if (spec.ok) {
+        const right = spec.ok(...parsed, ret);
+        if (/\bright\b/.test(last.note)) ok("narration", right, `stepper ${m[1]} says "right": the spec ${right ? "agrees" : "disagrees"}`);
+        if (/\bwrong\b/.test(last.note)) ok("narration", !right, `stepper ${m[1]} says "wrong": the spec ${right ? "disagrees" : "agrees"}`);
+        const promised = /promises (-?\d+)/.exec(last.note);
+        if (promised) ok("narration", String(spec.want(...parsed)) === promised[1], `stepper ${m[1]}: the spec promises ${spec.want(...parsed)}, the note says ${promised[1]}`);
+      }
+      const r = fit(tr, steps, false);
+      const n = steps.reduce((s, x) => s + x.claims.length, 0);
+      ok("narration", r.ok, `stepper ${m[1]} doesn't match the Java run from step ${r.reached + 1}: ${JSON.stringify(t.steps[Math.min(r.reached, t.steps.length - 1)])}`);
+      ok("narration", n >= t.steps.length, `stepper ${m[1]}: ${n} facts checked over ${t.steps.length} steps`);
+      facts += n;
+    }
+  }
+  { // #l3-batch: java Sum bad.txt under the debugger
+    const box = /<div class="code-step">\s*<pre class="code" data-src="sum"[\s\S]*?<\/ol>/.exec(html)[0];
+    const cwd = sandbox(FS);
+    const tr = traceJava("Sum", "main", ["Sum", "bad.txt"], "", cwd);
+    const real = spawnSync("java", [...JOPTS, "-cp", CP.orig, "Sum", "bad.txt"], { cwd, encoding: "utf8" });
+    const seen = new Set(tr.events.map((e) => e.line));
+    const vars = new Set(tr.events.flatMap((e) => Object.keys(e.vars)));
+    const steps = [...box.matchAll(/<li data-line="([^"]+)"><span class="lab">([\s\S]*?)<\/span><span class="mth">([\s\S]*?)<\/span><span class="note">([\s\S]*?)<\/span><\/li>/g)].map(([, line, lab, mth, note]) => {
+      const lines = new Set(lineList(line));
+      const st = { line, lab: decode(lab), mth: decode(mth), note: decode(note) };
+      const claims = stepClaims({ ...st, mth: "" }, vars, { strict: false, ret: false });
+      for (const [, q] of st.note.matchAll(/"([^"]+)"/g)) claims.push({ c: (S) => Object.values(S).some((v) => v === q || (Array.isArray(v) && v.includes(q))), text: `"${q}"` });
+      const said = /prints (.+) on standard error/.exec(st.note);
+      if (said) ok("narration", real.stderr === `${said[1]}\n`, `Sum stepper: java Sum bad.txt prints ${JSON.stringify(real.stderr)} on standard error, the step says ${said[1]}`);
+      const status = /exit status (\d+)/.exec(st.note);
+      if (status) ok("narration", String(real.status) === status[1], `Sum stepper: exit status ${real.status}, the step says ${status[1]}`);
+      for (const [, l] of st.note.matchAll(/Line (\d+)[^.]*never runs/g)) ok("narration", !seen.has(Number(l)), `Sum stepper: line ${l} never runs`);
+      for (const [, l, fn] of st.note.matchAll(/line (\d+) calls (\w+)/g)) ok("narration", tr.events.some((e, i) => e.line === Number(l) && tr.events[i + 1]?.method === fn), `Sum stepper: line ${l} calls ${fn}`);
+      return { lines, exec: new Set([...lines].filter((l) => tr.lines.has(l) || seen.has(l))), claims, st };
+    });
+    ok("narration", steps.length === 8, `the Sum stepper has 8 steps (${steps.length})`);
+    const r = fit(tr, steps, true);
+    ok("narration", r.ok, `Sum stepper doesn't match java Sum bad.txt from step ${r.reached + 1}: ${JSON.stringify(steps[Math.min(r.reached, steps.length - 1)].st)}`);
+    ok("narration", steps.some((s) => s.claims.some((c) => /sum = 3/.test(c.text))), "Sum stepper: sum = 3, count = 1 is checked");
+    facts += steps.reduce((s, x) => s + x.claims.length, 0);
+  }
+  { // #l4-test: the JUnit stepper's four steps
+    const box = /<div class="code-step">\s*<pre class="code"><div class="ln"[\s\S]*?<\/ol>/.exec(html)[0];
+    const src = [...box.matchAll(/<span class="src">([^<]*)<\/span>/g)].map((s) => decode(s[1]));
+    const call = /assertEquals\((-?\d+), IndexOf\.indexOf\(a, (\d+), (\d+), (\d+)\)\)/.exec(src[3]);
+    const a = /\{([^}]*)\}/.exec(src[2])[1].split(",").map(Number);
+    const [, , lo, hi, x] = call.map(Number);
+    const want = matches(a, lo, hi, x), got = Number(java1(`indexOf1 ${a.join(",")} ${lo} ${hi} ${x}`));
+    const items = [...box.matchAll(/<li data-line="([^"]+)">([\s\S]*?)<\/li>/g)].map((li) => decode(li[2].replace(/<span class="lab">[\s\S]*?<\/span>/, "")));
+    ok("narration", want.length === 1 && Number(call[1]) === want[0], `#l4-test: the test expects ${call[1]}; D allows ${want}`);
+    ok("narration", new RegExp(`\\{${a.join(", ")}\\}.*lo ${lo}, hi ${hi}, x ${x}`).test(items[0]), "#l4-test step 1 states the test's input");
+    const step2 = [...(items[1].split("written first")[0].match(/-?\d+/g) || []), ...[...items[1].matchAll(/(?:is|exactly) (-?\d+)/g)].map((d) => d[1])];
+    ok("narration", step2.length >= 3 && step2.every((d) => Number(d) === want[0]), `#l4-test step 2: every expected answer stated is ${want[0]}: ${items[1]}`);
+    ok("narration", Number(/returns (-?\d+)/.exec(items[2])[1]) === got, `#l4-test step 3: implementation 1 returns ${got}`);
+    const cmp = /assertEquals\((-?\d+), (-?\d+)\): (pass|fail)/.exec(items[3]);
+    ok("narration", cmp && Number(cmp[1]) === want[0] && Number(cmp[2]) === got && (cmp[3] === "pass") === (want[0] === got), `#l4-test step 4: ${items[3]}`);
+  }
+  { // every repair the page proposes, compiled into Methods.java and run on a grid against the spec
+    const javaSrc = readFileSync(join(here, "java", "Methods.java"), "utf8");
+    const GRID = {
+      min: () => { const c = []; for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) c.push([a, b]); return c; },
+      pow: () => { const c = []; for (let b = -3; b <= 3; b++) for (let n = 0; n <= 6; n++) c.push([b, n]); return c; },
+      isPrime: () => [...Array.from({ length: 2000 }, (_, i) => [i + 1]), [10007], [10201], [22801], [994009], [1000003]],
+    };
+    const SPECV = { min: (a, b) => Math.min(a, b), pow: (b, n) => b ** n, isPrime: (n) => M.primeTrue(n) };
+    const repairs = [...html.matchAll(/<code data-repair="(\w+) (\d+)">([^<]+)<\/code>/g)];
+    ok("repairs", repairs.length === 3, `the page proposes ${repairs.length} repairs to the lecture's methods`);
+    for (const [, name, lineNo, text] of repairs) {
+      const lines = M.SRC[name].split("\n");
+      const old = lines[lineNo - 1];
+      const fixed = [...lines];
+      fixed[lineNo - 1] = old.match(/^\s*/)[0] + decode(text);
+      let patched = null;
+      for (const ind of ["    ", "        "]) {
+        const from = lines.map((l) => ind + l).join("\n");
+        if (javaSrc.split(from).length === 2) patched = javaSrc.replace(from, fixed.map((l) => ind + l).join("\n"));
+      }
+      ok("repairs", patched, `${name}: the method appears once in Methods.java`);
+      if (!patched) continue;
+      const dir = join(work, `repair-${name}`);
+      mkdirSync(join(dir, "src"), { recursive: true });
+      writeFileSync(join(dir, "src", "Methods.java"), patched);
+      compile(join(dir, "src", "Methods.java"), join(dir, "cls"));
+      const grid = GRID[name]();
+      const out = execFileSync("java", [...JOPTS, "-cp", join(dir, "cls"), "Methods"], { input: grid.map((g) => `${name} ${g.join(" ")}`).join("\n") + "\n", encoding: "utf8" }).trimEnd().split("\n");
+      const bad = grid.filter((g, i) => out[i] !== String(SPECV[name](...g)));
+      ok("repairs", bad.length === 0, `${name} with line ${lineNo} as "${decode(text)}" meets its spec on ${grid.length} inputs (wrong on ${bad.slice(0, 3).map((g) => g.join(",")).join("; ")})`);
+      ok("repairs", grid.some((g) => M.run(`${name} ${g.join(" ")}`) !== String(SPECV[name](...g))), `${name}: the unrepaired method fails its spec somewhere on the grid`);
+    }
+  }
+  console.log(`page: ${counts.keys || 0} key checks, ${counts.page || 0} claims, ${counts.steppers || 0} stepper checks, ${counts.narration || 0} narration checks (${facts} stated facts matched to the debugger's runs), ${counts.repairs || 0} repair checks`);
 }
 
 rmSync(work, { recursive: true, force: true });

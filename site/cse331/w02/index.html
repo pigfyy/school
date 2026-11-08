@@ -264,7 +264,7 @@
       <ol>
         <li data-line="28"><span class="lab">args</span><span class="mth"><code>for (String arg : args)</code></span><span class="note">one argument: <code>"bad.txt"</code></span></li>
         <li data-line="29,31"><span class="lab">arg</span><span class="mth">not <code>-a</code>, not <code>--precision=</code></span><span class="note">so it isn't one of Sum's two options</span></li>
-        <li data-line="44-47"><span class="lab">file</span><span class="mth"><code>filename = arg;</code></span><span class="note">it doesn't start with a dash either, so it names the file to read</span></li>
+        <li data-line="44,46-47"><span class="lab">file</span><span class="mth"><code>filename = arg;</code></span><span class="note">it doesn't start with a dash either, so it names the file to read</span></li>
         <li data-line="92"><span class="lab">open</span><span class="mth"><code>return new Scanner(new File(filename));</code></span><span class="note">line 59 calls openInput; a file was named, so Sum reads it, not the keyboard</span></li>
         <li data-line="60-63"><span class="lab">"3"</span><span class="mth"><code>sum += scanner.nextInt();</code></span><span class="note">an int: sum = 3, count = 1</span></li>
         <li data-line="61,65"><span class="lab">"x"</span><span class="mth"><code>fail("not an integer: " + scanner.next());</code></span><span class="note">not an int, so main hands the problem to fail</span></li>
@@ -273,7 +273,7 @@
       </ol>
     </div>
   </div>
-  <div class="rule"><p><strong>The rule.</strong> Arguments, a file and the keyboard are all input: the user chooses them, and they change what <code>Sum</code> does. Results go to standard output (line 83). Every mistake goes through <code>fail</code> (lines 95–98): one line on standard error that starts with <code>Sum:</code>, then exit status 1.</p></div>
+  <div class="rule"><p><strong>The rule.</strong> Arguments, a file and the keyboard are all input: the user chooses them, and they change what <code>Sum</code> does. Results go to standard output (line 83). Every mistake <code>Sum</code> checks for goes through <code>fail</code> (lines 95–98): one line on standard error that starts with <code>Sum:</code>, then exit status 1. One input gets past every check: see <a href="#l3-manual">The manual is the spec</a>.</p></div>
 
   <div class="check" data-id="cse331-w2-l3-qc-args-file">
     <p>Quick check: someone types <code>java Sum -a 3 4 5</code>, hoping for the average of 3, 4 and 5. What does <code>Sum</code> take <code>3</code> to be?</p>
@@ -345,7 +345,11 @@
   </div>
   <div class="rule">
     <p><strong>The course's standard</strong>, for every program in this course: every input a user can produce gets a response the specification describes, and a stack trace is never that response.</p>
-    <p><code>Sum</code> meets the second half: no run above ends in a stack trace, and every mistake goes through <code>fail</code>. It misses the first half. The manual describes none of the messages and no exit status, and it sits in the source code, where the user never sees it: <code>java Sum --help</code> gets only <code>Sum: unknown option: --help</code>.</p>
+    <p><code>Sum</code> almost meets the second half: every mistake it checks for goes through <code>fail</code>. But nothing caps the precision, and a huge one asks <code>printf</code> for more digits than a Java string can hold:</p>
+  </div>
+  <div class="term" data-title="bash" data-session='[["java Sum -a --precision=2147483647","1\n"]]'></div>
+  <div class="rule">
+    <p>Nothing on standard output, a stack trace, status 1. A full repair needs a largest precision, stated in the manual and checked in <code>main</code> the way a negative one is. <code>Sum</code> also misses the first half. The manual describes none of the messages and no exit status, and it sits in the source code, where the user never sees it: <code>java Sum --help</code> gets only <code>Sum: unknown option: --help</code>.</p>
   </div>
 
   <div class="check" data-id="cse331-w2-l3-qc-manual-word">
@@ -407,7 +411,11 @@
 
   <article class="task" data-id="cse331-w2-l3-p-runs">
     <h2>1. Four runs</h2>
-    <p class="prompt">For each run, give the one line <code>Sum</code> prints. Sum reads its arguments first (lines 28–51), then its numbers from the file it was given or the keyboard, adds them in a <code>long</code> (64 bits), and prints the sum, or with <code>-a</code> the average. Every mistake prints <code>Sum: </code> and a message on standard error.</p>
+    <p class="prompt">For each run, give the one line <code>Sum</code> prints. <code>Sum</code> reads all its arguments first, then the numbers from the file or the keyboard. These are the lines that decide the four runs:</p>
+    <pre class="code" data-src="sum" data-from="46" data-to="49"></pre>
+    <pre class="code" data-src="sum" data-from="57" data-to="66"></pre>
+    <pre class="code" data-src="sum" data-from="76" data-to="83"></pre>
+    <pre class="code" data-src="sum" data-from="95" data-to="98"></pre>
     <div class="answer-spec" data-part="word" data-label="<code>java Sum</code>, typed <code>1 2 three 4</code>: it prints"></div>
     <div class="answer-spec" data-part="word-stream" data-options="stdout:standard output|stderr:standard error" data-label="… on which stream?"></div>
     <div class="answer-spec" data-part="big" data-label="<code>java Sum</code>, typed <code>2147483647 1</code>: it prints"></div>
@@ -475,15 +483,16 @@ echo $?</pre>
     <div class="answer-spec" data-part="message-stream" data-options="stdout:standard output|stderr:standard error" data-label="Where the message goes"></div>
     <div class="answer-spec" data-part="smallest-int" data-label="The smallest integer Sum accepts"></div>
     <div class="answer-spec" data-part="empty-sum" data-label="What <code>java Sum</code> prints when nothing is typed" data-placeholder="exactly as printed"></div>
-    <div class="answer-spec" data-part="manual" data-long data-template="Each integer must be from __ to __.&#10;Sum prints its result on __ and exits with status __.&#10;On a mistake, Sum prints one line on __, starting &quot;Sum: &quot;, and exits with status __.&#10;The mistakes: __" data-label="The paragraph to add"></div>
+    <div class="answer-spec" data-part="manual" data-long data-template="Each integer must be from __ to __.&#10;Sum prints its result on __ and exits with status __.&#10;On a mistake, Sum prints one line on __, starting &quot;Sum: &quot;, and exits with status __.&#10;The mistakes: __&#10;One exception: __" data-label="The paragraph to add"></div>
     <ol class="hints">
-      <li>Every mistake goes through <code>fail</code> on lines 95–98. What do its two lines do?</li>
+      <li>Every mistake <code>Sum</code> checks for goes through <code>fail</code> on lines 95–98. What do its two lines do?</li>
       <li>Line 61 asks <code>hasNextInt</code>: which integers fit in an <code>int</code>? With nothing typed and no <code>-a</code>, nothing stops <code>Sum</code> before line 83.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
       <li><code>fail</code> prints on standard error (line 96) and exits with status 1 (line 97).</li>
       <li>An <code>int</code> runs from −2147483648 to 2147483647. With no numbers, <code>sum</code> stays 0 and line 83 prints <code>0</code>: the sum of no integers is 0.</li>
-      <li>The paragraph: "Each integer must be from -2147483648 to 2147483647. Sum prints its result on standard output and exits with status 0. On a mistake, Sum prints one line on standard error, starting "Sum: ", and exits with status 1. It stops at the first mistake: an unknown option or more than one file; an N in --precision=N that is not an integer from 0 up; --precision without -a; a file that can't be read; a word that is not an integer in range; -a with nothing to average."</li>
+      <li>The paragraph: "Each integer must be from -2147483648 to 2147483647. Sum prints its result on standard output and exits with status 0. On a mistake, Sum prints one line on standard error, starting "Sum: ", and exits with status 1. It stops at the first mistake: an unknown option or more than one file; an N in --precision=N that is not an integer from 0 to 2147483647; --precision without -a; a file that can't be read; a word that is not an integer in range; -a with nothing to average. One exception: if Sum finds no mistake, a precision too large for Java to print, such as 2147483647, ends in a stack trace, with exit status 1."</li>
+      <li>That last sentence is true but unpleasant, and it points at a change to the code: a largest precision, stated in the manual and checked in <code>main</code>.</li>
       <li class="answer">1; standard error; −2147483648; <code>0</code>.</li>
     </ol></div></div>
   </article>
@@ -552,7 +561,8 @@ echo $?</pre>
       <li>Who calls <code>answer</code>, and who runs <code>main</code>?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>answer</code> divides by <code>count</code> and builds a format from <code>precision</code>, so its precondition can require <code>count &gt; 0</code> (check A) and <code>precision &gt;= 0</code> (check B).</li>
+      <li><code>answer</code> divides by <code>count</code> only when it averages, and builds a format from <code>precision</code> only when it formats an average. So its precondition can require <code>count &gt; 0, if average is true</code> (check A: with no <code>-a</code>, an empty input is fine and sums to 0) and <code>0 &lt;= precision &lt;= 100, if average and precisionGiven are true</code> (check B).</li>
+      <li>The upper limit is a check <code>Sum</code> lacks. A precision of 2147483647 passes check B and ends in a stack trace. So <code>main</code> needs one more check: a precision above the largest gets a message and status 1. The largest, 100 here, is a choice; the manual must state it.</li>
       <li>Checks C and D guard <code>main</code>'s own work, reading the arguments and the input. <code>answer</code> never sees a word or a file name.</li>
       <li>The user owes <code>Sum</code> nothing, so <code>main</code> can require nothing of what the user types. <code>answer</code>'s only client is <code>main</code>, code that can be held to a promise. The same conditions are checks at the edge and preconditions inside.</li>
       <li class="answer">AB; no.</li>
@@ -843,7 +853,20 @@ return n;</pre>
 
   <article class="task" data-id="cse331-w2-s1-which-specs">
     <h2>4. Which specs does each implementation meet?</h2>
-    <p class="prompt">Task 2's table. Using problem 3's runs and the specs from problem 2 (A: first <code>x</code> out, order kept; B: one <code>x</code> out, any order; C: every <code>x</code> out, order kept; D: like A, no duplicates allowed), list the specs each implementation meets. Type letters only, like <code>AB</code>.</p>
+    <p class="prompt">Task 2's table: list the specs each implementation meets. Type letters only, like <code>AB</code>. The specs, from problem 2 (all <code>@requires 0 &lt;= n &lt;= a.length</code>; with no <code>x</code>, return <code>n</code> and leave <code>a</code> alone):</p>
+    <ul class="manuals">
+      <li><b>A.</b> Remove the first <code>x</code>, keep the rest in order, return <code>n - 1</code>.</li>
+      <li><b>B.</b> Remove one <code>x</code>; the rest may be in any order. Return <code>n - 1</code>.</li>
+      <li><b>C.</b> Remove all <code>k</code> copies of <code>x</code>, keep the rest in order, return <code>n - k</code>.</li>
+      <li><b>D.</b> A, plus <code>@requires a[0..n]</code> has no duplicates.</li>
+    </ul>
+    <p class="prompt">The implementations, from problem 3. Each returns the new length.</p>
+    <ul class="manuals">
+      <li><b>Impl 1.</b> Copies every element that isn't <code>x</code> to the front, in order.</li>
+      <li><b>Impl 2.</b> Finds the first <code>x</code> and shifts everything after it one place left.</li>
+      <li><b>Impl 3.</b> Finds the last <code>x</code> and shifts everything after it one place left.</li>
+      <li><b>Impl 4.</b> Finds the first <code>x</code> and copies <code>a[n - 1]</code> over it.</li>
+    </ul>
     <div class="answer-spec" data-part="impl1" data-label="Impl 1 meets" data-placeholder="letters, e.g. AB"></div>
     <div class="answer-spec" data-part="impl2" data-label="Impl 2 meets" data-placeholder="letters, e.g. AB"></div>
     <div class="answer-spec" data-part="impl3" data-label="Impl 3 meets" data-placeholder="letters, e.g. AB"></div>
@@ -990,7 +1013,7 @@ return n;</pre>
     <p class="example-q">Why test a boundary? This implementation's loop runs while <code>i &lt;= hi</code>, one step too far. Run it on the last row: <code>{3, 0, 7}</code>, lo 0, hi 2, x 7.</p>
     <div class="code-step" data-trace="indexOfLate 3,0,7 0 2 7"></div>
   </div>
-  <div class="rule"><p><strong>The rule.</strong> Every test that finds <code>x</code> inside the range passes this mistake: the loop returns before it takes the extra step. Only the boundary test, with <code>x</code> sitting at <code>hi</code>, catches it.</p></div>
+  <div class="rule"><p><strong>The rule.</strong> The extra step reads <code>a[hi]</code>. A test that finds <code>x</code> inside the range returns first and passes. A test whose loop gets to <code>a[hi]</code> catches the mistake when that read goes past the end of the array or finds <code>x</code> outside the range. Three rows of the table do: <span data-late="3,0,7 0 3 42">x absent throws</span>, <span data-late="3,0,7 1 1 0">the empty range returns 1</span>, and <span data-late="3,0,7 0 2 7">x at hi returns 2</span>. The other three pass.</p></div>
 
   <div class="check" data-id="cse331-w2-l4-qc-boolean">
     <p>Quick check: a method's only argument is a <code>boolean</code>, and its spec allows both values. How many tests test it exhaustively?</p>
@@ -1115,7 +1138,7 @@ void findsSomeMatch() {
   </article>
 
   <div class="check" data-id="cse331-w2-q2-boundary">
-    <p>Quick check: which one input catches a loop that runs <code>while (i &lt;= hi)</code> on an array longer than <code>hi</code>?</p>
+    <p>Quick check: <code>a</code> is longer than <code>hi</code>, so <code>a[hi]</code> exists. Which of these inputs catches a loop that runs <code>while (i &lt;= hi)</code>?</p>
     <div class="opts">
       <label data-option="o0"><input type="radio" name="cse331-w2-q2-boundary"> <code>x</code> at <code>lo</code><span class="why" hidden>The loop finds <code>x</code> at once and returns before the extra step.</span></label>
       <label data-option="o1"><input type="radio" name="cse331-w2-q2-boundary"> <code>x</code> at <code>hi</code>, just outside the range<span class="why" hidden>Right. The extra step looks at index <code>hi</code>, where <code>x</code> must not be found.</span></label>
@@ -1198,7 +1221,7 @@ void findsSomeMatch() {
     <p class="example-q">Now run a number the spec gave no reason to pick: <code>isPrime(121)</code>.</p>
     <div class="code-step" data-trace="isPrime 121"></div>
   </div>
-  <div class="rule"><p><strong>What went wrong.</strong> The loop should run while <code>k * k &lt;= n</code>. It stops one step early, so the square of a prime from 11 up passes as prime. The spec never mentions 100; the code does. So read the code too when you choose tests.</p></div>
+  <div class="rule"><p><strong>What went wrong.</strong> The loop stops one step early, so the square of a prime from 11 up passes as prime. Line 5 should read <code data-repair="isPrime 5">for (int k = 2; k * k &lt;= n; k++) {</code>. The spec never mentions 100; the code does. So read the code too when you choose tests.</p></div>
   <div class="prose">
     <ul>
       <li><strong>The number of tests isn't what matters.</strong> Fifty tests below 100 take the same path as eleven. What matters is which parts of the method the tests run: their <strong>coverage</strong>.</li>
@@ -1229,7 +1252,7 @@ void findsSomeMatch() {
     <p class="example-q"><code>min(a, b)</code> should return the smaller of <code>a</code> and <code>b</code>. One test, <code>assertEquals(1, min(1, 2))</code>, runs lines 2, 3, 4 and 6: every statement. It passes. Now take the false branch: <code>min(2, 1)</code>.</p>
     <div class="code-step" data-trace="min 2 1"></div>
   </div>
-  <div class="rule"><p><strong>The rule.</strong> Statement coverage never asked for the false branch: the code after an <code>if</code> with no <code>else</code> runs either way. Branch coverage asks for it, and the second test, <code>assertEquals(1, min(2, 1))</code>, fails: <code>expected: &lt;1&gt; but was: &lt;2&gt;</code>. Line 4 should read <code>r = b;</code>.</p></div>
+  <div class="rule"><p><strong>The rule.</strong> Statement coverage never asked for the false branch: the code after an <code>if</code> with no <code>else</code> runs either way. Branch coverage asks for it, and the second test, <code>assertEquals(1, min(2, 1))</code>, fails: <code>expected: &lt;1&gt; but was: &lt;2&gt;</code>. One fix: line 2 should read <code data-repair="min 2">int r = b;</code>. Then <code>r</code> starts as <code>b</code>, and line 4 swaps in <code>a</code> when <code>a</code> is the smaller one.</p></div>
 
   <div class="check" data-id="cse331-w2-l5-qc-isprime-branch">
     <p>Quick check: <code>isPrime</code>'s first line is <code>if (n &lt; 100)</code>. The eleven tests 2, …, 12 all take its true branch. How many more tests does branch coverage of that <code>if</code> need?</p>
@@ -1253,7 +1276,7 @@ void findsSomeMatch() {
     <p class="example-q"><code>pow(b, n)</code> should return <code>b</code> to the <code>n</code>. Tests <code>pow(2, 0)</code> (expects 1) and <code>pow(2, 1)</code> (expects 2) run every statement and both branches of the loop condition, and pass. Run the body more than once: <code>pow(2, 3)</code>.</p>
     <div class="code-step" data-trace="pow 2 3"></div>
   </div>
-  <div class="rule"><p><strong>The rule.</strong> Line 4 should read <code>r = r * b;</code>. One run of the body hides the mistake, since <code>r</code> starts at 1. The third test, <code>assertEquals(8, pow(2, 3))</code>, finds it. <strong>Recursion</strong> follows the same rule, counting recursive calls: some test makes zero, some one, some more than one.</p></div>
+  <div class="rule"><p><strong>The rule.</strong> Line 4 should read <code data-repair="pow 4">r = r * b;</code>. One run of the body hides the mistake, since <code>r</code> starts at 1. The third test, <code>assertEquals(8, pow(2, 3))</code>, finds it. <strong>Recursion</strong> follows the same rule, counting recursive calls: some test makes zero, some one, some more than one.</p></div>
 
   <div class="check" data-id="cse331-w2-l5-qc-indexof-zero">
     <p>Quick check: the lecture's four tests of <code>indexOf</code> run its loop body 3, 3, 1 and 1 times. For loop coverage, how many times must the missing test run the body?</p>
