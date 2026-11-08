@@ -5,6 +5,8 @@
 
    Types
      exact     number or arithmetic, compared exactly with BigInt rationals ("4*7+4", "2^64", "25/3", "1,000")
+     range     a number meeting any one condition of answer ("1|<1", "11|8|9|>11"); spec.integer: whole numbers only.
+               Put a plain value first: it is the official answer. Anything that isn't a number is just wrong
      decimal   genuinely non-integer decimals: |got - answer| <= spec.tol
      formula   a formula in the variables of spec.points, equal at every point ({ n: ["0","1","7"] })
      bigo      an asymptotic class: "n log n", "O(n^2)", "2^n" (exact class; unsimplified answers get a nudge)
@@ -185,6 +187,20 @@
     const normalized = qToPlain(got.value);
     if (eq(got.value, w)) return { ok: true, normalized };
     return { ok: false, normalized, tag: misconByValue(got.value, miscon) };
+  }
+
+  // A number meeting any condition in want ("1|<1"); text like "N/A" is graded wrong, not unreadable.
+  function checkRange(raw, want, integer, miscon = {}) {
+    const got = tryEval(raw, {});
+    if (!got.ok) return { ok: false, normalized: String(raw).trim() };
+    const v = got.value, normalized = qToPlain(v);
+    const meets = (cond) => {
+      const [, op = "=", rhs] = /^\s*(<=|>=|<|>)?\s*(.+)$/.exec(cond);
+      const c = cmp(v, evalExact(rhs, {}));
+      return { "=": c === 0, "<": c < 0, "<=": c <= 0, ">": c > 0, ">=": c >= 0 }[op];
+    };
+    if ((!integer || v.d === 1n) && String(want).split("|").some(meets)) return { ok: true, normalized };
+    return { ok: false, normalized, tag: misconByValue(v, miscon) };
   }
 
   // Genuinely non-integer decimals only (e.g. $8.33/day). |got - want| <= tol, compared exactly.
@@ -810,6 +826,7 @@
     if (String(raw ?? "").trim() === "") return unreadable(spec, "Type an answer first.");
     switch (spec.type) {
       case "exact": return fromCheck(spec, checkExact(raw, spec.answer, spec.miscon));
+      case "range": return fromCheck(spec, checkRange(raw, spec.answer, spec.integer, spec.miscon));
       case "decimal": return fromCheck(spec, checkDecimal(raw, spec.answer, spec.tol, spec.miscon));
       case "formula": return fromCheck(spec, checkFormula(raw, spec.answer, spec.points, spec.miscon));
       case "bigo": return fromCheck(spec, checkBigO(raw, spec.answer, spec.miscon));
@@ -841,7 +858,7 @@
     // exact arithmetic and the asymptotic engine, used by widgets
     Q, add, sub, mul, div, eq, cmp, qToString, qToNumber, qToPlain, evalExact, tryEval, normalizeExpr,
     parseAsym, relate, asymName, clsCmp, stripWrapper, parseBigO, className,
-    checkExact, checkDecimal, checkFormula, checkBigO, checkYesNo, checkChoice,
+    checkExact, checkRange, checkDecimal, checkFormula, checkBigO, checkYesNo, checkChoice,
     checkJavaParts, declaredParams, canonJava, checkBound, smallestN0, polyEval, parsePoly,
     normalizeInt, sameInt, normalizeOutput, normalizeText, normalizeYesNo, normalizeStream, normalizeStrength, normalizeLetters, normalizeSet, normalizeFor,
   };

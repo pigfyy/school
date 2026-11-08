@@ -8,20 +8,37 @@
 "use strict";
 window.WEEK = window.WEEK || {};
 
-const range = (lo, hi) => Array.from({ length: hi - lo + 1 }, (_, i) => String(lo + i));
-// log base b of n, however it is typed: log_3 n, log3(n), log base 3 of n, …
-const logBase = (b) => [`log_${b} n`, ...[`log${b}`, `log_${b}`, `log_{${b}}`, `log${"₀₁₂₃₄₅₆₇₈₉"[b]}`, `log base ${b} of`, `log base ${b}`].flatMap((p) => ["n", "(n)"].flatMap((a) => [`${p}${a}`, `${p} ${a}`]))].join("|");
+// log base b of n, however it is typed: log_3 n, log3(n), log base 3 of n, or by change of base, log(n)/log(3).
+// Plain "log n" is wrong: the exam asks for the base.
+const SUB = "₀₁₂₃₄₅₆₇₈₉";
+function logBase(b) {
+  const direct = [`log${b}`, `log_${b}`, `log_{${b}}`, `log${SUB[b]}`, `log base ${b} of`, `log base ${b}`].flatMap((p) => ["n", "(n)"].flatMap((a) => [`${p}${a}`, `${p} ${a}`]));
+  const fns = ["log", "ln", "lg", "log2", "log_2", `log${SUB[2]}`, "log10", "log_10"];
+  const quotients = (top, bot) => [`${top}/${bot}`, `(${top})/(${bot})`, `(${top})/${bot}`].flatMap((q) => [q, q.replace("/", " / "), q.replace("/", " /"), q.replace("/", "/ ")]);
+  const changed = fns.flatMap((f) => [`${f} n`, `${f}(n)`].flatMap((top) => [`${f} ${b}`, `${f}(${b})`].flatMap((bot) => quotients(top, bot))));
+  // log₄ n = (log₂ n) / 2, and in this course a bare log is log₂
+  const half = b === 4 ? ["log", "lg", "log2", "log_2", `log${SUB[2]}`].flatMap((f) => [`${f} n`, `${f}(n)`].flatMap((top) => quotients(top, "2"))) : [];
+  return {
+    type: "text",
+    answer: [`log_${b} n`, ...direct, ...changed, ...half].join("|"),
+    misconceptions: [{ when: "log n|log(n)|logn|o(log n)", kind: "log-needs-base", message: `The exam asks for the base: log${SUB[b]} n.` }],
+  };
+}
 const PRESENT_AU = { 2: "key-present", 3: "key-present", 5: "key-present", 7: "key-present", 10: "key-present" };
 window.WEEK.keys = {
   // 25au Q6: any integer key at most 1 causes a single rotation; 8, 9 and any integer from 11 up cause none.
-  "cse332-mt-25au-q6.b": { type: "text", answer: ["1", ...range(-10000, 0)].join("|"), miscon: PRESENT_AU },
-  "cse332-mt-25au-q6.c": { type: "text", answer: ["11", "8", "9", ...range(12, 10000)].join("|"), miscon: PRESENT_AU },
-  "cse332-mt-25au-q5.c": { type: "text", answer: logBase(4) },
-  "cse332-mt-25wi-q5.c": { type: "text", answer: logBase(3) },
+  "cse332-mt-25au-q6.b": { type: "range", integer: true, answer: "1|<1", miscon: PRESENT_AU },
+  "cse332-mt-25au-q6.c": { type: "range", integer: true, answer: "11|8|9|>11", miscon: PRESENT_AU },
+  "cse332-mt-25au-q5.c": logBase(4),
+  "cse332-mt-25wi-q5.c": logBase(3),
   // 25wi Q6c: ii) any number below 55 moves up past 55; iv) any number from 64 up stays under 64
-  "cse332-mt-25wi-q6.c2": { type: "text", answer: ["54", ...range(-10000, 53)].join("|"), miscon: { 55: "equal-no-swap" } },
-  "cse332-mt-25wi-q6.c4": { type: "text", answer: ["64", ...range(65, 10000)].join("|") },
+  "cse332-mt-25wi-q6.c2": { type: "range", answer: "54|<55", miscon: { 55: "equal-no-swap" } },
+  "cse332-mt-25wi-q6.c4": { type: "range", answer: "64|>64" },
 };
+
+// Each part checks on its own (a choice, Enter, its Check button), and Show solution opens one step per click even
+// where a part has a scaffold to type into.
+document.querySelectorAll(".task[data-id]").forEach((task) => { task.dataset.partChecks = ""; task.dataset.oneStep = ""; });
 
 // The engine builds each problem's answer boxes in one place; a slot marks where each box sat in the exam.
 // These pages have no hints, so a plain wrong answer points to Show answer instead.
@@ -79,7 +96,7 @@ window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW }) {
       const row = el("div", { class: "part-tools" });
       if (typed && checkAll) {
         const check = el("button", { class: "btn primary", type: "button", text: "Check" });
-        check.addEventListener("click", () => checkAll.click());
+        check.addEventListener("click", () => ITEMS.get(id).check(mine.map((s) => s.dataset.part)));
         row.append(check);
       }
       row.append(btn);

@@ -26,7 +26,7 @@ for (const task of html.split(/<article class="task[^"]*" data-id="/).slice(1)) 
   for (const [tag] of task.matchAll(/<div class="answer-spec"[^>]*>/g)) {
     const pid = `${id}.${attr(tag, "data-part")}`;
     const key = KEYS[pid] || {};
-    const spec = { type: key.type || attr(tag, "data-grader"), answer: key.answer ?? attr(tag, "data-answer"), miscon: key.miscon || JSON.parse(attr(tag, "data-miscon") || "{}") };
+    const spec = { ...key, type: key.type || attr(tag, "data-grader"), answer: key.answer ?? attr(tag, "data-answer"), miscon: key.miscon || JSON.parse(attr(tag, "data-miscon") || "{}") };
     if (attr(tag, "data-points")) spec.points = JSON.parse(attr(tag, "data-points"));
     SPECS.set(pid, spec);
   }
@@ -161,6 +161,9 @@ const EXPECT = {};
   }
   Object.assign(EXPECT, { [`${P}-q5.b`]: "3^i*n/4^i", [`${P}-q5.c`]: "log_4(n)", [`${P}-q5.d`]: "N" });
   ok(right(`${P}-q5.c`, "log4 n") && right(`${P}-q5.c`, "LOG_4 N") && !right(`${P}-q5.c`, "log n"), "25au Q5c: log base 4 typed several ways is accepted, plain log n is not");
+  for (const s of ["log(n)/log(4)", "log n / log 4", "(log n)/(log 4)", "ln(n)/ln(4)", "lg n/lg 4", "log_2 n / 2", "lg(n)/2", "log(n)/2"]) ok(right(`${P}-q5.c`, s), `25au Q5c: change of base ${s} equals log_4 n`);
+  for (const s of ["log(n)/log(3)", "log n / 4", "log_2 n", "log_3 n"]) ok(!right(`${P}-q5.c`, s), `25au Q5c: ${s} is not log_4 n`);
+  ok(G.grade(SPECS.get(`${P}-q5.c`), "log n").message === "The exam asks for the base: log₄ n.", "25au Q5c: plain log n is told the exam wants the base");
   ok(shapeIn("7(3(2,5),10)") && html.includes('data-levels="N|N/4|N/16" data-branch="3"'), "25au Q5a: the recursion tree is drawn with branching 3");
 
   // Q6: every key from -20 to 30 into 7(3(2,5),10)
@@ -172,7 +175,11 @@ const EXPECT = {};
     ok(right(`${P}-q6.b`, k) === (want === "single"), `25au Q6b: key ${k} (${want}) graded ${right(`${P}-q6.b`, k)}`);
     ok(right(`${P}-q6.c`, k) === (want === "none"), `25au Q6c: key ${k} (${want}) graded ${right(`${P}-q6.c`, k)}`);
   }
-  ok(right(`${P}-q6.b`, -10000) && right(`${P}-q6.c`, 10000), "25au Q6: keys far out are accepted too");
+  // any integer at most 1, or 8, 9 and any integer from 11 up, however far out; just past a bound or not an integer is wrong
+  for (const k of ["-10001", "-1000000", "−10001", "1"]) ok(right(`${P}-q6.b`, k), `25au Q6b: key ${k} causes a single rotation`);
+  for (const k of ["2", "1.5", "0.5", "N/A"]) ok(!right(`${P}-q6.b`, k), `25au Q6b: ${k} is not an integer key at most 1`);
+  for (const k of ["10001", "1000000", "11", "8", "9"]) ok(right(`${P}-q6.c`, k), `25au Q6c: key ${k} causes no rotation`);
+  for (const k of ["10", "10.5", "11.5", "7", "N/A"]) ok(!right(`${P}-q6.c`, k), `25au Q6c: ${k} is wrong`);
   ok(shapeIn(bstIns(start, 4)) && shapeIn(avlFrom(start, [4]).t), "25au Q6a pictures: insert 4, then the double rotation");
   ok(avlFrom(start, [6]).log[0] === "double", "25au Q6a: 6 also causes a double rotation");
   ok(shapeIn(bstIns(start, 1)) && shapeIn(avlFrom(start, [1]).t), "25au Q6b pictures: insert 1, then the single rotation");
@@ -252,6 +259,9 @@ const EXPECT = {};
   }
   Object.assign(EXPECT, { [`${P}-q5.b`]: "2^i*n^2/9^i", [`${P}-q5.c`]: "log_3(n)", [`${P}-q5.d`]: "N^2" });
   ok(right(`${P}-q5.c`, "log3 N") && !right(`${P}-q5.c`, "log_4 n"), "25wi Q5c: log base 3 accepted, base 4 not");
+  for (const s of ["log(n)/log(3)", "log n / log 3", "(log n)/(log 3)", "ln(n)/ln(3)", "log_2 n / log_2 3", "log₃ n"]) ok(right(`${P}-q5.c`, s), `25wi Q5c: ${s} equals log_3 n`);
+  for (const s of ["log(n)/log(4)", "log n / 2", "log n / 3"]) ok(!right(`${P}-q5.c`, s), `25wi Q5c: ${s} is not log_3 n`);
+  ok(G.grade(SPECS.get(`${P}-q5.c`), "log(n)").message === "The exam asks for the base: log₃ n.", "25wi Q5c: plain log n is told the exam wants the base");
 
   // Q6: the heap 23 25 55 81 49 64 79 98 95 70 68
   const H = [23, 25, 55, 81, 49, 64, 79, 98, 95, 70, 68];
@@ -271,6 +281,12 @@ const EXPECT = {};
     ok(kids49 === 2, `25wi Q6c-iii: after inserting ${x}, 49 still has two children`);
   }
   ok(right(`${P}-q6.c3`, "Impossible") && !right(`${P}-q6.c3`, "70"), "25wi Q6c-iii: impossible is the answer");
+  // ii) any number below 55, iv) any number from 64 up: decimals too, and far out
+  for (const x of ["54.5", "54.999", "-10001", "-4"]) ok(right(`${P}-q6.c2`, x), `25wi Q6c-ii: ${x} moves past 55`);
+  for (const x of ["55", "55.001", "56", "impossible"]) ok(!right(`${P}-q6.c2`, x), `25wi Q6c-ii: ${x} does not move past 55`);
+  for (const x of ["64", "64.5", "10001", "100"]) ok(right(`${P}-q6.c4`, x), `25wi Q6c-iv: ${x} stays put`);
+  for (const x of ["63.999", "63.5", "-10001", "impossible"]) ok(!right(`${P}-q6.c4`, x), `25wi Q6c-iv: ${x} percolates up`);
+  for (const [x, a] of [[54.5, after(54.5)], [64.5, after(64.5)]]) ok(parentOf(a, 79) !== 55 === (x < 55), `25wi Q6c: the model agrees about ${x}`);
   [[70, after(70)], [50, after(50)], [64, after(64)]].forEach(([x, a]) => ok(arrIn(a), `25wi Q6c: the array after inserting ${x} is drawn`));
   ok(heapIn(after(70)) && heapIn(after(50)), "25wi Q6c: the trees after inserting 70 and 50 are drawn");
   Object.assign(EXPECT, { [`${P}-q6.c1`]: "Insert(70)", [`${P}-q6.c2`]: "-4", [`${P}-q6.c3`]: "impossible", [`${P}-q6.c4`]: "100" });
