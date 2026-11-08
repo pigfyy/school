@@ -1,7 +1,9 @@
 /* Answer keys and wrong-answer feedback, by quick-check id or "<problem id>.<part>". core/app.js reads them through
    window.WEEK.keys. checks/cse331/w03/verify.mjs recomputes every computed key from real runs (Calculator.java and
    W03.java) or by brute force over small state spaces, and compares. For multiple choice and data-options parts,
-   `answer` is the correct option's id. Feedback names the likely wrong idea and never gives the answer. */
+   `answer` is the correct option's id. Feedback names the likely wrong idea and never gives the answer. The exact and
+   range graders read feedback from miscon (value -> tag) and messages (tag -> text); every other type reads
+   misconceptions. verify.mjs grades every listed wrong answer and checks the message shows. */
 (function (root) {
   "use strict";
   const m = (when, kind, message) => ({ when, kind, message });
@@ -53,7 +55,7 @@
     "cse331-w3-s2-qc-first-call": int("0", [m("1", "runs-once", "With n = 0, is 0 < 0 true when the loop first checks?")]),
     "cse331-w3-s2-qc-parse-args": yesno("yes", [m("no", "needs-command-line", "Its input is a String[] parameter. Where can a test get one?")]),
 
-    "cse331-w3-s2-p-arraysum.multi": { type: "exact", answer: "5", misconceptions: [m("7", "dropped-negative", "One element is negative.")] },
+    "cse331-w3-s2-p-arraysum.multi": { type: "exact", answer: "5", miscon: { 7: "dropped-negative" }, messages: { "dropped-negative": "One element is negative." } },
     "cse331-w3-s2-p-arraysum.exhaustive": yesno("no", [m("yes", "few-inputs", "Exhaustive testing needs only a few possible inputs. How many int arrays are there?")]),
     "cse331-w3-s2-p-arraysum.empty": choice("fail", [m("pass", "empty-ok", "What does arr[0] do on an empty array?")]),
     "cse331-w3-s2-p-arraysum.single": choice("fail", [m("pass", "single-ok", "The loop also adds arr[0]. How many times is the 5 counted?")]),
@@ -84,7 +86,7 @@
     "cse331-w3-l7-p-valid.five": yesno("yes"),
     "cse331-w3-l7-p-valid.less": yesno("yes", [m("no", "says-less", "A claim after may say less than everything that's true. Is 0 < y true after the line?")]),
     "cse331-w3-l7-p-valid.any": yesno("no", [m("yes", "x-is-3", "The claim before is true. Does it promise anything about x?")]),
-    "cse331-w3-l7-p-valid.witness": { type: "range", integer: true, answer: "0|<3|>3", misconceptions: [m("3", "the-good-x", "From x = 3 the line makes y 4. Find a start where it doesn't.")] },
+    "cse331-w3-l7-p-valid.witness": { type: "range", integer: true, answer: "0|<3|>3", miscon: { 3: "the-good-x" }, messages: { "the-good-x": "From x = 3 the line makes y 4. Find a start where it doesn't." } },
     "cse331-w3-l7-p-valid.false": yesno("yes", [m("no", "false-invalid", "No state makes false true. Which runs must end with x = 1?")]),
     "cse331-w3-l7-p-plus-three.forward": choice("moved", [
       m("low", "not-strongest", "It's true after the line, but it lost a fact. Forward reasoning keeps everything."),
@@ -97,6 +99,11 @@
     "cse331-w3-l7-p-under-hour.h": int("0"),
     "cse331-w3-l7-p-under-hour.a": yesno("yes"),
     "cse331-w3-l7-p-under-hour.b": yesno("no", [m("yes", "hours-zero", "h is 0, but how many seconds are 90 minutes?")]),
+    "cse331-w3-l7-p-call.keeps": yesno("no", [m("yes", "pre-kept", "Look for an h that h <= 2 allows but the precondition, with the arguments put in, rules out.")]),
+    "cse331-w3-l7-p-call.after": choice("post", [
+      m("body", "reads-body", "The spec is the call's triple. Once the caller has kept the precondition, what does the postcondition promise?"),
+      m("params", "no-arguments", "This call passes 30 and 0. Put the arguments in for the parameters m and s."),
+    ]),
     "cse331-w3-l7-p-compare.after-first": choice("lt", [m("le", "kept-equal", "Runs with a = b also took the first branch and returned.")]),
     "cse331-w3-l7-p-compare.reach": yesno("no", [m("yes", "reachable", "Runs that get past the first if have b < a. Can such a run have a == b?")]),
     "cse331-w3-l7-p-compare.call": int("-1", [m("0", "spec-answer", "That's what the spec promises. Run the changed code: is 3 <= 3?")]),
@@ -108,6 +115,11 @@
     "cse331-w3-l7-p-min-repair.top-else": choice("right", [m("cond", "true-branch", "That's the top of the true branch. The else branch found a <= b false.")]),
     "cse331-w3-l7-p-min-repair.end-else": choice("right", [m("old", "kept-old-r", "r = b replaces what was known about r.")]),
     "cse331-w3-l7-p-min-repair.meets": yesno("yes"),
+    "cse331-w3-l7-p-if-backward.wp": choice("right", [
+      m("nob", "dropped-condition", "A run in the true branch found x < 3, and one in the false branch found it false. Keep each branch's condition with its claim."),
+      m("swap", "swapped-branches", "The true branch runs when x < 3. Which claim does that branch need at its start?"),
+    ]),
+    "cse331-w3-l7-p-if-backward.four": yesno("no", [m("yes", "x4", "Is 4 < 3? Then which case of the claim must hold, and does it?")]),
 
     /* ================================================================ Lecture 8 */
     "cse331-w3-l8-qc-s-at-check": int("8", [m("9", "all-added", "At the check where i = 2, how many elements have been added?"), m("2", "i-not-s", "That's i. What is s there?")]),
@@ -124,13 +136,26 @@
     "cse331-w3-l8-p-sumto-swapped.check": choice("body"),
     "cse331-w3-l8-p-sumto-swapped.run": int("6", [m("10", "spec-answer", "That's what the spec promises. What does the first pass add?")]),
     "cse331-w3-l8-p-sumto-swapped.spec": int("10"),
-    "cse331-w3-l8-p-factorial.inv": choice("right", [m("post", "is-post", "That's the postcondition. At the first check, f = 1 and i = 0.")]),
-    "cse331-w3-l8-p-factorial.run": int("120"),
+    "cse331-w3-l8-p-factorial.entry": yesno("yes", [m("no", "empty-product", "1 * 2 * ... * 0 has no factors. What is a product of no numbers?")]),
+    "cse331-w3-l8-p-factorial.after5": choice("right", [
+      m("old", "old-facts", "Those facts were about the old i. After the line, the old i is i - 1."),
+      m("loose", "not-strongest", "It's true after the line, but i - 1 != n was dropped. With it, how large can the new i be?"),
+    ]),
+    "cse331-w3-l8-p-factorial.after6": choice("right", [
+      m("same", "f-unchanged", "Line 6 changes f. What is the old f times the new i?"),
+      m("ahead", "one-ahead", "The old f was the product up to i - 1, and line 6 multiplies by i."),
+    ]),
     "cse331-w3-l8-p-factorial.variant": choice("ni", [m("i", "grows", "i grows each pass. A variant has to shrink.")]),
-    "cse331-w3-l8-p-factorial.why20": choice("long"),
-    "cse331-w3-l8-p-quotient.q": int("3"),
-    "cse331-w3-l8-p-quotient.r": int("1"),
-    "cse331-w3-l8-p-quotient.passes": int("3"),
-    "cse331-w3-l8-p-quotient.bound": int("7", [m("3", "actual-passes", "That's how many passes it made. The variant's first value is r at the first check.")]),
+    "cse331-w3-l8-p-quotient.after5": choice("right", [
+      m("old", "old-facts", "Those facts were about the old q. After the line, the old q is q - 1."),
+      m("plus", "inverse", "Forward, the old value is written in terms of the new one: the old q is q - 1."),
+    ]),
+    "cse331-w3-l8-p-quotient.after6": choice("right", [
+      m("kept", "old-bound", "y <= r was about the old r. After the line, the old r is r + y."),
+      m("wrong", "wrong-direction", "The old r is r + y. Put that into (q - 1) * y + r = x."),
+    ]),
+    "cse331-w3-l8-p-quotient.exit": yesno("yes", [m("no", "exit-fails", "At the exit r < y. Write x as q * y + r: how far above q * y can x be?")]),
+    "cse331-w3-l8-p-find.smallest": yesno("yes", [m("no", "not-smallest", "What does the invariant say about every index below i?")]),
+    "cse331-w3-l8-p-find.none": yesno("no", [m("yes", "maybe-there", "not (i < a.length) and i <= a.length give i = a.length. Which indices does the invariant then cover?")]),
   };
 })(typeof self !== "undefined" ? self : this);

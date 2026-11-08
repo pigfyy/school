@@ -150,12 +150,6 @@ public class W03 {
         return q;
     }
 
-    // quotient's loop again, reporting r at the exit and the passes made
-    static String quotientRun(int x, int y) {
-        int q = 0, r = x, passes = 0;
-        while (y <= r) { q = q + 1; r = r - y; passes++; }
-        return q + " r=" + r + " passes=" + passes;
-    }
 
     static long factorial(int n) {
         long f = 1;
@@ -165,6 +159,39 @@ public class W03 {
             f = f * i;
         }
         return f;
+    }
+
+    static int find(int[] a, int x) {
+        int i = 0;
+        while (i < a.length) {
+            if (a[i] == x) {
+                return i;
+            }
+            i = i + 1;
+        }
+        return -1;
+    }
+
+    // Section 2, Task 3: Sum's main before it is split into helpers
+    static class SumMain {
+        public static void main(String[] args) {
+            boolean average = false;
+            if (args.length > 0 && args[0].equals("-a")) {
+                average = true;
+            }
+            Scanner scan = new Scanner(System.in);
+            int sum = 0;
+            int count = 0;
+            while (scan.hasNextInt()) {
+                sum += scan.nextInt();
+                count++;
+            }
+            if (average) {
+                System.out.println((double) sum / count);
+            } else {
+                System.out.println(sum);
+            }
+        }
     }
 
     // Section 2, Task 1: the buggy arraySum of the practice page
@@ -224,8 +251,8 @@ public class W03 {
             case "sumTo": return "" + sumTo(Integer.parseInt(w[1]));
             case "sumToSwapped": return "" + SumToSwapped.sumTo(Integer.parseInt(w[1]));
             case "quotient": return "" + quotient(Integer.parseInt(w[1]), Integer.parseInt(w[2]));
-            case "quotientRun": return quotientRun(Integer.parseInt(w[1]), Integer.parseInt(w[2]));
             case "factorial": return "" + factorial(Integer.parseInt(w[1]));
+            case "find": return "" + find(arr(w[1]), Integer.parseInt(w[2]));
             case "arraySumBuggy": return "" + arraySumBuggy(arr(w[1]));
             case "overflowAdd": return overflowAdd(Integer.parseInt(w[1]), Integer.parseInt(w[2]));
             default: return "unknown " + w[0];

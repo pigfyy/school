@@ -6,14 +6,17 @@
 //      stderr must match on the exception line and the Calculator frames (this JDK numbers java.base lines
 //      differently from the notes' JDK 25).
 //   2. The notes' printed runs, against the simulator.
-//   3. W03.java (the methods the pages show, word for word) against site/cse331/w03/sim.js.
+//   3. W03.java (the methods the pages show, word for word) against site/cse331/w03/sim.js. The excerpt of main's code
+//      for / and CalcStack.divide (SRC.slash) is Calculator.java's own lines.
 //   4. Every claim the reasoning steppers write, by brute force over a range of states: forward steps valid and
 //      strongest, backward steps exactly the weakest precondition, if steps exactly what the if rule gives.
 //   5. The page's own implications and triples (li[data-domain], the forward-rule example, the triple table), and every
 //      calculator run it shows.
 //   6. Every answer key, from real runs or brute force, and every key grades as correct.
-//   7. Every code stepper, step by step, against the Java run under the debugger (Tracer.java).
-//   8. Names: a letter name (P, Q, I…) only where the same unit defines it, and one meaning all week.
+//   7. Every code stepper, step by step, against the Java run under the debugger (Tracer.java). The stepper that splits
+//      Sum's main into jobs is checked line by line, and the split main is run against the original.
+//   8. Names: a letter name (P, Q, I…) only where the same unit defines it, and one meaning all week. A quick check or
+//      problem that says "line N", names a method, or says "the invariant" shows that code or states it itself.
 // Usage: bun checks/cse331/w03/verify.mjs   (java 17+; uses javac, else `java -m jdk.compiler`)
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -140,14 +143,18 @@ const wdir = join(work, "w03");
 mkdirSync(wdir);
 {
   const [cmd, args] = hasJavac ? ["javac", ["-g", "-d", wdir]] : ["java", ["-m", "jdk.compiler/com.sun.tools.javac.Main", "-g", "-d", wdir]];
-  const r = spawnSync(cmd, [...args, join(here, "java", "W03.java"), join(here, "java", "Tracer.java")], { encoding: "utf8" });
+  const r = spawnSync(cmd, [...args, join(here, "java", "W03.java"), join(here, "java", "Tracer.java"), join(here, "java", "Calculator.java")], { encoding: "utf8" });
   if (r.status !== 0) { console.log(r.stderr); process.exit(1); }
 }
 const javaRun = (calls) => execFileSync("java", ["-cp", wdir, "W03"], { input: calls.join("\n") + "\n", encoding: "utf8", maxBuffer: 1 << 26 }).trimEnd().split("\n");
 const java1 = (c) => javaRun([c])[0];
 const javaSrc = readFileSync(join(here, "java", "W03.java"), "utf8");
 const startLine = (name) => { for (const ind of ["    ", "        "]) { const i = javaSrc.indexOf(W.SRC[name].split("\n").map((l) => ind + l).join("\n")); if (i >= 0) return javaSrc.slice(0, i).split("\n").length; } return NaN; };
-for (const name of Object.keys(W.SRC)) ok("listings", Number.isFinite(startLine(name)), `SRC.${name} appears word for word in W03.java`);
+for (const name of Object.keys(W.SRC)) if (name !== "slash") ok("listings", Number.isFinite(startLine(name)), `SRC.${name} appears word for word in W03.java`);
+{
+  const ex = W.SRC.slash.split("\n");
+  ok("listings", ex.length === W.SLASH_LINES.length && ex.every((l, i) => (W.SLASH_LINES[i] === null ? l === "" : l.trim() === calcSrc[W.SLASH_LINES[i] - 1].trim())), "SRC.slash is Calculator.java's lines 89-98 and 196-207");
+}
 
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 const arrays = (maxLen, vals) => { const out = [[]]; let layer = [[]]; for (let n = 1; n <= maxLen; n++) { layer = layer.flatMap((a) => vals.map((v) => [...a, v])); out.push(...layer); } return out; };
@@ -168,6 +175,7 @@ const simCall = (f) => { try { return String(f()); } catch (e) { return `throw $
   for (const a of ARR) for (const n of range(0, a.length)) for (const x of [0, 1, 2]) { const c = [...a]; add(`removeValue ${enc(a)} ${n} ${x}`, simCall(() => `${W.M.removeValue(c, n, x)} {${c.join(", ")}}`)); }
   for (const n of range(0, 8)) { add(`sumTo ${n}`, simCall(() => W.M.sumTo(n))); add(`sumToSwapped ${n}`, simCall(() => W.M.sumToSwapped(n))); }
   for (const n of range(0, 18)) add(`factorial ${n}`, simCall(() => W.M.factorial(n)));
+  for (const a of ARR) for (const x of range(-2, 2)) add(`find ${enc(a)} ${x}`, simCall(() => W.M.find(a, x)));
   for (const x of range(0, 12)) for (const y of range(1, 4)) add(`quotient ${x} ${y}`, simCall(() => W.M.quotient(x, y)));
   const got = javaRun(calls);
   calls.forEach((c, i) => ok("methods", got[i] === sims[i], `${c}: Java ${got[i]}, sim.js ${sims[i]}`));
@@ -203,6 +211,7 @@ const HDOM = {
   secondsBackward: { h: range(-1, 2), m: range(-1, 2), s: range(-1, 2), t: range(-3700, 7400) },
   absForward: { n0: range(-6, 6), n: range(-6, 6) },
   minForward: { a: range(-4, 4), b: range(-4, 4), r: range(-4, 4) },
+  absBackward: { n: range(-6, 6) },
 };
 let hoareClaims = 0;
 for (const [name, H] of Object.entries(W.HOARE)) {
@@ -233,6 +242,11 @@ for (const [name, H] of Object.entries(W.HOARE)) {
       case "join":
         bad = equiv(dom, st.claim, (S) => fn(from[0])(S) || (fn(from[1])(S) && !fn(st.cond)(S))); ok("hoare", !bad, `${at} joins the true branch with the empty false branch; differs at ${show(bad)}`);
         break;
+      case "ifwp":
+        ok("hoare", src[st.after].includes(`if (${st.cond})`) && src[st.after + 1].includes(st.then), `${at}: line ${st.after + 1} is if (${st.cond}) and its true branch is ${st.then}`);
+        bad = equiv(dom, st.claim, (S) => (fn(st.cond)(S) && fn(from[0])(S)) || (!fn(st.cond)(S) && fn(from[1])(S))); ok("hoare", !bad, `${at} is (b and A) or (not b and B); differs at ${show(bad)}`);
+        bad = findState(dom, (S) => Boolean(fn(st.claim)(S)) !== Boolean(fn(from[1])(fn(st.cond)(S) ? W.exec(st.then, S) : S))); ok("hoare", !bad, `${at} is exactly the weakest precondition of the if for ${from[1]}; differs at ${show(bad)}`);
+        break;
       case "implies": bad = implies(dom, from, st.claim); ok("hoare", !bad, `${at} follows from the claim above it; not at ${show(bad)}`); break;
       case "above": bad = implies(dom, st.claim, from); ok("hoare", !bad, `${at} implies the claim below it; not at ${show(bad)}`); break;
       default: ok("hoare", false, `${at}: unknown rule ${st.rule}`);
@@ -249,6 +263,7 @@ for (const [name, H] of Object.entries(W.HOARE)) {
   ok("hoare", java1("min 2 1") === "2", "min(2, 1) returns 2");
   const minNote = H.minForward.steps.at(-1).note;
   ok("hoare", /min\(2, 1\)/.test(minNote) && /when b < a/.test(minNote), "min's last note names the failing inputs");
+  ok("hoare", last("absBackward") === "true" && range(-6, 6).every((n) => Number(java1(`abs ${n}`)) >= 0), "abs backward: the claim at the top is true, and abs never returns a negative number on the range");
 }
 console.log(`hoare: ${hoareClaims} stepper claims checked by brute force`);
 
@@ -331,6 +346,40 @@ for (const m of html.matchAll(/<li data-domain="[^"]*"[^>]*>/g)) {
   const row = (label) => [...new RegExp(`<tr><th>${label}</th>((?:<td>[^<]*</td>)+)</tr>`).exec(html)[1].matchAll(/<td>([^<]*)<\/td>/g)].map((x) => x[1]);
   ok("page", row("<code>i</code>").join() === is.join() && row("<code>a.length - i</code>").join() === is.map((i) => 3 - i).join(), "#l8-ends: i and a.length - i at each condition check");
 }
+{ // the call of abs on #l7-backward: the obligation, the usable fact, and what follows
+  const spec = JSON.parse(attr(/<div data-call='[^']*'>/.exec(html)[0], "data-call"));
+  const xs = [-2147483648, -2147483647, ...range(-8, 8)];
+  ok("page", xs.every((x) => fn(spec.pre)({ x }) === (-2147483647 <= x)), `call example: ${spec.pre} is abs's precondition with x for n`);
+  ok("page", !implies({ x: xs }, spec.before, spec.pre), `call example: ${spec.before} implies ${spec.pre}`);
+  const XD = { x: range(-8, 8), d: range(-10, 10) };
+  const absOf = Object.fromEntries(range(-8, 8).map((x) => [x, Number(java1(`abs ${x}`))]));
+  ok("page", !findState(XD, (S) => Boolean(fn(spec.post)(S)) !== (S.d === absOf[S.x])), `call example: ${spec.post} says exactly what abs returns`);
+  const bad = implies(XD, (S) => fn(spec.before)(S) && fn(spec.post)(S), spec.then);
+  ok("page", !bad && findState(XD, (S) => fn(spec.before)(S) && fn(spec.post)(S)), `call example: the claim before and the postcondition give ${spec.then}; not at ${show(bad)}`);
+  pageChecks += 4;
+}
+{ // every "<code>input</code> prints <code>[…]</code>" on #home and #l6-choose, against the real Calculator.java
+  const pages = ["home", "l6-choose"].map((id) => new RegExp(`<section class="page" id="${id}"[\\s\\S]*?</section>`).exec(html)[0]).join("\n");
+  const claimsRuns = [...pages.matchAll(/<code>([^<]*)<\/code> prints <code>(\[[^<]*\])<\/code>/g)].map((m) => [ent(m[1]), m[2]]);
+  ok("page", claimsRuns.length >= 6 && ["-2147483648 1 - p", "65536 65536 * p", "-2147483648 -1 / p"].every((i) => claimsRuns.filter(([x]) => x === i).length === 2), `the three other overflows are stated on #home and #l6-choose (${claimsRuns.length} runs found)`);
+  ok("page", !/does this once/.test(html), "#l6-choose doesn't say the calculator overflows only once");
+  for (const [input, want] of claimsRuns) {
+    const java = await runProcess(CP.original, input + "\n");
+    const got = java.stdout.split("> ").map((x) => x.trim()).filter(Boolean).at(-1);
+    ok("page", got === want && java.stderr === "", `real Calculator on ${input} prints ${got}, the page says ${want}`);
+    pageChecks++;
+  }
+}
+{ // exception declarations shown in Lecture 6's problems are Calculator.java's
+  for (const id of ["cse331-w3-l6-p-ways", "cse331-w3-l6-p-forget"]) {
+    const task = new RegExp(`<article class="task" data-id="${id}"[\\s\\S]*?</article>`).exec(html)[0];
+    const decls = [...task.matchAll(/class (\w+) extends (\w+)/g)];
+    ok("page", decls.length > 0 && /superclass decides whether it is checked/.test(task), `${id} shows its exceptions' declarations and says the superclass decides`);
+    for (const [, name, sup] of decls) ok("page", calcSrc.includes(`class ${name} extends ${sup} {`), `${id}: Calculator.java declares class ${name} extends ${sup}`);
+    for (const name of new Set([...task.matchAll(/\b(\w+Exception)\b/g)].map((m) => m[1]).filter((n) => calcSrc.some((l) => l.startsWith(`class ${n} `))))) ok("page", decls.some((d) => d[1] === name), `${id} mentions ${name} and shows its declaration`);
+    pageChecks++;
+  }
+}
 console.log(`page: ${pageChecks} implications, triples and runs`);
 
 /* ---------------------------------------------------------------- 6. answer keys */
@@ -407,6 +456,14 @@ const pickOpt = (id, test) => {
   pickOpt("cse331-w3-l7-p-plus-three.forward", (c) => !strongestDiff(N, "1 <= n and n <= 100", "n = n + 3", c));
   eqKey("cse331-w3-l7-p-plus-three.implies", yn(!implies(N, "4 <= n and n <= 103", "10 <= n * n")));
   pickOpt("cse331-w3-l7-p-plus-three.backward", (c) => !wpDiff(N, c, "n = n + 3", "10 <= n * n"));
+  {
+    const H = { h: range(-3, 3) }, secPre = "0 <= h and 0 <= 30 and 0 <= 0";
+    eqKey("cse331-w3-l7-p-call.keeps", yn(!implies(H, "h <= 2", secPre)));
+    ok("keys", !implies(H, "0 <= h", secPre), "with 0 <= h before it, the call of seconds keeps its precondition");
+    const sec = Object.fromEntries(range(0, 3).map((h) => [h, Number(java1(`seconds ${h} 30 0`))]));
+    const HT = { h: range(0, 3), t: [...new Set(Object.values(sec).flatMap((t) => [t - 1, t, t + 1])), 0, 1800] };
+    pickOpt("cse331-w3-l7-p-call.after", (c) => { try { return !findState(HT, (S) => Boolean(fn(c)(S)) !== (S.t === sec[S.h])); } catch { return false; } });
+  }
   eqKey("cse331-w3-l7-p-plus-three.valid", yn(!valid(N, "1 <= n and n <= 100", "n = n + 3", "10 <= n * n")));
   const HMS = { h: range(0, 2), m: [0, 1, 59, 60, 61, 90], s: [0, 1, 59, 60], t: [0] };
   const body = "t = h; t = t * 60 + m; t = t * 60 + s";
@@ -425,6 +482,14 @@ const pickOpt = (id, test) => {
   for (const x of [-3, -1, 1, 3]) for (const y of [-3, -1, 1, 3]) ok("keys", Number(java1(`quadrant ${x} ${y}`)) === qs[(x > 0 ? (y > 0 ? 0 : 3) : y > 0 ? 1 : 2)], `quadrant(${x}, ${y}) takes its quadrant's path`);
   pickOpt("cse331-w3-l7-p-min-repair.top-else", (c) => !equiv(AB, c, "r = a and not (a <= b)"));
   pickOpt("cse331-w3-l7-p-min-repair.end-else", (c) => !strongestDiff(AB, "r = a and b < a", "r = b", c));
+  {
+    const X = { x: range(-10, 12) }, after = (S) => (S.x < 3 ? W.exec("x = x + 5", S) : S);
+    ok("keys", html.includes("if (x &lt; 3) {\n    x = x + 5;\n}\n{{ 5 &lt;= x }}"), "the backward-if problem shows if (x < 3) { x = x + 5; } and 5 <= x");
+    pickOpt("cse331-w3-l7-p-if-backward.wp", (c) => !findState(X, (S) => Boolean(fn(c)(S)) !== fn("5 <= x")(after(S))));
+    const wp = optText("cse331-w3-l7-p-if-backward.wp", keys["cse331-w3-l7-p-if-backward.wp"].answer);
+    eqKey("cse331-w3-l7-p-if-backward.four", yn(fn(wp)({ x: 4 })));
+    ok("keys", fn(wp)({ x: 4 }) === fn("5 <= x")(after({ x: 4 })), "from x = 4 the run agrees with the claim");
+  }
   eqKey("cse331-w3-l7-p-min-repair.meets", yn(range(-3, 3).every((a) => range(-3, 3).every((b) => Number(java1(`minRepaired ${a} ${b}`)) === Math.min(a, b)))));
   pickOpt("cse331-w3-l7-qc-forward-old-value", (c) => !strongestDiff({ x: range(-12, 12), y: range(-7, 7) }, "0 <= y and x = 2 * y", "y = y + 1", c));
   pickOpt("cse331-w3-l7-qc-wp-double", (c) => !wpDiff({ x: range(-20, 20) }, c, "x = x * 2", "x < 10"));
@@ -468,25 +533,56 @@ const pickOpt = (id, test) => {
   eqKey("cse331-w3-l8-p-sumto-swapped.run", java1("sumToSwapped 4"));
   eqKey("cse331-w3-l8-p-sumto-swapped.spec", java1("sumTo 4"));
   const Fd = { n: range(0, 5), i: range(-1, 6), f: [-1, 0, 1, 2, 3, 6, 24, 120, 720], v: range(-2, 7) };
-  const FACT = { pre: "0 <= n and n <= 20", init: "f = 1; i = 0", cond: "i != n", body: "i = i + 1; f = f * i", post: "f = 1 * 2 * ... * n" };
-  pickOpt("cse331-w3-l8-p-factorial.inv", (c) => failing(loop(Fd, { ...FACT, inv: c })) === "");
-  eqKey("cse331-w3-l8-p-factorial.run", java1("factorial 5"));
   const fInv = "0 <= i and i <= n and f = 1 * 2 * ... * i";
+  const FACT = { pre: "0 <= n and n <= 20", init: "f = 1; i = 0", inv: fInv, cond: "i != n", body: "i = i + 1; f = f * i", post: "f = 1 * 2 * ... * n" };
+  ok("keys", ent(html).includes(`invariant is <code>${fInv}</code>`), "factorial's invariant is stated on the page");
+  ok("keys", failing(loop(Fd, FACT)) === "", "factorial passes all three checks");
+  eqKey("cse331-w3-l8-p-factorial.entry", yn(loop(Fd, FACT).entry));
+  pickOpt("cse331-w3-l8-p-factorial.after5", (c) => !strongestDiff(Fd, `${fInv} and i != n`, "i = i + 1", c));
+  const fAfter5 = optText("cse331-w3-l8-p-factorial.after5", keys["cse331-w3-l8-p-factorial.after5"].answer);
+  pickOpt("cse331-w3-l8-p-factorial.after6", (c) => !strongestDiff(Fd, fAfter5, "f = f * i", c));
+  const fAfter6 = optText("cse331-w3-l8-p-factorial.after6", keys["cse331-w3-l8-p-factorial.after6"].answer);
+  ok("keys", !implies(Fd, fAfter6, fInv), "factorial: the claim after line 6 implies the invariant");
   pickOpt("cse331-w3-l8-p-factorial.variant", (c) => !findState(Fd, (S) => fn(fInv)(S) && !fn(`0 <= ${c}`)(S)) && !valid(Fd, `${fInv} and i != n and v = ${c}`, FACT.body, `${c} < v`));
   ok("keys", java1("factorial 20") === "2432902008176640000" && java1("factorial 21") !== "51090942171709440000" && 2432902008176640000n <= 9223372036854775807n && 51090942171709440000n > 9223372036854775807n, "20! fits in a long, 21! wraps");
-  eqKey("cse331-w3-l8-p-factorial.why20", "long");
-  const [q, rr, passes] = /^(\d+) r=(\d+) passes=(\d+)$/.exec(java1("quotientRun 7 2")).slice(1);
-  eqKey("cse331-w3-l8-p-quotient.q", q);
-  eqKey("cse331-w3-l8-p-quotient.r", rr);
-  eqKey("cse331-w3-l8-p-quotient.passes", passes);
-  eqKey("cse331-w3-l8-p-quotient.bound", 7);
+  const QUOT = { pre: "0 <= x and 0 < y", init: "q = 0; r = x", inv: qInv, cond: "y <= r", body: "q = q + 1; r = r - y", post: "q * y <= x and x < (q + 1) * y" };
+  ok("keys", ent(html).includes(`invariant is <code>${qInv}</code>`) && ent(html).includes(`<code>${QUOT.post}</code>`), "quotient's invariant and postcondition are stated on the page");
+  // q = q + 1 and r = r - y can be undone, so the strongest claim after is the claim before with the old value put in
+  pickOpt("cse331-w3-l8-p-quotient.after5", (c) => !equiv(Qd, c, (S) => fn(`${qInv} and y <= r`)(W.exec("q = q - 1", S))) && !valid(Qd, `${qInv} and y <= r`, "q = q + 1", c));
+  const qAfter5 = optText("cse331-w3-l8-p-quotient.after5", keys["cse331-w3-l8-p-quotient.after5"].answer);
+  pickOpt("cse331-w3-l8-p-quotient.after6", (c) => !equiv(Qd, c, (S) => fn(qAfter5)(W.exec("r = r + y", S))) && !valid(Qd, qAfter5, "r = r - y", c));
+  ok("keys", !equiv(Qd, optText("cse331-w3-l8-p-quotient.after6", keys["cse331-w3-l8-p-quotient.after6"].answer), qInv), "quotient: the claim after line 6 is the invariant");
+  eqKey("cse331-w3-l8-p-quotient.exit", yn(loop(Qd, QUOT).exit));
+  {
+    // find's invariant, with its "a[k] != x for every k < i", as a function; arrays of up to 3 elements from -2 to 2
+    const FD = { a: ARR, x: range(-2, 2), i: range(-1, 4) };
+    const fdInv = (S) => 0 <= S.i && S.i <= S.a.length && S.a.slice(0, S.i).every((v) => v !== S.x);
+    const at5 = (S) => fdInv(S) && S.i < S.a.length && S.a[S.i] === S.x;
+    eqKey("cse331-w3-l8-p-find.smallest", yn(!findState(FD, (S) => at5(S) && S.i !== S.a.indexOf(S.x))));
+    ok("keys", findState(FD, (S) => 0 <= S.i && S.i < S.a.length && S.a[S.i] === S.x && S.i !== S.a.indexOf(S.x)), "without the invariant's fact about indices below i, return i could miss the smallest");
+    eqKey("cse331-w3-l8-p-find.none", yn(findState(FD, (S) => fdInv(S) && !(S.i < S.a.length) && S.a.includes(S.x))));
+    ok("keys", !findState(FD, (S) => at5(S) && W.M.find(S.a, S.x) !== S.i), "find returns that index on every such state");
+    for (const a of ARR) for (const x of range(-2, 2)) {
+      let i = 0; while (i < a.length && a[i] !== x) { ok("keys", fdInv({ a, x, i }), `find's invariant holds at each check on ${enc(a)}, ${x}`); i++; }
+    }
+  }
   // every key on the page is a key, and every key is on the page
   const ids = new Set([...html.matchAll(/data-id="([^"]+)"/g)].map((x) => x[1]));
   for (const t of html.matchAll(/<article class="task" data-id="([^"]+)"[\s\S]*?<\/article>/g)) for (const p of t[0].matchAll(/data-part="([^"]+)"/g)) ok("keys", keys[`${t[1]}.${p[1]}`], `key for ${t[1]}.${p[1]}`);
   for (const id of ids) if (/-qc-/.test(id)) ok("keys", keys[id], `key for ${id}`);
   for (const k of Object.keys(keys)) ok("keys", ids.has(k.split(".")[0]), `key ${k} is on the page`);
   for (const [k, spec] of Object.entries(keys)) if (spec.type !== "self") ok("keys", G.grade(spec, String(spec.answer).split("|")[0]).status === "correct", `${k}: the key grades as correct`);
-  for (const [k, spec] of Object.entries(keys)) for (const mc of spec.misconceptions || []) for (const w of mc.when.split("|")) ok("keys", G.grade(spec, w).status !== "correct", `${k}: misconception ${w} is not the answer`);
+  // every listed wrong answer grades as wrong and shows its own feedback, whichever fields the key's type reads
+  for (const [k, spec] of Object.entries(keys)) {
+    for (const mc of spec.misconceptions || []) for (const w of mc.when.split("|")) {
+      const g = G.grade(spec, w);
+      ok("feedback", g.status === "incorrect" && g.feedbackKind === mc.kind && g.message === mc.message, `${k}: wrong answer ${w} should show "${mc.message}"; shows ${g.status} ${g.feedbackKind}: "${g.message}"`);
+    }
+    for (const [w, tag] of Object.entries(spec.miscon || {})) {
+      const g = G.grade(spec, w);
+      ok("feedback", spec.messages?.[tag] && g.status === "incorrect" && g.feedbackKind === tag && g.message === spec.messages[tag], `${k}: wrong answer ${w} should show the message for ${tag}; shows ${g.status} ${g.feedbackKind}: "${g.message}"`);
+    }
+  }
 }
 console.log(`keys: ${counts.keys || 0} checks`);
 
@@ -494,8 +590,8 @@ console.log(`keys: ${counts.keys || 0} checks`);
 // Port of week 2's narration check: run the method under the debugger (Tracer.java) and match each step's lines and
 // every value, comparison and result it states.
 {
-  const traceJava = (cls, method, stdin) => {
-    const out = execFileSync("java", ["-cp", wdir, "Tracer", cls, method, "-cp", wdir, "W03"], { input: stdin, encoding: "utf8", maxBuffer: 1 << 26 });
+  const traceJava = (cls, method, stdin, main = "W03") => {
+    const out = execFileSync("java", ["-cp", wdir, "Tracer", cls, method, "-cp", wdir, main], { input: stdin, encoding: "utf8", maxBuffer: 1 << 26 });
     const rows = out.trim().split("\n").map((l) => JSON.parse(l));
     return { lines: new Set(rows[0].lines), events: rows.filter((r) => "line" in r), ret: rows.find((r) => "return" in r)?.return };
   };
@@ -562,6 +658,31 @@ console.log(`keys: ${counts.keys || 0} checks`);
   let facts = 0, n = 0;
   for (const m of html.matchAll(/data-trace="([^"]+)"/g)) {
     const [name, ...args] = m[1].split(" ");
+    if (name === "sumJobs") continue;
+    if (name === "slash") {
+      // Calculator's main under the debugger on 1 0 /, its steps mapped onto the excerpt's lines; the stepper starts
+      // at the check for / just before the call of divide
+      const t = W.trace.slash(), input = "1 0 /\n";
+      const tr = traceJava("Calculator", "main", input, "Calculator");
+      const toEx = (l) => W.SLASH_LINES.indexOf(l) + 1;
+      const evs = tr.events.map((e) => ({ ...e, line: toEx(e.line) })).filter((e) => e.line > 0);
+      const call = evs.findIndex((e) => e.line === 3);
+      const from = evs.slice(0, call).map((e) => e.line).lastIndexOf(1);
+      ok("narration", call > 0 && from >= 0, "the debugger run reaches main's call of divide on 1 0 /");
+      tr.events = evs.slice(from);
+      tr.lines = new Set([...tr.events.map((e) => e.line), ...[...tr.lines].map(toEx).filter((l) => l > 0)]);
+      const vars = new Set(tr.events.flatMap((e) => Object.keys(e.vars)));
+      const steps = t.steps.map((st) => { const lines = new Set(lineList(st.line)); return { lines, exec: new Set([...lines].filter((l) => tr.lines.has(l))), claims: stepClaims(st, vars), st }; });
+      const r = fit(tr, steps);
+      ok("narration", r.ok, `stepper slash doesn't match the Java run from step ${r.reached + 1}: ${JSON.stringify(t.steps[Math.min(r.reached, t.steps.length - 1)])}`);
+      ok("narration", !tr.events.some((e) => e.line === 22 || e.line === 4 || e.line === 5), "slash: line 22 (push(a / b)) and the catch for TooFewOperandsException never run");
+      const real = spawnSync("java", ["-cp", wdir, "Calculator"], { input, encoding: "utf8" }).stdout;
+      ok("narration", real.includes("error: cannot divide by zero") && t.steps.at(-1).note.includes("error: cannot divide by zero"), "slash: the run prints error: cannot divide by zero, as the last step says");
+      const cnt = steps.reduce((s, x) => s + x.claims.length, 0);
+      ok("narration", cnt >= 3, `stepper slash: ${cnt} values checked`);
+      facts += cnt; n++;
+      continue;
+    }
     const nums = (s) => s.split(",").filter(Boolean).map(Number);
     const src = name === "sum" ? args[1] || "sum" : name;
     const t = name === "sum" ? W.trace.sum(nums(args[0]), args[1]) : W.trace.removeValue(nums(args[0]), Number(args[1]), Number(args[2]));
@@ -587,6 +708,31 @@ console.log(`keys: ${counts.keys || 0} checks`);
   }
   console.log(`narration: ${n} code steppers, ${facts} stated facts matched to the debugger's runs`);
 }
+{ // the jobs stepper on #s2-testable: each job's lines do that job, every line belongs to a job, and the split main
+  // (the page's, with simple helpers) prints what the original prints
+  const src = W.SRC.sumMain.split("\n"), t = W.trace.sumJobs();
+  const lineList = (spec) => String(spec).split(",").flatMap((r) => { const [a, b = a] = r.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, j) => a + j); });
+  const JOBS = [["args.length", "average = true"], ["new Scanner", "scan.nextInt()"], ["int sum = 0", "int count = 0", "sum +=", "count++", "sum / count"], ["if (average)", "println(sum)"]];
+  ok("jobs", t.steps.length === JOBS.length, `sumJobs has ${t.steps.length} steps`);
+  t.steps.forEach((st, k) => { const text = lineList(st.line).map((l) => src[l - 1]).join("\n"); for (const w of JOBS[k] || []) ok("jobs", text.includes(w), `sumJobs step ${k + 1} (${st.note}) marks the line with ${w}`); });
+  const covered = new Set(t.steps.flatMap((st) => lineList(st.line)));
+  src.forEach((l, i) => { if (i > 0 && i < src.length - 1 && !/^\s*}\s*(else \{)?$/.test(l)) ok("jobs", covered.has(i + 1), `sumJobs: line ${i + 1} (${l.trim()}) belongs to a job`); });
+  const split = ent(/<pre class="code" data-split-main>([\s\S]*?)<\/pre>/.exec(html)[1]);
+  for (const st of t.steps) for (const h of st.mth.match(/\b(parseArguments|readNumbers|computeSum)\b/g) || []) ok("jobs", split.includes(`${h}(`), `the split main calls ${h}`);
+  const dir = join(work, "sum"); mkdirSync(dir);
+  writeFileSync(join(dir, "Sums.java"), `import java.util.*;\nclass SumOrig {\n${W.SRC.sumMain}\n}\nclass SumSplit {\n${split}\n` +
+    "static boolean parseArguments(String[] args) { return args.length > 0 && args[0].equals(\"-a\"); }\n" +
+    "static int[] readNumbers(Scanner scan) { List<Integer> l = new ArrayList<>(); while (scan.hasNextInt()) l.add(scan.nextInt()); return l.stream().mapToInt(Integer::intValue).toArray(); }\n" +
+    "static int computeSum(int[] numbers) { int sum = 0; for (int v : numbers) sum += v; return sum; }\n" +
+    "static double computeAverage(int[] numbers) { return (double) computeSum(numbers) / numbers.length; }\n}\n");
+  const r = javac(dir, [join(dir, "Sums.java")]);
+  ok("jobs", r.status === 0, `the split main compiles: ${r.stderr}`);
+  if (r.status === 0) for (const input of ["1 2 3", "", "5", "4 9 x 3", "-2 7"]) for (const args of [[], ["-a"]]) {
+    const run = (cls) => spawnSync("java", ["-cp", dir, cls, ...args], { input, encoding: "utf8" }).stdout;
+    ok("jobs", run("SumOrig") === run("SumSplit"), `split main matches the original on ${JSON.stringify(input)} ${args.join(" ")}: ${run("SumOrig")} vs ${run("SumSplit")}`);
+  }
+  console.log(`jobs: ${counts.jobs} checks of the split of Sum's main`);
+}
 
 /* ---------------------------------------------------------------- 8. names: no letter or number name travels */
 // The rendered text of every problem, quick check and page (labels, options, keys.js feedback and stepper narration
@@ -596,16 +742,19 @@ console.log(`keys: ${counts.keys || 0} checks`);
   const rendered = (h) => {
     const attrs = [...h.matchAll(/\b(?:data-label|data-template|data-placeholder|aria-label|title)="([^"]*)"/g)].map((m) => ent(m[1]));
     const opts = [...h.matchAll(/data-options="([^"]*)"/g)].flatMap((m) => ent(m[1]).split("|").map((o) => o.slice(o.indexOf(":") + 1)));
-    const body = h.replace(/<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>|<kbd[\s\S]*?<\/kbd>/g, " ").replace(/<[^>]+>/g, " ");
-    return [ent(body), ...attrs, ...opts].map((t) => t.replace(/<code[\s\S]*?<\/code>/g, " ").replace(/<[^>]+>/g, " ")).join("\n");
+    // inline code is read as text (a claim such as A or B uses the names); listings are not
+    const inline = (t) => t.replace(/<code>([^<]*)<\/code>/g, " $1 ");
+    const body = inline(h.replace(/<pre[\s\S]*?<\/pre>|<kbd[\s\S]*?<\/kbd>/g, " ")).replace(/<[^>]+>/g, " ");
+    return [ent(body), ...attrs, ...opts].map((t) => inline(t).replace(/<[^>]+>/g, " ")).join("\n");
   };
   const narration = (h) => [
     ...[...h.matchAll(/data-hoare="([^"]+)"/g)].flatMap((m) => W.HOARE[m[1]].steps.map((s) => s.note)),
-    ...[...h.matchAll(/data-trace="([^"]+)"/g)].flatMap((m) => { const [name, ...a] = m[1].split(" "); const nums = (s) => s.split(",").map(Number); return (name === "sum" ? W.trace.sum(nums(a[0]), a[1]) : W.trace.removeValue(nums(a[0]), Number(a[1]), Number(a[2]))).steps.map((s) => `${s.lab}\n${s.note}`); }),
+    ...[...h.matchAll(/data-trace="([^"]+)"/g)].flatMap((m) => { const [name, ...a] = m[1].split(" "); const nums = (s) => s.split(",").map(Number); return (name === "sum" ? W.trace.sum(nums(a[0]), a[1]) : name === "removeValue" ? W.trace.removeValue(nums(a[0]), Number(a[1]), Number(a[2])) : W.trace[name]()).steps.map((s) => `${s.lab}\n${s.note}`); }),
   ].join("\n");
-  const feedback = (id) => Object.entries(keys).filter(([k]) => k === id || k.startsWith(id + ".")).flatMap(([, k]) => (k.misconceptions || []).map((mc) => mc.message)).join("\n");
+  const feedback = (id) => Object.entries(keys).filter(([k]) => k === id || k.startsWith(id + ".")).flatMap(([, k]) => [...(k.misconceptions || []).map((mc) => mc.message), ...Object.values(k.messages || {})]).join("\n");
   const units = [];
-  for (const page of html.matchAll(/<section class="page" id="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)) {
+  // a page runs to the next page (the cheat sheet nests <section>s, so </section> doesn't end it)
+  for (const page of html.matchAll(/<section class="page" id="([^"]+)"[^>]*>([\s\S]*?)(?=<section class="page"|<\/main>)/g)) {
     let rest = page[2];
     const cut = (re) => { for (const u of rest.matchAll(re)) units.push({ id: u[1], page: page[1], html: u[0] }); rest = rest.replace(re, " "); };
     cut(/<article class="task" data-id="([^"]+)"[^>]*>[\s\S]*?<\/article>/g);
@@ -623,8 +772,8 @@ console.log(`keys: ${counts.keys || 0} checks`);
     return out;
   };
   // what each name means, and the template markup that defines it in a unit
-  const MEANS = { C: "the C language", P: "the claim before", Q: "the claim after", R: "the claim between two pieces of code", A: "the claim at the end of the true branch", B: "the claim at the end of the false branch", I: "the loop invariant", P1: "the weaker claim the code assumes", Q1: "the stronger claim the code promises" };
-  const DEFINED = { C: /Unix and C\b/, P: /\{\{ P \}\}/, Q: /\{\{ Q \}\}/, R: /\{\{ R \}\}/, A: /\{\{ A \}\}/, B: /\{\{ B \}\}/, I: /\{\{ Inv: I \}\}|invariant I\b|invariant, <code>0 &lt;= i|I = <code>/, P1: /\{\{ P1 \}\}/, Q1: /\{\{ Q1 \}\}/ };
+  const MEANS = { C: "the C language", P: "the claim before", Q: "the claim after", R: "the claim between two pieces of code", A: "the true branch's claim (at its end going forward, at its start going backward)", B: "the false branch's claim (at its end going forward, at its start going backward)", I: "the loop invariant", P1: "the weaker claim the code assumes", Q1: "the stronger claim the code promises" };
+  const DEFINED = { C: /Unix and C\b/, P: /\{\{ P \}\}/, Q: /\{\{ Q \}\}/, R: /\{\{ R \}\}/, A: /\{\{ A \}\}|\bA is the (?:weakest )?claim/, B: /\{\{ B \}\}|\bB (?:the claim|at the start)/, I: /\{\{ Inv: I \}\}|[Ii]nvariant I\b|invariant, <code>0 &lt;= i|I = <code>/, P1: /\{\{ P1 \}\}/, Q1: /\{\{ Q1 \}\}/ };
   let found = 0;
   for (const u of units) for (const [nm, where] of namesIn(u.text)) {
     found++;
@@ -632,6 +781,28 @@ console.log(`keys: ${counts.keys || 0} checks`);
     if (nm in MEANS) ok("names", DEFINED[nm].test(u.html), `${u.id} (#${u.page}) uses "${nm}" (${MEANS[nm]}) without defining it there: …${where}…`);
   }
   console.log(`names: ${units.length} units searched, ${found} letter names found, each defined where it's used`);
+
+  // A quick check or problem that refers to code shows it or states it in the same unit: "line N" needs a listing of
+  // at least N lines, a method of the week needs its code or a sentence saying what it does, and "invariant" needs the
+  // invariant written out.
+  const listingLines = (h) => [...h.matchAll(/<pre class="code"([^>]*)>([\s\S]*?)<\/pre>/g)].map((m) => { const src = /data-src="(\w+)"/.exec(m[1]); return src ? W.SRC[src[1]].split("\n").length : m[2].split("\n").length; });
+  const listingText = (h) => [...h.matchAll(/<pre class="code"([^>]*)>([\s\S]*?)<\/pre>/g)].map((m) => { const src = /data-src="(\w+)"/.exec(m[1]); return src ? W.SRC[src[1]] : ent(m[2]); }).join("\n");
+  const METHODS = ["seconds", "abs", "min", "quadrant", "compare", "removeValue", "sum", "sumTo", "quotient", "factorial", "find", "count", "arraySum", "computeSum", "parseArguments", "readNumbers", "pop", "add", "top", "multiply", "subtract", "divide", "store", "parseInt"];
+  const SAYS = /^\s*(?:, which\s+)?(?:returns|should return|requires|promises|throws|already returns|removes|converts|turns|counts|fails|says no|starts|takes|loops|reads|adds|changes|pops|pushes)\b/;
+  let refs = 0;
+  for (const u of units.filter((x) => /-(?:qc|p)-/.test(x.id))) {
+    const text = `${ent(u.html.replace(/<[^>]+>/g, " "))}\n${feedback(u.id)}`;
+    const longest = Math.max(0, ...listingLines(u.html));
+    for (const m of text.matchAll(/\b[Ll]ines? (\d+)\b/g)) { refs++; ok("refs", Number(m[1]) <= longest, `${u.id} (#${u.page}) says "${m[0]}" but shows no listing that long`); }
+    const code = listingText(u.html);
+    for (const name of new Set([...u.html.matchAll(/<code>(?:[\w.]+\.)?(\w+)(?:\([^<]*\))?<\/code>/g)].map((m) => m[1]).filter((x) => METHODS.includes(x)))) {
+      refs++;
+      const stated = [...u.html.matchAll(new RegExp(`<code>(?:[\\w.]+\\.)?${name}(?:\\([^<]*\\))?</code>([^<]*)`, "g"))].some((m) => SAYS.test(m[1]));
+      ok("refs", new RegExp(`\\b${name}\\(`).test(code) || stated, `${u.id} (#${u.page}) names ${name} without its code or a sentence saying what it does`);
+    }
+    if (/invariant/.test(text)) { refs++; ok("refs", /\{\{ Inv:/.test(u.html) || /invariant[^<.?]{0,40}<code>[^<]*(?:=|&lt;)/.test(u.html), `${u.id} (#${u.page}) mentions the invariant without writing it out`); }
+  }
+  console.log(`refs: ${refs} references to lines, methods and invariants, each backed in its own unit`);
 }
 
 rmSync(work, { recursive: true, force: true });

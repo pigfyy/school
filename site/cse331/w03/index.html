@@ -105,7 +105,7 @@
   <details class="more">
     <summary>The answer</summary>
     <div class="prose">
-      <p>Yes. Type <code>2147483647 1 + p</code>. The stack shows <code>[-2147483648]</code>. The sum doesn't fit in an <code>int</code>, so it wraps around to the most negative <code>int</code>, and nothing says so. Nobody decided what <code>add</code> should do when the sum doesn't fit. <a href="#l6-choose">Lecture 6</a> lists the ways a method can say no instead. Lectures 7 and 8 show how to prove a method right on every input, not just the ones you tried.</p>
+      <p>Yes. Here is one example: type <code>2147483647 1 + p</code>. The stack shows <code>[-2147483648]</code>. The sum doesn't fit in an <code>int</code>, so it wraps around to the most negative <code>int</code>, and nothing says so. The other operations can overflow too: <code>-2147483648 1 - p</code> prints <code>[2147483647]</code>, <code>65536 65536 * p</code> prints <code>[0]</code>, and <code>-2147483648 -1 / p</code> prints <code>[-2147483648]</code>. Nobody decided what <code>add</code> should do when the sum doesn't fit. <a href="#l6-choose">Lecture 6</a> lists the ways a method can say no instead. Lectures 7 and 8 show how to prove a method right on every input, not just the ones you tried.</p>
     </div>
   </details>
 
@@ -227,17 +227,14 @@
   </div>
   <div class="example">
     <p class="example-head">Worked example</p>
-    <p class="example-q">The user types <code>1 0 /</code>.</p>
-    <div class="steps board"><ol>
-      <li><span class="lab">try</span><span class="mth"><code>stack.divide()</code></span><span class="note">pops 0 and 1, sees the divisor is 0, pushes both back, and throws <code>DivideByZeroException</code></span></li>
-      <li><span class="lab">catch</span><span class="mth">the second <code>catch</code></span><span class="note">Java leaves the <code>try</code> block at the throw and runs the first <code>catch</code> whose kind matches</span></li>
-      <li><span class="lab">prints</span><span class="mth"><code>error: cannot divide by zero</code></span><span class="note"><code>e.getMessage()</code> is the message <code>divide</code> gave. Then the loop goes on, with the stack still <code>[1 0]</code>.</span></li>
-    </ol></div>
+    <p class="example-q">The user types <code>1 0 /</code>. Follow the throw from <code>divide</code> back to <code>main</code>'s <code>catch</code>, one line at a time. Lines 1 to 10 are <code>main</code>'s code for <code>/</code>; lines 12 to 23 are <code>CalcStack.divide</code>.</p>
+    <div class="code-step" data-trace="slash"></div>
   </div>
+  <div class="prose"><p><code>e.getMessage()</code> is the message <code>divide</code> gave when it threw. The stack is still <code>[1 0]</code>.</p></div>
   <div class="rule"><p><strong>The rule.</strong> Throwing an exception ends the method at once. Java looks for a <code>catch</code> of that kind in the callers. Only if none exists does the program stop with a stack trace. A <code>@throws</code> clause in the spec is part of the postcondition: the method promises to throw in that case.</p></div>
 
   <div class="check" data-id="cse331-w3-l6-qc-parseint">
-    <p>Quick check: <code>main</code> turns a word into a number with <code>Integer.parseInt(token)</code>. On <code>x</code>, the calculator prints <code>error: don't understand 'x'</code> from a <code>catch (NumberFormatException e)</code>. Which way does <code>parseInt</code> say no?</p>
+    <p>Quick check: <code>main</code> calls <code>Integer.parseInt(token)</code>, which turns a word into a number. On <code>x</code>, the calculator prints <code>error: don't understand 'x'</code> from a <code>catch (NumberFormatException e)</code>. Which way does <code>parseInt</code> say no?</p>
     <div class="opts">
       <label data-option="special"><input type="radio" name="cse331-w3-l6-qc-parseint"> A special value<span class="why" hidden>It returns nothing at all on <code>x</code>: <code>main</code> catches something.</span></label>
       <label data-option="flag"><input type="radio" name="cse331-w3-l6-qc-parseint"> A flag<span class="why" hidden>A flag is a <code>boolean</code> it returns. <code>main</code> catches something here instead.</span></label>
@@ -286,7 +283,7 @@ public void subtract() throws StackException { … }</pre></div>
   <div class="rule"><p><strong>The rule.</strong> A method that may throw a <strong>checked</strong> exception must say so in a <code>throws</code> clause, and every caller must catch it or declare it in its own <code>throws</code> clause. The compiler checks every caller, so a forgotten check never reaches a run. An <strong>unchecked</strong> exception needs no clause, and nobody has to catch it. The names don't help: <code>RuntimeException</code> is itself a kind of <code>Exception</code>.</p></div>
 
   <div class="check" data-id="cse331-w3-l6-qc-declared">
-    <p>Quick check: another copy of <code>main</code> leaves out the <code>try</code> around <code>subtract()</code>, and changes <code>main</code>'s first line to <code>public static void main(String[] args) throws StackException</code>. Does it compile?</p>
+    <p>Quick check: <code>subtract()</code> throws <code>StackException</code>, which extends <code>Exception</code>, so it is checked. Another copy of <code>main</code> leaves out the <code>try</code> around <code>subtract()</code>, and changes <code>main</code>'s first line to <code>public static void main(String[] args) throws StackException</code>. Does it compile?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -315,9 +312,9 @@ public void subtract() throws StackException { … }</pre></div>
 
   <div class="example">
     <p class="example-head">Worked example: the seventh way</p>
-    <p class="example-q">Say nothing, and make up an answer. The calculator does this once.</p>
+    <p class="example-q">Say nothing, and make up an answer. The calculator does this when an answer doesn't fit in an <code>int</code>. Here is one example.</p>
     <div class="term static"><div class="term-head"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">java Calculator</span></div><pre class="term-body" data-calc-run="2147483647 1 + p"><span class="tl"><span class="pr">&gt; </span><span class="typed">2147483647 1 + p</span></span><span class="tl out">[-2147483648]</span></pre></div>
-    <div class="prose"><p>2147483647 is the largest <code>int</code>, so the sum wraps around to the most negative one. <code>add</code>'s spec promises the sum, so this is a bug, not a way of saying no. Nobody decided what <code>add</code> does when the sum doesn't fit, so Java's arithmetic decided.</p></div>
+    <div class="prose"><p>2147483647 is the largest <code>int</code>, so the sum wraps around to the most negative one. <code>add</code>'s spec promises the sum, so this is a bug, not a way of saying no. Nobody decided what <code>add</code> does when the sum doesn't fit, so Java's arithmetic decided. The other operations can overflow too: <code>-2147483648 1 - p</code> prints <code>[2147483647]</code>, <code>65536 65536 * p</code> prints <code>[0]</code>, and <code>-2147483648 -1 / p</code> prints <code>[-2147483648]</code>.</p></div>
   </div>
   <div class="rule"><p><strong>The rule.</strong> Never make up an answer: a wrong value travels on into later results, and the mistake shows far from its cause, or never. The fix is a decision. Say no in one of the six ways, or promise less (the spec says the sum wraps). Also, a <code>@throws</code> clause is a stronger spec than a precondition, because it promises something on a bad call. So once a library has published one, it can't swap it for a precondition.</p></div>
 
@@ -365,8 +362,10 @@ public void subtract() throws StackException { … }</pre></div>
 
   <article class="task" data-id="cse331-w3-l6-p-ways" data-part-checks>
     <h2>2. Which way says no?</h2>
-    <p class="prompt">Each <code>CalcStack</code> method below fails on a stack with too few numbers. Name the way it tells its caller.</p>
-    <pre class="code">/** @return the number removed, or null if the stack was empty */
+    <p class="prompt">Each <code>CalcStack</code> method below fails on a stack with too few numbers. Name the way it tells its caller. An exception's superclass decides whether it is checked: <code>extends Exception</code> makes it checked, <code>extends RuntimeException</code> unchecked.</p>
+    <pre class="code">class StackException extends Exception { … }
+
+/** @return the number removed, or null if the stack was empty */
 public Integer pop()
 
 /** @return true if the top two numbers were replaced with their sum,
@@ -395,13 +394,13 @@ public void subtract() throws StackException</pre>
       <li><code>pop</code> returns <code>null</code>, a value it returns only on failure: a special value.</li>
       <li><code>add</code> has no answer to give, so its <code>boolean</code> only says whether it worked: a flag.</li>
       <li><code>top</code> returns a box that holds the number or nothing: a wrapper.</li>
-      <li><code>multiply</code> requires two numbers and checks nothing: a precondition. <code>subtract</code> declares <code>throws StackException</code>, which only a checked exception needs.</li>
+      <li><code>multiply</code> requires two numbers and checks nothing: a precondition. <code>subtract</code> throws <code>StackException</code>, which extends <code>Exception</code>, so it is a checked exception.</li>
       <li class="answer">Special value; flag; wrapper; precondition; checked exception.</li>
     </ol></div></div>
   </article>
 
   <div class="check" data-id="cse331-w3-l6-qc-minus-one">
-    <p>Quick check: could <code>top</code> return −1 for an empty stack, the way an index search returns −1 for "not found"?</p>
+    <p>Quick check: <code>top()</code> returns the stack's top number without removing it, and must also say when the stack is empty. Could it return −1 for an empty stack, the way an index search returns −1 for "not found"?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -411,8 +410,12 @@ public void subtract() throws StackException</pre>
 
   <article class="task" data-id="cse331-w3-l6-p-forget" data-part-checks>
     <h2>3. Take the check out</h2>
-    <p class="prompt">Each part changes one piece of the calculator's <code>main</code>. Here is that piece in the original:</p>
-    <pre class="code">} else if (token.equals("+")) {
+    <p class="prompt">Each part changes one piece of the calculator's <code>main</code>. Here is that piece in the original, with the exceptions it catches. An exception's superclass decides whether it is checked: <code>extends Exception</code> makes it checked, <code>extends RuntimeException</code> unchecked.</p>
+    <pre class="code">class TooFewOperandsException extends RuntimeException { … }
+class DivideByZeroException extends RuntimeException { … }
+class StackException extends Exception { … }
+
+} else if (token.equals("+")) {
     boolean ok = stack.add();
     if (!ok) {
         System.out.println("error: need two numbers to add");
@@ -440,7 +443,7 @@ public void subtract() throws StackException</pre>
     <div class="answer-spec" data-part="subtract" data-options="silent:no message, the run goes on|null:prints null|trace:a stack trace|compile:doesn't compile" data-label="<code>-</code> loses its <code>try</code>: just <code>stack.subtract();</code> The user types <code>1 -</code>"></div>
     <ol class="hints">
       <li><code>Integer</code> can hold <code>null</code>, and <code>println</code> prints it as the word <code>null</code>.</li>
-      <li>Which of the four exceptions is checked?</li>
+      <li>Which of the three exceptions extends <code>Exception</code> rather than <code>RuntimeException</code>?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
       <li>Flag: <code>add</code> returns <code>false</code> and leaves the stack alone; nobody looks, so nothing is printed.</li>
@@ -489,7 +492,7 @@ public Integer pop() {
     int last = items.remove(items.size() - 1);
     return last;
 }</pre>
-    <p class="prompt">Change it to throw a new unchecked exception, <code>StackEmptyException</code>, as <code>divide</code> does.</p>
+    <p class="prompt">Change it to throw a new unchecked exception, <code>StackEmptyException</code>, the way <code>divide()</code> throws <code>TooFewOperandsException</code> on a stack with fewer than two numbers.</p>
     <div class="answer-spec" data-part="type" data-label="Its new return type" data-placeholder="a Java type"></div>
     <div class="answer-spec" data-part="tag" data-label="The spec tag that takes over the <code>null</code> half of <code>@return</code>" data-placeholder="e.g. @effects"></div>
     <div class="answer-spec" data-part="main" data-long data-template="} else if (token.equals(&quot;.&quot;)) {&#10;    try {&#10;        __&#10;    } catch (__ e) {&#10;        __&#10;    }&#10;}" data-label="main's new code for the <code>.</code> command"></div>
@@ -522,7 +525,7 @@ public Integer pop() {
     </ol>
     <div class="solution"><div class="steps"><ol>
       <li>The flag is used up: <code>false</code> already means too few numbers, and one <code>boolean</code> has room for one "no". An exception can carry the second.</li>
-      <li>Both numbers are popped before <code>addExact</code> throws, so they are lost: the stack is empty. <code>divide</code> avoids that by pushing both back before it throws; <code>add</code> could catch the exception, push <code>a</code> and <code>b</code> back, and throw it again.</li>
+      <li>Both numbers are popped before <code>addExact</code> throws, so they are lost: the stack is empty. <code>divide</code> pushes both back before it throws, which avoids that; <code>add</code> could catch the exception, push <code>a</code> and <code>b</code> back, and throw it again.</li>
       <li>Two ways in one method is a sign to pick one: an exception for both would serve the client better.</li>
       <li class="answer">An exception; <code>[]</code>.</li>
     </ol></div></div>
@@ -672,7 +675,9 @@ public void testRemoveValue() {
   <div class="rule warn"><p><strong>Check only what the spec promises.</strong> After the third call, <code>k = 1</code>, so <code>a[n-k..n] = a[1..2]</code>: index 1 is unspecified. The last <code>assertArrayEquals</code> also checks that <code>arr[1]</code> is 2, so a correct implementation that left another value there would fail it. A test of only the promise checks <code>arr[0]</code>: <code>assertEquals(2, arr[0])</code>.</p></div>
 
   <div class="check" data-id="cse331-w3-s2-qc-first-call">
-    <p>Quick check: the test's first call is <code>removeValue(arr, 0, 1)</code>. How many times does the loop body run?</p>
+    <p>Quick check: <code>removeValue(a, n, x)</code> removes every <code>x</code> from the first <code>n</code> elements of <code>a</code>:</p>
+    <pre class="code" data-src="removeValue"></pre>
+    <p>The test's first call is <code>removeValue(arr, 0, 1)</code>. How many times does the loop body run?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -684,33 +689,13 @@ public void testRemoveValue() {
   <p class="where">Section 2 · <span class="today-chip" data-date="2026-10-13">Tue Oct 13</span></p>
   <h1>Designing for testability</h1>
   <div class="prose"><p>The section's Task 3: a short version of Lecture 3's <code>Sum</code>. <code>java Sum</code> prints the sum of the numbers typed; <code>java Sum -a</code> prints their average.</p></div>
-  <pre class="code">public static void main(String[] args) {
-    boolean average = false;
-    if (args.length &gt; 0 &amp;&amp; args[0].equals("-a")) {
-        average = true;
-    }
-    Scanner scan = new Scanner(System.in);
-    int sum = 0;
-    int count = 0;
-    while (scan.hasNextInt()) {
-        sum += scan.nextInt();
-        count++;
-    }
-    if (average) {
-        System.out.println((double) sum / count);
-    } else {
-        System.out.println(sum);
-    }
-}</pre>
   <div class="example">
     <p class="example-head">Worked example</p>
-    <p class="example-q">What jobs does this <code>main</code> do? Split them out by <strong>wishful thinking</strong>: write <code>main</code> as if the helpers already existed.</p>
-    <div class="steps board"><ol>
-      <li><span class="lab">job 1</span><span class="mth">read the arguments</span><span class="note">the <code>if</code> on <code>args</code>: sum or average?</span></li>
-      <li><span class="lab">job 2</span><span class="mth">read the numbers</span><span class="note">the <code>Scanner</code> and <code>scan.nextInt()</code>: from the keyboard</span></li>
-      <li><span class="lab">job 3</span><span class="mth">compute</span><span class="note"><code>sum</code>, <code>count</code>, and the division</span></li>
-      <li><span class="lab">job 4</span><span class="mth">print</span><span class="note">the two <code>println</code> calls</span></li>
-      <li class="wide"><pre class="code">public static void main(String[] args) {
+    <p class="example-q">What jobs does this <code>main</code> do? Split them out by <strong>wishful thinking</strong>: write <code>main</code> as if the helpers already existed. Each step marks one job's lines and the call that replaces them.</p>
+    <div class="code-step" data-trace="sumJobs"></div>
+  </div>
+  <div class="prose"><p>Put together, <code>main</code> only calls the helpers:</p></div>
+  <pre class="code" data-split-main>public static void main(String[] args) {
     boolean average = parseArguments(args);
     int[] numbers = readNumbers(new Scanner(System.in));
     if (average) {
@@ -718,9 +703,7 @@ public void testRemoveValue() {
     } else {
         System.out.println(computeSum(numbers));
     }
-}</pre></li>
-    </ol></div>
-  </div>
+}</pre>
   <div class="rule"><p><strong>The rule.</strong> The most useful helper to pull out is the computation, <code>computeSum</code> (or <code>computeAverage</code>). It takes values and returns one, so it can have its own spec, and a test calls it directly with no keyboard and no console: <code>assertEquals(6, computeSum(new int[] {1, 2, 3}))</code>. A helper that only prints makes <code>main</code> tidier but is rarely worth a unit test. There's no one right split; the point is one job per method.</p></div>
 
   <div class="check" data-id="cse331-w3-s2-qc-parse-args">
@@ -794,7 +777,7 @@ public void testRemoveValue() {
 
   <article class="task" data-id="cse331-w3-s2-p-overspec" data-part-checks>
     <h2>3. Asserting too much</h2>
-    <p class="prompt">The remove-all spec leaves <code>a[n-k..n]</code> unspecified, where <code>k</code> is how many copies of <code>x</code> were in <code>a[0..n]</code>, and <code>a[i..j]</code> means indices <code>i</code> up to, not including, <code>j</code>. The test's second call is <code>removeValue(arr, 1, 1)</code> on <code>arr = {1, 2, 3}</code>, followed by <code>assertArrayEquals(new int[] {1, 2, 3}, arr)</code>.</p>
+    <p class="prompt"><code>removeValue(a, n, x)</code> removes every <code>x</code> from <code>a[0..n]</code>, keeps the rest in order, and returns how many are left. Its remove-all spec leaves <code>a[n-k..n]</code> unspecified, where <code>k</code> is how many copies of <code>x</code> were in <code>a[0..n]</code>, and <code>a[i..j]</code> means indices <code>i</code> up to, not including, <code>j</code>. The test's second call is <code>removeValue(arr, 1, 1)</code> on <code>arr = {1, 2, 3}</code>, followed by <code>assertArrayEquals(new int[] {1, 2, 3}, arr)</code>.</p>
     <div class="answer-spec" data-part="k" data-label="<code>k</code> for this call"></div>
     <div class="answer-spec" data-part="index" data-label="The index of <code>arr</code> the spec leaves unspecified after it"></div>
     <div class="answer-spec" data-part="too-much" data-label="Does the <code>assertArrayEquals</code> check something the spec doesn't promise?"></div>
@@ -830,7 +813,7 @@ public void testRemoveValue() {
 
   <article class="task" data-id="cse331-w3-s2-p-helpers" data-part-checks>
     <h2>5. The helper worth testing</h2>
-    <p class="prompt">Task 3's <code>main</code> reads <code>-a</code> from its arguments, reads numbers from the keyboard, adds them up (or averages them), and prints the result. Split by wishful thinking, it calls <code>parseArguments(args)</code>, <code>readNumbers(scanner)</code>, <code>computeSum(numbers)</code> and <code>System.out.println</code>.</p>
+    <p class="prompt">Task 3's <code>main</code> reads <code>-a</code> from its arguments, reads numbers from the keyboard, adds them up (or averages them), and prints the result. Split by wishful thinking, it calls three helpers and then <code>System.out.println</code>: <code>parseArguments(args)</code> returns whether the first argument is <code>-a</code>, <code>readNumbers(scanner)</code> returns the numbers typed, and <code>computeSum(numbers)</code> returns their sum.</p>
     <div class="answer-spec" data-part="which" data-options="parse:parseArguments|read:readNumbers|sum:computeSum" data-label="Which helper is most valuable to extract for unit testing?"></div>
     <div class="answer-spec" data-part="test" data-long data-template="@Test&#10;public void __() {&#10;    assertEquals(__, computeSum(new int[] {__}));&#10;}" data-label="Write one test of <code>computeSum(int[] numbers)</code>, which returns their sum"></div>
     <ol class="hints">
@@ -856,8 +839,8 @@ public void testRemoveValue() {
   <ol class="goals">
     <li>A claim before some code, the code, a claim after: when is that valid? Stronger and weaker claims. <a href="#l7-triples">Hoare triples</a></li>
     <li>Carry the precondition down through <code>seconds</code>, line by line. <a href="#l7-forward">Forward reasoning</a></li>
-    <li>Carry the postcondition up instead, and the rule of consequence. <a href="#l7-backward">Backward reasoning</a></li>
-    <li>Both branches, joined with <em>or</em>, on <code>abs</code>. <a href="#l7-if">The rule for an if</a></li>
+    <li>Carry the postcondition up instead, the rule of consequence, and reasoning across a call. <a href="#l7-backward">Backward reasoning</a></li>
+    <li>Both branches, joined with <em>or</em>, on <code>abs</code>, forward and backward. <a href="#l7-if">The rule for an if</a></li>
     <li>The argument for a wrong <code>min</code> fails exactly on the inputs it gets wrong. <a href="#l7-mistake">Reasoning finds the mistake</a></li>
   </ol>
   <p class="line">Then <a href="#l7-practice">Lecture 7 practice</a>.</p>
@@ -872,7 +855,7 @@ public void testRemoveValue() {
   <pre class="code" data-src="seconds"></pre>
   <div class="rule">
     <p><strong>A claim</strong> is a true-or-false statement about the variables, written in double braces beside the code: <code>{{ t = h }}</code>. It is math, not Java: <code>=</code> means equals, and facts combine with <em>and</em>, <em>or</em>, <em>not</em>.</p>
-    <p><strong>A Hoare triple</strong> is a claim, some code, and a claim. It is <strong>valid</strong> if every run of the code that starts in a state where the first claim is true ends in a state where the second claim is true.</p>
+    <p><strong>A Hoare triple</strong> is a claim, some code, and a claim. It is <strong>valid</strong> if every run of the code that starts in a state where the first claim is true, and that terminates, ends in a state where the second claim is true. A valid triple says nothing about a run that never ends: that the code terminates is a separate thing to show (<a href="#l8-ends">Lecture 8</a>).</p>
   </div>
   <div class="template">
     <div><span class="rn-label">Template</span><pre class="code">{{ P }}
@@ -971,6 +954,17 @@ code
 {{ Q }}</pre></div>
     <div><p class="note">To show <code>{{ P }} code {{ Q }}</code>, it is enough that P implies P1, <code>{{ P1 }} code {{ Q1 }}</code> is valid, and Q1 implies Q. The steppers each used it once: forward, the claim after line 4 implied the postcondition; backward, the precondition implied the claim before line 2.</p></div>
   </div>
+  <h2>Across a call</h2>
+  <div class="template">
+    <div><span class="rn-label">Template: a call</span><pre class="code">{{ claim before }}
+{{ the method's precondition, arguments put in }}
+y = method(arguments);
+{{ its postcondition, arguments put in, y for the answer }}</pre><p class="note">The method's spec is the call's triple. Show that the claim before the call implies the precondition: that is the caller's promise. Then assume the postcondition after the call, without reading the method's body.</p></div>
+    <div data-call='{"before":"-5 &lt;= x and x &lt;= 5","pre":"-2147483647 &lt;= x","post":"(0 &lt;= x and d = x) or (x &lt; 0 and d = -x)","then":"0 &lt;= d and d &lt;= 5"}'><span class="rn-label">Filled in: a call of abs</span><pre class="code">{{ -5 &lt;= x and x &lt;= 5 }}
+{{ -2147483647 &lt;= x }}
+int d = abs(x);
+{{ (0 &lt;= x and d = x) or (x &lt; 0 and d = -x) }}</pre><p class="note"><code>abs(n)</code> requires <code>-2147483647 &lt;= n</code> and returns <code>n</code> if <code>0 &lt;= n</code> and <code>-n</code> if <code>n &lt; 0</code>. The obligation: <code>-5 &lt;= x</code> implies <code>-2147483647 &lt;= x</code>, so the call keeps its promise. The usable fact: the <code>@return</code> clause with <code>x</code> for <code>n</code> and <code>d</code> for the answer. <code>x</code> is unchanged, so with <code>-5 &lt;= x and x &lt;= 5</code> it gives <code>0 &lt;= d and d &lt;= 5</code>.</p></div>
+  </div>
   <div class="rule"><p><strong>The rule.</strong> Backward reasoning gives the <strong>weakest precondition</strong>: the least that must be true before the code for the claim after to hold. The method's triple is valid exactly when its precondition implies it. The rules for assignments and sequences are mechanical. The implications of the rule of consequence are not: you check them with arithmetic, and that is where an argument can go wrong.</p></div>
 
   <div class="check" data-id="cse331-w3-l7-qc-wp-double">
@@ -1002,7 +996,7 @@ if (b) {
     {{ B }}
 }
 {{ A or B }}</pre></div>
-    <div><p class="note"><code>b</code> is the condition. A run that enters the true branch found <code>b</code> true, so the branch starts with <code>P and b</code>; the false branch starts with <code>P and not b</code>. A is the claim at the end of the true branch and B at the end of the false one. After the if, a run took one branch or the other: <code>A or B</code>.</p><p class="note">An <code>if</code> with no <code>else</code> has an empty false branch, so its B is <code>P and not b</code>. A branch that ends in <code>return</code> sends no run past the if, so it adds nothing to the claim after.</p></div>
+    <div><p class="note"><code>b</code> is the condition. A run that enters the true branch found <code>b</code> true, so the branch starts with <code>P and b</code>; the false branch starts with <code>P and not b</code>. Going forward, A is the claim at the end of the true branch and B at the end of the false one. After the if, a run took one branch or the other: <code>A or B</code>.</p><p class="note">An <code>if</code> with no <code>else</code> has an empty false branch, so its B is <code>P and not b</code>. A branch that ends in <code>return</code> sends no run past the if, so it adds nothing to the claim after.</p></div>
   </div>
   <div class="prose"><p><code>abs(n)</code> returns <code>n</code> if <code>0 &lt;= n</code> and <code>-n</code> if <code>n &lt; 0</code>, and requires <code>-2147483647 &lt;= n</code> so that <code>-n</code> fits in an <code>int</code>. Line 3 changes <code>n</code>, but the spec talks about the number the caller passed. So name that number <code>n0</code>, a <strong>ghost variable</strong>: a name used only in claims, which no line changes.</p></div>
   <div class="example">
@@ -1011,6 +1005,27 @@ if (b) {
     <div class="hoare-step" data-hoare="absForward"></div>
   </div>
   <div class="rule"><p><strong>The rule.</strong> Add the condition at the top of the true branch and its negation at the top of the false branch, carry each through, and join the two ends with <em>or</em>. Then check each case against what the spec promises in that case.</p></div>
+
+  <h2>Backward through an if</h2>
+  <div class="template">
+    <div><span class="rn-label">Template: conditional, backward</span><pre class="code">{{ (b and A) or (not b and B) }}
+if (b) {
+    {{ A }}
+    first
+    {{ Q }}
+} else {
+    {{ B }}
+    second
+    {{ Q }}
+}
+{{ Q }}</pre></div>
+    <div><p class="note">Read it from the bottom up. Q is the claim wanted after the if, so both branches must end with Q. Going backward, A is the weakest claim at the start of the true branch for Q, and B at the start of the false branch. A run that takes the true branch found <code>b</code> true and needs A; a run that takes the false branch found <code>b</code> false and needs B. So the weakest claim before the if is <code>(b and A) or (not b and B)</code>.</p><p class="note">An <code>if</code> with no <code>else</code> has an empty false branch, so its B is Q.</p></div>
+  </div>
+  <div class="example">
+    <p class="example-head">Worked example</p>
+    <p class="example-q">Does <code>abs</code> ever return a negative number? Reason backward from <code>{{ 0 &lt;= n }}</code> at its return.</p>
+    <div class="hoare-step" data-hoare="absBackward"></div>
+  </div>
 
   <div class="check" data-id="cse331-w3-l7-qc-after-return">
     <p>Quick check: a method starts <code>if (a &lt; b) { return -1; }</code>, with <code>{{ true }}</code> before it. What is the strongest claim just after this <code>if</code>?</p>
@@ -1039,7 +1054,8 @@ if (b) {
   <div class="rule warn"><p><strong>What can still go wrong.</strong> A false implication: you check implications with arithmetic, and a person can believe a false one, so we still test. Java's arithmetic: claims are about the integers, but <code>int</code> wraps; <code>abs(-2147483648)</code> returns −2147483648, which is why <code>abs</code>'s precondition rules that input out. And loops: these rules can't carry a claim through a loop that may run any number of times. That is <a href="#l8-goals">Lecture 8</a>.</p></div>
 
   <div class="check" data-id="cse331-w3-l7-qc-min-counterexample">
-    <p>Quick check: which call shows that this <code>min</code> is wrong?</p>
+    <p>Quick check: <code>min(a, b)</code> should return the smaller of <code>a</code> and <code>b</code>. Which call shows that this version is wrong?</p>
+    <pre class="code" data-src="min"></pre>
     <div class="opts">
       <label data-option="12"><input type="radio" name="cse331-w3-l7-qc-min-counterexample"> <code>min(1, 2)</code><span class="why" hidden>Here <code>a &lt;= b</code>, the case where <code>r = a</code> is right.</span></label>
       <label data-option="22"><input type="radio" name="cse331-w3-l7-qc-min-counterexample"> <code>min(2, 2)</code><span class="why" hidden><code>a = b</code>, so returning <code>a</code> is right.</span></label>
@@ -1063,7 +1079,7 @@ if (b) {
 
   <article class="task" data-id="cse331-w3-l7-p-valid" data-part-checks>
     <h2>1. Valid or not</h2>
-    <p class="prompt">A triple <code>{{ before }} code {{ after }}</code> is valid if every run from a state where the claim before is true ends with the claim after true. Is each one valid?</p>
+    <p class="prompt">A triple <code>{{ before }} code {{ after }}</code> is valid if every run that starts in a state where the claim before is true, and that terminates, ends with the claim after true. Is each one valid?</p>
     <div class="answer-spec" data-part="five" data-label="<code>{{ true }} x = 5; {{ x = 5 }}</code>"></div>
     <div class="answer-spec" data-part="less" data-label="<code>{{ x = 3 }} y = x + 1; {{ 0 &lt; y }}</code>"></div>
     <div class="answer-spec" data-part="any" data-label="<code>{{ true }} y = x + 1; {{ y = 4 }}</code>"></div>
@@ -1128,7 +1144,9 @@ n = n + 3;
   </article>
 
   <div class="check" data-id="cse331-w3-l7-qc-ghost">
-    <p>Quick check: why does the argument for <code>abs</code> name <code>n0</code>?</p>
+    <p>Quick check: <code>abs(n)</code> requires <code>-2147483647 &lt;= n</code> and returns <code>n</code> if <code>0 &lt;= n</code> and <code>-n</code> if <code>n &lt; 0</code>:</p>
+    <pre class="code" data-src="abs"></pre>
+    <p>Reasoning forward through it, the argument names <code>n0</code>, the number the caller passed. Why?</p>
     <div class="opts">
       <label data-option="changes"><input type="radio" name="cse331-w3-l7-qc-ghost"> Line 3 changes <code>n</code>, and the spec talks about the number the caller passed<span class="why" hidden>Right. After <code>n = -n</code>, a claim with <code>n</code> alone can't mention the original number.</span></label>
       <label data-option="java"><input type="radio" name="cse331-w3-l7-qc-ghost"> Java needs a second variable to compute <code>-n</code><span class="why" hidden><code>n0</code> never appears in the program, only in the claims.</span></label>
@@ -1138,11 +1156,30 @@ n = n + 3;
     <p class="feedback" role="status"></p>
   </div>
 
+  <article class="task" data-id="cse331-w3-l7-p-call" data-part-checks>
+    <h2>4. Across a call</h2>
+    <p class="prompt"><code>seconds(h, m, s)</code> requires <code>0 &lt;= h and 0 &lt;= m and 0 &lt;= s</code> and returns <code>3600 * h + 60 * m + s</code>. To reason across a call, show that the claim before it implies the precondition (with the arguments put in), then assume the postcondition after it.</p>
+    <pre class="code">{{ claim before }}
+long t = seconds(h, 30, 0);</pre>
+    <div class="answer-spec" data-part="keeps" data-label="With <code>{{ h &lt;= 2 }}</code> as the claim before, does it imply <code>seconds</code>'s precondition for this call?"></div>
+    <div class="answer-spec" data-part="after" data-options="post:t = 3600 * h + 1800|params:t = 3600 * h + 60 * m + s|body:nothing yet: we'd have to read the body of seconds" data-label="With <code>{{ 0 &lt;= h }}</code> as the claim before instead, what can the argument assume about <code>t</code> after the call?"></div>
+    <ol class="hints">
+      <li>With the arguments put in, the precondition is <code>0 &lt;= h and 0 &lt;= 30 and 0 &lt;= 0</code>.</li>
+      <li>The spec is the call's triple: no body needed.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Put the arguments in for the parameters: the precondition becomes <code>0 &lt;= h and 0 &lt;= 30 and 0 &lt;= 0</code>, that is, <code>0 &lt;= h</code>.</li>
+      <li><code>h &lt;= 2</code> allows <code>h = -1</code>, where <code>0 &lt;= h</code> is false. The caller hasn't kept its promise, so the argument can't use the postcondition.</li>
+      <li><code>0 &lt;= h</code> implies it. Then the postcondition with the arguments put in holds after the call: <code>t = 3600 * h + 60 * 30 + 0</code>, which is <code>3600 * h + 1800</code>. The argument never reads the body.</li>
+      <li class="answer">No; <code>t = 3600 * h + 1800</code>.</li>
+    </ol></div></div>
+  </article>
+
   <h2 class="practice-group">Ifs and mistakes</h2>
   <p class="note">Lessons: <a href="#l7-if">The rule for an if</a>, <a href="#l7-mistake">Reasoning finds the mistake</a></p>
 
   <article class="task" data-id="cse331-w3-l7-p-compare" data-part-checks>
-    <h2>4. A changed compare</h2>
+    <h2>5. A changed compare</h2>
     <p class="prompt">The lecture's exercise 3. <code>compare(a, b)</code> should return −1 if <code>a &lt; b</code>, 0 if <code>a == b</code>, and 1 if <code>b &lt; a</code>. Its first condition was changed from <code>a &lt; b</code> to <code>a &lt;= b</code>:</p>
     <pre class="code" data-src="compareChanged"></pre>
     <div class="answer-spec" data-part="after-first" data-options="lt:b &lt; a|le:b &lt;= a|true:true" data-label="Forward from <code>{{ true }}</code>: the claim just after the first <code>if</code> (after line 4)"></div>
@@ -1161,7 +1198,7 @@ n = n + 3;
   </article>
 
   <article class="task" data-id="cse331-w3-l7-p-quadrant" data-part-checks>
-    <h2>5. Four paths through quadrant</h2>
+    <h2>6. Four paths through quadrant</h2>
     <p class="prompt"><code>quadrant(x, y)</code> requires <code>x != 0 and y != 0</code> and should return 1 if <code>0 &lt; x and 0 &lt; y</code>, 2 if <code>x &lt; 0 and 0 &lt; y</code>, 3 if <code>x &lt; 0 and y &lt; 0</code>, and 4 if <code>0 &lt; x and y &lt; 0</code>. Its two tests, <code>(1, 1)</code> and <code>(-1, -1)</code>, pass and take both branches of both <code>if</code>s.</p>
     <pre class="code" data-src="quadrant"></pre>
     <p class="prompt">Reasoning forward splits the claim at the return into four cases, one per path. Give <code>q</code> in each.</p>
@@ -1182,7 +1219,7 @@ n = n + 3;
   </article>
 
   <article class="task" data-id="cse331-w3-l7-p-min-repair" data-part-checks>
-    <h2>6. Repair min</h2>
+    <h2>7. Repair min</h2>
     <p class="prompt">The lecture's exercise 4. <code>min</code> should return the smaller of <code>a</code> and <code>b</code>. The repaired version gives the <code>if</code> an <code>else</code>:</p>
     <pre class="code">static int min(int a, int b) {
     int r = a;
@@ -1204,6 +1241,26 @@ n = n + 3;
       <li><code>r = b;</code> replaces the fact about <code>r</code>: <code>r = b and b &lt; a</code>.</li>
       <li>After the <code>if</code>: <code>(r = a and a &lt;= b) or (r = b and b &lt; a)</code>. In each case <code>r</code> is the smaller one.</li>
       <li class="answer"><code>r = a and b &lt; a</code>; <code>r = b and b &lt; a</code>; yes.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse331-w3-l7-p-if-backward" data-part-checks>
+    <h2>8. Backward through an if</h2>
+    <p class="prompt">Going backward through an <code>if (b)</code>, the claim before it is <code>(b and A) or (not b and B)</code>, where A is the weakest claim at the start of the true branch and B at the start of the false branch. Reason backward from <code>{{ 5 &lt;= x }}</code> after this <code>if</code>:</p>
+    <pre class="code">if (x &lt; 3) {
+    x = x + 5;
+}
+{{ 5 &lt;= x }}</pre>
+    <div class="answer-spec" data-part="wp" data-options="right:(x &lt; 3 and 0 &lt;= x) or (3 &lt;= x and 5 &lt;= x)|nob:0 &lt;= x or 5 &lt;= x|swap:(x &lt; 3 and 5 &lt;= x) or (3 &lt;= x and 0 &lt;= x)" data-label="The weakest claim before the <code>if</code>"></div>
+    <div class="answer-spec" data-part="four" data-label="Does that claim allow <code>x = 4</code>?"></div>
+    <ol class="hints">
+      <li>A: put <code>x + 5</code> for <code>x</code> in <code>5 &lt;= x</code>. B: the false branch is empty.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>True branch: before <code>x = x + 5;</code>, put <code>x + 5</code> for <code>x</code>: A is <code>5 &lt;= x + 5</code>, which is <code>0 &lt;= x</code>.</li>
+      <li>False branch: empty, so B is the claim after the if, <code>5 &lt;= x</code>. <code>not (x &lt; 3)</code> is <code>3 &lt;= x</code>.</li>
+      <li>Before the if: <code>(x &lt; 3 and 0 &lt;= x) or (3 &lt;= x and 5 &lt;= x)</code>. Each case keeps its branch's condition: dropping them would let <code>x = 4</code> in, which takes the false branch and stays 4.</li>
+      <li class="answer">The first claim; no.</li>
     </ol></div></div>
   </article>
   <nav class="pager"></nav>
@@ -1246,7 +1303,9 @@ while (i &lt; a.length) {</pre>
   </div>
 
   <div class="check" data-id="cse331-w3-l8-qc-s-at-check">
-    <p>Quick check: run <code>sum</code> on <code>{2, 6, 1}</code>. At the condition check where <code>i = 2</code>, what is <code>s</code>?</p>
+    <p>Quick check: <code>sum(a)</code> returns the sum of <code>a</code>'s elements:</p>
+    <pre class="code" data-src="sum"></pre>
+    <p>Run it on <code>{2, 6, 1}</code>. At the condition check on line 4 where <code>i = 2</code>, what is <code>s</code>?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -1287,7 +1346,7 @@ while (b) {
   <div class="rule"><p><strong>Why three checks are enough.</strong> The entry check makes I true at the first condition check. Each pass starts at a check with I and <code>b</code> true, so the body check makes I true at the next one. The last check finds <code>b</code> false, so the exit check gives Q. Entry and exit are implications; the body check is a triple, done with Lecture 7's rules.</p></div>
 
   <div class="check" data-id="cse331-w3-l8-qc-too-weak">
-    <p>Quick check: drop <code>i &lt;= a.length</code> from <code>sum</code>'s invariant, leaving <code>0 &lt;= i and s = a[0] + ... + a[i - 1]</code>. Which check can no longer be done?</p>
+    <p>Quick check: <code>sum(a)</code> returns the sum of <code>a</code>'s elements. Its loop starts with <code>s = 0 and i = 0</code>, runs <code>while (i &lt; a.length)</code>, and its invariant is <code>0 &lt;= i and i &lt;= a.length and s = a[0] + ... + a[i - 1]</code>. Drop <code>i &lt;= a.length</code>, leaving <code>0 &lt;= i and s = a[0] + ... + a[i - 1]</code>. Which check can no longer be done?</p>
     <div class="opts">
       <label data-option="entry"><input type="radio" name="cse331-w3-l8-qc-too-weak"> Entry<span class="why" hidden>With <code>s = 0 and i = 0</code>, both remaining facts still hold.</span></label>
       <label data-option="body"><input type="radio" name="cse331-w3-l8-qc-too-weak"> Body<span class="why" hidden>A pass still keeps <code>0 &lt;= i</code> and the sum. Where did the bound get used?</span></label>
@@ -1360,7 +1419,7 @@ while (b) {
   <div class="rule warn"><p><strong>Too weak, too strong.</strong> Leave out a bound and the claim may be too weak for the exit check. Add a fact that isn't always true at the start, such as <code>0 &lt; a.length</code> in <code>sum</code>'s invariant, and the entry check fails: on an empty array, <code>s = 0 and i = 0</code> is true and <code>0 &lt; a.length</code> is false.</p></div>
 
   <div class="check" data-id="cse331-w3-l8-qc-count-inv">
-    <p>Quick check: <code>count(a, x)</code> returns the number of indices <code>k</code> with <code>a[k] = x</code>. Its loop runs <code>i</code> from 0 up to <code>a.length</code>, adding 1 to <code>c</code> when <code>a[i] == x</code>. Which is the main fact of its invariant?</p>
+    <p>Quick check: <code>count(a, x)</code> returns the number of indices <code>k</code> with <code>a[k] = x</code>. Its loop runs <code>i</code> from 0 up to <code>a.length</code>, adding 1 to <code>c</code> when <code>a[i] == x</code>. Its invariant is <code>0 &lt;= i and i &lt;= a.length</code> and one more fact, about <code>c</code>. Which fact?</p>
     <div class="opts">
       <label data-option="i"><input type="radio" name="cse331-w3-l8-qc-count-inv"> <code>c</code> = the number of indices <code>k &lt; i</code> with <code>a[k] = x</code><span class="why" hidden>Right: the postcondition with <code>i</code> for <code>a.length</code>.</span></label>
       <label data-option="len"><input type="radio" name="cse331-w3-l8-qc-count-inv"> <code>c</code> = the number of indices <code>k &lt; a.length</code> with <code>a[k] = x</code><span class="why" hidden>That's the postcondition. At the first check <code>c = 0</code>, and the array may hold <code>x</code>.</span></label>
@@ -1390,7 +1449,9 @@ while (b) {
   <div class="rule"><p><strong>The rule.</strong> The check that fails points at the part of the loop that's wrong: entry at the start, body at the body, exit at the condition. A failed check means the code is wrong or the invariant is; when the code is right (as <code>sum</code> was on the previous page), change the invariant.</p></div>
 
   <div class="check" data-id="cse331-w3-l8-qc-empty-misses">
-    <p>Quick check: does a test of this changed <code>sum</code> on the empty array <code>{}</code> catch the mistake?</p>
+    <p>Quick check: <code>sum(a)</code> should return the sum of <code>a</code>'s elements. This changed copy stops one element early:</p>
+    <pre class="code" data-src="sumWrongExit"></pre>
+    <p>Does a test of it on the empty array <code>{}</code> catch the mistake?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -1449,7 +1510,7 @@ while (b) {
   </article>
 
   <div class="check" data-id="cse331-w3-l8-qc-too-strong">
-    <p>Quick check: add <code>0 &lt; a.length</code> to <code>sum</code>'s invariant. On which array does a check fail?</p>
+    <p>Quick check: <code>sum(a)</code> returns the sum of <code>a</code>'s elements. Its loop starts with <code>s = 0 and i = 0</code>, and its invariant is <code>0 &lt;= i and i &lt;= a.length and s = a[0] + ... + a[i - 1]</code>. Add <code>0 &lt; a.length</code> to that invariant. On which array does a check fail?</p>
     <div class="opts">
       <label data-option="empty"><input type="radio" name="cse331-w3-l8-qc-too-strong"> <code>{}</code><span class="why" hidden>Right. Before the loop <code>s = 0 and i = 0</code> holds, and <code>0 &lt; 0</code> is false: entry fails. The claim is too strong.</span></label>
       <label data-option="one"><input type="radio" name="cse331-w3-l8-qc-too-strong"> <code>{7}</code><span class="why" hidden><code>0 &lt; 1</code> holds there, before and after the pass.</span></label>
@@ -1463,41 +1524,60 @@ while (b) {
   <p class="note">Lessons: <a href="#l8-find">Finding the invariant</a>, <a href="#l8-ends">Does the loop end?</a></p>
 
   <article class="task" data-id="cse331-w3-l8-p-factorial" data-part-checks>
-    <h2>3. factorial</h2>
-    <p class="prompt">The lecture's exercise 2. <code>factorial(n)</code> requires <code>0 &lt;= n and n &lt;= 20</code> and returns <code>1 * 2 * ... * n</code> (1 when <code>n</code> is 0):</p>
+    <h2>3. factorial, check by check</h2>
+    <p class="prompt">The lecture's exercise 2. <code>factorial(n)</code> requires <code>0 &lt;= n and n &lt;= 20</code> (so the answer fits in a <code>long</code>) and returns <code>1 * 2 * ... * n</code>, which is 1 when <code>n</code> is 0. Its loop's invariant is <code>0 &lt;= i and i &lt;= n and f = 1 * 2 * ... * i</code>.</p>
     <pre class="code" data-src="factorial"></pre>
-    <div class="answer-spec" data-part="inv" data-options="right:0 &lt;= i and i &lt;= n and f = 1 * 2 * ... * i|post:f = 1 * 2 * ... * n|ahead:0 &lt;= i and i &lt;= n and f = 1 * 2 * ... * (i + 1)" data-label="Its invariant"></div>
-    <div class="answer-spec" data-part="run" data-label="<code>factorial(5)</code> returns" data-placeholder="a number"></div>
+    <div class="answer-spec" data-part="entry" data-label="Entry: lines 2 and 3 leave <code>f = 1 and i = 0</code>. With the precondition, does that imply the invariant?"></div>
+    <div class="answer-spec" data-part="after5" data-options="right:1 &lt;= i and i &lt;= n and f = 1 * 2 * ... * (i - 1)|old:0 &lt;= i and i &lt;= n and f = 1 * 2 * ... * i|loose:1 &lt;= i and i &lt;= n + 1 and f = 1 * 2 * ... * (i - 1)" data-label="Body: start from the invariant and <code>i != n</code>. The strongest claim after line 5, <code>i = i + 1;</code>"></div>
+    <div class="answer-spec" data-part="after6" data-options="right:1 &lt;= i and i &lt;= n and f = 1 * 2 * ... * i|same:1 &lt;= i and i &lt;= n and f = 1 * 2 * ... * (i - 1)|ahead:1 &lt;= i and i &lt;= n and f = 1 * 2 * ... * (i + 1)" data-label="The strongest claim after line 6, <code>f = f * i;</code>"></div>
     <div class="answer-spec" data-part="variant" data-options="ni:n - i|i:i|f:f" data-label="A variant"></div>
-    <div class="answer-spec" data-part="why20" data-options="long:20! fits in a long and 21! doesn't|ends:with a bigger n the loop wouldn't end|int:i would wrap past 20" data-label="Why <code>n &lt;= 20</code>?"></div>
     <ol class="hints">
-      <li>Put <code>i</code> for <code>n</code> in the postcondition, and add where <code>i</code> starts and stops.</li>
-      <li>The condition is <code>i != n</code>. What gets closer to 0 on each pass?</li>
+      <li>A product of no numbers is 1, as a sum of no numbers is 0.</li>
+      <li>After line 5, the old <code>i</code> is <code>i - 1</code>. Put that into the invariant and <code>i != n</code>.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>Invariant: <code>0 &lt;= i and i &lt;= n and f = 1 * 2 * ... * i</code>. Entry: <code>i = 0, f = 1</code>, the product of no numbers. Exit: <code>not (i != n)</code> gives <code>i = n</code>.</li>
-      <li><code>factorial(5)</code> = 1 · 2 · 3 · 4 · 5 = 120. The variant <code>n - i</code> starts at <code>n</code>, drops by 1 per pass, and the bound <code>i &lt;= n</code> keeps it at least 0.</li>
-      <li>20! = 2432902008176640000 fits in a <code>long</code> (largest 9223372036854775807); 21! doesn't, so the last pass would wrap.</li>
-      <li class="answer">The first invariant; 120; <code>n - i</code>; 20! fits in a <code>long</code> and 21! doesn't.</li>
+      <li>Entry: <code>i = 0</code> gives <code>0 &lt;= i</code>; the precondition's <code>0 &lt;= n</code> gives <code>i &lt;= n</code>; <code>1 * 2 * ... * 0</code> has no factors, so it is 1, which is <code>f</code>. Yes.</li>
+      <li>After line 5, put <code>i - 1</code> for <code>i</code>: <code>0 &lt;= i - 1</code> is <code>1 &lt;= i</code>; <code>i - 1 &lt;= n</code> and <code>i - 1 != n</code> give <code>i - 1 &lt; n</code>, that is, <code>i &lt;= n</code>; and <code>f = 1 * 2 * ... * (i - 1)</code>.</li>
+      <li>Line 6 multiplies <code>f</code> by the new <code>i</code>: <code>f = 1 * 2 * ... * (i - 1) * i</code>. That claim implies the invariant, since <code>1 &lt;= i</code> implies <code>0 &lt;= i</code>: the body check passes.</li>
+      <li>Exit: <code>not (i != n)</code> is <code>i = n</code>, so <code>f = 1 * 2 * ... * n</code>. The variant <code>n - i</code> is at least 0 by <code>i &lt;= n</code> and drops by 1 per pass.</li>
+      <li class="answer">Yes; the first claim; the first claim; <code>n - i</code>.</li>
     </ol></div></div>
   </article>
 
   <article class="task" data-id="cse331-w3-l8-p-quotient" data-part-checks>
-    <h2>4. quotient</h2>
-    <p class="prompt">The lecture's exercise 1. <code>quotient(x, y)</code> requires <code>0 &lt;= x and 0 &lt; y</code> and returns <code>x / y</code> rounded down. Its invariant is <code>q * y + r = x and 0 &lt;= r</code>.</p>
+    <h2>4. quotient, check by check</h2>
+    <p class="prompt">The lecture's exercise 1. <code>quotient(x, y)</code> requires <code>0 &lt;= x and 0 &lt; y</code> and returns <code>q</code> with <code>q * y &lt;= x and x &lt; (q + 1) * y</code>: <code>x / y</code> rounded down. Its loop's invariant is <code>q * y + r = x and 0 &lt;= r</code>.</p>
     <pre class="code" data-src="quotient"></pre>
-    <div class="answer-spec" data-part="q" data-label="<code>quotient(7, 2)</code> returns" data-placeholder="a number"></div>
-    <div class="answer-spec" data-part="r" data-label="<code>r</code> when the loop ends" data-placeholder="a number"></div>
-    <div class="answer-spec" data-part="passes" data-label="Passes the loop makes" data-placeholder="a number"></div>
-    <div class="answer-spec" data-part="bound" data-label="The variant <code>r</code>'s value at the first condition check, an upper bound on the passes" data-placeholder="a number"></div>
+    <div class="answer-spec" data-part="after5" data-options="right:(q - 1) * y + r = x and y &lt;= r|old:q * y + r = x and y &lt;= r|plus:(q + 1) * y + r = x and y &lt;= r" data-label="Body: start from the invariant and <code>y &lt;= r</code>. The strongest claim after line 5, <code>q = q + 1;</code>"></div>
+    <div class="answer-spec" data-part="after6" data-options="right:q * y + r = x and 0 &lt;= r|kept:q * y + r = x and y &lt;= r|wrong:q * y + r - y = x and 0 &lt;= r" data-label="The strongest claim after line 6, <code>r = r - y;</code>"></div>
+    <div class="answer-spec" data-part="exit" data-label="Exit: do the invariant and <code>not (y &lt;= r)</code> imply <code>q * y &lt;= x and x &lt; (q + 1) * y</code>?"></div>
     <ol class="hints">
-      <li>Each pass takes 2 off <code>r</code> and adds 1 to <code>q</code>, while <code>2 &lt;= r</code>.</li>
+      <li>After line 5, the old <code>q</code> is <code>q - 1</code>. After line 6, the old <code>r</code> is <code>r + y</code>.</li>
+      <li>At the exit, <code>r &lt; y</code>. Write <code>x</code> as <code>q * y + r</code>.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>r</code> goes 7, 5, 3, 1 and <code>q</code> goes 0, 1, 2, 3. At <code>r = 1</code>, <code>2 &lt;= 1</code> is false.</li>
-      <li>At every check, <code>q * 2 + r = 7</code>: 0 + 7, 2 + 5, 4 + 3, 6 + 1.</li>
-      <li>The variant starts at <code>x = 7</code>: at most 7 passes. Each pass takes off <code>y = 2</code>, so it took only 3.</li>
-      <li class="answer">3; 1; 3; 7.</li>
+      <li>After line 5, put <code>q - 1</code> for <code>q</code>: <code>(q - 1) * y + r = x and y &lt;= r</code>. (<code>0 &lt;= r</code> follows from <code>y &lt;= r</code>, since <code>0 &lt; y</code>.)</li>
+      <li>After line 6, put <code>r + y</code> for <code>r</code>: <code>(q - 1) * y + r + y = x</code>, which is <code>q * y + r = x</code>, and <code>y &lt;= r + y</code>, which is <code>0 &lt;= r</code>. That is the invariant again: the body check passes.</li>
+      <li>Exit: <code>not (y &lt;= r)</code> is <code>r &lt; y</code>. With <code>0 &lt;= r</code>, <code>q * y &lt;= q * y + r = x</code>, and <code>x = q * y + r &lt; q * y + y = (q + 1) * y</code>. Yes.</li>
+      <li class="answer">The first claim; the first claim; yes.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse331-w3-l8-p-find" data-part-checks>
+    <h2>5. A return inside the loop</h2>
+    <p class="prompt">The lecture's exercise 4. <code>find(a, x)</code> returns the smallest index <code>i</code> with <code>a[i] == x</code>, or −1 if there is none. Its loop's invariant is <code>0 &lt;= i and i &lt;= a.length</code>, and <code>a[k] != x</code> for every <code>k &lt; i</code>.</p>
+    <pre class="code" data-src="find"></pre>
+    <div class="answer-spec" data-part="smallest" data-label="A run reaches <code>return i;</code> on line 5 with the invariant, <code>i &lt; a.length</code> and <code>a[i] = x</code> true. Must <code>i</code> be the smallest index holding <code>x</code>?"></div>
+    <div class="answer-spec" data-part="none" data-label="A run reaches <code>return -1;</code> on line 9 with the invariant and <code>not (i &lt; a.length)</code> true. Can <code>x</code> be anywhere in <code>a</code>?"></div>
+    <ol class="hints">
+      <li>What does the invariant say about every index below <code>i</code>?</li>
+      <li>At line 9, <code>not (i &lt; a.length)</code> and <code>i &lt;= a.length</code> give <code>i = a.length</code>.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>At line 5: no index below <code>i</code> holds <code>x</code> (the invariant), and <code>a[i] = x</code>. So <code>i</code> is the smallest such index, which is what the spec promises. Yes.</li>
+      <li>At line 9: <code>i = a.length</code>, so no index below <code>a.length</code> holds <code>x</code>: none at all, and the spec promises −1. No.</li>
+      <li>The body check asks nothing of a run that returns on line 5: it never reaches the end of the body. A run that goes on found <code>a[i] != x</code>, so after line 7 no index below the new <code>i</code> holds <code>x</code>.</li>
+      <li class="answer">Yes; no.</li>
     </ol></div></div>
   </article>
   <nav class="pager"></nav>
@@ -1573,9 +1653,10 @@ while (b) {
     </section>
     <section>
       <h3>Hoare triples</h3>
-      <p><code>{{ P }} code {{ Q }}</code> is valid if every run from a state satisfying P ends satisfying Q. Stronger claim = smaller set of states. <code>{{ P }} {{ Q }}</code>: P implies Q.</p>
+      <p><code>{{ P }} code {{ Q }}</code> is valid if every run that starts in a state satisfying P, and terminates, ends satisfying Q. Termination is shown separately, with a variant. Stronger claim = smaller set of states. <code>{{ P }} {{ Q }}</code>: P implies Q.</p>
       <p>Forward: <code>{{ P }} x = e; {{ P[x ↦ x0] and x = e[x ↦ x0] }}</code>, the strongest postcondition. Backward: <code>{{ Q[x ↦ e] }} x = e; {{ Q }}</code>, the weakest precondition. Sequence: a claim between two pieces of code. Consequence: assume less, promise more.</p>
-      <p>If: branches start with <code>P and b</code> and <code>P and not b</code>; after it, <code>A or B</code>. Ghost <code>n0</code>: a parameter's value at the call.</p>
+      <p>Call: the claim before must imply the method's precondition (arguments put in); after, assume its postcondition, without reading the body.</p>
+      <p>If, forward: branches start with <code>P and b</code> and <code>P and not b</code>; A is the claim at the end of the true branch, B the claim at the end of the false branch; after the if, <code>A or B</code>. If, backward from Q: A is the weakest claim at the start of the true branch, B the claim at the start of the false branch; before the if, <code>(b and A) or (not b and B)</code>. No <code>else</code>: forward, B is <code>P and not b</code>; backward, B is Q. Ghost <code>n0</code>: a parameter's value at the call.</p>
     </section>
     <section>
       <h3>Loops</h3>

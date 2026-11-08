@@ -1,9 +1,9 @@
 /* CSE 331 week 3: the methods the pages walk through, for the steppers (window.W3Sim) and for
    checks/cse331/w03/verify.mjs (require).
      SRC        each method's text as the page shows it, lines counted from 1. verify.mjs finds every text word for word
-                in checks/cse331/w03/java/W03.java.
+                in checks/cse331/w03/java/W03.java, except slash, which is Calculator.java's lines SLASH_LINES.
      trace      trace.<name>(...) walks one real run: { result, steps: [{ line, lab, mth, note }] }. verify.mjs runs the
-                Java under the debugger and matches every step.
+                Java under the debugger and matches every step. sumJobs is not a run: each step marks one job's lines.
      HOARE      the reasoning steppers: one claim per step, placed after (or before) a line. rule says how the claim was
                 made, so verify.mjs can recheck it by brute force over a range of states.
      claimFn    a claim in the lectures' notation ("0 <= i and s = a[0] + ... + a[i - 1]") as a function of a state.
@@ -135,7 +135,61 @@
     }
     return f;
 }`,
+    find: `static int find(int[] a, int x) {
+    int i = 0;
+    while (i < a.length) {
+        if (a[i] == x) {
+            return i;
+        }
+        i = i + 1;
+    }
+    return -1;
+}`,
+    sumMain: `public static void main(String[] args) {
+    boolean average = false;
+    if (args.length > 0 && args[0].equals("-a")) {
+        average = true;
+    }
+    Scanner scan = new Scanner(System.in);
+    int sum = 0;
+    int count = 0;
+    while (scan.hasNextInt()) {
+        sum += scan.nextInt();
+        count++;
+    }
+    if (average) {
+        System.out.println((double) sum / count);
+    } else {
+        System.out.println(sum);
+    }
+}`,
+    // Calculator.java lines 89-98 (main's code for /) and 196-207 (CalcStack.divide), dedented, a blank line between
+    slash: `} else if (token.equals("/")) {
+    try {
+        stack.divide();
+    } catch (TooFewOperandsException e) {
+        System.out.println(
+            "error: " + e.getMessage());
+    } catch (DivideByZeroException e) {
+        System.out.println(
+            "error: " + e.getMessage());
+    }
+
+public void divide() {
+    if (items.size() < 2) {
+        throw new TooFewOperandsException(
+            "need two numbers to divide");
+    }
+    int b = pop(); int a = pop();
+    if (b == 0) {
+        push(a); push(b);
+        throw new DivideByZeroException("cannot divide by zero");
+    }
+    push(a / b);
+}`,
   };
+  // Where each line of SRC.slash comes from in Calculator.java (null: the blank line between the two pieces)
+  const SLASH_LINES = [89, 90, 91, 92, 93, 94, 95, 96, 97, 98, null, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207];
 
   /* ------------------------------------------------------------ claims */
   // Tokens of the notation: numbers, names, a[0] + ... + a[k], 1 + ... + k, 1 * 2 * ... * k, and, or, not, = != < <= > >=.
@@ -229,7 +283,8 @@
   // Each step puts one claim on the listing, after code line `after` (0: above line 1). Steps at the same point sit in
   // `order`. rule: pre (the method's precondition), ghost (names the start value), post (the postcondition),
   // assign (forward rule from `from`), wp (backward rule from `from`), enter (from and cond), join (an if with no
-  // else: from[0] or (from[1] and not cond)), implies (from implies this claim), above (this claim implies `from`).
+  // else: from[0] or (from[1] and not cond)), ifwp (an if backward, `then` its true branch: (cond and from[0]) or
+  // (not cond and from[1])), implies (from implies this claim), above (this claim implies `from`).
   const HOARE = {
     secondsForward: {
       src: "seconds", pre: "0 <= h and 0 <= m and 0 <= s", post: "t = 3600 * h + 60 * m + s",
@@ -259,6 +314,15 @@
         { after: 3, order: 1, claim: "n0 < 0 and n = -n0", rule: "assign", from: 1, stmt: "n = -n", note: "The old n was n0, so the new n is -n0." },
         { after: 4, order: 1, claim: "(n0 < 0 and n = -n0) or (0 <= n0 and n = n0)", rule: "join", from: [2, 0], cond: "n < 0", note: "A run took one branch or the other: or the two ends. The false branch is empty, so its end is the claim before the if with not (n < 0) added." },
         { after: 4, order: 2, claim: "0 <= n and (n = n0 or n = -n0)", rule: "implies", from: 3, note: "Both cases give a non-negative n that is n0 or -n0: the @return clause. abs meets its spec." },
+      ],
+    },
+    absBackward: {
+      src: "abs", post: "0 <= n",
+      steps: [
+        { after: 4, order: 1, claim: "0 <= n", rule: "post", note: "Start from the claim we want at the return: 0 <= n, the answer is never negative." },
+        { after: 2, order: 1, claim: "0 <= -n", rule: "wp", from: 0, stmt: "n = -n", note: "The true branch ends where the if ends, so it must end with 0 <= n. Line 3 sets n to -n: put -n for n. This is A, the claim the true branch needs at its start." },
+        { after: 1, order: 2, claim: "(n < 0 and 0 <= -n) or (not (n < 0) and 0 <= n)", rule: "ifwp", from: [1, 0], cond: "n < 0", then: "n = -n", note: "The if rule, backward: (b and A) or (not b and B). The false branch is empty, so B is the claim after the if, 0 <= n." },
+        { after: 1, order: 1, claim: "true", rule: "above", from: 2, note: "A negative n has 0 <= -n, and any other n has 0 <= n. So the claim holds in every state: it is just true. Whatever n the caller passes, abs returns a number at least 0." },
       ],
     },
     minForward: {
@@ -291,6 +355,7 @@
     sumToSwapped: (n) => { let s = 0, i = 0; while (i < n) { s += i; i++; } return s; },
     quotient: (x, y) => { let q = 0, r = x; while (y <= r) { q++; r -= y; } return q; },
     factorial: (n) => { let f = 1, i = 0; while (i !== n) { i++; f *= i; } return f; },
+    find: (a, x) => { for (let i = 0; i < a.length; i++) if (a[i] === x) return i; return -1; },
   };
 
   /* ------------------------------------------------------------ traces for the code steppers */
@@ -340,7 +405,29 @@
       steps.push({ line: "8", lab: "return", mth: String(s), note: s === M.sum(a) ? "right" : `wrong: the sum is ${M.sum(a)}` });
       return { result: s, steps };
     },
+    // The user types 1 0 / : main's try calls divide, divide throws, and main's second catch runs (SRC.slash).
+    slash() {
+      return { steps: [
+        { line: "1", lab: "main", mth: "", note: "The user typed 1 0 /, so the stack is [1 0]. The token is /, so main takes this branch." },
+        { line: "2-3", lab: "try", mth: "", note: "Inside the try, main calls stack.divide()." },
+        { line: "13", lab: "divide", mth: "", note: "The stack holds two numbers, so lines 14 and 15 don't run." },
+        { line: "17", lab: "pop twice", mth: "b = 0; a = 1", note: "The top number is the divisor." },
+        { line: "18", lab: "if", mth: "b == 0 is true", note: "The divisor is 0." },
+        { line: "19", lab: "push back", mth: "", note: "Both numbers go back: the stack is [1 0] again." },
+        { line: "20", lab: "throw", mth: "", note: "divide ends here. Line 22 never runs, and the call on line 3 never returns." },
+        { line: "7-10", lab: "catch", mth: "", note: "Java skips the catch for TooFewOperandsException and runs the first catch whose kind matches. It prints error: cannot divide by zero, and the loop goes on." },
+      ] };
+    },
+    // Section 2's Task 3: main's jobs, one at a time (SRC.sumMain). Not a run: line holds the lines that do the job.
+    sumJobs() {
+      return { steps: [
+        { line: "2-5", lab: "job 1", mth: "boolean average = parseArguments(args);", note: "Read the arguments: sum or average?" },
+        { line: "6,9-10", lab: "job 2", mth: "int[] numbers = readNumbers(new Scanner(System.in));", note: "Read the numbers from the keyboard." },
+        { line: "7-8,10-11,14", lab: "job 3", mth: "computeSum(numbers)", note: "Compute: the sum, the count, and the division (computeAverage)." },
+        { line: "13-17", lab: "job 4", mth: "System.out.println(…);", note: "Print the answer. This job stays in main." },
+      ] };
+    },
   };
 
-  return { SRC, M, HOARE, trace, claimFn, exec, setBeyond };
+  return { SRC, SLASH_LINES, M, HOARE, trace, claimFn, exec, setBeyond };
 });

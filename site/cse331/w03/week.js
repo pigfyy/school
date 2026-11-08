@@ -1,7 +1,8 @@
 /* CSE 331 week 3: this week's widgets. The shared engine (core/app.js) runs the checks, problems, saving and
    navigation; this file only wires the interactive pieces:
      pre.code[data-src]        a numbered listing of a method from sim.js (W3Sim.SRC)
-     .code-step[data-trace]    the code stepper: "removeValue 1,2,3 2 1", "sum 3,4,5" or "sum 3,4,5 sumWrongExit"
+     .code-step[data-trace]    the code stepper: "removeValue 1,2,3 2 1", "sum 3,4,5", "sum 3,4,5 sumWrongExit", "slash"
+                               (the throw from divide to main's catch) or "sumJobs" (main's jobs, one at a time)
      .hoare-step[data-hoare]   a reasoning stepper (W3Sim.HOARE): one claim per step, written into the listing
      .calc[data-start]         a terminal running Lecture 6's Calculator (calc-sim.js); data-start is typed first
      .claim-sets               each claim of data-claims as the set of values of data-var it allows
@@ -61,8 +62,8 @@ window.WEEK.widgets = function ({ $$, el, REDRAW }) {
   $$(".code-step[data-trace]").forEach((box) => {
     const [name, ...args] = box.dataset.trace.split(" ");
     const nums = (s) => s.split(",").filter(Boolean).map(Number);
-    const t = name === "sum" ? W.trace.sum(nums(args[0]), args[1]) : W.trace.removeValue(nums(args[0]), Number(args[1]), Number(args[2]));
-    const src = name === "sum" ? args[1] || "sum" : name;
+    const t = name === "sum" ? W.trace.sum(nums(args[0]), args[1]) : name === "removeValue" ? W.trace.removeValue(nums(args[0]), Number(args[1]), Number(args[2])) : W.trace[name]();
+    const src = name === "sum" ? args[1] || "sum" : name === "sumJobs" ? "sumMain" : name;
     const pre = el("pre", { class: "code" }, ...SOURCES[src].map((s, i) => row(i + 1, s)));
     const lines = $$(".ln", pre);
     const lit = t.steps.map((s) => lineSet(s.line));
@@ -70,7 +71,7 @@ window.WEEK.widgets = function ({ $$, el, REDRAW }) {
   });
 
   /* =========================================================== reasoning stepper: claims written into the listing */
-  const RULE = { pre: "precondition", ghost: "name the start", post: "postcondition", assign: "assignment, forward", wp: "assignment, backward", enter: "if: enter a branch", join: "if: after it", implies: "consequence", above: "consequence" };
+  const RULE = { pre: "precondition", ghost: "name the start", post: "postcondition", assign: "assignment, forward", wp: "assignment, backward", enter: "if: enter a branch", join: "if: after it", implies: "consequence", above: "consequence", ifwp: "if, backward" };
   $$(".hoare-step[data-hoare]").forEach((box) => {
     const H = W.HOARE[box.dataset.hoare], src = SOURCES[H.src];
     const indent = (after) => {
@@ -90,7 +91,7 @@ window.WEEK.widgets = function ({ $$, el, REDRAW }) {
     });
     const pre = el("pre", { class: "code hoare" }, ...rows);
     const codeRows = $$(".ln:not(.claim)", pre);
-    const lineOf = (s) => (["assign", "enter", "join"].includes(s.rule) ? s.after : s.rule === "wp" ? s.after + 1 : 0);
+    const lineOf = (s) => (["assign", "enter", "join"].includes(s.rule) ? s.after : ["wp", "ifwp"].includes(s.rule) ? s.after + 1 : 0);
     const items = H.steps.map((s) => boardItem(RULE[s.rule], "", s.note));
     stepper(box, pre, items, (k) => {
       claimRows.forEach((r, i) => { r.hidden = i >= k; r.classList.toggle("hl", i === k - 1); });
