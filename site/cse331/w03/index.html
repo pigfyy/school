@@ -319,7 +319,7 @@ public void subtract() throws StackException { … }</pre></div>
   <div class="rule"><p><strong>The rule.</strong> Never make up an answer: a wrong value travels on into later results, and the mistake shows far from its cause, or never. The fix is a decision. Say no in one of the six ways, or promise less (the spec says the sum wraps). Also, a <code>@throws</code> clause is a stronger spec than a precondition, because it promises something on a bad call. So once a library has published one, it can't swap it for a precondition.</p></div>
 
   <div class="check" data-id="cse331-w3-l6-qc-bloch">
-    <p>Quick check: a method opens a file whose name the user typed. The file may not exist. By Bloch's rule, which kind of exception should it throw?</p>
+    <p>Quick check: a method opens a file whose name the user typed. The file may not exist. Bloch's rule: throw a checked exception for a problem a careful client should expect and be able to recover from, and an unchecked one for a problem only a programmer's mistake can cause. Which kind should this method throw?</p>
     <div class="opts">
       <label data-option="checked"><input type="radio" name="cse331-w3-l6-qc-bloch"> Checked<span class="why" hidden>Right. A careful client should expect a missing file and recover, so the compiler should make every client handle it.</span></label>
       <label data-option="unchecked"><input type="radio" name="cse331-w3-l6-qc-bloch"> Unchecked<span class="why" hidden>Unchecked is for problems only a programmer's mistake causes. A missing file isn't the programmer's mistake.</span></label>
@@ -342,7 +342,7 @@ public void subtract() throws StackException { … }</pre></div>
 
   <article class="task" data-id="cse331-w3-l6-p-runs" data-part-checks>
     <h2>1. Run the calculator</h2>
-    <p class="prompt">Each line is typed into a fresh calculator, with an empty stack. A number goes on top; <code>+ - * /</code> take the top two off and put back the answer, with the number second from the top on the left; <code>/</code> is integer division and leaves the stack alone on a zero divisor; <code>p</code> prints the stack, bottom first; <code>.</code> takes the top off and prints it. Give what the last command prints.</p>
+    <p class="prompt">Each line is typed into a fresh calculator, with an empty stack. A number goes on top; <code>+ - * /</code> take the top two off and put back the answer, with the number second from the top on the left; <code>/</code> is integer division and leaves the stack alone on a zero divisor; <code>p</code> prints the stack, bottom first; <code>.</code> takes the top off and prints it, or prints <code>error: stack is empty</code> if there is nothing to take. Words are separated by spaces, so <code>5 1</code> is two numbers. Give what the last command prints.</p>
     <div class="answer-spec" data-part="minus" data-label="<code>5 1 - p</code>" data-placeholder="e.g. [1 2]"></div>
     <div class="answer-spec" data-part="divide" data-label="<code>8 3 / p</code>" data-placeholder="e.g. [1 2]"></div>
     <div class="answer-spec" data-part="zero" data-label="<code>4 0 / p</code>" data-placeholder="e.g. [1 2]"></div>
@@ -362,7 +362,7 @@ public void subtract() throws StackException { … }</pre></div>
 
   <article class="task" data-id="cse331-w3-l6-p-ways" data-part-checks>
     <h2>2. Which way says no?</h2>
-    <p class="prompt">Each <code>CalcStack</code> method below fails on a stack with too few numbers. Name the way it tells its caller. An exception's superclass decides whether it is checked: <code>extends Exception</code> makes it checked, <code>extends RuntimeException</code> unchecked.</p>
+    <p class="prompt">Each <code>CalcStack</code> method below fails on a stack with too few numbers. Name the way it tells its caller. The six ways: a <strong>precondition</strong> (<code>@requires</code>: the caller must not call it then, and the method checks nothing); a <strong>special value</strong> (a normal-looking return value, like <code>null</code>, that means "failed"); a <strong>flag</strong> (a returned <code>true</code>/<code>false</code> saying whether it worked); a <strong>wrapper</strong> (a box such as <code>OptionalInt</code> that is either full or empty); an <strong>exception</strong> (unchecked); a <strong>checked exception</strong>. An exception's superclass decides whether it is checked: <code>extends Exception</code> makes it checked, <code>extends RuntimeException</code> unchecked.</p>
     <pre class="code">class StackException extends Exception { … }
 
 /** @return the number removed, or null if the stack was empty */
@@ -436,7 +436,7 @@ class StackException extends Exception { … }
         stack.subtract();
     } catch (StackException e) { … }
 }</pre>
-    <p class="prompt">For each changed copy, what happens when the user types the line given?</p>
+    <p class="prompt">For each changed copy, what happens when the user types the line given into a fresh calculator, with an empty stack?</p>
     <div class="answer-spec" data-part="flag" data-options="silent:no message, the run goes on|null:prints null|trace:a stack trace|compile:doesn't compile" data-label="<code>+</code> becomes just <code>stack.add();</code> The user types <code>1 +</code>"></div>
     <div class="answer-spec" data-part="null" data-options="silent:no message, the run goes on|null:prints null|trace:a stack trace|compile:doesn't compile" data-label="<code>.</code> keeps <code>Integer top = stack.pop();</code> and becomes just <code>System.out.println(top);</code> The user types <code>.</code>"></div>
     <div class="answer-spec" data-part="divide" data-options="silent:no message, the run goes on|null:prints null|trace:a stack trace|compile:doesn't compile" data-label="<code>/</code> loses its <code>try</code>: just <code>stack.divide();</code> The user types <code>1 /</code>"></div>
@@ -518,7 +518,7 @@ public Integer pop() {
     return true;
 }</pre>
     <div class="answer-spec" data-part="way" data-options="flag:the flag, returning false|exc:an exception|pre:a precondition" data-label="Which way should <code>add</code> use for overflow?"></div>
-    <div class="answer-spec" data-part="left" data-label="<code>main</code> catches the <code>ArithmeticException</code>. With this code, what does <code>p</code> print after <code>2147483647 1 +</code>?" data-placeholder="e.g. [1 2]"></div>
+    <div class="answer-spec" data-part="left" data-label="<code>main</code> catches the <code>ArithmeticException</code>. Starting from an empty stack, the user types <code>2147483647 1 +</code>. With this code, what does <code>p</code> print next?" data-placeholder="e.g. [1 2]"></div>
     <ol class="hints">
       <li>How many different "no"s can one <code>boolean</code> carry?</li>
       <li>When does <code>addExact</code> throw: before or after the two <code>pop</code>s?</li>
@@ -794,7 +794,7 @@ public void testRemoveValue() {
 
   <article class="task" data-id="cse331-w3-s2-p-throws" data-part-checks>
     <h2>4. A test that expects an exception</h2>
-    <p class="prompt"><code>CalcStack.divide()</code> throws <code>TooFewOperandsException</code> on a stack with fewer than two numbers, and leaves the stack unchanged. A test starts with <code>CalcStack stack = new CalcStack();</code> and nothing pushed.</p>
+    <p class="prompt"><code>CalcStack.divide()</code> throws <code>TooFewOperandsException</code> on a stack with fewer than two numbers, and leaves the stack unchanged. A test starts with <code>CalcStack stack = new CalcStack();</code> and nothing pushed. <code>toString()</code> shows the stack the way <code>p</code> prints it: in brackets, bottom first, such as <code>[1 2]</code>.</p>
     <div class="answer-spec" data-part="line" data-options="lambda:assertThrows(TooFewOperandsException.class, () -&gt; stack.divide());|call:assertThrows(TooFewOperandsException.class, stack.divide());|equals:assertEquals(TooFewOperandsException.class, stack.divide());" data-label="Which line tests the <code>@throws</code> clause?"></div>
     <div class="answer-spec" data-part="after" data-label="After the failed <code>divide</code>, <code>stack.toString()</code> should be" data-placeholder="e.g. [1 2]"></div>
     <ol class="hints">
@@ -813,7 +813,7 @@ public void testRemoveValue() {
 
   <article class="task" data-id="cse331-w3-s2-p-helpers" data-part-checks>
     <h2>5. The helper worth testing</h2>
-    <p class="prompt">Task 3's <code>main</code> reads <code>-a</code> from its arguments, reads numbers from the keyboard, adds them up (or averages them), and prints the result. Split by wishful thinking, it calls three helpers and then <code>System.out.println</code>: <code>parseArguments(args)</code> returns whether the first argument is <code>-a</code>, <code>readNumbers(scanner)</code> returns the numbers typed, and <code>computeSum(numbers)</code> returns their sum.</p>
+    <p class="prompt">The section's summing program: its <code>main</code> reads <code>-a</code> from its arguments, reads numbers from the keyboard, adds them up (or averages them), and prints the result. Split into helpers (write <code>main</code> as if they already existed, then write each one), it calls three helpers and then <code>System.out.println</code>: <code>parseArguments(args)</code> returns whether the first argument is <code>-a</code>, <code>readNumbers(scanner)</code> returns the numbers typed, and <code>computeSum(numbers)</code> returns their sum.</p>
     <div class="answer-spec" data-part="which" data-options="parse:parseArguments|read:readNumbers|sum:computeSum" data-label="Which helper is most valuable to extract for unit testing?"></div>
     <div class="answer-spec" data-part="test" data-long data-template="@Test&#10;public void __() {&#10;    assertEquals(__, computeSum(new int[] {__}));&#10;}" data-label="Write one test of <code>computeSum(int[] numbers)</code>, which returns their sum"></div>
     <ol class="hints">
@@ -879,7 +879,7 @@ y = x + 1;
   <div class="rule"><p><strong>The rule.</strong> One claim <strong>implies</strong> another when every state it allows, the other allows too. The one with the smaller set is <strong>stronger</strong>: it rules out more, so it says more. <code>x = 3</code> implies <code>0 &lt; x</code>, which implies <code>true</code>. <code>true</code> is the weakest claim; <code>false</code>, true in no state, is the strongest. Two claims stacked at one point with no code between, <code>{{ x = 3 }} {{ 0 &lt; x }}</code>, form a valid triple exactly when the upper implies the lower.</p></div>
 
   <div class="check" data-id="cse331-w3-l7-qc-stronger-x">
-    <p>Quick check: which claim is stronger?</p>
+    <p>Quick check: a claim is <strong>stronger</strong> when it is true in fewer states (it rules out more). Which claim is stronger?</p>
     <div class="opts">
       <label data-option="gt0"><input type="radio" name="cse331-w3-l7-qc-stronger-x"> <code>0 &lt; x</code><span class="why" hidden><code>x = 1</code> is allowed by <code>0 &lt; x</code> but not by <code>2 &lt; x</code>. Which set is smaller?</span></label>
       <label data-option="gt2"><input type="radio" name="cse331-w3-l7-qc-stronger-x"> <code>2 &lt; x</code><span class="why" hidden>Right. Every state with <code>2 &lt; x</code> has <code>0 &lt; x</code>, but not the other way round: <code>2 &lt; x</code> allows fewer states.</span></label>
@@ -968,7 +968,7 @@ int d = abs(x);
   <div class="rule"><p><strong>The rule.</strong> Backward reasoning gives the <strong>weakest precondition</strong>: the least that must be true before the code for the claim after to hold. The method's triple is valid exactly when its precondition implies it. The rules for assignments and sequences are mechanical. The implications of the rule of consequence are not: you check them with arithmetic, and that is where an argument can go wrong.</p></div>
 
   <div class="check" data-id="cse331-w3-l7-qc-wp-double">
-    <p>Quick check: reasoning backward through <code>x = x * 2;</code> from <code>{{ x &lt; 10 }}</code>, what is the claim before the line?</p>
+    <p>Quick check: reasoning backward through <code>x = x * 2;</code> from <code>{{ x &lt; 10 }}</code>, what is the weakest claim before the line (the one that allows the most states)?</p>
     <div class="opts">
       <label data-option="sub"><input type="radio" name="cse331-w3-l7-qc-wp-double"> <code>x * 2 &lt; 10</code><span class="why" hidden>Right. Put <code>x * 2</code> for <code>x</code>.</span></label>
       <label data-option="same"><input type="radio" name="cse331-w3-l7-qc-wp-double"> <code>x &lt; 10</code><span class="why" hidden>From <code>x = 7</code>, which this allows, the line makes <code>x</code> 14. Substitute what <code>x</code> is about to become.</span></label>
@@ -1146,7 +1146,7 @@ n = n + 3;
   <div class="check" data-id="cse331-w3-l7-qc-ghost">
     <p>Quick check: <code>abs(n)</code> requires <code>-2147483647 &lt;= n</code> and returns <code>n</code> if <code>0 &lt;= n</code> and <code>-n</code> if <code>n &lt; 0</code>:</p>
     <pre class="code" data-src="abs"></pre>
-    <p>Reasoning forward through it, the argument names <code>n0</code>, the number the caller passed. Why?</p>
+    <p>A proof that reasons forward through it writes <code>n0</code> for the number the caller passed. Why does the proof need that name?</p>
     <div class="opts">
       <label data-option="changes"><input type="radio" name="cse331-w3-l7-qc-ghost"> Line 3 changes <code>n</code>, and the spec talks about the number the caller passed<span class="why" hidden>Right. After <code>n = -n</code>, a claim with <code>n</code> alone can't mention the original number.</span></label>
       <label data-option="java"><input type="radio" name="cse331-w3-l7-qc-ghost"> Java needs a second variable to compute <code>-n</code><span class="why" hidden><code>n0</code> never appears in the program, only in the claims.</span></label>
@@ -1162,7 +1162,7 @@ n = n + 3;
     <pre class="code">{{ claim before }}
 long t = seconds(h, 30, 0);</pre>
     <div class="answer-spec" data-part="keeps" data-label="With <code>{{ h &lt;= 2 }}</code> as the claim before, does it imply <code>seconds</code>'s precondition for this call?"></div>
-    <div class="answer-spec" data-part="after" data-options="post:t = 3600 * h + 1800|params:t = 3600 * h + 60 * m + s|body:nothing yet: we'd have to read the body of seconds" data-label="With <code>{{ 0 &lt;= h }}</code> as the claim before instead, what can the argument assume about <code>t</code> after the call?"></div>
+    <div class="answer-spec" data-part="after" data-options="post:t = 3600 * h + 1800|params:t = 3600 * h + 60 * m + s|body:nothing yet: we'd have to read the body of seconds" data-label="With <code>{{ 0 &lt;= h }}</code> as the claim before instead, what can the proof assume about <code>t</code> after the call?"></div>
     <ol class="hints">
       <li>With the arguments put in, the precondition is <code>0 &lt;= h and 0 &lt;= 30 and 0 &lt;= 0</code>.</li>
       <li>The spec is the call's triple: no body needed.</li>
@@ -1246,7 +1246,7 @@ long t = seconds(h, 30, 0);</pre>
 
   <article class="task" data-id="cse331-w3-l7-p-if-backward" data-part-checks>
     <h2>8. Backward through an if</h2>
-    <p class="prompt">Going backward through an <code>if (b)</code>, the claim before it is <code>(b and A) or (not b and B)</code>, where A is the weakest claim at the start of the true branch and B at the start of the false branch. Reason backward from <code>{{ 5 &lt;= x }}</code> after this <code>if</code>:</p>
+    <p class="prompt">Going backward through an <code>if (b)</code>, where <code>b</code> is its condition, the claim before it is <code>(b and A) or (not b and B)</code>, where A is the weakest claim at the start of the true branch and B at the start of the false branch. Reason backward from <code>{{ 5 &lt;= x }}</code> after this <code>if</code>:</p>
     <pre class="code">if (x &lt; 3) {
     x = x + 5;
 }
@@ -1346,7 +1346,7 @@ while (b) {
   <div class="rule"><p><strong>Why three checks are enough.</strong> The entry check makes I true at the first condition check. Each pass starts at a check with I and <code>b</code> true, so the body check makes I true at the next one. The last check finds <code>b</code> false, so the exit check gives Q. Entry and exit are implications; the body check is a triple, done with Lecture 7's rules.</p></div>
 
   <div class="check" data-id="cse331-w3-l8-qc-too-weak">
-    <p>Quick check: <code>sum(a)</code> returns the sum of <code>a</code>'s elements. Its loop starts with <code>s = 0 and i = 0</code>, runs <code>while (i &lt; a.length)</code>, and its invariant is <code>0 &lt;= i and i &lt;= a.length and s = a[0] + ... + a[i - 1]</code>. Drop <code>i &lt;= a.length</code>, leaving <code>0 &lt;= i and s = a[0] + ... + a[i - 1]</code>. Which check can no longer be done?</p>
+    <p>Quick check: <code>sum(a)</code> returns the sum of <code>a</code>'s elements. Its loop starts with <code>s = 0 and i = 0</code>, runs <code>while (i &lt; a.length)</code>, and its invariant is <code>0 &lt;= i and i &lt;= a.length and s = a[0] + ... + a[i - 1]</code>. Drop <code>i &lt;= a.length</code>, leaving <code>0 &lt;= i and s = a[0] + ... + a[i - 1]</code>. The loop rule's three checks are <strong>entry</strong> (the claim before the loop implies the invariant), <strong>body</strong> (one pass, started with the invariant and the condition true, ends with the invariant true), and <strong>exit</strong> (the invariant with the condition false implies the postcondition). Which check fails now?</p>
     <div class="opts">
       <label data-option="entry"><input type="radio" name="cse331-w3-l8-qc-too-weak"> Entry<span class="why" hidden>With <code>s = 0 and i = 0</code>, both remaining facts still hold.</span></label>
       <label data-option="body"><input type="radio" name="cse331-w3-l8-qc-too-weak"> Body<span class="why" hidden>A pass still keeps <code>0 &lt;= i</code> and the sum. Where did the bound get used?</span></label>
@@ -1383,7 +1383,7 @@ while (b) {
   <div class="rule"><p><strong>The rule.</strong> Three checks plus a variant: the triple is valid and every call ends, so <code>sum</code> meets its spec. Its loop makes at most <code>a.length</code> passes.</p></div>
 
   <div class="check" data-id="cse331-w3-l8-qc-variant-r">
-    <p>Quick check: <code>quotient(x, y)</code> requires <code>0 &lt;= x and 0 &lt; y</code> and loops <code>while (y &lt;= r) { q = q + 1; r = r - y; }</code>, starting from <code>q = 0</code> and <code>r = x</code>. Which is a variant?</p>
+    <p>Quick check: <code>quotient(x, y)</code> requires <code>0 &lt;= x and 0 &lt; y</code> and loops <code>while (y &lt;= r) { q = q + 1; r = r - y; }</code>, starting from <code>q = 0</code> and <code>r = x</code>. A <strong>variant</strong> is a whole number that is at least 0 at every condition check and gets smaller every pass, so the loop must stop. Which is a variant?</p>
     <div class="opts">
       <label data-option="r"><input type="radio" name="cse331-w3-l8-qc-variant-r"> <code>r</code><span class="why" hidden>Right. Each pass takes <code>y</code>, at least 1, off <code>r</code>, and a pass runs only when <code>y &lt;= r</code>, so <code>r</code> stays at least 0.</span></label>
       <label data-option="q"><input type="radio" name="cse331-w3-l8-qc-variant-r"> <code>q</code><span class="why" hidden><code>q</code> grows on every pass. A variant has to shrink.</span></label>

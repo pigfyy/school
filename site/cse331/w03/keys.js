@@ -21,8 +21,8 @@
     "cse331-w3-l6-qc-declared": yesno("yes", [m("no", "must-catch", "The compiler asks every caller to catch it or declare it. Which of the two did this copy do?")]),
     "cse331-w3-l6-qc-bloch": choice("checked"),
 
-    "cse331-w3-l6-p-runs.minus": output("[4]", [m("[-4]", "right-on-left", LEFT)]),
-    "cse331-w3-l6-p-runs.divide": output("[2]", [m("[0]", "right-on-left", LEFT), m("[2.6666666666666665]|[2.67]", "real-division", "The calculator works in int: / rounds toward zero.")]),
+    "cse331-w3-l6-p-runs.minus": output("[4]", [m("[-4]", "right-on-left", LEFT), m("4", "no-brackets", "p prints the whole stack in brackets, bottom first."), m("[5 1]", "skipped-op", "That is the stack before -. The - takes the top two off and puts one number back.")]),
+    "cse331-w3-l6-p-runs.divide": output("[2]", [m("[0]", "right-on-left", LEFT), m("[2.6666666666666665]|[2.67]|[3]", "real-division", "The calculator works in int: / drops the fraction (rounds toward zero)."), m("2", "no-brackets", "p prints the whole stack in brackets, bottom first.")]),
     "cse331-w3-l6-p-runs.zero": output("[4 0]", [m("[]|[4]", "lost-operands", "divide pops both numbers, finds the zero, and then what does it do before it throws?")]),
     "cse331-w3-l6-p-runs.pop": output("error: stack is empty", [
       m("null", "null-printed", "main checks pop's answer for null before it prints."),
@@ -64,7 +64,7 @@
     "cse331-w3-s2-p-coverage.second-branch": choice("false", [m("true", "not-equal", "The condition is a[r] != x. Is a[0] = 1 different from x = 1?")]),
     "cse331-w3-s2-p-coverage.second": int("0", [m("1", "kept-x", "a[0] is the x being removed, so it isn't kept.")]),
     "cse331-w3-s2-p-coverage.third": int("1", [m("2", "count-n", "How many of a[0] and a[1] are not 1?")]),
-    "cse331-w3-s2-p-overspec.k": int("1"),
+    "cse331-w3-s2-p-overspec.k": int("1", [m("0|3", "k-range", "k counts the copies of x = 1 in a[0..1], the first element only.")]),
     "cse331-w3-s2-p-overspec.index": int("0", [m("1|2", "wrong-slice", "a[n-k..n] with n = 1 and k = 1: which indices are from n − k up to, not including, n?")]),
     "cse331-w3-s2-p-overspec.too-much": yesno("yes", [m("no", "array-unchanged", "The array happens to be unchanged here. Does the spec promise what arr[0] holds?")]),
     "cse331-w3-s2-p-throws.line": choice("lambda", [
@@ -96,7 +96,7 @@
     "cse331-w3-l7-p-plus-three.backward": choice("sub", [m("minus", "inverse", "Backward puts the expression on the right of = for the variable: what n is about to become.")]),
     "cse331-w3-l7-p-plus-three.valid": yesno("yes"),
     "cse331-w3-l7-p-under-hour.top": choice("right", [m("h", "too-weak-h", "That's needed, but not enough: try h = 0 and m = 90.")]),
-    "cse331-w3-l7-p-under-hour.h": int("0"),
+    "cse331-w3-l7-p-under-hour.h": int("0", [m("1", "h-bound", "One hour is already 3600 seconds, and the claim needs fewer.")]),
     "cse331-w3-l7-p-under-hour.a": yesno("yes"),
     "cse331-w3-l7-p-under-hour.b": yesno("no", [m("yes", "hours-zero", "h is 0, but how many seconds are 90 minutes?")]),
     "cse331-w3-l7-p-call.keeps": yesno("no", [m("yes", "pre-kept", "Look for an h that h <= 2 allows but the precondition, with the arguments put in, rules out.")]),
@@ -111,7 +111,7 @@
     "cse331-w3-l7-p-quadrant.q2": int("2"),
     "cse331-w3-l7-p-quadrant.q3": int("3"),
     "cse331-w3-l7-p-quadrant.q4": int("2", [m("4", "spec-answer", "That's what the spec promises. Follow the code: is x < 0 here?")]),
-    "cse331-w3-l7-p-quadrant.wrong": int("4"),
+    "cse331-w3-l7-p-quadrant.wrong": int("4", [m("2", "q-not-quadrant", "That is the q the code returns. Which quadrant was that case supposed to be?")]),
     "cse331-w3-l7-p-min-repair.top-else": choice("right", [m("cond", "true-branch", "That's the top of the true branch. The else branch found a <= b false.")]),
     "cse331-w3-l7-p-min-repair.end-else": choice("right", [m("old", "kept-old-r", "r = b replaces what was known about r.")]),
     "cse331-w3-l7-p-min-repair.meets": yesno("yes"),
