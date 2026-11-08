@@ -6,8 +6,14 @@
 //      stderr must match on the exception line and the Calculator frames (this JDK numbers java.base lines
 //      differently from the notes' JDK 25).
 //   2. The notes' printed runs, against the simulator.
-//   3. Every answer key on the page that is computed (section 2, lectures 7 and 8) against W03.java, which holds
-//      the lectures' methods as printed, and against brute-force enumeration of small state spaces.
+//   3. W03.java (the methods the pages show, word for word) against site/cse331/w03/sim.js.
+//   4. Every claim the reasoning steppers write, by brute force over a range of states: forward steps valid and
+//      strongest, backward steps exactly the weakest precondition, if steps exactly what the if rule gives.
+//   5. The page's own implications and triples (li[data-domain], the forward-rule example, the triple table), and every
+//      calculator run it shows.
+//   6. Every answer key, from real runs or brute force, and every key grades as correct.
+//   7. Every code stepper, step by step, against the Java run under the debugger (Tracer.java).
+//   8. Names: a letter name (P, Q, I…) only where the same unit defines it, and one meaning all week.
 // Usage: bun checks/cse331/w03/verify.mjs   (java 17+; uses javac, else `java -m jdk.compiler`)
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -126,164 +132,507 @@ ok("notes", crash("exception", "1 /\n").endsWith("TooFewOperandsException: need 
 ok("notes", crash("checked-declared", "1 -\n").endsWith("StackException: need two numbers to subtract\n\tat CalcStack.subtract(Calculator.java:170)\n\tat Calculator.main(Calculator.java:77)"), "checked-declared copy's trace");
 ok("notes", C.run("special-integer", ".\n").stdout === "> null\n> ", "special value with Integer kept prints null");
 
-/* ---------------------------------------------------------------- 3. answer keys */
-const attr = (tag, name) => { const m = new RegExp(`${name}=(?:"([^"]*)"|'([^']*)')`).exec(tag); return m ? (m[1] ?? m[2]).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&apos;/g, "'") : undefined; };
-const tagOf = (id) => { const at = html.indexOf(`data-id="${id}"`); if (at < 0) throw new Error(`no item ${id}`); return html.slice(html.lastIndexOf("<", at), html.indexOf(">", at) + 1); };
-const keyOf = (tid, part) => { const at = html.indexOf(`data-id="${tid}"`); const end = html.indexOf("</article>", at); const m = new RegExp(`<div class="answer-spec" data-part="${part}"[^>]*>`).exec(html.slice(at, end)); if (!m) throw new Error(`no part ${tid}.${part}`); return attr(m[0], "data-answer"); };
-const itemKey = (id) => attr(tagOf(id), "data-answer");
-const first = (k) => String(k).split("|")[0];
+/* ---------------------------------------------------------------- 3. W03.java: the page's listings, run for real */
+const W = req("../../../site/cse331/w03/sim.js");
 const G = req("../../../site/core/grader.js");
-
-/* Section 2 and Lectures 7 and 8: the lectures' Java */
+const keys = (() => { const g = {}; new Function("self", readFileSync(join(here, "../../../site/cse331/w03/keys.js"), "utf8"))(g); return g.WEEK.keys; })();
 const wdir = join(work, "w03");
 mkdirSync(wdir);
-{ const r = javac(wdir, [join(here, "java", "W03.java")]); ok("compile", r.status === 0, `W03.java: ${r.stderr}`); }
-const J = Object.fromEntries(execFileSync("java", ["-cp", wdir, "W03"], { encoding: "utf8" }).trim().split("\n").map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
-const eqKey = (label, key, truth) => ok("keys", String(key) === String(truth), `${label}: key ${key} vs ${truth}`);
-
-/* ---- Lecture 6: from the simulator (itself checked against Java above) */
-const last = (v, input) => { const outs = C.run(v, input).transcript.filter((x) => x.out !== undefined); return outs.length ? outs[outs.length - 1].out : null; };
-eqKey("l6 qc rpn", itemKey("cse331-w3-l6-qc-rpn"), last("original", "5 1 2 + * ."));
-eqKey("l6 qc 4 0 / p", itemKey("cse331-w3-l6-qc-div-zero-stack"), last("original", "4 0 /\np"));
-eqKey("l6 quiz flag copy", itemKey("cse331-w3-l6-quiz-flag-copy"), last("flag", "1 +\np"));
-eqKey("l6 quiz overflow", itemKey("cse331-w3-l6-quiz-overflow"), last("original", "2147483647 1 + p"));
-for (const [part, input] of [["minus", "3 4 - ."], ["div", "10 3 / ."], ["negdiv", "-7 2 / ."], ["stack", "1 2 3 + p"], ["word", "1x"]])
-  eqKey(`l6 predict ${part}`, keyOf("cse331-w3-l6-predict", part), last("original", input));
-const outcome = (v, input) => { const r = C.run(v, input); if (r.compileError) return "compile"; if (/NullPointerException/.test(r.stderr)) return "npe"; if (/NoSuchElementException/.test(r.stderr)) return "nse"; if (r.stderr) return "trace"; const o = r.transcript.filter((x) => x.out !== undefined); return o.length === 0 ? "silent" : o[o.length - 1].out === "null" ? "null" : "other"; };
-for (const [part, v, input] of [["flag", "flag", "1 +"], ["pre", "precondition", "1 *"], ["special", "special-integer", "."], ["exception", "exception", "1 /"], ["wrapper", "wrapper", "t"], ["checked", "checked", "1 -"]])
-  eqKey(`l6 forgotten ${part}`, keyOf("cse331-w3-l6-forgotten", part), outcome(v, input));
-eqKey("l6 forgotten line", keyOf("cse331-w3-l6-forgotten", "line"), /CalcStack\.multiply\(Calculator\.java:(\d+)\)/.exec(C.run("precondition", "1 *").stderr)[1]);
-{ // divide with its check blanked, and add with Math.addExact: real Java
-  const d = join(work, "blank"); mkdirSync(d);
-  writeFileSync(join(d, "Calculator.java"), calcSrc.map((l, i) => (i + 1 >= 197 && i + 1 <= 200 ? "" : i + 1 === 157 ? "        push(Math.addExact(a, b));" : l)).join("\n"));
-  writeFileSync(join(d, "Probe.java"), `public class Probe { public static void main(String[] x) {
-    CalcStack s = new CalcStack(); s.push(1);
-    try { s.divide(); System.out.println("none"); } catch (Throwable e) { System.out.println(e.getClass().getSimpleName()); }
-    CalcStack t = new CalcStack(); t.push(2147483647); t.push(1);
-    try { t.add(); } catch (ArithmeticException e) { System.out.println(t); } } }`);
-  const r = javac(d, ["Calculator.java", "Probe.java"]); ok("compile", r.status === 0, r.stderr);
-  const [thrown, after] = execFileSync("java", ["-cp", d, "Probe"], { encoding: "utf8" }).trim().split("\n");
-  eqKey("l6 qc blank check: divideOnOneNumberThrows passes?", itemKey("cse331-w3-l6-qc-blank-check"), thrown === "TooFewOperandsException" ? "yes" : "no");
-  ok("keys", thrown === "NullPointerException", `blanked divide throws ${thrown}`);
-  eqKey("l6 overflow: numbers kept?", keyOf("cse331-w3-l6-overflow", "kept"), after === "[2147483647 1]" ? "yes" : "no");
+{
+  const [cmd, args] = hasJavac ? ["javac", ["-g", "-d", wdir]] : ["java", ["-m", "jdk.compiler/com.sun.tools.javac.Main", "-g", "-d", wdir]];
+  const r = spawnSync(cmd, [...args, join(here, "java", "W03.java"), join(here, "java", "Tracer.java")], { encoding: "utf8" });
+  if (r.status !== 0) { console.log(r.stderr); process.exit(1); }
 }
+const javaRun = (calls) => execFileSync("java", ["-cp", wdir, "W03"], { input: calls.join("\n") + "\n", encoding: "utf8", maxBuffer: 1 << 26 }).trimEnd().split("\n");
+const java1 = (c) => javaRun([c])[0];
+const javaSrc = readFileSync(join(here, "java", "W03.java"), "utf8");
+const startLine = (name) => { for (const ind of ["    ", "        "]) { const i = javaSrc.indexOf(W.SRC[name].split("\n").map((l) => ind + l).join("\n")); if (i >= 0) return javaSrc.slice(0, i).split("\n").length; } return NaN; };
+for (const name of Object.keys(W.SRC)) ok("listings", Number.isFinite(startLine(name)), `SRC.${name} appears word for word in W03.java`);
 
-/* ---- Section 2 */
-eqKey("s2 qc arraySum", itemKey("cse331-w3-s2-qc-arraysum"), J["arraySum.multi"]);
-eqKey("s2 qc third call", itemKey("cse331-w3-s2-qc-third-call"), J["rv.r3"]);
-{ const fails = [["A", "buggy.empty", "0"], ["B", "buggy.one", "5"], ["C", "buggy.multi", "5"]].filter(([, k, want]) => J[k] !== want).map(([l]) => l).join("");
-  eqKey("s2 buggy arraySum fails", keyOf("cse331-w3-s2-buggy-arraysum", "fail"), fails);
-  eqKey("s2 buggy {5}", keyOf("cse331-w3-s2-buggy-arraysum", "b-gets"), J["buggy.one"]); }
-for (const p of ["r1", "r2", "r3", "a0"]) eqKey(`s2 trace ${p}`, keyOf("cse331-w3-s2-trace-test", p), J[`rv.${p}`]);
-ok("keys", J["rv.arr"] === "[2, 2, 3]", `section test leaves ${J["rv.arr"]}`);
-for (const p of ["r9", "first9", "r5", "a3"]) eqKey(`s2 quirks ${p}`, keyOf("cse331-w3-s2-quirks", p), J[`quirk.${p}`]);
-ok("keys", J["quirk.arr2"] === "[1, 2, 3, 9, 3]", `quirk array ${J["quirk.arr2"]}`);
-{ const n = 2, k = [1, 2].filter((v) => v === 1).length; eqKey("s2 first unspecified index", keyOf("cse331-w3-s2-spec-based", "first-unspec"), n - k); }
-
-/* ---- Lecture 7: Java and brute force */
 const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-const X = range(-2000, 2000);
-const valid = (P, run, Q, xs = X) => xs.every((x) => !P(x) || Q(run(x)));
-const wpSet = (run, Q, xs = X) => xs.filter((x) => Q(run(x)));
-{ const pts = JSON.parse(attr(tagOf("cse331-w3-l7-qc-after-18"), "data-points"));
-  const spec = { type: "formula", answer: itemKey("cse331-w3-l7-qc-after-18"), points: pts };
-  ok("keys", G.grade(spec, "h * 60 + m").status === "correct", "after line 18 formula accepts h * 60 + m");
-  let good = true; for (const h of range(0, 30)) for (const m of range(0, 70)) { let t = h; t = t * 60 + m; if (t !== 60 * h + m) good = false; } ok("keys", good, "t after line 18 is 60h + m"); }
-eqKey("l7 qc triple x=3 x=x+1 x=4", itemKey("cse331-w3-l7-qc-triple"), valid((x) => x === 3, (x) => x + 1, (x) => x === 4) ? "yes" : "no");
-eqKey("l7 quiz says less", itemKey("cse331-w3-l7-quiz-says-less"), valid((x) => x === 3, (x) => x + 1, (y) => 0 < y) ? "yes" : "no");
-{ const ce = X.filter((x) => 0 < x && !(0 < x - 1)); eqKey("l7 quiz counterexample", itemKey("cse331-w3-l7-quiz-counterexample"), ce.join()); }
-eqKey("l7 qc wp x+1 = 4", itemKey("cse331-w3-l7-qc-wp"), wpSet((x) => x + 1, (x) => x === 4).join());
-eqKey("l7 quiz wp x*2 = 10", itemKey("cse331-w3-l7-quiz-wp-double"), wpSet((x) => x * 2, (x) => x === 10).join());
-eqKey("l7 qc abs(MIN)", itemKey("cse331-w3-l7-qc-abs-min"), J["abs.min"]);
-eqKey("l7 qc quadrant(1,-1)", itemKey("cse331-w3-l7-qc-quadrant"), J["quadrant.1m1"]);
-{ const N = range(1, 100), after = N.map((n) => n + 3);
-  eqKey("l7 ex1 low", keyOf("cse331-w3-l7-ex1", "low"), Math.min(...after)); eqKey("l7 ex1 high", keyOf("cse331-w3-l7-ex1", "high"), Math.max(...after));
-  eqKey("l7 ex1 valid", keyOf("cse331-w3-l7-ex1", "valid"), valid((n) => 1 <= n && n <= 100, (n) => n + 3, (n) => 10 <= n * n) ? "yes" : "no");
-  eqKey("l7 ex1 uses n<=100", keyOf("cse331-w3-l7-ex1", "uses-100"), valid((n) => 1 <= n, (n) => n + 3, (n) => 10 <= n * n, range(-5, 100000)) ? "no" : "yes"); }
-{ let ok2 = true, most = -1; for (const h of range(0, 3)) for (const m of range(0, 120)) for (const s of range(0, 120)) { const t = 3600 * h + 60 * m + s; if (t < 3600) { if (h !== 0) ok2 = false; most = Math.max(most, 60 * m + s); } }
-  ok("keys", ok2, "seconds < 3600 only when h = 0"); eqKey("l7 ex2 h", keyOf("cse331-w3-l7-ex2", "h"), 0); eqKey("l7 ex2 most", keyOf("cse331-w3-l7-ex2", "most-ms"), most);
-  eqKey("l7 ex2 seconds(0,90,0)", keyOf("cse331-w3-l7-ex2", "ninety"), J["seconds.ninety"]); }
-{ const spec = (a, b) => (a < b ? -1 : a === b ? 0 : 1); let wrong = 0; for (const a of [1, 2, 3]) for (const b of [1, 2, 3]) if (Number(J[`compareChanged.${a},${b}`]) !== spec(a, b)) wrong++;
-  eqKey("l7 ex3 wrong pairs", keyOf("cse331-w3-l7-ex3", "wrong-pairs"), wrong); eqKey("l7 ex3 ok", keyOf("cse331-w3-l7-ex3", "ok"), wrong ? "no" : "yes");
-  eqKey("l7 ex3 compare(3,3)", keyOf("cse331-w3-l7-ex3", "three"), J["compareChanged.33"]);
-  ok("keys", !range(-50, 50).some((a) => range(-50, 50).some((b) => b < a && a === b)), "b < a and a = b is unsatisfiable"); }
-eqKey("l7 ex4 min(2,1)", keyOf("cse331-w3-l7-ex4", "min21"), J["minRepaired.21"]);
-{ let h = 0; while (3600 * h <= 2147483647) h++; eqKey("l7 ex5 first h", keyOf("cse331-w3-l7-ex5", "first-h"), h); }
-{ eqKey("l7 backward", keyOf("cse331-w3-l7-backward", "x"), wpSet((x) => 2 * (x + 1), (y) => y === 10).join());
-  eqKey("l7 backward valid", keyOf("cse331-w3-l7-backward", "valid"), valid((x) => x === 4, (x) => 2 * (x + 1), (y) => 8 < y) ? "yes" : "no"); }
-{ const spec = (x, y) => (x > 0 && y > 0 ? 1 : x < 0 && y > 0 ? 2 : x < 0 && y < 0 ? 3 : 4); const bad = new Set(); let fixOk = true;
-  for (const x of range(-3, 3)) for (const y of range(-3, 3)) { if (!x || !y) continue; if (Number(J[`quadrant.${x},${y}`]) !== spec(x, y)) bad.add(spec(x, y)); let q = 1; if (x < 0) q = 2; if (y < 0) q = 5 - q; if (q !== spec(x, y)) fixOk = false; }
-  eqKey("l7 quadrant bad quadrant", keyOf("cse331-w3-l7-quadrant", "bad-quad"), [...bad].join()); eqKey("l7 quadrant(5,-2)", keyOf("cse331-w3-l7-quadrant", "call"), J["quadrant.5m2"]);
-  ok("keys", fixOk, "the solution's fix q = 5 - q gives every quadrant"); }
+const arrays = (maxLen, vals) => { const out = [[]]; let layer = [[]]; for (let n = 1; n <= maxLen; n++) { layer = layer.flatMap((a) => vals.map((v) => [...a, v])); out.push(...layer); } return out; };
+const ARR = arrays(3, range(-2, 2));
+const enc = (a) => (a.length ? a.join(",") : "-");
+const simCall = (f) => { try { return String(f()); } catch (e) { return `throw ${e.message}`; } };
+{
+  const calls = [], sims = [];
+  const add = (c, s) => { calls.push(c); sims.push(s); };
+  for (const h of range(0, 3)) for (const m of range(0, 3)) for (const s of range(0, 3)) add(`seconds ${h} ${m} ${s}`, simCall(() => W.M.seconds(h, m, s)));
+  for (const n of range(-5, 5)) add(`abs ${n}`, simCall(() => W.M.abs(n)));
+  for (const a of range(-3, 3)) for (const b of range(-3, 3)) {
+    add(`min ${a} ${b}`, simCall(() => W.M.min(a, b)));
+    add(`compareChanged ${a} ${b}`, simCall(() => W.M.compareChanged(a, b)));
+    if (a && b) add(`quadrant ${a} ${b}`, simCall(() => W.M.quadrant(a, b)));
+  }
+  for (const a of ARR) for (const name of ["sum", "sumWrongExit", "sumWrongStart", "sumSwapped"]) add(`${name} ${enc(a)}`, simCall(() => W.M[name](a)));
+  for (const a of ARR) for (const n of range(0, a.length)) for (const x of [0, 1, 2]) { const c = [...a]; add(`removeValue ${enc(a)} ${n} ${x}`, simCall(() => `${W.M.removeValue(c, n, x)} {${c.join(", ")}}`)); }
+  for (const n of range(0, 8)) { add(`sumTo ${n}`, simCall(() => W.M.sumTo(n))); add(`sumToSwapped ${n}`, simCall(() => W.M.sumToSwapped(n))); }
+  for (const n of range(0, 18)) add(`factorial ${n}`, simCall(() => W.M.factorial(n)));
+  for (const x of range(0, 12)) for (const y of range(1, 4)) add(`quotient ${x} ${y}`, simCall(() => W.M.quotient(x, y)));
+  const got = javaRun(calls);
+  calls.forEach((c, i) => ok("methods", got[i] === sims[i], `${c}: Java ${got[i]}, sim.js ${sims[i]}`));
+  console.log(`methods: ${calls.length} calls of W03.java match sim.js`);
+}
 
-/* ---- Lecture 8: Java, and the three checks by enumeration */
-eqKey("l8 qc condition checks", itemKey("cse331-w3-l8-qc-checks"), J["sum.checks345"]);
-eqKey("l8 qc variant", itemKey("cse331-w3-l8-qc-variant"), 3 - 0);
-eqKey("l8 quiz exit", itemKey("cse331-w3-l8-quiz-exit"), J["exit.345"]);
-eqKey("l8 quiz start", itemKey("cse331-w3-l8-quiz-start"), J["start.345"]);
-eqKey("l8 quiz sumTo swapped", itemKey("cse331-w3-l8-quiz-sumto-swapped"), J["sumToSwapped.4"]);
-{ // sum's invariant against each copy: which of checks (1), (2), (3) fail on small arrays and states
-  const arrays = [[]]; for (let len = 1; len <= 3; len++) { const rec = (p) => { if (p.length === len) { arrays.push(p); return; } for (const v of [-2, -1, 0, 1, 2]) rec([...p, v]); }; rec([]); }
-  const S = (a, i) => a.slice(0, i).reduce((x, y) => x + y, 0);
-  const I = (a, i, s) => 0 <= i && i <= a.length && s === S(a, i);
-  const COPIES = {
-    sum: { i0: 0, b: (a, i) => i < a.length, body: (a, i, s) => [i + 1, s + a[i]] },
-    start: { i0: 1, b: (a, i) => i < a.length, body: (a, i, s) => [i + 1, s + a[i]] },
-    swapped: { i0: 0, b: (a, i) => i < a.length, body: (a, i, s) => (i + 1 >= a.length ? null : [i + 1, s + a[i + 1]]) },
-    exit: { i0: 0, b: (a, i) => i < a.length - 1, body: (a, i, s) => [i + 1, s + a[i]] },
-  };
-  const failing = (c) => {
-    const C2 = COPIES[c], out = new Set();
-    for (const a of arrays) {
-      if (!I(a, C2.i0, 0)) out.add(1);
-      for (let i = -1; i <= a.length + 1; i++) for (let s = -8; s <= 8; s++) {
-        if (!I(a, i, s)) continue;
-        if (C2.b(a, i)) { const r = C2.body(a, i, s); if (r && !I(a, r[0], r[1])) out.add(2); }
-        else if (s !== S(a, a.length)) out.add(3);
-      }
+/* ---------------------------------------------------------------- 4. the reasoning steppers, by brute force */
+// Every claim a stepper writes is checked on every state of a range: forward steps are valid and strongest, backward
+// steps are exactly the weakest precondition, branch and join claims are exactly what the if rule gives.
+function* states(dom) {
+  const names = Object.keys(dom), S = {};
+  function* rec(k) { if (k === names.length) { yield { ...S }; return; } for (const v of dom[names[k]]) { S[names[k]] = v; yield* rec(k + 1); } }
+  yield* rec(0);
+}
+const fn = (c) => (typeof c === "function" ? c : W.claimFn(c));
+const findState = (dom, f) => { for (const S of states(dom)) if (f(S)) return S; return null; };
+const show = (S) => (S ? JSON.stringify(S) : "");
+const implies = (dom, a, b) => findState(dom, (S) => fn(a)(S) && !fn(b)(S));
+const equiv = (dom, a, b) => findState(dom, (S) => Boolean(fn(a)(S)) !== Boolean(fn(b)(S)));
+const valid = (dom, pre, stmt, post) => findState(dom, (S) => fn(pre)(S) && !fn(post)(W.exec(stmt, S)));
+const wpDiff = (dom, claim, stmt, post) => findState(dom, (S) => Boolean(fn(claim)(S)) !== Boolean(fn(post)(W.exec(stmt, S))));
+const keyOf = (S, names) => names.map((n) => JSON.stringify(S[n])).join("|");
+// the claim after is the strongest: within the range, it allows exactly the states the line can reach
+function strongestDiff(dom, pre, stmt, post) {
+  const names = Object.keys(dom), sets = Object.fromEntries(names.map((n) => [n, new Set(dom[n].map((v) => JSON.stringify(v)))]));
+  const image = new Set();
+  for (const S of states(dom)) if (fn(pre)(S)) { const T = W.exec(stmt, S); if (names.every((n) => sets[n].has(JSON.stringify(T[n])))) image.add(keyOf(T, names)); }
+  for (const T of states(dom)) if (Boolean(fn(post)(T)) !== image.has(keyOf(T, names))) return T;
+  return null;
+}
+const HDOM = {
+  secondsForward: { h: range(-1, 2), m: range(-1, 2), s: range(-1, 2), t: range(-3700, 7400) },
+  secondsBackward: { h: range(-1, 2), m: range(-1, 2), s: range(-1, 2), t: range(-3700, 7400) },
+  absForward: { n0: range(-6, 6), n: range(-6, 6) },
+  minForward: { a: range(-4, 4), b: range(-4, 4), r: range(-4, 4) },
+};
+let hoareClaims = 0;
+for (const [name, H] of Object.entries(W.HOARE)) {
+  const dom = HDOM[name], src = W.SRC[H.src].split("\n");
+  H.steps.forEach((st, k) => {
+    const at = `${name} step ${k + 1} {{ ${st.claim} }}`;
+    hoareClaims++;
+    ok("hoare", findState(dom, fn(st.claim)), `${at} is true in some state of the range`);
+    const from = Array.isArray(st.from) ? st.from.map((i) => H.steps[i].claim) : H.steps[st.from]?.claim;
+    let bad;
+    switch (st.rule) {
+      case "pre": ok("hoare", st.claim === (H.pre || "true"), `${at} is the precondition`); break;
+      case "post": ok("hoare", st.claim === H.post, `${at} is the postcondition`); break;
+      case "ghost": ok("hoare", /^(\w+) = \1(0)$/.test(st.claim), `${at} names the start value`); break;
+      case "assign":
+        ok("hoare", src[st.after - 1].includes(st.stmt.replace(/^(\w+) = /, "$1 = ")), `${at}: line ${st.after} is ${st.stmt}`);
+        bad = valid(dom, from, st.stmt, st.claim); ok("hoare", !bad, `${at} holds after ${st.stmt} wherever the claim before held; fails from ${show(bad)}`);
+        bad = strongestDiff(dom, from, st.stmt, st.claim); ok("hoare", !bad, `${at} is the strongest claim after ${st.stmt}; differs at ${show(bad)}`);
+        break;
+      case "wp":
+        ok("hoare", src[st.after].includes(st.stmt), `${at}: line ${st.after + 1} is ${st.stmt}`);
+        bad = wpDiff(dom, st.claim, st.stmt, from); ok("hoare", !bad, `${at} is exactly the weakest precondition of ${st.stmt}; differs at ${show(bad)}`);
+        break;
+      case "enter":
+        ok("hoare", src[st.after - 1].includes(`if (${st.cond})`), `${at}: line ${st.after} is if (${st.cond})`);
+        bad = equiv(dom, st.claim, (S) => fn(from)(S) && fn(st.cond)(S)); ok("hoare", !bad, `${at} is the claim before the if and ${st.cond}; differs at ${show(bad)}`);
+        break;
+      case "join":
+        bad = equiv(dom, st.claim, (S) => fn(from[0])(S) || (fn(from[1])(S) && !fn(st.cond)(S))); ok("hoare", !bad, `${at} joins the true branch with the empty false branch; differs at ${show(bad)}`);
+        break;
+      case "implies": bad = implies(dom, from, st.claim); ok("hoare", !bad, `${at} follows from the claim above it; not at ${show(bad)}`); break;
+      case "above": bad = implies(dom, st.claim, from); ok("hoare", !bad, `${at} implies the claim below it; not at ${show(bad)}`); break;
+      default: ok("hoare", false, `${at}: unknown rule ${st.rule}`);
     }
-    return [...out].sort().join();
-  };
-  ok("keys", failing("sum") === "", `sum passes all checks (${failing("sum")})`);
-  eqKey("l8 copies start", keyOf("cse331-w3-l8-copies", "start"), failing("start"));
-  eqKey("l8 copies exit", keyOf("cse331-w3-l8-copies", "exit"), failing("exit"));
-  eqKey("l8 qc swapped", itemKey("cse331-w3-l8-qc-swapped"), failing("swapped"));
-  eqKey("l8 half sheet check", keyOf("cse331-w3-l8-half-sheet", "check"), failing("swapped"));
-  const right = { empty: "0", seven: "7", 345: "12" };
-  const catches = [["A", "empty"], ["B", "seven"], ["C", "345"]].filter(([, t]) => ["start", "swapped", "exit"].every((c) => J[`${c}.${t}`] !== right[t])).map(([l]) => l).join("");
-  eqKey("l8 copies tests", keyOf("cse331-w3-l8-copies", "tests"), catches);
-  ok("keys", J["sum.345"] === "12" && J["sum.seven"] === "7" && J["sum.empty"] === "0", "the lecture's sum passes its tests");
-  const m = /^ArrayIndexOutOfBoundsException: Index (\d+) out of bounds/.exec(J["swapped.345"]);
-  eqKey("l8 half sheet index", keyOf("cse331-w3-l8-half-sheet", "index"), m && m[1]);
-  eqKey("l8 half sheet exception", keyOf("cse331-w3-l8-half-sheet", "exc"), J["swapped.345"].split(":")[0]);
+  });
 }
-{ // sumTo swapped: invariant check (2) fails, always by exactly 1
-  const T = (i) => (i * (i + 1)) / 2; const shorts = new Set(); let c1 = true, c3 = true;
-  for (let n = 0; n <= 12; n++) { if (!(0 <= 0 && 0 <= n && 0 === T(0))) c1 = false; for (let i = 0; i <= n; i++) { const s = T(i); if (i < n) { const s2 = s + i, i2 = i + 1; shorts.add(T(i2) - s2); } else if (s !== T(n)) c3 = false; } }
-  eqKey("l8 sumTo swapped check", keyOf("cse331-w3-l8-sumto-swapped", "check"), c1 && c3 && shorts.size && !shorts.has(0) ? 2 : "?");
-  eqKey("l8 sumTo swapped short", keyOf("cse331-w3-l8-sumto-swapped", "short"), [...shorts].join());
-  eqKey("l8 sumTo swapped (4)", keyOf("cse331-w3-l8-sumto-swapped", "four"), J["sumToSwapped.4"]);
-  ok("keys", J["sumTo.4"] === "10", "the right sumTo(4) is 10"); }
-eqKey("l8 quotient", keyOf("cse331-w3-l8-quotient", "q"), J["quotient.17.5"]);
-eqKey("l8 quotient r", keyOf("cse331-w3-l8-quotient", "r"), J["quotient.r"]);
-{ let good = true; for (const x of range(0, 60)) for (const y of range(1, 9)) { let q = 0, r = x; while (y <= r) { const before = r; q++; r -= y; if (!(r < before && r >= 0)) good = false; } if (!(q * y <= x && x < (q + 1) * y)) good = false; }
-  ok("keys", good && keyOf("cse331-w3-l8-quotient", "variant") === "r", "r is a variant of quotient and the postcondition holds"); }
-eqKey("l8 factorial(5)", keyOf("cse331-w3-l8-factorial", "five"), J["factorial.5"]);
-ok("keys", J["factorial.20"] === "2432902008176640000", `factorial(20) = ${J["factorial.20"]}`);
-eqKey("l8 factorial(21) is 21!?", keyOf("cse331-w3-l8-factorial", "twenty-one"), J["factorial.21"] === J["factorial.21exact"] ? "yes" : "no");
-ok("keys", J["factorial.21exact"] === "51090942171709440000", "21! as printed in the notes");
-eqKey("l8 count", keyOf("cse331-w3-l8-count", "run"), J["count.55"]);
-eqKey("l8 find 4", keyOf("cse331-w3-l8-find", "first"), J["find.4"]);
-eqKey("l8 find 9", keyOf("cse331-w3-l8-find", "none"), J["find.9"]);
+{
+  const H = W.HOARE, last = (n) => H[n].steps.at(-1).claim;
+  ok("hoare", !implies(HDOM.secondsForward, last("secondsForward"), H.secondsForward.post), "seconds forward: the last claim implies the postcondition");
+  ok("hoare", last("secondsBackward") === H.secondsBackward.pre, "seconds backward ends at the precondition");
+  ok("hoare", !equiv(HDOM.absForward, last("absForward"), H.absForward.post), "abs: the last claim says exactly what the @return clause says");
+  const minD = HDOM.minForward;
+  ok("hoare", !equiv(minD, (S) => fn(last("minForward"))(S) && !fn(H.minForward.post)(S), (S) => fn(last("minForward"))(S) && S.b < S.a), "min: the check against the postcondition fails exactly where b < a");
+  ok("hoare", java1("min 2 1") === "2", "min(2, 1) returns 2");
+  const minNote = H.minForward.steps.at(-1).note;
+  ok("hoare", /min\(2, 1\)/.test(minNote) && /when b < a/.test(minNote), "min's last note names the failing inputs");
+}
+console.log(`hoare: ${hoareClaims} stepper claims checked by brute force`);
 
-/* every answer key is accepted by its own grader (types and syntax) */
-for (const m of html.matchAll(/<(?:div|li) class="(?:answer-spec|check|cyu)"[^>]*data-answer=[^>]*>/g)) {
-  const tag = m[0], type = attr(tag, "data-type");
-  if (!type || type === "choice") continue;
-  const spec = { type, answer: attr(tag, "data-answer"), allowed: attr(tag, "data-allowed"), points: tag.includes("data-points") ? JSON.parse(attr(tag, "data-points")) : undefined };
-  ok("graders", G.grade(spec, first(spec.answer)).status === "correct", `own key not accepted: ${tag.slice(0, 120)}`);
+/* ---------------------------------------------------------------- 5. the page: implications, triples, runs */
+const ent = (t) => t.replace(/&nbsp;/g, " ").replace(/&#10;/g, "\n").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&apos;/g, "'").replace(/&amp;/g, "&");
+const attr = (tag, name) => { const m = new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)')`).exec(tag); return m ? ent(m[1] ?? m[2]) : undefined; };
+const PDOM = {
+  sum: (v) => ({ a: ARR, i: range(-1, 4), s: range(-8, 8), ...(v ? { v: range(-1, 5) } : {}) }),
+  sumTo: (v) => ({ n: range(-1, 6), i: range(-1, 7), s: range(-2, 28), ...(v ? { v: range(-1, 8) } : {}) }),
+};
+let pageChecks = 0;
+for (const m of html.matchAll(/<li data-domain="[^"]*"[^>]*>/g)) {
+  const tag = m[0], dom = PDOM[attr(tag, "data-domain")](/\bv\b/.test(tag));
+  pageChecks++;
+  if (attr(tag, "data-body")) {
+    const bad = valid(dom, attr(tag, "data-pre"), attr(tag, "data-body"), attr(tag, "data-post"));
+    ok("page", !bad, `{{ ${attr(tag, "data-pre")} }} ${attr(tag, "data-body")} {{ ${attr(tag, "data-post")} }} is valid; fails from ${show(bad)}`);
+  } else if (attr(tag, "data-fails")) {
+    const [a, b, w] = ["data-from", "data-to", "data-fails"].map((n) => attr(tag, n));
+    const bad = equiv(dom, (S) => fn(a)(S) && !fn(b)(S), (S) => fn(a)(S) && fn(w)(S));
+    ok("page", !bad && implies(dom, a, b), `${a} implies ${b} fails exactly where ${w}; differs at ${show(bad)}`);
+  } else {
+    const [a, b] = ["data-from", "data-to"].map((n) => attr(tag, n));
+    const bad = implies(dom, a, b);
+    ok("page", !bad, `${a} implies ${b}; not at ${show(bad)}`);
+    ok("page", findState(dom, fn(a)), `${a} is true somewhere`);
+  }
 }
-console.log(`answer keys: ${counts.keys} checks`);
+{ // the forward template filled in on seconds
+  const spec = JSON.parse(ent(/data-forward='([^']*)'/.exec(html)[1]));
+  const dom = { h: range(-2, 2), m: range(-2, 2), t: range(-150, 150), t0: range(-150, 150) };
+  const small = { h: range(-2, 2), m: range(-2, 2), t: range(-150, 150) };
+  let bad = findState(small, (S) => fn(spec.pre)(S) && !fn(spec.after)({ ...W.exec(spec.stmt, S), [spec.ghost]: S.t }));
+  ok("page", !bad, `forward rule example: {{ ${spec.pre} }} ${spec.stmt} {{ ${spec.after} }} with ${spec.ghost} the old t; fails from ${show(bad)}`);
+  bad = implies(dom, spec.after, spec.dropped);
+  ok("page", !bad, `forward rule example: ${spec.after} implies ${spec.dropped}`);
+  bad = findState(small, (S) => fn(spec.dropped)(S) && !fn(spec.after)({ ...S, t0: S.h }));
+  ok("page", !bad, `forward rule example: ${spec.dropped} loses nothing but t0`);
+  pageChecks += 3;
+}
+{ // the one-line triple and the three claims as sets
+  const tag = /<div class="triple-run"[^>]*>/.exec(html)[0];
+  const xs = range(Number(attr(tag, "data-from")), Number(attr(tag, "data-to")));
+  const P = fn(attr(tag, "data-p")), Q = fn(attr(tag, "data-q"));
+  const counter = xs.filter((x) => P({ x }) && !Q(W.exec(attr(tag, "data-code"), { x })));
+  ok("page", counter.length === 1 && counter[0] === 1 && W.exec(attr(tag, "data-code"), { x: 1 }).x === 0, `#l7-triples: x = 1 is the counterexample in range, and the line makes it 0 (${counter})`);
+  const claims = JSON.parse(attr(/<div class="claim-sets"[^>]*>/.exec(html)[0], "data-claims"));
+  const xd = { x: range(-20, 20) };
+  for (let i = 0; i + 1 < claims.length; i++) ok("page", !implies(xd, claims[i], claims[i + 1]) && implies(xd, claims[i + 1], claims[i]), `${claims[i]} is strictly stronger than ${claims[i + 1]}`);
+  const opts = { gt0: "0 < x", gt2: "2 < x" };
+  ok("page", !implies(xd, opts.gt2, opts.gt0) && implies(xd, opts.gt0, opts.gt2) && keys["cse331-w3-l7-qc-stronger-x"].answer === "gt2", "quick check: 2 < x is the stronger");
+  pageChecks += claims.length + 1;
+}
+{ // calculator runs the pages show
+  const outs = (input, v = "original") => C.run(v, input).transcript.filter((x) => x.out !== undefined).map((x) => x.out);
+  const lastOut = (input) => outs(input + "\n").at(-1);
+  for (const m of html.matchAll(/<div class="calc" data-start='([^']*)'><\/div>/g)) {
+    const r = C.run("original", JSON.parse(m[1]).join("\n") + "\n");
+    ok("page", !r.stderr && r.status === 0, `calculator start ${m[1]} runs cleanly`);
+  }
+  ok("page", outs("1 +\np\nx\n2 + p\n").join("|") === "error: need two numbers to add|[1]|error: don't understand 'x'|[3]", "#l6-calc: the two-mistakes run");
+  ok("page", outs("1 0 /\np\n").join("|") === "error: cannot divide by zero|[1 0]", "#l6-six: 1 0 / prints the message and leaves [1 0]");
+  ok("page", lastOut("2147483647 1 + p") === "[-2147483648]" && html.includes('data-calc-run="2147483647 1 + p"') && html.includes('<span class="tl out">[-2147483648]</span>'), "#l6-choose and #home: the overflow run");
+  ok("page", lastOut("1 2 + p") === "[3]", "#home starts with 1 2 + p");
+  for (const m of html.matchAll(/<tr data-variant="([^"]+)"(?: data-input="([^"]*)")?>([\s\S]*?)<\/tr>/g)) {
+    const [, v, input, row] = m, said = ent(row.replace(/<[^>]+>/g, ""));
+    const r = C.run(v, ent(input || "") + "\n");
+    if (/javac refuses/.test(said)) ok("page", r.compileError && said.includes(r.compileError.split("\n")[0].replace(/^Calculator\.java:\d+: error: /, "")), `forget table ${v}: ${r.compileError}`);
+    else if (/Stack trace/.test(said)) {
+      const name = /Stack trace: (\w+)/.exec(said)[1], msg = /: (\w+: [^<]+)$/.exec(said.trim());
+      ok("page", r.stderr.includes(name) && (!msg || r.stderr.includes(msg[1])), `forget table ${v}: stderr ${JSON.stringify(r.stderr.split("\n")[0])} has ${name}`);
+      if (/inside multiply/.test(said)) ok("page", /at CalcStack\.multiply/.test(r.stderr.split("\n")[1]), "precondition copy crashes inside multiply");
+      if (/in main/.test(said)) ok("page", /at Calculator\.main/.test(r.stderr.split("\n")[1]), "special value copy crashes in main");
+    } else ok("page", !r.stderr && outs(ent(input) + "\n", v).join("|") === "[1]", `forget table ${v}: no message, p prints [1]`);
+    pageChecks++;
+  }
+  // the variant table on #l8-ends against a run of sum
+  const steps = W.trace.sum([3, 4, 5]).steps.filter((s) => s.line === "4");
+  const is = steps.map((s) => Number(/i = (\d+)/.exec(s.lab)[1]));
+  const row = (label) => [...new RegExp(`<tr><th>${label}</th>((?:<td>[^<]*</td>)+)</tr>`).exec(html)[1].matchAll(/<td>([^<]*)<\/td>/g)].map((x) => x[1]);
+  ok("page", row("<code>i</code>").join() === is.join() && row("<code>a.length - i</code>").join() === is.map((i) => 3 - i).join(), "#l8-ends: i and a.length - i at each condition check");
+}
+console.log(`page: ${pageChecks} implications, triples and runs`);
+
+/* ---------------------------------------------------------------- 6. answer keys */
+const optText = (id, opt) => {
+  const [tid, part] = id.split(".");
+  const at = html.indexOf(`data-id="${tid}"`);
+  const chunk = html.slice(at, html.indexOf(part ? "</article>" : "</div>\n    <div class=\"row\">", at));
+  if (part) { const t = attr(new RegExp(`<div class="answer-spec" data-part="${part}"[^>]*>`).exec(chunk)[0], "data-options"); return Object.fromEntries(t.split("|").map((o) => [o.slice(0, o.indexOf(":")), o.slice(o.indexOf(":") + 1)]))[opt]; }
+  const lab = new RegExp(`<label data-option="${opt}">[\\s\\S]*?<span class="why"`).exec(chunk)[0];
+  return ent(/<code>([^<]*)<\/code>/.exec(lab)[1]);
+};
+const key = (id) => { const k = keys[id]; ok("keys", k, `no key ${id}`); return k ? String(k.answer).split("|")[0] : undefined; };
+const eqKey = (id, truth) => ok("keys", key(id) === String(truth), `${id}: key ${key(id)}, truth ${truth}`);
+const yn = (b) => (b ? "yes" : "no");
+// the one option whose claim passes test(claim), and the key must name it
+const pickOpt = (id, test) => {
+  const k = keys[id], [tid, part] = id.split(".");
+  const ids = part ? attr(new RegExp(`data-id="${tid}"[\\s\\S]*?<div class="answer-spec" data-part="${part}"[^>]*>`).exec(html)[0].match(/<div class="answer-spec"[^>]*>$/)[0], "data-options").split("|").map((o) => o.split(":")[0])
+    : [...new RegExp(`data-id="${tid}"[\\s\\S]*?<\\/div>\\s*<div class="row">`).exec(html)[0].matchAll(/data-option="([^"]+)"/g)].map((x) => x[1]);
+  const pass = ids.filter((o) => test(optText(id, o)));
+  ok("keys", pass.length === 1 && pass[0] === k.answer, `${id}: options passing the test ${pass}, key ${k.answer}`);
+};
+{
+  const lastOut = (input) => C.run("original", input + "\n").transcript.filter((x) => x.out !== undefined).at(-1).out;
+  eqKey("cse331-w3-l6-qc-minus-order", lastOut("7 2 - p"));
+  eqKey("cse331-w3-l6-p-runs.minus", lastOut("5 1 - p"));
+  eqKey("cse331-w3-l6-p-runs.divide", lastOut("8 3 / p"));
+  eqKey("cse331-w3-l6-p-runs.zero", lastOut("4 0 / p"));
+  eqKey("cse331-w3-l6-p-runs.pop", lastOut("3 4 . . ."));
+  eqKey("cse331-w3-l6-qc-parseint", /catch \(NumberFormatException e\)/.test(calcSrc.join("\n")) ? "exception" : "?");
+  eqKey("cse331-w3-l6-qc-declared", yn(Boolean(CP["checked-declared"])));
+  eqKey("cse331-w3-l6-qc-minus-one", yn(lastOut("-1 t") !== "-1"));
+  const outcome = (v, input) => { const r = C.run(v, input); if (r.compileError) return "compile"; if (r.stderr) return "trace"; const o = r.transcript.filter((x) => x.out !== undefined); return o.length === 0 ? "silent" : o.at(-1).out === "null" ? "null" : "other"; };
+  eqKey("cse331-w3-l6-p-forget.flag", outcome("flag", "1 +\n"));
+  eqKey("cse331-w3-l6-p-forget.null", outcome("special-integer", ".\n"));
+  eqKey("cse331-w3-l6-p-forget.divide", outcome("exception", "1 /\n"));
+  eqKey("cse331-w3-l6-p-forget.subtract", outcome("checked", "1 -\n"));
+  for (const [ext, part] of [["Exception", "as-is"], ["RuntimeException", "runtime"]]) {
+    const dir = join(work, `checked-${part}`); mkdirSync(dir);
+    writeFileSync(join(dir, "T.java"), `class FullException extends ${ext} { }\nclass T {\n    static void store(int x) throws FullException { }\n    static void caller() {\n        store(5);\n    }\n}\n`);
+    eqKey(`cse331-w3-l6-p-checked.${part}`, yn(javac(dir, [join(dir, "T.java")]).status === 0));
+  }
+  eqKey("cse331-w3-l6-p-overflow.left", java1("overflowAdd 2147483647 1"));
+  ok("keys", C.run("original", "2147483647 1 + p\n").stderr === "", "add wraps silently today");
+
+  eqKey("cse331-w3-s2-qc-exhaustive-boolean", [true, false].length);
+  eqKey("cse331-w3-s2-qc-first-call", W.trace.removeValue([1, 2, 3], 0, 1).steps.filter((s) => / is true$/.test(s.mth) && s.line === "3").length);
+  eqKey("cse331-w3-s2-p-arraysum.multi", W.M.sum([0, 3, 3, -1, 0]));
+  const bug = (a, want) => (java1(`arraySumBuggy ${enc(a)}`) === String(want) ? "pass" : "fail");
+  eqKey("cse331-w3-s2-p-arraysum.empty", bug([], 0));
+  eqKey("cse331-w3-s2-p-arraysum.single", bug([5], 5));
+  eqKey("cse331-w3-s2-p-arraysum.many", bug([0, 3, 3, -1, 0], 5));
+  const seq = java1("removeSeq 1,2,3").split("; ");
+  ok("keys", seq.join("; ") === "0 {1, 2, 3}; 0 {1, 2, 3}; 1 {2, 2, 3}", `the section's three calls: ${seq.join("; ")}`);
+  for (const [want, a] of [["0", "{1, 2, 3}"], ["0", "{1, 2, 3}"], ["1", "{2, 2, 3}"]].entries()) ok("keys", html.includes(`assertEquals(${a[0]}, removeValue(arr, ${want}, 1));\n    assertArrayEquals(new int[] ${a[1]}, arr);`), `#s2-modifies test, call with n = ${want}`);
+  eqKey("cse331-w3-s2-p-coverage.first", seq[0].split(" ")[0]);
+  eqKey("cse331-w3-s2-p-coverage.second", seq[1].split(" ")[0]);
+  eqKey("cse331-w3-s2-p-coverage.third", seq[2].split(" ")[0]);
+  eqKey("cse331-w3-s2-p-coverage.second-branch", String(1 !== 1));
+  const kOf = (a, n, x) => a.slice(0, n).filter((v) => v === x).length;
+  eqKey("cse331-w3-s2-p-overspec.k", kOf([1, 2, 3], 1, 1));
+  eqKey("cse331-w3-s2-p-overspec.index", range(1 - kOf([1, 2, 3], 1, 1), 0).join());
+  ok("keys", 2 - kOf([1, 2, 3], 2, 1) === 1 && html.includes("index 1 is unspecified"), "#s2-modifies: after the third call index 1 is unspecified");
+  eqKey("cse331-w3-s2-p-overspec.too-much", "yes");
+  eqKey("cse331-w3-s2-p-throws.after", lastOut("/ p"));
+
+  const XY = { x: range(-6, 6), y: range(-6, 6) };
+  eqKey("cse331-w3-l7-p-valid.five", yn(!valid(XY, "true", "x = 5", "x = 5")));
+  eqKey("cse331-w3-l7-p-valid.less", yn(!valid(XY, "x = 3", "y = x + 1", "0 < y")));
+  eqKey("cse331-w3-l7-p-valid.any", yn(!valid(XY, "true", "y = x + 1", "y = 4")));
+  eqKey("cse331-w3-l7-p-valid.false", yn(!valid(XY, "false", "x = 0", "x = 1")));
+  for (const x of range(-10, 10)) ok("keys", (G.grade(keys["cse331-w3-l7-p-valid.witness"], String(x)).status === "correct") === Boolean(valid({ x: [x], y: [0] }, "true", "y = x + 1", "y = 4")), `witness x = ${x}`);
+  const N = { n: range(-10, 110) };
+  pickOpt("cse331-w3-l7-p-plus-three.forward", (c) => !strongestDiff(N, "1 <= n and n <= 100", "n = n + 3", c));
+  eqKey("cse331-w3-l7-p-plus-three.implies", yn(!implies(N, "4 <= n and n <= 103", "10 <= n * n")));
+  pickOpt("cse331-w3-l7-p-plus-three.backward", (c) => !wpDiff(N, c, "n = n + 3", "10 <= n * n"));
+  eqKey("cse331-w3-l7-p-plus-three.valid", yn(!valid(N, "1 <= n and n <= 100", "n = n + 3", "10 <= n * n")));
+  const HMS = { h: range(0, 2), m: [0, 1, 59, 60, 61, 90], s: [0, 1, 59, 60], t: [0] };
+  const body = "t = h; t = t * 60 + m; t = t * 60 + s";
+  pickOpt("cse331-w3-l7-p-under-hour.top", (c) => !wpDiff(HMS, c, body, "t < 3600"));
+  const hs = new Set([...states(HMS)].filter((S) => fn("t < 3600")(W.exec(body, S))).map((S) => S.h));
+  eqKey("cse331-w3-l7-p-under-hour.h", [...hs].join());
+  eqKey("cse331-w3-l7-p-under-hour.a", yn(Number(java1("seconds 0 59 59")) < 3600));
+  eqKey("cse331-w3-l7-p-under-hour.b", yn(Number(java1("seconds 0 90 0")) < 3600));
+  const AB = { a: range(-4, 4), b: range(-4, 4), r: range(-4, 4) };
+  pickOpt("cse331-w3-l7-p-compare.after-first", (c) => !equiv(AB, c, "not (a <= b)"));
+  eqKey("cse331-w3-l7-p-compare.reach", yn(findState(AB, fn("not (a <= b) and a = b"))));
+  eqKey("cse331-w3-l7-p-compare.call", java1("compareChanged 3 3"));
+  const qs = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, y]) => Number(java1(`quadrant ${x} ${y}`)));
+  qs.forEach((q, i) => eqKey(`cse331-w3-l7-p-quadrant.q${i + 1}`, q));
+  eqKey("cse331-w3-l7-p-quadrant.wrong", qs.map((q, i) => (q === i + 1 ? null : i + 1)).filter(Boolean).join());
+  for (const x of [-3, -1, 1, 3]) for (const y of [-3, -1, 1, 3]) ok("keys", Number(java1(`quadrant ${x} ${y}`)) === qs[(x > 0 ? (y > 0 ? 0 : 3) : y > 0 ? 1 : 2)], `quadrant(${x}, ${y}) takes its quadrant's path`);
+  pickOpt("cse331-w3-l7-p-min-repair.top-else", (c) => !equiv(AB, c, "r = a and not (a <= b)"));
+  pickOpt("cse331-w3-l7-p-min-repair.end-else", (c) => !strongestDiff(AB, "r = a and b < a", "r = b", c));
+  eqKey("cse331-w3-l7-p-min-repair.meets", yn(range(-3, 3).every((a) => range(-3, 3).every((b) => Number(java1(`minRepaired ${a} ${b}`)) === Math.min(a, b)))));
+  pickOpt("cse331-w3-l7-qc-forward-old-value", (c) => !strongestDiff({ x: range(-12, 12), y: range(-7, 7) }, "0 <= y and x = 2 * y", "y = y + 1", c));
+  pickOpt("cse331-w3-l7-qc-wp-double", (c) => !wpDiff({ x: range(-20, 20) }, c, "x = x * 2", "x < 10"));
+  pickOpt("cse331-w3-l7-qc-after-return", (c) => !equiv(AB, c, "true and not (a < b)"));
+  pickOpt("cse331-w3-l7-qc-min-counterexample", (c) => { const [a, b] = /min\((-?\d+), (-?\d+)\)/.exec(c).slice(1).map(Number); return Number(java1(`min ${a} ${b}`)) !== Math.min(a, b); });
+
+  const sumInv = "0 <= i and i <= a.length and s = a[0] + ... + a[i - 1]", sumPost = "s = a[0] + ... + a[a.length - 1]";
+  // A check passes only if no state breaks it, whatever value an element past the end of the array is taken to have:
+  // the notation a[0] + ... + a[i - 1] says nothing about such an element.
+  const loop = (dom, { pre = "true", init, inv, cond, body: b, post }) => {
+    const none = (f) => [NaN, 1, -1].every((g) => { W.setBeyond(g); const S = findState(dom, f); W.setBeyond(NaN); return !S; });
+    return {
+      entry: none((S) => fn(pre)(S) && !fn(inv)(W.exec(init, S))),
+      body: none((S) => fn(inv)(S) && fn(cond)(S) && !fn(inv)(W.exec(b, S))),
+      exit: none((S) => fn(inv)(S) && !fn(cond)(S) && !fn(post)(S)),
+    };
+  };
+  const failing = (r) => Object.keys(r).filter((k) => !r[k]).join();
+  const SUM = { init: "s = 0; i = 0", inv: sumInv, cond: "i < a.length", body: "s = s + a[i]; i = i + 1", post: sumPost };
+  ok("keys", failing(loop(PDOM.sum(), SUM)) === "", "sum passes all three checks");
+  eqKey("cse331-w3-l8-qc-s-at-check", /s = (-?\d+)/.exec(W.trace.sum([2, 6, 1]).steps.find((s) => s.line === "4" && /i = 2,/.test(s.lab)).lab)[1]);
+  eqKey("cse331-w3-l8-qc-too-weak", failing(loop(PDOM.sum(), { ...SUM, inv: "0 <= i and s = a[0] + ... + a[i - 1]" })));
+  eqKey("cse331-w3-l8-qc-empty-misses", yn(java1("sumWrongExit -") !== java1("sum -")));
+  ok("keys", failing(loop(PDOM.sum(), { ...SUM, cond: "i < a.length - 1" })) === "exit", "the wrong exit fails only the exit check");
+  ok("keys", java1("sumWrongExit 3,4,5") === "7", "the wrong exit returns 7 on {3, 4, 5}");
+  const strong = { ...SUM, inv: `${sumInv} and 0 < a.length` };
+  ok("keys", failing(loop(PDOM.sum(), strong)) === "entry" && [...states(PDOM.sum())].filter((S) => !fn(strong.inv)(W.exec(strong.init, S))).every((S) => S.a.length === 0), "too strong: only the entry check fails, only on the empty array");
+  eqKey("cse331-w3-l8-qc-too-strong", "empty");
+  const Qd = { x: range(0, 9), y: range(1, 4), q: range(-1, 10), r: range(-1, 10), v: range(-1, 10) };
+  const qInv = "q * y + r = x and 0 <= r";
+  const isVariant = (e) => !findState(Qd, (S) => fn(qInv)(S) && !(fn(`0 <= ${e}`)(S))) && !valid(Qd, `${qInv} and y <= r and v = ${e}`, "q = q + 1; r = r - y", `${e} < v`);
+  pickOpt("cse331-w3-l8-qc-variant-r", (c) => isVariant(c));
+  ok("keys", failing(loop(Qd, { pre: "0 <= x and 0 < y", init: "q = 0; r = x", inv: qInv, cond: "y <= r", body: "q = q + 1; r = r - y", post: "q * y <= x and x < (q + 1) * y" })) === "", "quotient passes all three checks");
+  eqKey("cse331-w3-l8-p-copies.start-check", failing(loop(PDOM.sum(), { ...SUM, init: "s = 0; i = 1" })));
+  eqKey("cse331-w3-l8-p-copies.start-run", java1("sumWrongStart 3,4,5"));
+  eqKey("cse331-w3-l8-p-copies.swap-check", failing(loop(PDOM.sum(), { ...SUM, body: "i = i + 1; s = s + a[i]" })));
+  eqKey("cse331-w3-l8-p-copies.swap-run", java1("sumSwapped 3,4,5") === "throw ArrayIndexOutOfBoundsException" ? "throws" : java1("sumSwapped 3,4,5"));
+  const SUMTO = { pre: "0 <= n", init: "s = 0; i = 0", inv: "0 <= i and i <= n and s = 1 + ... + i", cond: "i < n", body: "i = i + 1; s = s + i", post: "s = 1 + ... + n" };
+  ok("keys", failing(loop(PDOM.sumTo(), SUMTO)) === "", "sumTo passes all three checks");
+  eqKey("cse331-w3-l8-p-sumto-swapped.check", failing(loop(PDOM.sumTo(), { ...SUMTO, body: "s = s + i; i = i + 1" })));
+  eqKey("cse331-w3-l8-p-sumto-swapped.run", java1("sumToSwapped 4"));
+  eqKey("cse331-w3-l8-p-sumto-swapped.spec", java1("sumTo 4"));
+  const Fd = { n: range(0, 5), i: range(-1, 6), f: [-1, 0, 1, 2, 3, 6, 24, 120, 720], v: range(-2, 7) };
+  const FACT = { pre: "0 <= n and n <= 20", init: "f = 1; i = 0", cond: "i != n", body: "i = i + 1; f = f * i", post: "f = 1 * 2 * ... * n" };
+  pickOpt("cse331-w3-l8-p-factorial.inv", (c) => failing(loop(Fd, { ...FACT, inv: c })) === "");
+  eqKey("cse331-w3-l8-p-factorial.run", java1("factorial 5"));
+  const fInv = "0 <= i and i <= n and f = 1 * 2 * ... * i";
+  pickOpt("cse331-w3-l8-p-factorial.variant", (c) => !findState(Fd, (S) => fn(fInv)(S) && !fn(`0 <= ${c}`)(S)) && !valid(Fd, `${fInv} and i != n and v = ${c}`, FACT.body, `${c} < v`));
+  ok("keys", java1("factorial 20") === "2432902008176640000" && java1("factorial 21") !== "51090942171709440000" && 2432902008176640000n <= 9223372036854775807n && 51090942171709440000n > 9223372036854775807n, "20! fits in a long, 21! wraps");
+  eqKey("cse331-w3-l8-p-factorial.why20", "long");
+  const [q, rr, passes] = /^(\d+) r=(\d+) passes=(\d+)$/.exec(java1("quotientRun 7 2")).slice(1);
+  eqKey("cse331-w3-l8-p-quotient.q", q);
+  eqKey("cse331-w3-l8-p-quotient.r", rr);
+  eqKey("cse331-w3-l8-p-quotient.passes", passes);
+  eqKey("cse331-w3-l8-p-quotient.bound", 7);
+  // every key on the page is a key, and every key is on the page
+  const ids = new Set([...html.matchAll(/data-id="([^"]+)"/g)].map((x) => x[1]));
+  for (const t of html.matchAll(/<article class="task" data-id="([^"]+)"[\s\S]*?<\/article>/g)) for (const p of t[0].matchAll(/data-part="([^"]+)"/g)) ok("keys", keys[`${t[1]}.${p[1]}`], `key for ${t[1]}.${p[1]}`);
+  for (const id of ids) if (/-qc-/.test(id)) ok("keys", keys[id], `key for ${id}`);
+  for (const k of Object.keys(keys)) ok("keys", ids.has(k.split(".")[0]), `key ${k} is on the page`);
+  for (const [k, spec] of Object.entries(keys)) if (spec.type !== "self") ok("keys", G.grade(spec, String(spec.answer).split("|")[0]).status === "correct", `${k}: the key grades as correct`);
+  for (const [k, spec] of Object.entries(keys)) for (const mc of spec.misconceptions || []) for (const w of mc.when.split("|")) ok("keys", G.grade(spec, w).status !== "correct", `${k}: misconception ${w} is not the answer`);
+}
+console.log(`keys: ${counts.keys || 0} checks`);
+
+/* ---------------------------------------------------------------- 7. code steppers, step by step, under the debugger */
+// Port of week 2's narration check: run the method under the debugger (Tracer.java) and match each step's lines and
+// every value, comparison and result it states.
+{
+  const traceJava = (cls, method, stdin) => {
+    const out = execFileSync("java", ["-cp", wdir, "Tracer", cls, method, "-cp", wdir, "W03"], { input: stdin, encoding: "utf8", maxBuffer: 1 << 26 });
+    const rows = out.trim().split("\n").map((l) => JSON.parse(l));
+    return { lines: new Set(rows[0].lines), events: rows.filter((r) => "line" in r), ret: rows.find((r) => "return" in r)?.return };
+  };
+  const lineList = (spec) => String(spec).split(",").flatMap((r) => { const [a, b = a] = r.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, j) => a + j); });
+  const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
+  const expr = (src, vars) => {
+    const s = src.trim();
+    if (!s || s.includes("..") || !/^[\w\s[\]{}(),+\-*%<>=!]*$/.test(s) || /(^|[^<>=!])=($|[^=])/.test(s)) return null;
+    const ids = s.match(/[A-Za-z_]\w*/g) || [];
+    if (ids.some((id) => !vars.has(id) && id !== "true" && id !== "false")) return null;
+    const js = s.replace(/\{/g, "[").replace(/\}/g, "]").replace(/[A-Za-z_]\w*/g, (id) => (vars.has(id) ? `S[${JSON.stringify(id)}]` : id));
+    try { return new Function("S", `return (${js});`); } catch { return null; }
+  };
+  const CMP = /\s(<=|>=|==|!=|<|>)\s/;
+  const claim = (text, vars) => {
+    let t = text.trim(), want;
+    const is = /^(.*) is (true|false)$/.exec(t);
+    if (is) { t = is[1]; want = is[2] === "true"; }
+    const segs = t.split(" = "), lastSeg = segs.at(-1), cmp = CMP.exec(lastSeg);
+    if (segs.length < 2 && !cmp) return null;
+    const fs = segs.map((g) => expr(g, vars)), left = cmp && expr(lastSeg.slice(0, cmp.index), vars);
+    if (fs.some((f) => !f) || (cmp && !left)) return null;
+    return (S) => { try {
+      for (let i = 0; i + 1 < segs.length; i++) if (!same(fs[i](S), i + 2 === segs.length && cmp ? left(S) : fs[i + 1](S))) return false;
+      return cmp ? fs.at(-1)(S) === (want ?? true) : want === undefined || fs.at(-1)(S) === want;
+    } catch { return false; } };
+  };
+  const clauses = (text) => { const out = []; let depth = 0, cur = ""; for (let i = 0; i < text.length; i++) { const c = text[i]; depth += c === "{" ? 1 : c === "}" ? -1 : 0; if (!depth && /^(; |, |: )/.test(text.slice(i, i + 2))) { out.push(cur); cur = ""; i++; } else cur += c; } return [...out, cur].filter((c) => c.trim()); };
+  const proseClaim = (text, vars) => { const w = text.trim().split(/\s+/); for (let n = w.length; n > 0; n--) for (let s = 0; s + n <= w.length; s++) { const c = claim(w.slice(s, s + n).join(" "), vars); if (c) return { c, text: w.slice(s, s + n).join(" ") }; } return null; };
+  function fit(tr, steps) {
+    const E = tr.events, N = E.length;
+    const at = (j) => (j < N ? E[j].vars : { ...E[N - 1].vars, $ret: tr.ret });
+    const memo = new Map();
+    let reached = 0;
+    const f = (k, e) => {
+      const mk = `${k},${e}`;
+      if (memo.has(mk)) return memo.get(mk);
+      reached = Math.max(reached, k);
+      let res = false;
+      const s = steps[k];
+      if (k === steps.length) res = e === N;
+      else for (let end = e, seen = new Set(); end < N && s.lines.has(E[end].line); end++) {
+        seen.add(E[end].line);
+        if ([...s.exec].every((l) => seen.has(l)) && s.claims.every(({ c }) => { for (let j = e; j <= end + 1; j++) if (c(at(j))) return true; return false; }) && f(k + 1, end + 1)) { res = true; break; }
+      }
+      memo.set(mk, res);
+      return res;
+    };
+    return { ok: f(0, 0), reached };
+  }
+  const stepClaims = (st, vars) => {
+    const out = [];
+    for (const c of clauses(st.lab)) { const k = claim(c, vars); if (k) out.push({ c: k, text: c }); }
+    for (const c of clauses(st.mth)) {
+      const k = claim(c, vars);
+      if (k) out.push({ c: k, text: c });
+      else if (st.lab === "return") out.push({ c: (S) => "$ret" in S && String(S.$ret) === c.trim(), text: `returns ${c}` });
+      else ok("narration", false, `unchecked narration "${c}" (${st.lab})`);
+    }
+    for (const c of clauses(st.note)) { const k = proseClaim(c, vars); if (k) out.push(k); }
+    return out;
+  };
+  const JDI = { removeValue: ["W03", "removeValue"], sum: ["W03", "sum"], sumWrongExit: ["W03$WrongExit", "sum"] };
+  let facts = 0, n = 0;
+  for (const m of html.matchAll(/data-trace="([^"]+)"/g)) {
+    const [name, ...args] = m[1].split(" ");
+    const nums = (s) => s.split(",").filter(Boolean).map(Number);
+    const src = name === "sum" ? args[1] || "sum" : name;
+    const t = name === "sum" ? W.trace.sum(nums(args[0]), args[1]) : W.trace.removeValue(nums(args[0]), Number(args[1]), Number(args[2]));
+    const call = name === "sum" ? `${src} ${args[0]}` : `removeValue ${args.join(" ")}`;
+    const tr = traceJava(JDI[src][0], JDI[src][1], `${call}\n`);
+    const base = startLine(src) - 1;
+    tr.events = tr.events.map((e) => ({ ...e, line: e.line - base }));
+    tr.lines = new Set([...tr.lines].map((l) => l - base));
+    const vars = new Set(tr.events.flatMap((e) => Object.keys(e.vars)));
+    const steps = t.steps.map((st) => { const lines = new Set(lineList(st.line)); return { lines, exec: new Set([...lines].filter((l) => tr.lines.has(l))), claims: stepClaims(st, vars), st }; });
+    ok("narration", (name === "sum" ? String(tr.ret) : `${tr.ret} {${t.array.join(", ")}}`) === java1(call), `debugger run of ${m[1]} returns what W03.java prints`);
+    const lastNote = t.steps.at(-1).note;
+    if (name === "sum") ok("narration", /^right$/.test(lastNote) === (String(tr.ret) === java1(`sum ${args[0]}`)), `stepper ${m[1]} says ${lastNote}`);
+    for (const inv of t.steps.map((s) => /invariant: (-?\d+) = ([^,]*) holds/.exec(s.note)).filter(Boolean)) {
+      const terms = inv[2] === "0" ? [] : inv[2].split(" + ").map(Number);
+      ok("narration", same(terms, nums(args[0]).slice(0, terms.length)) && terms.reduce((a, b) => a + b, 0) === Number(inv[1]), `stepper ${m[1]}: invariant ${inv[0]} is the sum of a prefix`);
+    }
+    const r = fit(tr, steps);
+    const cnt = steps.reduce((s, x) => s + x.claims.length, 0);
+    ok("narration", r.ok, `stepper ${m[1]} doesn't match the Java run from step ${r.reached + 1}: ${JSON.stringify(t.steps[Math.min(r.reached, t.steps.length - 1)])}`);
+    ok("narration", cnt >= t.steps.length, `stepper ${m[1]}: ${cnt} facts checked over ${t.steps.length} steps`);
+    facts += cnt; n++;
+  }
+  console.log(`narration: ${n} code steppers, ${facts} stated facts matched to the debugger's runs`);
+}
+
+/* ---------------------------------------------------------------- 8. names: no letter or number name travels */
+// The rendered text of every problem, quick check and page (labels, options, keys.js feedback and stepper narration
+// included) may use a single capital letter or a letter-digit name only where the same unit defines it, in a
+// template. Each name means one thing all week.
+{
+  const rendered = (h) => {
+    const attrs = [...h.matchAll(/\b(?:data-label|data-template|data-placeholder|aria-label|title)="([^"]*)"/g)].map((m) => ent(m[1]));
+    const opts = [...h.matchAll(/data-options="([^"]*)"/g)].flatMap((m) => ent(m[1]).split("|").map((o) => o.slice(o.indexOf(":") + 1)));
+    const body = h.replace(/<pre[\s\S]*?<\/pre>|<code[\s\S]*?<\/code>|<kbd[\s\S]*?<\/kbd>/g, " ").replace(/<[^>]+>/g, " ");
+    return [ent(body), ...attrs, ...opts].map((t) => t.replace(/<code[\s\S]*?<\/code>/g, " ").replace(/<[^>]+>/g, " ")).join("\n");
+  };
+  const narration = (h) => [
+    ...[...h.matchAll(/data-hoare="([^"]+)"/g)].flatMap((m) => W.HOARE[m[1]].steps.map((s) => s.note)),
+    ...[...h.matchAll(/data-trace="([^"]+)"/g)].flatMap((m) => { const [name, ...a] = m[1].split(" "); const nums = (s) => s.split(",").map(Number); return (name === "sum" ? W.trace.sum(nums(a[0]), a[1]) : W.trace.removeValue(nums(a[0]), Number(a[1]), Number(a[2]))).steps.map((s) => `${s.lab}\n${s.note}`); }),
+  ].join("\n");
+  const feedback = (id) => Object.entries(keys).filter(([k]) => k === id || k.startsWith(id + ".")).flatMap(([, k]) => (k.misconceptions || []).map((mc) => mc.message)).join("\n");
+  const units = [];
+  for (const page of html.matchAll(/<section class="page" id="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)) {
+    let rest = page[2];
+    const cut = (re) => { for (const u of rest.matchAll(re)) units.push({ id: u[1], page: page[1], html: u[0] }); rest = rest.replace(re, " "); };
+    cut(/<article class="task" data-id="([^"]+)"[^>]*>[\s\S]*?<\/article>/g);
+    cut(/<div class="check" data-id="([^"]+)">[\s\S]*?<p class="feedback" role="status"><\/p>\s*<\/div>/g);
+    units.push({ id: page[1], page: page[1], html: rest });
+  }
+  for (const u of units) u.text = `${rendered(u.html)}\n${narration(u.html)}\n${feedback(u.id)}`;
+  const REF_NEXT = /^(?:\s*(?:$|[.,;:)!?])|\s+(?:and|or|vs\.?|compared|is|are|meets|to|than|wants|asks|has|promises|allows|only|implies|said|true|between|with)\b)/;
+  const namesIn = (text) => {
+    const out = new Map();
+    const add = (nm, i) => { if (!out.has(nm)) out.set(nm, text.slice(Math.max(0, i - 40), i + 40).replace(/\s+/g, " ")); };
+    for (const m of text.matchAll(/(?<![\w'’.\-\/[=⌃])([A-Z])(?![\w'’\-\]])/g)) if (!"AI".includes(m[1]) || REF_NEXT.test(text.slice(m.index + 1))) add(m[1], m.index);
+    for (const m of text.matchAll(/(?<![\w-])([A-Z]\d)(?![\w-])/g)) add(m[1], m.index);
+    for (const m of text.matchAll(/\b(impl(?:ementation)?s?)\.?\s+(\d)\b/gi)) add(`impl ${m[2]}`, m.index);
+    return out;
+  };
+  // what each name means, and the template markup that defines it in a unit
+  const MEANS = { C: "the C language", P: "the claim before", Q: "the claim after", R: "the claim between two pieces of code", A: "the claim at the end of the true branch", B: "the claim at the end of the false branch", I: "the loop invariant", P1: "the weaker claim the code assumes", Q1: "the stronger claim the code promises" };
+  const DEFINED = { C: /Unix and C\b/, P: /\{\{ P \}\}/, Q: /\{\{ Q \}\}/, R: /\{\{ R \}\}/, A: /\{\{ A \}\}/, B: /\{\{ B \}\}/, I: /\{\{ Inv: I \}\}|invariant I\b|invariant, <code>0 &lt;= i|I = <code>/, P1: /\{\{ P1 \}\}/, Q1: /\{\{ Q1 \}\}/ };
+  let found = 0;
+  for (const u of units) for (const [nm, where] of namesIn(u.text)) {
+    found++;
+    ok("names", nm in MEANS, `${u.id} (#${u.page}) uses "${nm}", which names nothing this week: …${where}…`);
+    if (nm in MEANS) ok("names", DEFINED[nm].test(u.html), `${u.id} (#${u.page}) uses "${nm}" (${MEANS[nm]}) without defining it there: …${where}…`);
+  }
+  console.log(`names: ${units.length} units searched, ${found} letter names found, each defined where it's used`);
+}
 
 rmSync(work, { recursive: true, force: true });
 console.log(`groups: ${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ")}`);

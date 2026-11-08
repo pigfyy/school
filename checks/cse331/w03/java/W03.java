@@ -1,48 +1,33 @@
-import java.math.BigInteger;
-import java.util.Arrays;
+import java.util.*;
 
 /**
- * The methods of Section 2 and Lectures 7 and 8, as the handouts and notes print them, plus the notes' changed
- * copies. main prints one key=value line per question verify.mjs asks; an exception prints as its class name
- * and message.
+ * The methods of Section 2 and Lectures 7 and 8 as the site shows them (site/cse331/w03/sim.js SRC, word for word),
+ * the changed copies, and two of Lecture 6's exercises. main reads one call per line ("sum 3,4,5"; "-" is the empty
+ * array) and prints one line: the result, or the exception's class name. Compile with -g so Tracer can read locals.
  */
 public class W03 {
-    // ---------------------------------------------------------------- Section 2
-    static int arraySum(int[] arr) { int sum = 0; for (int v : arr) sum += v; return sum; }
-    static int arraySumBuggy(int[] arr) { int sum = arr[0]; for (int i = 0; i < arr.length; i++) sum += arr[i]; return sum; }
-    public static int removeValue(int[] a, int n, int x) {
-        int w = 0;
-        for (int r = 0; r < n; r++) {
-            if (a[r] != x) {
-                a[w] = a[r];
-                w++;
-            }
-        }
-        return w;
-    }
-
-    // ---------------------------------------------------------------- Lecture 7
     static long seconds(int h, int m, int s) {
         long t = h;
         t = t * 60 + m;
         t = t * 60 + s;
         return t;
     }
+
     static int abs(int n) {
         if (n < 0) {
             n = -n;
         }
         return n;
     }
-    static int compareChanged(int a, int b) {
+
+    static int min(int a, int b) {
+        int r = a;
         if (a <= b) {
-            return -1;
+            r = a;
         }
-        if (a == b) {
-            return 0;
-        }
-        return 1;
+        return r;
     }
+
     static int minRepaired(int a, int b) {
         int r = a;
         if (a <= b) {
@@ -52,6 +37,7 @@ public class W03 {
         }
         return r;
     }
+
     static int quadrant(int x, int y) {
         int q = 1;
         if (x < 0) {
@@ -63,46 +49,75 @@ public class W03 {
         return q;
     }
 
-    // ---------------------------------------------------------------- Lecture 8
-    static int checks; // condition checks made by the last call of sum
+    static class Changed {
+        static int compare(int a, int b) {
+            if (a <= b) {
+                return -1;
+            }
+            if (a == b) {
+                return 0;
+            }
+            return 1;
+        }
+    }
+
+    static int removeValue(int[] a, int n, int x) {
+        int w = 0;
+        for (int r = 0; r < n; r++) {
+            if (a[r] != x) {
+                a[w] = a[r];
+                w++;
+            }
+        }
+        return w;
+    }
+
     static long sum(int[] a) {
         long s = 0;
         int i = 0;
-        checks = 1;
-        while (i < a.length) {
-            s = s + a[i];
-            i = i + 1;
-            checks++;
-        }
-        return s;
-    }
-    static long sumWrongStart(int[] a) {
-        long s = 0;
-        int i = 1;
         while (i < a.length) {
             s = s + a[i];
             i = i + 1;
         }
         return s;
     }
-    static long sumSwapped(int[] a) {
-        long s = 0;
-        int i = 0;
-        while (i < a.length) {
-            i = i + 1;
-            s = s + a[i];
+
+    static class WrongExit {
+        static long sum(int[] a) {
+            long s = 0;
+            int i = 0;
+            while (i < a.length - 1) {
+                s = s + a[i];
+                i = i + 1;
+            }
+            return s;
         }
-        return s;
     }
-    static long sumWrongExit(int[] a) {
-        long s = 0;
-        int i = 0;
-        while (i < a.length - 1) {
-            s = s + a[i];
-            i = i + 1;
+
+    static class WrongStart {
+        static long sum(int[] a) {
+            long s = 0;
+            int i = 1;
+            while (i < a.length) {
+                s = s + a[i];
+                i = i + 1;
+            }
+            return s;
         }
-        return s;
     }
+
+    static class Swapped {
+        static long sum(int[] a) {
+            long s = 0;
+            int i = 0;
+            while (i < a.length) {
+                i = i + 1;
+                s = s + a[i];
+            }
+            return s;
+        }
+    }
+
     static long sumTo(int n) {
         long s = 0;
         int i = 0;
@@ -112,16 +127,19 @@ public class W03 {
         }
         return s;
     }
-    static long sumToSwapped(int n) {
-        long s = 0;
-        int i = 0;
-        while (i < n) {
-            s = s + i;
-            i = i + 1;
+
+    static class SumToSwapped {
+        static long sumTo(int n) {
+            long s = 0;
+            int i = 0;
+            while (i < n) {
+                s = s + i;
+                i = i + 1;
+            }
+            return s;
         }
-        return s;
     }
-    static int quotientR; // r at the exit of the last call
+
     static int quotient(int x, int y) {
         int q = 0;
         int r = x;
@@ -129,9 +147,16 @@ public class W03 {
             q = q + 1;
             r = r - y;
         }
-        quotientR = r;
         return q;
     }
+
+    // quotient's loop again, reporting r at the exit and the passes made
+    static String quotientRun(int x, int y) {
+        int q = 0, r = x, passes = 0;
+        while (y <= r) { q = q + 1; r = r - y; passes++; }
+        return q + " r=" + r + " passes=" + passes;
+    }
+
     static long factorial(int n) {
         long f = 1;
         int i = 0;
@@ -141,94 +166,80 @@ public class W03 {
         }
         return f;
     }
-    static int count(int[] a, int x) {
-        int c = 0;
-        int i = 0;
-        while (i < a.length) {
-            if (a[i] == x) {
-                c = c + 1;
+
+    // Section 2, Task 1: the buggy arraySum of the practice page
+    public static int arraySumBuggy(int[] arr) {
+        int sum = arr[0];
+        for (int i = 0; i < arr.length; i++) {
+            sum += arr[i];
+        }
+        return sum;
+    }
+
+    // Lecture 6, exercise 2: add with Math.addExact, as the exercise first writes it, on a stack of two numbers
+    static String overflowAdd(int first, int second) {
+        List<Integer> items = new ArrayList<>(List.of(first, second));
+        try {
+            int b = items.remove(items.size() - 1); int a = items.remove(items.size() - 1);
+            items.add(Math.addExact(a, b));
+        } catch (ArithmeticException e) {
+            // main prints a message and goes on
+        }
+        StringJoiner j = new StringJoiner(" ", "[", "]");
+        for (int v : items) j.add(String.valueOf(v));
+        return j.toString();
+    }
+
+    static int[] arr(String s) {
+        if (s.equals("-")) return new int[0];
+        return Arrays.stream(s.split(",")).mapToInt(Integer::parseInt).toArray();
+    }
+    static String show(int[] a) {
+        StringJoiner j = new StringJoiner(", ", "{", "}");
+        for (int v : a) j.add(String.valueOf(v));
+        return j.toString();
+    }
+
+    static String call(String[] w) {
+        int[] a;
+        switch (w[0]) {
+            case "seconds": return "" + seconds(Integer.parseInt(w[1]), Integer.parseInt(w[2]), Integer.parseInt(w[3]));
+            case "abs": return "" + abs(Integer.parseInt(w[1]));
+            case "min": return "" + min(Integer.parseInt(w[1]), Integer.parseInt(w[2]));
+            case "minRepaired": return "" + minRepaired(Integer.parseInt(w[1]), Integer.parseInt(w[2]));
+            case "quadrant": return "" + quadrant(Integer.parseInt(w[1]), Integer.parseInt(w[2]));
+            case "compareChanged": return "" + Changed.compare(Integer.parseInt(w[1]), Integer.parseInt(w[2]));
+            case "removeValue": a = arr(w[1]); int r = removeValue(a, Integer.parseInt(w[2]), Integer.parseInt(w[3])); return r + " " + show(a);
+            // the section's test: three calls on one array, n = 0, 1, 2, x = 1
+            case "removeSeq": {
+                a = arr(w[1]);
+                StringBuilder b = new StringBuilder();
+                for (int n = 0; n <= 2; n++) b.append(removeValue(a, n, 1)).append(" ").append(show(a)).append(n < 2 ? "; " : "");
+                return b.toString();
             }
-            i = i + 1;
+            case "sum": return "" + sum(arr(w[1]));
+            case "sumWrongExit": return "" + WrongExit.sum(arr(w[1]));
+            case "sumWrongStart": return "" + WrongStart.sum(arr(w[1]));
+            case "sumSwapped": return "" + Swapped.sum(arr(w[1]));
+            case "sumTo": return "" + sumTo(Integer.parseInt(w[1]));
+            case "sumToSwapped": return "" + SumToSwapped.sumTo(Integer.parseInt(w[1]));
+            case "quotient": return "" + quotient(Integer.parseInt(w[1]), Integer.parseInt(w[2]));
+            case "quotientRun": return quotientRun(Integer.parseInt(w[1]), Integer.parseInt(w[2]));
+            case "factorial": return "" + factorial(Integer.parseInt(w[1]));
+            case "arraySumBuggy": return "" + arraySumBuggy(arr(w[1]));
+            case "overflowAdd": return overflowAdd(Integer.parseInt(w[1]), Integer.parseInt(w[2]));
+            default: return "unknown " + w[0];
         }
-        return c;
-    }
-    static int find(int[] a, int x) {
-        int i = 0;
-        while (i < a.length) {
-            if (a[i] == x) {
-                return i;
-            }
-            i = i + 1;
-        }
-        return -1;
-    }
-
-    interface Call { Object run(); }
-    static void p(String key, Call c) {
-        String v;
-        try { v = String.valueOf(c.run()); } catch (Exception e) { v = e.getClass().getSimpleName() + ": " + e.getMessage(); }
-        System.out.println(key + "=" + v);
     }
 
-    public static void main(String[] args) {
-        int[] A = {0, 3, 3, -1, 0};
-        p("arraySum.multi", () -> arraySum(A));
-        p("buggy.empty", () -> arraySumBuggy(new int[0]));
-        p("buggy.one", () -> arraySumBuggy(new int[] {5}));
-        p("buggy.multi", () -> arraySumBuggy(new int[] {0, 3, 3, -1, 0}));
-        int[] arr = {1, 2, 3};
-        p("rv.r1", () -> removeValue(arr, 0, 1));
-        p("rv.r2", () -> removeValue(arr, 1, 1));
-        p("rv.r3", () -> removeValue(arr, 2, 1));
-        p("rv.a0", () -> arr[0]);
-        p("rv.arr", () -> Arrays.toString(arr));
-        int[] q1 = {9, 9, 9}, q2 = {1, 9, 2, 9, 3};
-        p("quirk.r9", () -> removeValue(q1, 3, 9));
-        p("quirk.first9", () -> q1[0]);
-        p("quirk.r5", () -> removeValue(q2, 5, 9));
-        p("quirk.a3", () -> q2[3]);
-        p("quirk.arr2", () -> Arrays.toString(q2));
-
-        p("seconds.ninety", () -> seconds(0, 90, 0));
-        p("seconds.oneEach", () -> seconds(1, 1, 1));
-        p("abs.min", () -> abs(-2147483648));
-        p("compareChanged.33", () -> compareChanged(3, 3));
-        p("minRepaired.21", () -> minRepaired(2, 1));
-        p("quadrant.1m1", () -> quadrant(1, -1));
-        p("quadrant.5m2", () -> quadrant(5, -2));
-        for (int x = -3; x <= 3; x++) for (int y = -3; y <= 3; y++) {
-            if (x == 0 || y == 0) continue;
-            final int fx = x, fy = y;
-            p("quadrant." + x + "," + y, () -> quadrant(fx, fy));
+    public static void main(String[] args) throws Exception {
+        Scanner in = new Scanner(System.in);
+        while (in.hasNextLine()) {
+            String line = in.nextLine().trim();
+            if (line.isEmpty()) continue;
+            String out;
+            try { out = call(line.split(" ")); } catch (RuntimeException e) { out = "throw " + e.getClass().getSimpleName(); }
+            System.out.println(out);
         }
-        for (int a = 1; a <= 3; a++) for (int b = 1; b <= 3; b++) {
-            final int fa = a, fb = b;
-            p("compareChanged." + a + "," + b, () -> compareChanged(fa, fb));
-        }
-
-        int[] T = {3, 4, 5};
-        p("sum.345", () -> sum(T));
-        p("sum.checks345", () -> { sum(T); return checks; });
-        for (String[] t : new String[][] {{"empty", ""}, {"seven", "7"}, {"345", "3,4,5"}}) {
-            int[] a = t[1].isEmpty() ? new int[0] : Arrays.stream(t[1].split(",")).mapToInt(Integer::parseInt).toArray();
-            p("sum." + t[0], () -> sum(a));
-            p("start." + t[0], () -> sumWrongStart(a));
-            p("swapped." + t[0], () -> sumSwapped(a));
-            p("exit." + t[0], () -> sumWrongExit(a));
-        }
-        p("sumTo.4", () -> sumTo(4));
-        p("sumToSwapped.4", () -> sumToSwapped(4));
-        p("quotient.17.5", () -> quotient(17, 5));
-        p("quotient.r", () -> { quotient(17, 5); return quotientR; });
-        p("factorial.5", () -> factorial(5));
-        p("factorial.20", () -> factorial(20));
-        p("factorial.21", () -> factorial(21));
-        BigInteger f21 = BigInteger.ONE;
-        for (int i = 2; i <= 21; i++) f21 = f21.multiply(BigInteger.valueOf(i));
-        final BigInteger F21 = f21;
-        p("factorial.21exact", () -> F21);
-        p("count.55", () -> count(new int[] {5, 1, 5, 2, 5}, 5));
-        p("find.4", () -> find(new int[] {4, 7, 4}, 4));
-        p("find.9", () -> find(new int[] {4, 7, 4}, 9));
     }
 }
