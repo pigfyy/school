@@ -1,439 +1,202 @@
-/* CSE 331 w02: this week's widgets. The shared engine (core/app.js) runs the checks, quizzes,
-   problems, saving and navigation; this file only wires the interactive pieces. */
+/* CSE 331 week 2: this week's widgets. The shared engine (core/app.js) runs the checks, problems, saving and
+   navigation; this file only wires the interactive pieces:
+     pre.code[data-src]      a numbered listing: "sum" is Lecture 3's Sum.java (script#src-sum), any other name is a
+                             method from methods-sim.js. data-from / data-to keep a range of lines.
+     .code-step              the code stepper: a listing, then an ol whose li[data-line="2-3,7"] are the steps.
+                             .code-step[data-trace="pow 2 3"] builds both from MethodsSim.trace; li.wide in its ol
+                             are added after the traced steps.
+     .term[data-session]     a terminal showing fixed runs of the Sum simulator; data-checks="nocount" blanks lines 73-75
+     .sh-widget[data-shell]      a terminal that runs data-script one line per click, or whatever is typed
+     #prime-try              the home page's isPrime: type n, see which lines run and whether the answer is right */
 "use strict";
 window.WEEK = window.WEEK || {};
-window.WEEK.widgets = function ({ $, $$, el, store, G, renderMath, toast, REDRAW, currentId, reduceMotion, specFor, ITEMS, refreshCounts }) {
-const Grader = G;
-const KEYS = window.WEEK.keys || {};
-const keyFor = (id) => { const k = KEYS[id]; if (!k) throw new Error("no answer key for " + id); return k; };
-const debounce = (fn, ms) => { let t; const d = (...a) => { clearTimeout(t); t = setTimeout(() => { t = null; fn(...a); }, ms); }; d.flush = (...a) => { if (t) { clearTimeout(t); t = null; fn(...a); } }; d.pending = () => Boolean(t); return d; };
+window.WEEK.widgets = function ({ $, $$, el, REDRAW }) {
+  const S = window.SumSim, M = window.MethodsSim;
+  const SOURCES = { sum: $("#src-sum").textContent.replace(/^\n/, "").replace(/\n$/, "").split("\n") };
+  for (const [name, text] of Object.entries(M.SRC)) SOURCES[name] = text.split("\n");
 
-const S = window.SumSim;
-
-const SRC = $("#src-sum").textContent.replace(/^\n/, "").replace(/\n$/, "").split("\n");
-
-const srcLine = (n) => (SRC[n - 1] || "").trim();
-
-/* =========================================================== code listings */
-// pre.code[data-src="sum"]: the lecture's listing, numbered; data-from / data-to keep a range.
-function renderCode(pre) {
-  const from = Number(pre.dataset.from || 1), to = Number(pre.dataset.to || SRC.length);
-  const code = el("code");
-  for (let n = from; n <= Math.min(to, SRC.length); n++) {
-    const row = el("span", { class: "ln" });
-    row.dataset.line = String(n);
-    row.append(el("span", { class: "no", text: String(n) }));
-    row.append(el("span", { class: "src", text: SRC[n - 1] || " " }));
-    code.append(row);
-  }
-  pre.replaceChildren(code);
-  pre.tabIndex = 0;
-}
-
-/* =========================================================== terminals */
-// Draws shell entries: the command, what was typed (then Control-D), standard output and standard error
-// (colored by stream unless "as a real terminal" is on), notes from the simulator, and each command's exit
-// status as an annotation outside the terminal text (a real terminal doesn't show it).
-function drawEntries(pre, entries, { append = false } = {}) {
-  if (!append) pre.replaceChildren();
-  let cmdLine = null;
-  for (const e of entries) {
-    if (e.kind === "cmd") {
-      cmdLine = el("span", { class: "tl cmd" }, el("span", { class: "ps1", "aria-hidden": "true", text: "$ " }), e.text);
-      pre.append(cmdLine, "\n");
-    } else if (e.kind === "typed") {
-      const t = e.text.replace(/\n$/, "");
-      if (t) for (const l of t.split("\n")) pre.append(el("span", { class: "tl typed", text: l || " " }), "\n");
-      pre.append(el("span", { class: "tl eof", text: t ? "⌃D" : "⌃D  (nothing typed: input ended at once)" }), "\n");
-    } else if (e.kind === "out" || e.kind === "err") {
-      pre.append(el("span", { class: `tl ${e.kind === "err" ? "err" : "out"}`, text: e.text || " " }), "\n");
-    } else if (e.kind === "note") {
-      pre.append(el("span", { class: "tl note", text: `simulator: ${e.text}` }), "\n");
-    } else if (e.kind === "status" && cmdLine) {
-      const s = Number(e.text);
-      cmdLine.append(el("span", { class: `st-badge ${s === 0 ? "zero" : "nonzero"}`, title: "Exit status. A real terminal doesn't show it; echo $? prints it.", text: `status ${e.text}` }));
+  /* =========================================================== listings */
+  function renderListing(pre, name, from = 1, to = Infinity) {
+    const src = SOURCES[name];
+    const rows = [];
+    for (let n = from; n <= Math.min(to, src.length); n++) {
+      rows.push(el("div", { class: "ln", "data-line": String(n) }, el("span", { class: "no", text: String(n) }), el("span", { class: "src", text: src[n - 1] || " " })));
     }
+    pre.replaceChildren(...rows);
+    pre.tabIndex = 0;
   }
-  return pre;
-}
+  $$("pre.code[data-src]").forEach((pre) => renderListing(pre, pre.dataset.src, Number(pre.dataset.from || 1), Number(pre.dataset.to || Infinity)));
 
-function termFrame(box, title = "bash") {
-  box.classList.add("term");
-  const head = el("div", { class: "term-head" },
-    el("span", { class: "dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")),
-    el("span", { class: "term-title", text: title }),
-    el("button", { class: "plain-toggle", "aria-pressed": String(document.body.classList.contains("plain-streams")), title: "Show both streams as a real terminal does", text: "as a terminal shows it" }));
-  const pre = el("pre", { class: "term-body", tabindex: "0" });
-  box.replaceChildren(head, pre);
-  return pre;
-}
-
-// .term[data-session='[["java Sum -a","3 4 5\n"], ...]']: a fresh shell; each line runs with its keyboard text.
-function runSession(lines, { checks, files } = {}) {
-  const sh = S.createShell({ checks, files });
-  const entries = [];
-  for (const [line, kb] of lines) entries.push(...sh.exec(line, kb ?? "").entries);
-  return { entries, sh };
-}
-
-function renderSessionTerm(box) {
-  const lines = JSON.parse(box.dataset.session);
-  const pre = termFrame(box);
-  drawEntries(pre, runSession(lines).entries);
-}
-
-document.addEventListener("click", (e) => {
-  const b = e.target.closest(".plain-toggle");
-  if (!b) return;
-  const on = !document.body.classList.contains("plain-streams");
-  document.body.classList.toggle("plain-streams", on);
-  $$(".plain-toggle").forEach((x) => x.setAttribute("aria-pressed", String(on)));
-});
-
-/* =========================================================== the Sum runner */
-// Splits the argument text the way bash would (quotes, backslashes), refusing operators.
-function splitArgs(text) {
-  const lx = S.lex(text);
-  if (lx.error) return { error: `bash would say: ${lx.error}` };
-  if (lx.toks.some((t) => t.t !== "word")) return { error: "Redirections and pipes (>, <, |, ;) belong to the shell. Try them in the terminals on the Batch programs page." };
-  return { args: lx.toks.map((t) => t.v) };
-}
-
-const ENDINGS = {
-  ok: (r) => `main finished after line ${r.endLine} (${srcLine(r.endLine)}), so Java set exit status 0.`,
-  fail: (r) => `Line ${r.endLine} called fail. Line 96 printed the message on standard error, and line 97 exited with status 1.`,
-  exception: (r) => `Line ${r.endLine} threw ${r.exception.split(".").pop()}. Nothing caught it, so Java printed a stack trace on standard error and set exit status 1.`,
-};
-
-function createRunner(box, { getChecks = () => ({}) } = {}) {
-  const compact = box.dataset.compact === "true";
-  const files = S.DEFAULT_FILES();
-  const argsIn = el("input", { type: "text", class: "args-input", value: box.dataset.args || "", spellcheck: "false", autocomplete: "off", "aria-label": "Arguments after java Sum" });
-  const stdinIn = el("textarea", { class: "stdin-input", rows: "3", spellcheck: "false", "aria-label": "Standard input: what you type" });
-  stdinIn.value = (box.dataset.stdin || "").replace(/\\n/g, "\n");
-  const stdinNote = el("p", { class: "rn-note" });
-  const presets = el("div", { class: "rn-presets", role: "group", "aria-label": "Example runs" });
-  for (const [label, args, stdin] of JSON.parse(box.dataset.presets || "[]")) {
-    const b = el("button", { class: "chip", type: "button", text: label });
-    b.addEventListener("click", () => { argsIn.value = args; stdinIn.value = stdin.replace(/\n$/, ""); go(); });
-    presets.append(b);
+  /* =========================================================== code stepper */
+  const lineSet = (spec) => new Set(String(spec).split(",").flatMap((r) => { const [a, b = a] = r.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, j) => a + j); }));
+  // Scroll a tall listing so the highlighted lines show, with the line before them for context.
+  function fitHighlight(pre) {
+    const hls = pre.querySelectorAll(".hl");
+    pre.style.maxHeight = "";
+    if (!hls.length || getComputedStyle(pre).maxHeight === "none") return;
+    const cs = getComputedStyle(pre), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    const base = pre.firstElementChild.offsetTop, first = hls[0], last = hls[hls.length - 1];
+    const top = (first.previousElementSibling || first).offsetTop - base;
+    const bottom = last.offsetTop + last.offsetHeight - base;
+    if (bottom - top + pad > pre.clientHeight) pre.style.maxHeight = `${bottom - top + pad}px`;
+    pre.scrollTop = top;
   }
-  const fileList = el("div", { class: "rn-files-list" });
-  const filesBox = el("details", { class: "rn-files" }, el("summary", {}, "Files Sum can read ", el("span", { class: "count" })), fileList);
-  function drawFiles() {
-    fileList.replaceChildren();
-    for (const name of Object.keys(files).sort()) {
-      const ta = el("textarea", { rows: "1", spellcheck: "false", "aria-label": `Contents of ${name}` });
-      ta.value = files[name];
-      ta.addEventListener("input", () => { files[name] = ta.value; go(); });
-      const del = el("button", { class: "btn quiet small", type: "button", "aria-label": `Delete ${name}`, text: "Delete" });
-      del.addEventListener("click", () => { delete files[name]; drawFiles(); go(); });
-      fileList.append(el("div", { class: "rn-file" }, el("code", { text: name }), ta, del));
-    }
-    const nameIn = el("input", { type: "text", placeholder: "new file name", "aria-label": "New file name", spellcheck: "false" });
-    const add = el("button", { class: "btn small", type: "button", text: "Add file" });
-    const addFile = () => {
-      const n = nameIn.value.trim();
-      if (!n || n.includes("/") || n === "." || n === "..") { nameIn.setCustomValidity("A plain file name, like more.txt"); nameIn.reportValidity(); return; }
-      if (!(n in files)) files[n] = "";
-      drawFiles(); go();
-    };
-    add.addEventListener("click", addFile);
-    nameIn.addEventListener("keydown", (e) => { nameIn.setCustomValidity(""); if (e.key === "Enter") addFile(); });
-    fileList.append(el("div", { class: "rn-file add" }, nameIn, add));
-    $(".count", filesBox).textContent = `(${Object.keys(files).length})`;
+  function buildTraced(box) {
+    const [name, ...args] = box.dataset.trace.split(" ");
+    const parsed = args.map((a) => (a.includes(",") ? a.split(",").map(Number) : Number(a)));
+    const { steps } = M.trace[name](...parsed);
+    const pre = el("pre", { class: "code" });
+    renderListing(pre, name);
+    const extra = $$(":scope > ol > li", box);
+    const ol = el("ol", {}, ...steps.map((s) => el("li", { "data-line": s.line },
+      el("span", { class: "lab", text: s.lab }), el("span", { class: "mth" }, el("code", { text: s.mth })), el("span", { class: "note", text: s.note }))), ...extra);
+    box.replaceChildren(pre, ol);
   }
-  const outPre = el("pre", { class: "ch-body" }), errPre = el("pre", { class: "ch-body" });
-  const stNum = el("b", { class: "st-num" }), stWord = el("span", { class: "st-word" });
-  const termPre = el("pre", { class: "term-body" });
-  const ending = el("p", { class: "rn-ending" });
-  const notes = el("div", { class: "rn-notes" });
-
-  const inPane = el("div", { class: "rn-in" },
-    el("label", { class: "rn-label", text: "Command line" }),
-    el("div", { class: "cmdline" }, el("span", { class: "ps1", "aria-hidden": "true", text: "$" }), el("span", { class: "fixed", text: "java Sum" }), argsIn),
-    presets,
-    el("label", { class: "rn-label", text: "Standard input: what you type, then ⌃D" }),
-    stdinIn, stdinNote, filesBox);
-  const outPane = el("div", { class: "rn-out", "aria-live": "polite" },
-    el("div", { class: "ch ch-out" }, el("p", { class: "ch-name" }, el("span", { class: "dot" }), "standard output"), outPre),
-    el("div", { class: "ch ch-err" }, el("p", { class: "ch-name" }, el("span", { class: "dot" }), "standard error"), errPre),
-    el("div", { class: "ch ch-st" }, el("p", { class: "ch-name" }, el("span", { class: "dot" }), "exit status"), el("div", { class: "st-row" }, stNum, stWord)),
-    ending, notes);
-  const termWrap = el("details", { class: "rn-term" }, el("summary", { text: "What the terminal shows" }), el("div", { class: "term" }, termPre));
-  if (!compact) outPane.append(termWrap);
-  box.replaceChildren(inPane, outPane);
-  box.classList.toggle("compact", compact);
-
-  function go() {
-    const sp = splitArgs(argsIn.value);
-    notes.replaceChildren();
-    if (sp.error) {
-      outPre.textContent = ""; errPre.textContent = ""; stNum.textContent = "–"; stWord.textContent = "";
-      box.dataset.status = "";
-      ending.textContent = sp.error; ending.className = "rn-ending warn";
-      return null;
-    }
-    const r = S.run(sp.args, { stdin: stdinIn.value, files: { ...files }, checks: getChecks() });
-    outPre.textContent = r.stdout.replace(/\n$/, "");
-    outPre.classList.toggle("empty", !r.stdout);
-    if (!r.stdout) outPre.textContent = "(nothing)";
-    errPre.textContent = r.stderr.replace(/\n$/, "") || "(nothing)";
-    errPre.classList.toggle("empty", !r.stderr);
-    stNum.textContent = String(r.status);
-    stWord.textContent = r.status === 0 ? "success" : "failure";
-    box.dataset.status = String(r.status);
-    ending.className = "rn-ending";
-    ending.textContent = ENDINGS[r.how](r);
-    for (const n of r.notes) notes.append(el("p", { class: "rn-note", text: n }));
-    // standard input: was it read?
-    stdinIn.classList.toggle("unread", !r.readsStdin);
-    stdinNote.textContent = r.readsStdin ? "Sum reads this (lines 89–90: no file was named)."
-      : r.source && r.source.kind === "file" ? `Sum read ${r.source.name} instead (line 92), so what you type here is never read.`
-      : `Sum stopped at line ${r.endLine} before reading any input, so what you type here is never read.`;
-    // the terminal view
-    const sh = S.createShell({ files: { ...files }, checks: getChecks() });
-    drawEntries(termPre, sh.exec(`java Sum ${argsIn.value}`.trim(), stdinIn.value).entries);
-    return r;
-  }
-  const goSoon = debounce(go, 120);
-  argsIn.addEventListener("input", goSoon);
-  stdinIn.addEventListener("input", goSoon);
-  drawFiles();
-  go();
-  return { run: go, set(args, stdin) { argsIn.value = args; stdinIn.value = stdin; go(); } };
-}
-
-/* =========================================================== interactive shell */
-function setupShell(box) {
-  const script = JSON.parse(box.dataset.script || "[]");
-  let sh, k = 0;
-  const pre = el("pre", { class: "term-body", "aria-live": "polite" });
-  const prompt = el("input", { type: "text", class: "sh-input", spellcheck: "false", autocomplete: "off", "aria-label": "Type a shell command, then Enter" });
-  const kb = el("input", { type: "text", class: "sh-kb", spellcheck: "false", autocomplete: "off", placeholder: "nothing", "aria-label": "Keyboard input for commands that read the terminal" });
-  const nextBtn = el("button", { class: "btn primary", type: "button" });
-  const resetBtn = el("button", { class: "btn quiet", type: "button", text: "Reset" });
-  const filesBox = el("div", { class: "sh-files" });
-  const head = el("div", { class: "term-head" },
-    el("span", { class: "dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")),
-    el("span", { class: "term-title", text: "bash · ~/sum" }),
-    el("button", { class: "plain-toggle", "aria-pressed": String(document.body.classList.contains("plain-streams")), text: "as a terminal shows it" }));
-  const termEl = el("div", { class: "term sh-term" }, head, pre, el("label", { class: "sh-prompt" }, el("span", { class: "ps1", "aria-hidden": "true", text: "$" }), prompt));
-  const side = el("div", { class: "sh-side" },
-    el("div", { class: "sh-next" }, nextBtn, resetBtn),
-    el("label", { class: "rn-label", text: "If a command reads the keyboard, you type:" }), kb,
-    el("p", { class: "rn-label", text: "Working directory" }), filesBox);
-  box.replaceChildren(termEl, side);
-  const history = [];
-  let hi = 0;
-  function drawFiles() {
-    filesBox.replaceChildren();
-    for (const name of Object.keys(sh.files).sort()) {
-      const body = sh.files[name];
-      filesBox.append(el("div", { class: `sh-file${box._changed && box._changed.has(name) ? " changed" : ""}` }, el("code", { class: "fname", text: name }), el("pre", { class: body ? "" : "empty", text: body ? body.replace(/\n$/, "") : "(empty)" })));
-    }
-  }
-  function drawNext() {
-    nextBtn.disabled = k >= script.length;
-    nextBtn.replaceChildren(k < script.length ? "Run next line: " : "Script finished", k < script.length ? el("code", { text: script[k] }) : "");
-  }
-  function exec(line) {
-    const before = JSON.stringify(sh.files);
-    const prevFiles = { ...sh.files };
-    const r = sh.exec(line, kb.value);
-    if (r.cleared) pre.replaceChildren();
-    drawEntries(pre, r.entries, { append: true });
-    box._changed = new Set(Object.keys(sh.files).filter((f) => prevFiles[f] !== sh.files[f]));
-    if (before !== JSON.stringify(sh.files)) drawFiles(); else { box._changed = new Set(); drawFiles(); }
-    pre.scrollTop = pre.scrollHeight;
-  }
-  function reset() {
-    sh = S.createShell();
-    k = 0;
-    box._changed = new Set();
-    pre.replaceChildren(el("span", { class: "tl note", text: "nums.txt contains 3 4 5 and bad.txt contains 3 x. Run the script, or type any command: java Sum …, echo, cat, ls, rm, with > >> < 2> 2>&1 | ; && ||." }), "\n");
-    drawFiles(); drawNext();
-  }
-  nextBtn.addEventListener("click", () => { if (k < script.length) { exec(script[k]); k++; drawNext(); } });
-  resetBtn.addEventListener("click", reset);
-  prompt.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      const line = prompt.value;
-      if (!line.trim()) return;
-      history.push(line); hi = history.length;
-      prompt.value = "";
-      exec(line);
-    } else if (e.key === "ArrowUp" && hi > 0) { hi--; prompt.value = history[hi]; e.preventDefault(); }
-    else if (e.key === "ArrowDown" && hi < history.length) { hi++; prompt.value = history[hi] || ""; e.preventDefault(); }
-  });
-  reset();
-}
-
-/* =========================================================== Lecture 1 vs Lecture 3 */
-function setupCompare() {
-  const input = $("#compare-input"), a = $("#compare-l1"), b = $("#compare-l3"), verdict = $("#compare-verdict");
-  const preA = termFrame(a, "Lecture 1"), preB = termFrame(b, "Lecture 3");
-  function go() {
-    const typed = input.value;
-    const r1 = S.runLecture1(typed);
-    drawEntries(preA, [{ kind: "cmd", text: "java Sum" }, { kind: "out", text: "Enter some numbers." }, { kind: "typed", text: typed },
-      ...r1.stdout.split("\n").slice(1, 3).map((t) => ({ kind: "out", text: t })), { kind: "status", text: "0" }]);
-    const sh = S.createShell();
-    const r3 = sh.exec("java Sum", typed);
-    drawEntries(preB, r3.entries);
-    const run3 = r3.runs[0];
-    const notes = [];
-    if (run3.badToken) notes.push(`Lecture 1's Sum stopped quietly at "${run3.badToken}" and added what came before. This Sum refuses the whole input and names the word.`);
-    if (!run3.badToken && r1.sum !== run3.sum) notes.push(`The true sum is ${run3.sum}. Lecture 1's int wrapped around to ${r1.sum}; this Sum's long holds it.`);
-    if (!notes.length) notes.push(run3.status === 0 && r1.list.length === run3.read.length ? "Both read the same numbers and print the same sum; only the prompt and the Got line differ." : "");
-    verdict.className = "verdict";
-    verdict.textContent = notes.join(" ");
-  }
-  $("#compare-run").addEventListener("click", go);
-  input.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
-  $$("#compare [data-try]").forEach((x) => x.addEventListener("click", () => { input.value = x.dataset.try; go(); }));
-  go();
-}
-
-/* =========================================================== program map */
-const MAP_NOTES = {
-  "5-19": "The user manual: a comment that speaks to whoever runs Sum. The lecture tests it against runs its author may not have pictured.",
-  "28-51": "The argument loop: each word after java Sum, in order. -a / --average and --precision=N are options; any other word that starts with a dash is unknown; anything else names a file, and only one is allowed. Every mistake calls fail.",
-  "53-55": "After the loop: a precision only makes sense with -a.",
-  "57-70": "Reading: sum and count are longs. Each word must be an int (line 61), or fail is called (line 65). A file that can't be opened lands in the catch on line 68.",
-  "72-84": "Output: the sum (line 83), or the average as a double (line 76), printed by println (line 80) or by printf with the precision (line 78). Lines 73–75 refuse to average nothing.",
-  "87-93": "openInput: standard input when no file was named (lines 89–90), otherwise the file. try (…) on line 59 closes the Scanner afterwards.",
-  "95-98": "fail: one line on standard error that starts with the program's name, then exit status 1. Every error goes through here.",
-};
-
-function setupProgramMap() {
-  const code = $("#map-code"), note = $("#map-note");
-  $$("#program-map [data-range]").forEach((b) => b.addEventListener("click", () => {
-    const [lo, hi] = b.dataset.range.split("-").map(Number);
-    const on = b.getAttribute("aria-pressed") !== "true";
-    $$("#program-map [data-range]").forEach((x) => x.setAttribute("aria-pressed", String(x === b && on)));
-    $$(".ln", code).forEach((row) => { const n = Number(row.dataset.line); row.classList.toggle("hl", on && n >= lo && n <= hi); row.classList.toggle("dim", on && (n < lo || n > hi)); });
-    note.textContent = on ? MAP_NOTES[b.dataset.range] : "Click a part of the program to see what it does.";
-    if (on) { const first = $(`.ln[data-line="${lo}"]`, code); code.scrollTo({ top: Math.max(0, first.offsetTop - 12), behavior: reduceMotion() ? "auto" : "smooth" }); }
-  }));
-  $$("#program-map [data-range]").forEach((b) => b.setAttribute("aria-pressed", "false"));
-}
-
-/* =========================================================== checks removed (edge lab) */
-function setupEdgeLab() {
-  const neg = $("#edge-neg"), cnt = $("#edge-count");
-  const checks = () => ({ neg: neg.getAttribute("aria-pressed") === "true", count: cnt.getAttribute("aria-pressed") === "true" });
-  const runner = createRunner($("#edge-lab .runner"), { getChecks: checks });
-  function paint() {
-    const c = checks();
-    [["#edge-code-a", 40, 43, c.neg], ["#edge-code-b", 73, 75, c.count]].forEach(([sel, lo, hi, on]) => {
-      $$(".ln", $(sel)).forEach((row) => {
-        const n = Number(row.dataset.line);
-        if (n < lo || n > hi) return;
-        row.classList.toggle("removed", !on);
-        $(".src", row).textContent = on ? SRC[n - 1] : " ";
-      });
-    });
-    neg.textContent = c.neg ? "Lines 40–43: precision not negative (on)" : "Lines 40–43 removed";
-    cnt.textContent = c.count ? "Lines 73–75: count not zero (on)" : "Lines 73–75 removed";
-    runner.run();
-  }
-  [neg, cnt].forEach((b) => b.addEventListener("click", () => { b.setAttribute("aria-pressed", String(b.getAttribute("aria-pressed") !== "true")); paint(); }));
-  paint();
-}
-
-const CHECK_SETS = { noneg: { neg: false }, nocount: { count: false } };
-
-function setupRunButtons() {
-  $$("[data-run-cmd], [data-run-session]").forEach((b) => b.addEventListener("click", () => {
-    const outBox = $(".run-out", b.closest(".solution"));
-    const box = el("div", { class: "term small" });
-    const checks = CHECK_SETS[b.dataset.runChecks] || {};
-    const label = b.dataset.runChecks ? "The copy without lines 40–43 (real Java prints the same):" : "Sum.java (the simulator matches real Java on this run):";
-    outBox.replaceChildren(el("p", { class: "where", text: label }), box);
-    const lines = b.dataset.runSession ? JSON.parse(b.dataset.runSession).map((l) => [l, ""]) : [[b.dataset.runCmd, b.dataset.runKb || ""]];
-    drawEntries(termFrame(box), runSession(lines, { checks }).entries);
-  }));
-}
-
-/* =========================================================== the sorter (graded choice cards) */
-const SORT_LABEL = { described: "Described", silent: "Silent", contradicted: "Contradicted" };
-
-const SORT_HINT = {
-  "cse331-w2-l3-sort-file-sum": "Read lines 6–7 and 17–18 again.",
-  "cse331-w2-l3-sort-too-big-integer": "Is 2147483648 an integer? What does line 6 promise to read?",
-  "cse331-w2-l3-sort-empty-sum": "What is the sum of no numbers? What does the manual say Sum prints by default?",
-  "cse331-w2-l3-sort-empty-average": "Search lines 5–19 for anything about averaging no numbers.",
-  "cse331-w2-l3-sort-word-in-input": "Does the manual say anything about input that isn't an integer?",
-  "cse331-w2-l3-sort-exit-status": "Search lines 5–19 for anything about how Sum exits.",
-};
-
-const SORT_EXPLAIN = {
-  "cse331-w2-l3-sort-file-sum": "Lines 17–18 say a file argument is read, and the default (lines 6–7) is the sum: 12.",
-  "cse331-w2-l3-sort-too-big-integer": "The manual promises to read integers, and 2147483648 is one. Sum calls it not an integer: the run goes against the manual.",
-  "cse331-w2-l3-sort-empty-sum": "Sum prints 0, which the manual covers if the sum of no numbers is 0.",
-  "cse331-w2-l3-sort-empty-average": "The manual never says what the average of nothing is, nor that Sum refuses with a message and status 1.",
-  "cse331-w2-l3-sort-word-in-input": "The manual says nothing about a word that isn't an integer: not the message, not the stream, not the status.",
-  "cse331-w2-l3-sort-exit-status": "No line of the manual mentions an exit status, for this run or any other.",
-};
-
-function setupSorter() {
-  const cards = $$('.check[data-format="sort"]');
-  const score = $("#sorter-score");
-  const update = () => {
-    const done = cards.filter((c) => store.get(c.dataset.id)?.correct === true).length;
-    const tried = cards.filter((c) => (store.get(c.dataset.id)?.attempts || []).length).length;
-    score.textContent = `${done} of ${cards.length} sorted right · ${tried} tried${done === cards.length ? ". Count the silent ones: that's what exercise 1 asks you to fix." : ""}`;
-  };
-  cards.forEach((card) => {
-    const id = card.dataset.id;
-    const key = keyFor(id);
-    const title = card.querySelector("p")?.textContent.trim().slice(0, 160) || id;
-    const opts = card.dataset.options.split("|");
-    const row = el("div", { class: "sort-opts", role: "group", "aria-label": "Described, silent or contradicted?" });
-    const fb = el("p", { class: "feedback", role: "status" });
-    const buttons = opts.map((o) => {
-      const b = el("button", { class: `chip sort-${o}`, type: "button", "data-option": o, "aria-pressed": "false", text: SORT_LABEL[o] });
-      b.addEventListener("click", () => choose(o));
-      row.append(b);
-      return b;
-    });
-    card.append(row, fb);
-    function choose(o) {
-      const g = G.grade(key, o);
-      const correct = g.status === "correct";
-      store.attempt(id, "quickcheck", { answer: { choice: o }, correct, feedback: correct ? "correct" : `chose-${o}` });
-      store.put(id, "quickcheck", { title, choice: o, correct });
-      paint();
-      update();
-    }
+  function setupCodeStepper(box) {
+    if (box.dataset.trace) buildTraced(box);
+    const code = $("pre.code", box), lines = $$(".ln", code), items = $$(":scope > ol > li", box);
+    const board = $(":scope > ol", box);
+    board.className = "cs-board";
+    code.classList.toggle("long", lines.length > 9);
+    const lit = items.map((li) => (li.dataset.line ? lineSet(li.dataset.line) : new Set(lines.map((ln) => Number(ln.dataset.line)))));
+    const back = el("button", { class: "btn", type: "button", text: "← Back" });
+    const next = el("button", { class: "btn primary", type: "button", text: "Next step →" });
+    const count = el("span", { class: "note" });
+    box.append(el("div", { class: "split stepper cs" }, code, el("div", { class: "pic" }, el("div", { class: "controls" }, back, next, count), board)));
+    let k = 0;
+    function show() { if (k) fitHighlight(code); else { code.style.maxHeight = ""; code.scrollTop = 0; } }
     function paint() {
-      const s = store.get(id);
-      buttons.forEach((b) => {
-        const mine = s && s.choice === b.dataset.option;
-        b.setAttribute("aria-pressed", String(Boolean(mine)));
-        b.classList.toggle("right", Boolean(mine && s.correct === true));
-        b.classList.toggle("wrong", Boolean(mine && s.correct === false));
-      });
-      card.classList.toggle("is-right", s?.correct === true);
-      if (!s || s.correct == null) { fb.className = "feedback"; fb.textContent = ""; }
-      else if (s.correct) { fb.className = "feedback ok"; fb.textContent = `Right. ${SORT_EXPLAIN[id]}`; }
-      else { fb.className = "feedback bad"; fb.textContent = `Not quite. ${SORT_HINT[id]}`; }
+      lines.forEach((ln) => ln.classList.toggle("hl", k > 0 && lit[k - 1].has(Number(ln.dataset.line))));
+      items.forEach((li, i) => { li.hidden = i >= k; li.classList.toggle("now", i === k - 1); });
+      show();
+      back.disabled = k === 0;
+      next.disabled = k === items.length;
+      count.textContent = k === 0 ? "Press Next step." : k === items.length ? "Done." : `Step ${k} of ${items.length}.`;
     }
-    ITEMS.set(id, { restore: () => { paint(); update(); } });
+    back.addEventListener("click", () => { if (k > 0) { k--; paint(); } });
+    next.addEventListener("click", () => { if (k < items.length) { k++; paint(); } });
+    REDRAW.add((pid) => { if (box.closest(".page").id === pid) show(); });
     paint();
-  });
-  update();
-}
+  }
+  $$(".code-step").forEach(setupCodeStepper);
 
-/* ---- wire it up */
-$$("pre.code[data-src]").forEach(renderCode);
-$$(".term[data-session]").forEach(renderSessionTerm);
-createRunner($('.runner[data-runner="hero"]'));
-$$(".shell[data-shell]").forEach(setupShell);
-setupCompare();
-setupProgramMap();
-setupEdgeLab();
-setupRunButtons();
-setupSorter();
+  /* =========================================================== terminals */
+  // A shell entry list from the simulator: the command, what was typed (then Control-D), standard output, standard
+  // error, and the exit status as a badge on the command line (a real terminal doesn't show it).
+  function drawEntries(pre, entries, { append = false } = {}) {
+    if (!append) pre.replaceChildren();
+    let cmdLine = null;
+    for (const e of entries) {
+      if (e.kind === "cmd") {
+        cmdLine = el("span", { class: "tl cmd" }, el("span", { class: "ps1", "aria-hidden": "true", text: "$ " }), e.text);
+        pre.append(cmdLine, "\n");
+      } else if (e.kind === "typed") {
+        const t = e.text.replace(/\n$/, "");
+        if (t) for (const l of t.split("\n")) pre.append(el("span", { class: "tl typed", text: l || " " }), "\n");
+        pre.append(el("span", { class: "tl eof", text: t ? "⌃D" : "⌃D  (nothing typed)" }), "\n");
+      } else if (e.kind === "out" || e.kind === "err") {
+        pre.append(el("span", { class: `tl ${e.kind}`, text: e.text || " " }), "\n");
+      } else if (e.kind === "note") {
+        pre.append(el("span", { class: "tl note", text: e.text }), "\n");
+      } else if (e.kind === "status" && cmdLine) {
+        const s = Number(e.text);
+        cmdLine.append(el("span", { class: `st-badge ${s === 0 ? "zero" : "nonzero"}`, title: "Exit status. A real terminal doesn't show it; echo $? prints it.", text: `status ${e.text}` }));
+      }
+    }
+    return pre;
+  }
+  function termFrame(box, title) {
+    box.classList.add("term");
+    const pre = el("pre", { class: "term-body", tabindex: "0" });
+    box.replaceChildren(el("div", { class: "term-head" }, el("span", { class: "dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")), el("span", { class: "term-title", text: title })), pre);
+    return pre;
+  }
+  const CHECKS = { nocount: { count: false }, noneg: { neg: false } };
+  $$(".term[data-session]").forEach((box) => {
+    const sh = S.createShell({ checks: CHECKS[box.dataset.checks] || {} });
+    const entries = JSON.parse(box.dataset.session).flatMap(([line, kb]) => sh.exec(line, kb ?? "").entries);
+    drawEntries(termFrame(box, box.dataset.title || "bash"), entries);
+  });
+
+  $$(".sh-widget[data-shell]").forEach((box) => {
+    const script = JSON.parse(box.dataset.script || "[]");
+    let sh, k = 0;
+    const pre = el("pre", { class: "term-body", "aria-live": "polite" });
+    const prompt = el("input", { type: "text", class: "sh-input", spellcheck: "false", autocomplete: "off", "aria-label": "Type a shell command, then Enter" });
+    const nextBtn = el("button", { class: "btn primary", type: "button" });
+    const resetBtn = el("button", { class: "btn quiet", type: "button", text: "Start over" });
+    const filesBox = el("div", { class: "sh-files" });
+    const term = el("div", { class: "term sh-term" },
+      el("div", { class: "term-head" }, el("span", { class: "dots", "aria-hidden": "true" }, el("i"), el("i"), el("i")), el("span", { class: "term-title", text: "bash" })),
+      pre, el("label", { class: "sh-prompt" }, el("span", { class: "ps1", "aria-hidden": "true", text: "$" }), prompt));
+    box.replaceChildren(term, el("div", { class: "sh-side" }, el("div", { class: "sh-next" }, nextBtn, resetBtn), el("p", { class: "rn-label", text: "Files" }), filesBox));
+    let changed = new Set();
+    function drawFiles() {
+      filesBox.replaceChildren(...Object.keys(sh.files).sort().map((name) => {
+        const body = sh.files[name];
+        return el("div", { class: `sh-file${changed.has(name) ? " changed" : ""}` }, el("code", { class: "fname", text: name }), el("pre", { class: body ? "" : "empty", text: body ? body.replace(/\n$/, "") : "(empty)" }));
+      }));
+    }
+    function drawNext() {
+      nextBtn.disabled = k >= script.length;
+      nextBtn.replaceChildren(k < script.length ? "Run next line: " : "All lines run", k < script.length ? el("code", { text: script[k] }) : "");
+    }
+    function exec(line) {
+      const before = { ...sh.files };
+      const r = sh.exec(line, "");
+      if (r.cleared) pre.replaceChildren();
+      drawEntries(pre, r.entries, { append: true });
+      changed = new Set(Object.keys(sh.files).filter((f) => before[f] !== sh.files[f]));
+      drawFiles();
+      pre.scrollTop = pre.scrollHeight;
+    }
+    function reset() {
+      sh = S.createShell();
+      k = 0;
+      changed = new Set();
+      pre.replaceChildren();
+      drawFiles(); drawNext();
+    }
+    nextBtn.addEventListener("click", () => { if (k < script.length) { exec(script[k]); k++; drawNext(); } });
+    resetBtn.addEventListener("click", reset);
+    prompt.addEventListener("keydown", (e) => {
+      if (e.key !== "Enter" || !prompt.value.trim()) return;
+      exec(prompt.value);
+      prompt.value = "";
+    });
+    reset();
+  });
+
+  /* =========================================================== isPrime on any n (home) */
+  const tryBox = $("#prime-try");
+  if (tryBox) {
+    const pre = el("pre", { class: "code" });
+    renderListing(pre, "isPrime");
+    const tests = el("div", { class: "pt-tests", "aria-label": "The eleven tests" },
+      ...Array.from({ length: 11 }, (_, i) => i + 2).map((n) => el("span", { class: `pt-test ${M.isPrime(n) === M.primeTrue(n) ? "pass" : "fail"}`, text: String(n) })));
+    const input = el("input", { type: "text", inputmode: "numeric", value: "7", "aria-label": "n", class: "short mono", autocomplete: "off" });
+    const out = el("div", { class: "pt-out", role: "status" });
+    tryBox.replaceChildren(el("div", { class: "split pt-split" }, pre, el("div", {},
+      el("p", { class: "rn-label", text: "The eleven tests: all pass" }), tests,
+      el("label", { class: "pt-n" }, el("span", { class: "rn-label", text: "Your n" }), input), out)));
+    function go() {
+      const v = input.value.trim().replace(/[,_]/g, "");
+      $$(".ln", pre).forEach((ln) => ln.classList.remove("hl"));
+      if (!/^-?\d+$/.test(v)) { out.replaceChildren(el("p", { text: "Type a whole number, like 121." })); return; }
+      const n = Number(v);
+      if (n < 1) { out.replaceChildren(el("p", { text: "The spec requires 0 < n, so a test may not call isPrime on that." })); return; }
+      if (n > 10000000) { out.replaceChildren(el("p", { text: "Try a number up to 10,000,000." })); return; }
+      const got = M.isPrime(n), truth = M.primeTrue(n);
+      const { steps } = M.trace.isPrime(n);
+      const runs = steps.filter((s) => /^k = /.test(s.lab) && s.line !== "5").length;
+      const hl = new Set(steps.flatMap((s) => [...lineSet(s.line)]));
+      $$(".ln", pre).forEach((ln) => ln.classList.toggle("hl", hl.has(Number(ln.dataset.line))));
+      out.replaceChildren(
+        el("p", {}, el("code", { text: `isPrime(${n})` }), ` returns `, el("b", { text: String(got) }), "."),
+        el("p", { class: "note", text: n < 100 ? "Answered from the table on line 3. The loop never ran." : `The loop body ran ${runs} time${runs === 1 ? "" : "s"}.` }),
+        el("p", { class: `verdict ${got === truth ? "yes" : "no"}` }, el("b", { text: got === truth ? "Right. " : "Wrong. " }), `${n} is ${truth ? "" : "not "}prime.`));
+    }
+    input.addEventListener("input", go);
+    go();
+  }
 };

@@ -1,138 +1,83 @@
-/* Answer keys and misconception feedback, keyed by part ID (problems), quick-check ID or quiz ID.
-   Kept out of the page markup; core/app.js reads them through window.WEEK.keys.
-   Every answer that is program output, an exit status or a line of Sum.java was checked against real runs of
-   checks/cse331/w02/java/Sum.java (checks/cse331/w02/verify.mjs runs the simulator against Java; checks/cse331/w02/verify.mjs checks each key
-   against the simulator). Misconception messages name the likely wrong idea without giving the answer.
-   For multiple choice, `answer` is the correct option's data-option id. */
+/* Answer keys and wrong-answer feedback, by quick-check id or "<problem id>.<part>". core/app.js reads them through
+   window.WEEK.keys. checks/cse331/w02/verify.mjs recomputes every computed key from real runs (Sum.java and
+   Methods.java, through the simulators it checks against them) or by enumerating small inputs, and compares.
+   For multiple choice, `answer` is the correct option's data-option id. Feedback names the likely wrong idea and
+   never gives the answer. */
 (function (root) {
   "use strict";
   const m = (when, kind, message) => ({ when, kind, message });
-  const SORT_WHY = {
-    described: "the manual (lines 5–19) says what this run does",
-    silent: "the manual says nothing about this response",
-    contradicted: "the run goes against something the manual says",
-  };
+  const STRENGTH = { type: "strength" };
+  const strength = (answer, misconceptions = []) => ({ ...STRENGTH, answer, misconceptions });
 
   root.WEEK = root.WEEK || {};
   root.WEEK.keys = {
-    /* ================================================================ quick checks */
-    "cse331-w2-l3-qc-junit-kind": { type: "text", answer: "automated|automated testing|automatic|automated test", misconceptions: [
-      m("manual|manual testing", "junit-is-manual", "In manual testing a person runs the program and watches. Who runs and checks a JUnit test?"),
-      m("ai|ai testing", "automated-means-ai", "The slide says no AI is involved. What does run and check it, every time?"),
-    ] },
-    "cse331-w2-l3-qc-b-vs-d": { type: "strength", answer: "stronger", misconceptions: [
-      m("weaker", "fewer-words-stronger", "Same precondition, so compare only what each promises. Is the smallest match in particular some match?"),
-      m("incomparable", "different-is-incomparable", "Incomparable needs an implementation meeting each and not the other. Can one meet B and not D?"),
-    ] },
-    "cse331-w2-l3-qc-average-of-four": { type: "output", answer: "2.5", misconceptions: [
-      m("2|3", "integer-average", "Line 76 divides as a double, so nothing is rounded to a whole number here."),
-      m("2.50", "default-two-digits", "No --precision was given, so line 80 prints the double with println, not printf."),
-      m("10", "sum-not-average", "That's the sum. -a asks for something else."),
-    ] },
-    "cse331-w2-l3-qc-status-after-bad": { type: "int", answer: "1", misconceptions: [
-      m("0", "redirect-hides-failure", "> moves standard output, but the run still ends the way it would without it. Did this run succeed?"),
-      m("2|127", "status-guess", "Every mistake in Sum goes through fail. Which status does line 97 use?"),
-    ] },
-    "cse331-w2-l3-qc-message-stream": { type: "stream", answer: "stderr", misconceptions: [
-      m("stdout", "message-is-result", "It's a message, not a result. Read line 96, in fail."),
-    ] },
-    "cse331-w2-l3-qc-hasnextint-line": { type: "int", answer: "61", misconceptions: [
-      m("60", "hasnext-decides", "Line 60's hasNext() is true for any word at all. Which call asks for an int?"),
-      m("65", "fail-decides", "Line 65 reports the decision. Which line makes it?"),
-      m("62", "nextint-decides", "nextInt() is never reached for this word. Which line keeps it from being called?"),
-    ] },
-    "cse331-w2-l3-qc-nan-status": { type: "int", answer: "0", misconceptions: [
-      m("1", "nan-is-failure", "Nothing called fail and nothing threw. How did main end?"),
-    ] },
-    "cse331-w2-l3-qc-negative-before-input": { type: "yesno", answer: "no", misconceptions: [
-      m("yes", "files-first", "The argument loop runs before openInput on line 59. Where does the negative precision stop the run?"),
-    ] },
-
-    /* ================================================================ sorter: manual vs observed */
-    "cse331-w2-l3-sort-file-sum": { type: "choice", answer: "described", why: SORT_WHY },
-    "cse331-w2-l3-sort-too-big-integer": { type: "choice", answer: "contradicted", why: SORT_WHY },
-    "cse331-w2-l3-sort-empty-sum": { type: "choice", answer: "described", why: SORT_WHY },
-    "cse331-w2-l3-sort-empty-average": { type: "choice", answer: "silent", why: SORT_WHY },
-    "cse331-w2-l3-sort-word-in-input": { type: "choice", answer: "silent", why: SORT_WHY },
-    "cse331-w2-l3-sort-exit-status": { type: "choice", answer: "silent", why: SORT_WHY },
-
-    /* ================================================================ quiz */
-    "cse331-w2-l3-quiz-not-input": { type: "choice", answer: "exit-status" },
-    "cse331-w2-l3-quiz-not-batch": { type: "choice", answer: "web-browser" },
-    "cse331-w2-l3-quiz-two-files-status": { type: "int", answer: "1", misconceptions: [
-      m("0", "second-file-ignored", "Sum takes only one file. What does the argument loop do with a second one?"),
-      m("12", "status-is-output", "echo $? prints the exit status, not the sum."),
-    ] },
-    "cse331-w2-l3-quiz-precision-without-a": { type: "choice", answer: "stderr-message-status-1" },
-    "cse331-w2-l3-quiz-why-stderr": { type: "choice", answer: "keep-results-separate" },
-    "cse331-w2-l3-quiz-redirect-bad": { type: "choice", answer: "message-shows-file-empty" },
+    /* ================================================================ Lecture 3: quick checks */
+    "cse331-w2-l3-qc-manual-kind": { type: "choice", answer: "manual" },
+    "cse331-w2-l3-qc-add-requires-d": { type: "choice", answer: "weaker" },
+    "cse331-w2-l3-qc-args-file": { type: "choice", answer: "file" },
     "cse331-w2-l3-quiz-stack-trace-status": { type: "int", answer: "1", misconceptions: [
-      m("0", "no-exit-call-means-zero", "Java chooses a status even when the program doesn't. Does a stack trace count as finishing main?"),
+      m("0", "no-exit-call-means-zero", "Java picks 0 only when main finishes. Does a run that ends in a stack trace finish main?"),
     ] },
-    "cse331-w2-l3-quiz-nan-worse": { type: "choice", answer: "status-zero-success" },
-    "cse331-w2-l3-quiz-who-has-precondition": { type: "choice", answer: "client-is-main" },
-    "cse331-w2-l3-quiz-unknown-program": { type: "choice", answer: "put-in-spec" },
-    "cse331-w2-l3-quiz-promises-more": { type: "choice", answer: "fewer" },
+    "cse331-w2-l3-qc-manual-word": { type: "yesno", answer: "no", misconceptions: [
+      m("yes", "integers-covers-it", "The manual says Sum reads integers. Does it say what happens when a word isn't one: the message, where it goes, the status?"),
+    ] },
+    "cse331-w2-l3-qc-nan-script": { type: "yesno", answer: "no", misconceptions: [
+      m("yes", "nan-is-failure", "Nothing called fail and nothing threw, so main finished. What status does Java give that?"),
+    ] },
+    "cse331-w2-l3-qc-precondition-inside": { type: "yesno", answer: "yes", misconceptions: [
+      m("no", "no-preconditions-anywhere", "The user owes Sum nothing, but average's only client is main, and main checked count first."),
+    ] },
+    "cse331-w2-l3-quiz-why-stderr": { type: "choice", answer: "keep-results-separate" },
 
-    /* ================================================================ problems */
-    "cse331-w2-l3-predict-lecture1-runs.word-output": { type: "output", answer: "Sum: not an integer: three", misconceptions: [
-      m("3", "skips-word", "This Sum doesn't stop quietly and add what it read. What does line 65 do?"),
+    /* ================================================================ Lecture 3: problems */
+    "cse331-w2-l3-p-runs.word": { type: "output", answer: "Sum: not an integer: three", misconceptions: [
+      m("3", "skips-word", "This Sum doesn't stop quietly and print what it added so far. What does line 65 do?"),
       m("7", "skips-word-continues", "This Sum doesn't skip the word and carry on."),
-      m("Sum: not an integer: 1 2 three 4|not an integer: three", "message-form", "Read fail on line 96: how does every message start, and what does line 65 pass it?"),
+      m("not an integer: three|Sum: not an integer: 1 2 three 4", "message-form", "Read fail on line 96: how does every message start, and what does line 65 pass it?"),
     ] },
-    "cse331-w2-l3-predict-lecture1-runs.word-stream": { type: "stream", answer: "stderr", misconceptions: [
+    "cse331-w2-l3-p-runs.word-stream": { type: "stream", answer: "stderr", misconceptions: [
       m("stdout", "message-is-result", "It's a message, not a result. Where does fail print?"),
     ] },
-    "cse331-w2-l3-predict-lecture1-runs.big-output": { type: "output", answer: "2147483648", misconceptions: [
-      m("-2147483648", "int-wraps", "That's Lecture 1's Sum. What type is sum on line 57?"),
+    "cse331-w2-l3-p-runs.big": { type: "output", answer: "2147483648", misconceptions: [
+      m("-2147483648", "int-wraps", "That's Lecture 1's Sum, which added in an int. What type is sum here?"),
       m("Sum: not an integer: 2147483647|Sum: not an integer: 1", "too-big-input", "Each number typed fits in an int. Only their sum doesn't."),
     ] },
-
-    "cse331-w2-l3-predict-redirect.good-terminal": { type: "output", answer: "", misconceptions: [
-      m("12", "redirect-copies", "> sends standard output to the file instead of the terminal, not as well as."),
+    "cse331-w2-l3-p-runs.precision": { type: "output", answer: "4.00", misconceptions: [
+      m("4.0", "precision-ignored", "That's println's form. With --precision=2, line 78 uses printf."),
+      m("12|12.00", "sum-not-average", "-a asks for the average."),
     ] },
-    "cse331-w2-l3-predict-redirect.good-file": { type: "output", answer: "12" },
-    "cse331-w2-l3-predict-redirect.good-status": { type: "int", answer: "0", misconceptions: [
-      m("12", "status-is-output", "echo $? prints the exit status, not the result."),
+    "cse331-w2-l3-p-runs.two-files": { type: "output", answer: "Sum: too many file arguments: bad.txt", misconceptions: [
+      m("12", "second-file-ignored", "The argument loop doesn't skip a second file name. What does line 49 do?"),
+      m("Sum: not an integer: x", "reads-files", "Sum checks all its arguments before it opens any file."),
+      m("Sum: too many file arguments: nums.txt", "first-is-extra", "The first file name is fine. Which one is one too many?"),
     ] },
-    "cse331-w2-l3-predict-redirect.bad-terminal": { type: "output", answer: "Sum: not an integer: x", misconceptions: [
+    "cse331-w2-l3-p-redirect.a-terminal": { type: "output", answer: "Sum: cannot average zero values", misconceptions: [
       m("", "redirect-takes-both", "> moves only standard output. Where does fail print?"),
+      m("NaN|0.0", "no-count-check", "The lecture's Sum has its check on lines 73–75."),
     ] },
-    "cse331-w2-l3-predict-redirect.bad-file": { type: "output", answer: "", misconceptions: [
-      m("Sum: not an integer: x", "redirect-takes-both", "> moves only standard output. Where does fail print?"),
-      m("12", "file-keeps-old", "The shell empties the file before Sum runs."),
-      m("3", "partial-sum-written", "Sum prints its result only at the end. Does this run get there?"),
+    "cse331-w2-l3-p-redirect.a-file": { type: "output", answer: "", misconceptions: [
+      m("Sum: cannot average zero values", "redirect-takes-both", "> moves only standard output. Where does fail print?"),
+      m("NaN|0.0|0", "no-count-check", "The lecture's Sum has its check on lines 73–75."),
     ] },
-    "cse331-w2-l3-predict-redirect.bad-status": { type: "int", answer: "1", misconceptions: [
+    "cse331-w2-l3-p-redirect.a-status": { type: "int", answer: "1", misconceptions: [
       m("0", "redirect-hides-failure", "The redirection worked, but did Sum's run succeed?"),
     ] },
-
-    "cse331-w2-l3-predict-no-negative-check.format": { type: "output", answer: "%.-1f%n|%.-1f", misconceptions: [
-      m("%.1f%n|%.1f", "sign-dropped", "Concatenating an int keeps its minus sign."),
-      m("%.2f%n|%.2f", "wrong-precision", "Which precision did the command give?"),
+    "cse331-w2-l3-p-redirect.b-file": { type: "output", answer: "4.0", misconceptions: [
+      m("4", "integer-average", "Line 76 divides as a double, and println prints a double with a decimal point."),
+      m("4.00", "default-two-digits", "No --precision was given, so line 80 prints with println, not printf."),
+      m("12", "sum-not-average", "-a asks for the average."),
     ] },
-    "cse331-w2-l3-predict-no-negative-check.exception": { type: "text", answer: "UnknownFormatConversionException|java.util.UnknownFormatConversionException", misconceptions: [
-      m("IllegalFormatPrecisionException|java.util.IllegalFormatPrecisionException", "precision-exception", "A reasonable guess, but printf never gets as far as reading a precision. Run the copy to see which exception it is."),
-      m("NumberFormatException|java.lang.NumberFormatException", "parse-exception", "parseInt accepted -1 without complaint. The trouble comes later, in printf."),
-      m("ArithmeticException|java.lang.ArithmeticException", "division", "The division on line 76 is fine here. Look at line 78."),
+    "cse331-w2-l3-p-redirect.b-status": { type: "int", answer: "0", misconceptions: [
+      m("1", "status-sticks", "Each run gets its own status. Did this one finish main?"),
     ] },
-    "cse331-w2-l3-predict-no-negative-check.line": { type: "int", answer: "78", misconceptions: [
-      m("40|41|42|43", "blank-line-throws", "Those lines are blank in this copy. Where is the precision used?"),
-      m("76", "division", "Line 76 divides two numbers that are fine. Which line uses the precision?"),
-    ] },
-    "cse331-w2-l3-predict-no-negative-check.status": { type: "int", answer: "1", misconceptions: [
-      m("0", "no-exit-call-means-zero", "Java sets a status even when the program doesn't choose one. Did main finish?"),
-    ] },
-
     "cse331-w2-l3-repair-manual.error-status": { type: "int", answer: "1", misconceptions: [
       m("0", "error-status-zero", "0 means success. Read line 97."),
-      m("2", "usage-status", "That's exercise 5's design for argument mistakes. Today's Sum uses one status for every mistake; read line 97."),
     ] },
     "cse331-w2-l3-repair-manual.message-stream": { type: "stream", answer: "stderr", misconceptions: [
       m("stdout", "message-is-result", "Read line 96, in fail."),
     ] },
     "cse331-w2-l3-repair-manual.smallest-int": { type: "int", answer: "-2147483648", misconceptions: [
-      m("-2147483647", "off-by-one-range", "An int's range isn't symmetric. Check -2^31."),
+      m("-2147483647", "off-by-one-range", "An int's range isn't symmetric: it goes one further on the negative side."),
       m("-9223372036854775808", "long-range", "sum is a long, but each number is read with hasNextInt and nextInt."),
       m("0|1", "non-negative", "Negative numbers are integers too, and hasNextInt accepts them."),
     ] },
@@ -141,52 +86,124 @@
       m("Sum: cannot average zero values", "empty-is-error", "That message is for -a. This run has no -a."),
       m("0.0|NaN", "average-format", "Without -a, line 83 prints the long sum."),
     ] },
-
-    "cse331-w2-l3-misleading-message.dashes-missing": { type: "output", answer: "Sum: too many file arguments: nums.txt", misconceptions: [
-      m("Sum: unknown option: precision=4", "dash-not-needed", "Line 44 asks whether the argument starts with a dash. Does precision=4?"),
-      m("Sum: could not read input: precision=4 (No such file or directory)", "file-opened-early", "That's what precision=4 alone prints. Here a second argument comes first: the loop finishes before any file is opened."),
-      m("12", "option-ignored", "The loop doesn't skip arguments it doesn't understand."),
-    ] },
-    "cse331-w2-l3-misleading-message.precision-too-big": { type: "output", answer: "Sum: --precision must be an integer, got: 2147483648", misconceptions: [
-      m("Sum: --precision must not be negative, got: -2147483648", "parse-wraps", "parseInt doesn't wrap around; it refuses. Which catch block runs?"),
-      m("Sum: cannot average zero values", "skips-to-input", "The argument loop runs first. Does this argument get past line 35?"),
-    ] },
-
-    "cse331-w2-l3-split-sum.relies-on": { type: "letters", allowed: "ABCDEFG", answer: "CG", misconceptions: [
-      m("G", "forgot-precision", "The method also formats with the precision. Which value of it would break line 78?"),
-      m("C", "forgot-count", "The method also divides by the count. Which value would break that?"),
-      m("ABCDEFG", "all-checks", "Some checks catch the user's mistakes before anything is computed. The method never sees what they reject."),
-      m("CFG|FG", "word-check", "The method gets only the sum and count, never the words. Which values could it not handle?"),
-    ] },
-    "cse331-w2-l3-split-sum.missing-check": { type: "yesno", answer: "yes", misconceptions: [
-      m("no", "non-negative-enough", "Is every non-negative precision one the method can handle? Look at the footnote on huge precisions."),
-    ] },
-
-    "cse331-w2-l3-compare-manuals.m1-vs-m2": { type: "strength", answer: "stronger", misconceptions: [
-      m("weaker", "more-text-weaker", "Which manual's versions all meet the other? Is status 1 a nonzero status?"),
-      m("incomparable", "different-is-incomparable", "Incomparable needs a version meeting M1 and not M2. Can there be one?"),
-      m("same", "same-for-sum", "Today's Sum meets both, but the comparison is about every version. Is there one that meets M2 and not M1?"),
-    ] },
+    "cse331-w2-l3-repair-manual.manual": { type: "self" },
+    "cse331-w2-l3-compare-manuals.m1-vs-m2": strength("stronger", [
+      m("weaker", "more-text-weaker", "Is status 1 a nonzero status? Then which manual's versions all meet the other?"),
+      m("incomparable", "different-is-incomparable", "Incomparable needs a version that meets M1 and not M2. Can there be one?"),
+    ]),
     "cse331-w2-l3-compare-manuals.status-script": { type: "choice", answer: "both", misconceptions: [
       m("m1", "stronger-only", "What does this script rely on? Does M2 promise it?"),
-      m("m2", "weaker-only", "Every version that satisfies M1 also satisfies M2. Does the script work with those?"),
+      m("m2", "weaker-only", "Every version that meets M1 also meets M2. Does the script work with those?"),
       m("neither", "scripts-need-everything", "The script needs only a nonzero status on a bad word."),
     ] },
     "cse331-w2-l3-compare-manuals.message-script": { type: "choice", answer: "m1", misconceptions: [
-      m("both", "weaker-is-enough", "Picture a version that meets M2 by exiting with status 2 and printing nothing. What does the script report?"),
+      m("both", "weaker-is-enough", "Picture a version that meets M2 by exiting with status 2 and printing nothing. What does the script read?"),
       m("m2", "weaker-only", "M2 promises nothing about a message."),
-      m("neither", "scripts-need-everything", "M1 promises the exact prefix the script reads."),
+      m("neither", "scripts-need-everything", "M1 promises the exact start the script reads."),
     ] },
+    "cse331-w2-l3-p-no-negative.format": { type: "output", answer: "%.-1f%n|%.-1f", misconceptions: [
+      m("%.1f%n|%.1f", "sign-dropped", "Joining an int to a string keeps its minus sign."),
+      m("%.2f%n|%.2f", "wrong-precision", "Which precision did the command give?"),
+    ] },
+    "cse331-w2-l3-p-no-negative.trace": { type: "yesno", answer: "yes", misconceptions: [
+      m("no", "something-catches", "The only catch in main is for NumberFormatException around parseInt, and for a missing file. Does either surround line 78?"),
+    ] },
+    "cse331-w2-l3-p-no-negative.status": { type: "int", answer: "1", misconceptions: [
+      m("0", "no-exit-call-means-zero", "Java picks 0 only when main finishes. Did it?"),
+    ] },
+    "cse331-w2-l3-p-no-negative.with-check": { type: "output", answer: "Sum: --precision must not be negative, got: -1", misconceptions: [
+      m("1.5|1.50", "check-skipped", "The check on line 40 runs while the arguments are read, before any input."),
+      m("Sum: --precision must be an integer, got: -1", "parse-fails", "parseInt accepts -1. Which check catches it?"),
+    ] },
+    "cse331-w2-l3-p-split.relies": { type: "letters", allowed: "ABCD", answer: "AB", misconceptions: [
+      m("A", "forgot-precision", "answer also builds a format from the precision. Which value of it would break line 78?"),
+      m("B", "forgot-count", "answer also divides by the count. Which value would break that?"),
+      m("ABCD|ABC|ABD", "all-checks", "Some checks guard main's own work. Does answer ever see a word of input or a file name?"),
+    ] },
+    "cse331-w2-l3-p-split.main-pre": { type: "yesno", answer: "no", misconceptions: [
+      m("yes", "user-has-obligations", "Who runs main? The user owes Sum nothing."),
+    ] },
+    "cse331-w2-l3-p-split.why": { type: "self" },
 
-    "cse331-w2-l3-add-help.help-stream": { type: "stream", answer: "stdout", misconceptions: [
-      m("stderr", "help-is-message", "The user asked for the manual and got it: is it a result or a message about a failure?"),
+    /* ================================================================ Section 1 */
+    "cse331-w2-s1-qc-add-requires": { type: "choice", answer: "weaker" },
+    "cse331-w2-s1-qc-throws-to-requires": { type: "choice", answer: "weaker" },
+    "cse331-w2-s1-qc-impl3-spec-a": { type: "yesno", answer: "no", misconceptions: [
+      m("yes", "any-occurrence", "A says which 4 to remove: the first. Which one did implementation 3 remove?"),
     ] },
-    "cse331-w2-l3-add-help.help-status": { type: "int", answer: "0", misconceptions: [
-      m("1|2", "help-is-failure", "Did the run do what the user asked?"),
+    "cse331-w2-q2-strength-rule": { type: "choice", answer: "o0" },
+    "cse331-w2-s1-indexof-table.a-d": strength("weaker", [m("stronger", "fewer-inputs-stronger", "A asks more of the client. Does a stronger precondition make a spec stronger or weaker?")]),
+    "cse331-w2-s1-indexof-table.b-d": strength("stronger", [m("weaker", "specific-is-weaker", "Is the smallest matching index some matching index?")]),
+    "cse331-w2-s1-indexof-table.b-c": strength("incomparable", [m("stronger|weaker", "one-way", "On {5, 1, 5} with x = 5, what does each promise? Does one answer satisfy both?")]),
+    "cse331-w2-s1-indexof-table.c-d": strength("stronger", [m("weaker", "specific-is-weaker", "Is the largest matching index some matching index?")]),
+    "cse331-w2-s1-indexof-table.b-e": strength("incomparable", [m("stronger|weaker", "throw-vs-minus-one", "When x is absent, B promises −1 and E an exception. Can one implementation do both?")]),
+    "cse331-w2-s1-indexof-table.d-e": strength("incomparable", [m("stronger|weaker", "throw-vs-minus-one", "When x is absent, D promises −1 and E an exception. Can one implementation do both?")]),
+    "cse331-w2-s1-removevalue-strength.a-b": strength("stronger", [m("weaker", "specific-is-weaker", "Is \"first x out, order kept\" one of the results B allows?")]),
+    "cse331-w2-s1-removevalue-strength.a-c": strength("incomparable", [m("stronger|weaker", "one-way", "On {4, 8, 4} with x = 4, how many 4s does each remove?")]),
+    "cse331-w2-s1-removevalue-strength.c-d": strength("stronger", [m("weaker|incomparable", "remove-all-differs", "Where D's precondition holds, there's at most one x. What does C promise then?")]),
+    "cse331-w2-s1-removevalue-strength.b-d": strength("incomparable", [m("stronger", "b-weaker-pre", "B has the weaker precondition, but does it promise the order D promises?"), m("weaker", "d-promises-more", "D promises more on inputs without duplicates, but what does it promise on inputs with them?")]),
+    "cse331-w2-s1-run-impls.impl1-return": { type: "int", answer: "2", misconceptions: [m("3", "removes-one", "Impl 1 removes every 4, not just one.")] },
+    "cse331-w2-s1-run-impls.impl1-first": { type: "int", answer: "8", misconceptions: [m("4", "unchanged", "Impl 1 copies each non-4 to position w, starting at 0.")] },
+    "cse331-w2-s1-run-impls.impl3-first": { type: "int", answer: "4", misconceptions: [m("8", "removes-first", "Impl 3 searches from the back. Which 4 does it find first?")] },
+    "cse331-w2-s1-run-impls.impl4-first": { type: "int", answer: "6", misconceptions: [m("8", "shifts", "Impl 4 doesn't shift. It copies a[n - 1] over the 4.")] },
+    "cse331-w2-s1-which-specs.impl1": { type: "letters", allowed: "ABCD", answer: "CD", misconceptions: [m("C", "forgot-d", "Under D's precondition there is at most one x. Is removing all of them different from removing the one?")] },
+    "cse331-w2-s1-which-specs.impl2": { type: "letters", allowed: "ABCD", answer: "ABD", misconceptions: [m("AD|A", "forgot-b", "B allows any order, and keeping the old order is one of them.")] },
+    "cse331-w2-s1-which-specs.impl3": { type: "letters", allowed: "ABCD", answer: "BD", misconceptions: [m("B", "forgot-d", "Under D there's only one x, so the last x is the first x."), m("ABD", "last-is-first", "A asks for the first x to go. On {4, 8, 4, 6}, which one did Impl 3 remove?")] },
+    "cse331-w2-s1-which-specs.impl4": { type: "letters", allowed: "ABCD", answer: "B", misconceptions: [m("BD|ABD", "order-kept", "D keeps the order like A. Did Impl 4 keep it?")] },
+    "cse331-w2-s1-which-specs.why-d": { type: "self" },
+    "cse331-w2-s1-sqrt-specs.s2-s1": strength("stronger", [m("weaker", "more-text-weaker", "S2 promises everything S1 does, and y >= 0 besides.")]),
+    "cse331-w2-s1-sqrt-specs.s3-s2": strength("stronger", [m("weaker", "throws-is-failure", "A @throws still promises what happens on that input. S2 promises nothing there.")]),
+    "cse331-w2-s1-sqrt-specs.minus-two": { type: "choice", answer: "s1", misconceptions: [m("all|s1s2", "negative-root", "S2 and S3 both promise y >= 0.")] },
+
+    /* ================================================================ Lecture 4 */
+    "cse331-w2-q2-expected-source": { type: "choice", answer: "o1" },
+    "cse331-w2-l4-qc-end-to-end": { type: "choice", answer: "end-to-end" },
+    "cse331-w2-l4-qc-boolean": { type: "int", answer: "2", misconceptions: [m("1", "one-test", "A boolean has two values, and the spec allows both.")] },
+    "cse331-w2-l4-qc-failing-spec-test": { type: "yesno", answer: "no", misconceptions: [m("yes", "tests-can-be-wrong", "A specification-based test passes on every correct implementation. So what does a failure say?")] },
+    "cse331-w2-q2-boundary": { type: "choice", answer: "o1" },
+    "cse331-w2-l4-expected.x9": { type: "int", answer: "1" },
+    "cse331-w2-l4-expected.x4-count": { type: "int", answer: "2", misconceptions: [m("1", "first-only", "D promises some match, not the first. How many indices in the range hold 4?")] },
+    "cse331-w2-l4-expected.empty": { type: "int", answer: "-1", misconceptions: [m("1", "empty-not-empty", "Range 1 to 1 holds no index at all: lo == hi.")] },
+    "cse331-w2-l4-expected.lo": { type: "int", answer: "2", misconceptions: [m("0", "lo-minus-one", "Index 0 is before lo = 1, outside the range.")] },
+    "cse331-w2-l4-expected.hi": { type: "int", answer: "0", misconceptions: [m("2", "hi-inclusive", "hi is not in the range: a[0..2] is indices 0 and 1."), m("-1", "missed-lo", "Index 0 is in the range 0 to 2.")] },
+    "cse331-w2-l4-boundary-hunt.failing-rows": { type: "letters", allowed: "ABCDEFGH", answer: "BDEGH", misconceptions: [
+      m("DH", "forgot-throws", "Some tests make the extra step read past the end of the array. That counts too."),
+      m("BEG", "forgot-wrong-match", "Some tests find x at index hi, where D promises −1."),
     ] },
-    "cse331-w2-l3-add-help.usage-status": { type: "int", answer: "2", misconceptions: [
-      m("1", "same-status", "That works, but then a script can't tell running Sum wrong from giving it bad data. The course's answer follows GNU ls here."),
-      m("0", "usage-success", "A mistake in the arguments is a failure."),
+    "cse331-w2-l4-break-precondition.promises": { type: "yesno", answer: "no", misconceptions: [m("yes", "promise-minus-one", "Check the @requires: is hi <= a.length here?")] },
+    "cse331-w2-l4-break-precondition.impl1": { type: "int", answer: "2", misconceptions: [m("-1", "test-expectation", "That's what the test expects. What does the loop find first?")] },
+    "cse331-w2-l4-break-precondition.impl4": { type: "yesno", answer: "yes", misconceptions: [m("no", "starts-in-range", "Implementation 4 starts at hi - 1 = 3. Is there an a[3]?")] },
+    "cse331-w2-l4-spec-based-which.under-b": { type: "letters", allowed: "ABCD", answer: "ABCD", misconceptions: [m("ABD", "c-never-spec-based", "Spec B promises the smallest index. What is it on {5, 1, 5, 2, 5}?")] },
+    "cse331-w2-l4-spec-based-which.under-c": { type: "letters", allowed: "ABCD", answer: "ABD", misconceptions: [m("ABCD", "c-under-c", "Spec C promises the largest index, 4. Test C expects 0.")] },
+    "cse331-w2-l4-spec-based-which.under-d": { type: "letters", allowed: "ABCD", answer: "ABD", misconceptions: [m("ABCD", "first-is-some", "D allows 0, 2 or 4. Does test C accept all three?")] },
+    "cse331-w2-l4-spec-based-which.c-expects": { type: "int", answer: "4", misconceptions: [m("0", "smallest", "That's spec B's promise. C promises the largest.")] },
+
+    /* ================================================================ Lecture 5 */
+    "cse331-w2-q2-fewest-tests": { type: "int", answer: "2", misconceptions: [m("1", "one-test", "A method that always returns the same value passes any single test that expects that value.")] },
+    "cse331-w2-l5-qc-isprime-branch": { type: "int", answer: "1", misconceptions: [
+      m("0", "true-is-enough", "The eleven tests only take the true branch. Branch coverage needs the false one too."),
+      m("2", "two-tests-total", "Two tests in all, but the eleven already cover the true branch. How many more?"),
     ] },
+    "cse331-w2-l5-qc-indexof-zero": { type: "int", answer: "0", misconceptions: [m("2", "more-than-once", "3 already counts as more than once. Which of zero, once and more than once is missing?")] },
+    "cse331-w2-q2-coverage-limit": { type: "choice", answer: "o1" },
+    "cse331-w2-l5-find-the-mistake.min": { type: "int", answer: "2", misconceptions: [m("1", "correct-answer", "That's the right answer. Run the faulty code: what is r after line 2, and does line 4 run?")] },
+    "cse331-w2-l5-find-the-mistake.quadrant": { type: "int", answer: "2", misconceptions: [m("4", "correct-answer", "That's the right answer. Run the faulty code from q = 1.")] },
+    "cse331-w2-l5-find-the-mistake.pow": { type: "int", answer: "3", misconceptions: [m("9", "correct-answer", "That's the right answer. What does r = b do on the second run?")] },
+    "cse331-w2-l5-find-the-mistake.powrec": { type: "int", answer: "2", misconceptions: [m("8", "correct-answer", "That's the right answer. What happens to the value the recursive call returns?")] },
+    "cse331-w2-l5-plan-tests.fewest": { type: "int", answer: "3", misconceptions: [m("2", "two-is-enough", "Two is the least for any method, but loop coverage needs three different counts here, and one test gives one count.")] },
+    "cse331-w2-l5-plan-tests.plan": { type: "self" },
+    "cse331-w2-l5-isprime.wrong": { type: "letters", allowed: "ABCDE", answer: "BDE", misconceptions: [
+      m("BCDE", "all-odd-composites", "143 = 11 · 13. Does the loop reach k = 11 when n = 143?"),
+      m("ABDE", "hundred-wrong", "100 is even. What happens when k = 2?"),
+    ] },
+    "cse331-w2-l5-isprime.runs-10007": { type: "int", answer: "99", misconceptions: [m("100", "count-from-1", "k starts at 2."), m("98", "stops-early", "100 · 100 = 10000 < 10007, so k = 100 runs too.")] },
+    "cse331-w2-l5-isprime.runs-100": { type: "int", answer: "1", misconceptions: [m("0", "table-for-100", "The table covers n < 100. 100 isn't."), m("8|9", "no-early-return", "The body returns as soon as k divides n.")] },
+    "cse331-w2-q2-first-bad-prime": { type: "int", answer: "121", misconceptions: [
+      m("100|101", "near-100", "Check it: 100 is even, and 101 is prime. Both come out right."),
+      m("4|9|25|49", "small-square", "Below 100 the table answers, and the table is right."),
+    ] },
+    "cse331-w2-l5-count-impls.front": { type: "int", answer: "3" },
+    "cse331-w2-l5-count-impls.front-body": { type: "int", answer: "3" },
+    "cse331-w2-l5-count-impls.back": { type: "int", answer: "1", misconceptions: [m("3", "back-finds-all", "After 4, the next search is indexOf(a, 5, 5, 5). Which indices are in that range?")] },
   };
 })(typeof self !== "undefined" ? self : this);

@@ -7,6 +7,9 @@
 //   5. Lecture 1's Sum (for the "same runs, different Sum" comparison).
 //   6. The out-of-memory boundary: precision 2147483647 (always fails). FULL=1 also runs the heap-space
 //      boundary (needs ~10 GB of memory and a minute).
+//   7. Methods.java (Section 1, Lectures 4-5) vs methods-sim.js: the same method text, the same answers on every
+//      small input.
+//   8. The page: every answer key in keys.js, every Sum run and code stepper the page shows, recomputed.
 // Stack traces: the site shows the frames the lecture notes print (JDK 25). This machine's JDK prints other
 // line numbers inside java.base, so for exceptions the test compares the exception line and the Sum.main frame.
 // Usage: bun checks/cse331/w02/verify.mjs   (java 17+; uses javac, else `java -m jdk.compiler`)
@@ -117,6 +120,7 @@ const curated = [
   [["NUMS.TXT"], ""], [["missing.txt"], ""], [["empty.txt"], ""], [["-a", "empty.txt"], ""], [["big.txt"], ""], [["-a", "big.txt"], ""], [["neg.txt", "-a"], ""],
   [["lines.txt"], ""], [["dec.txt"], ""], [["my file.txt"], ""], [["huge.txt"], ""], [["mixed.txt"], ""], [["nums.txt", "bad.txt"], ""], [["bad.txt", "nums.txt"], ""],
   [["nums.txt", "-x"], ""], [["-x", "nums.txt"], ""], [["nums.txt", "bad.txt", "-x"], ""], [["bad.txt", "--precision=2"], ""], [["-a", "--precision=2", "missing.txt"], ""],
+  [["-a", "3", "4", "5"], ""], [["-a", "nums.txt"], ""],
   [["-a", "--precision=3000"], "1 3"], [["-a", "--precision=1999"], "2 3"], [["-a", "--precision=2000"], "1 7"], [["-a", "--precision=17"], "1 3"],
 ];
 const r = ((seed) => () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32))(331);
@@ -182,6 +186,7 @@ variantCases.forEach(([v, chk, args, stdin], k) => compareRun("variants", `${v} 
 }
 
 /* ---------------------------------------------------------------- 4. real bash vs the simulator's shell */
+const REDIRECT_SESSION = ["java Sum -a > avg.txt", "echo $?", "java Sum -a nums.txt > avg.txt", "echo $?", "cat avg.txt"];
 {
   const binDir = join(work, "bin");
   mkdirSync(binDir);
@@ -190,6 +195,8 @@ variantCases.forEach(([v, chk, args, stdin], k) => compareRun("variants", `${v} 
   const realJava = execFileSync("sh", ["-c", "command -v java"], { encoding: "utf8" }).trim();
   writeFileSync(join(binDir, "java"), `#!/bin/sh\nexec "${realJava}" ${JOPTS.join(" ")} -cp "${CP.orig}" "$@"\n`, { mode: 0o755 });
   const SESSIONS = [
+    ["java Sum nums.txt > total.txt", "echo $?", "cat total.txt", "java Sum bad.txt > total.txt", "echo $?", "cat total.txt"],
+    REDIRECT_SESSION,
     ["java Sum nums.txt > total.txt", "echo $?", "cat total.txt"],
     ["java Sum bad.txt > total.txt", "echo $?", "cat total.txt"],
     ["java Sum nums.txt > total.txt; echo $?", "java Sum bad.txt > total.txt; echo $?", "cat total.txt"],
@@ -255,7 +262,11 @@ for (const stdin of ["3 4 5", "1 2 three 4", "2147483647 1", "", "2147483648", "
 {
   const args = ["-a", "--precision=2147483647"];
   const real = await runJava(CP.orig, "Sum", args, "1\n", sandbox(FILES));
-  compareRun("oom", "Sum -a --precision=2147483647 on 1 (the notes' footnote)", real, S.run(args, { stdin: "1\n" }));
+  // The detail after "OutOfMemoryError:" depends on the machine's heap size; the class and the frames don't.
+  const oomSim = S.run(args, { stdin: "1\n" });
+  const cls = (e) => e.split("\n")[0].replace(/(OutOfMemoryError):.*/, "$1");
+  ok("oom", real.stdout === "" && real.status === oomSim.status && cls(real.stderr) === cls(oomSim.stderr) && firstLineAndMain(real.stderr).split("\n")[1] === firstLineAndMain(oomSim.stderr).split("\n")[1],
+    `Sum -a --precision=2147483647 on 1 (the notes' footnote): java ${cls(real.stderr)}, sim ${cls(oomSim.stderr)}`);
   ok("oom", real.stderr.split("\n").slice(1).join("\n").trim() === S.run(args, { stdin: "1\n" }).stderr.split("\n").slice(1).join("\n").trim(), "OOM trace frames match this JDK exactly");
   if (process.env.FULL) {
     for (const [p, stdin] of [[2147483637, "1"], [2147483638, "1"], [2147483635, "-12"], [2147483632, "123456"], [2147483633, "123456"]]) {
@@ -269,86 +280,166 @@ for (const stdin of ["3 4 5", "1 2 three 4", "2147483647 1", "", "2147483648", "
 }
 
 
-/* ---------------------------------------------------------------- 7. Wed-Fri practice keys (Section 1, Lectures 4 and 5)
-   Every answer key added for Section 1, Testing and Coverage is recomputed here by running ports of the course's own
-   code and specs (exhaustive over small arrays), then compared with the key in site/cse331/w02/index.html. */
+/* ---------------------------------------------------------------- 7. the small methods: Methods.java vs methods-sim.js */
+const M = req("../../../site/cse331/w02/methods-sim.js");
+compile(join(here, "java", "Methods.java"), join(work, "methods"));
+const javaRun = (calls) => execFileSync("java", [...JOPTS, "-cp", join(work, "methods"), "Methods"], { input: calls.join("\n") + "\n", encoding: "utf8", maxBuffer: 1 << 26 }).trimEnd().split("\n");
+{
+  const javaSrc = readFileSync(join(here, "java", "Methods.java"), "utf8");
+  for (const [name, text] of Object.entries(M.SRC)) {
+    const at = (ind) => javaSrc.includes(text.split("\n").map((l) => ind + l).join("\n"));
+    ok("methods", at("    ") || at("        "), `methods-sim.js SRC.${name} appears word for word in Methods.java`);
+  }
+  const A = (s) => (s.length ? s.join(",") : "-");
+  const arrays = (len, vals) => { const out = []; const rec = (p) => { if (p.length === len) { out.push(p); return; } for (const v of vals) rec([...p, v]); }; rec([]); return out; };
+  const small = []; for (let len = 0; len <= 4; len++) small.push(...arrays(len, [0, 1, 2]));
+  const calls = [];
+  for (const a of small) {
+    for (let lo = 0; lo <= a.length; lo++) for (let hi = lo; hi <= a.length; hi++) for (let x = 0; x <= 3; x++) for (const f of ["indexOf1", "indexOf4", "indexOfLate"]) calls.push(`${f} ${A(a)} ${lo} ${hi} ${x}`);
+    for (let x = 0; x <= 3; x++) calls.push(`countFront ${A(a)} ${x}`, `countBack ${A(a)} ${x}`);
+    for (let n = 0; n <= a.length; n++) for (let x = 0; x <= 3; x++) for (const i of [1, 2, 3, 4]) calls.push(`removeValue${i} ${A(a)} ${n} ${x}`);
+  }
+  for (let n = 1; n <= 2000; n++) calls.push(`isPrime ${n}`);
+  for (const n of [10007, 10201, 22801, 994009, 1000003]) calls.push(`isPrime ${n}`);
+  for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) calls.push(`min ${a} ${b}`, ...(a && b ? [`quadrant ${a} ${b}`] : []));
+  for (let b = -3; b <= 3; b++) for (let n = 0; n <= 5; n++) calls.push(`pow ${b} ${n}`, `powRec ${b} ${n}`);
+  for (let n = 0; n <= 12; n++) calls.push(`sumUpTo ${n}`);
+  const real = javaRun(calls);
+  ok("methods", real.length === calls.length, `Methods.java answered ${real.length} of ${calls.length} calls`);
+  calls.forEach((c, i) => ok("methods", M.run(c) === real[i], `${c}: java ${real[i]}, sim ${M.run(c)}`));
+  console.log(`methods: ${calls.length} calls compared with Methods.java`);
+}
+
+/* ---------------------------------------------------------------- 8. the page: every key, stepper and claimed run */
 {
   const html = readFileSync(join(here, "../../../site/cse331/w02/index.html"), "utf8");
-  const attr = (tag, name) => { const m = new RegExp(`${name}="([^"]*)"`).exec(tag); return m ? m[1] : undefined; };
-  const keyOf = (tid, part) => { const at = html.indexOf(`data-id="${tid}"`); const m = new RegExp(`<div class="answer-spec" data-part="${part}"[^>]*>`).exec(html.slice(at)); return m ? attr(m[0], "data-answer") : undefined; };
-  const quizKey = (qid) => { const at = html.indexOf(`data-id="${qid}"`); const tag = html.slice(at, html.indexOf(">", at)); return attr(tag, "data-answer"); };
-  const arrays = (len, vals) => { const out = []; const rec = (p) => { if (p.length === len) { out.push(p); return; } for (const v of vals) rec([...p, v]); }; rec([]); return out; };
-  const smallArrays = []; for (let len = 0; len <= 4; len++) smallArrays.push(...arrays(len, [0, 1, 2]));
-  const sorted = (v) => [...v].sort().join();
+  const keys = (req("../../../site/cse331/w02/keys.js").WEEK || globalThis.WEEK).keys;
+  const key = (id) => { const k = keys[id]; ok("keys", k !== undefined, `key ${id} exists`); return k ? String(k.answer) : undefined; };
+  // a key may list other accepted spellings after "|"; its first answer must be the computed one
+  const keyIs = (id, want, why) => ok("keys", String(key(id)).split("|")[0] === String(want), `${id}: key ${key(id)} vs ${why || "computed"} ${want}`);
+  const java1 = (call) => javaRun([call])[0];
 
-  // removeValue: four implementations, four specs (Section 1, Task 2)
-  const IMPL = {
-    1: (a, n, x) => { let w = 0; for (let r = 0; r < n; r++) if (a[r] !== x) { a[w] = a[r]; w++; } return w; },
-    2: (a, n, x) => { for (let i = 0; i < n; i++) if (a[i] === x) { for (let k = i; k < n - 1; k++) a[k] = a[k + 1]; return n - 1; } return n; },
-    3: (a, n, x) => { for (let i = n - 1; i >= 0; i--) if (a[i] === x) { for (let k = i; k < n - 1; k++) a[k] = a[k + 1]; return n - 1; } return n; },
-    4: (a, n, x) => { for (let i = 0; i < n; i++) if (a[i] === x) { a[i] = a[n - 1]; return n - 1; } return n; },
+  // every item on the page has a key, and every key belongs to an item on the page
+  const items = [...html.matchAll(/class="check" data-id="([^"]+)"/g)].map((m) => m[1]);
+  for (const t of html.matchAll(/<article class="task" data-id="([^"]+)">([\s\S]*?)<\/article>/g)) for (const p of t[2].matchAll(/data-part="([^"]+)"/g)) items.push(`${t[1]}.${p[1]}`);
+  for (const id of items) ok("keys", id in keys, `${id} has a key in keys.js`);
+  for (const id of Object.keys(keys)) ok("keys", items.includes(id), `keys.js entry ${id} is on the page`);
+
+  /* ---- Lecture 3: Sum runs (Sum.java is matched to the simulator in groups 1 and 2) */
+  const FS = { "nums.txt": "3 4 5\n", "bad.txt": "3 x\n" };
+  const run = (args, stdin = "", checks) => S.run(args, { stdin, files: { ...FS }, checks });
+  { // the stepper on #l3-batch: java Sum bad.txt
+    const r = run(["bad.txt"]);
+    ok("page", r.stdout === "" && r.stderr === "Sum: not an integer: x\n" && r.status === 1, `java Sum bad.txt prints the stepper's message, status 1: ${JSON.stringify({ out: r.stdout, err: r.stderr, status: r.status })}`);
+    const sumSrc = readFileSync(join(here, "java", "Sum.java"), "utf8").split("\n");
+    const box = /<div class="code-step">\s*<pre class="code" data-src="sum"[\s\S]*?<\/ol>/.exec(html)[0];
+    for (const li of box.matchAll(/<li data-line="([^"]+)">([\s\S]*?)<\/li>/g)) {
+      const lines = String(li[1]).split(",").flatMap((r) => { const [a, b = a] = r.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, j) => a + j); });
+      const quoted = [...li[2].matchAll(/<span class="mth"><code>([^<]*)<\/code>/g)].map((m) => m[1].replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&"));
+      for (const q of quoted) ok("page", lines.some((n) => sumSrc[n - 1].includes(q)), `Sum stepper step ${li[1]} quotes code on its lines: ${q}`);
+    }
+  }
+  keyIs("cse331-w2-l3-qc-args-file", "file", "Sum takes 3 for a file");
+  ok("page", run(["-a", "3", "4", "5"]).stderr === "Sum: too many file arguments: 4\n", "java Sum -a 3 4 5 says too many file arguments: 4");
+  ok("page", run(["nums.txt"]).stdout === "12\n" && run(["-a"]).stderr === "Sum: cannot average zero values\n" && run([], "2147483648\n").stderr === "Sum: not an integer: 2147483648\n", "the manual page's three runs");
+  { const manual = readFileSync(join(here, "java", "Sum.java"), "utf8").split("\n").slice(4, 19).join("\n");
+    ok("page", !/error|exit|status|not an integer/i.test(manual), "the manual (lines 5-19) says nothing about errors or exit status");
+    keyIs("cse331-w2-l3-qc-manual-word", "no", "manual silent"); }
+  { const nan = run(["-a"], "", { count: false });
+    ok("page", nan.stdout === "NaN\n" && nan.status === 0, "without lines 73-75, java Sum -a prints NaN with status 0");
+    keyIs("cse331-w2-l3-qc-nan-script", nan.status === 0 ? "no" : "yes", "status-0 run"); }
+  keyIs("cse331-w2-l3-p-runs.word", run([], "1 2 three 4\n").stderr.trimEnd(), "Sum");
+  keyIs("cse331-w2-l3-p-runs.word-stream", run([], "1 2 three 4\n").stdout === "" ? "stderr" : "stdout", "Sum");
+  keyIs("cse331-w2-l3-p-runs.big", run([], "2147483647 1\n").stdout.trimEnd(), "Sum");
+  keyIs("cse331-w2-l3-p-runs.precision", run(["-a", "--precision=2", "nums.txt"]).stdout.trimEnd(), "Sum");
+  keyIs("cse331-w2-l3-p-runs.two-files", run(["nums.txt", "bad.txt"]).stderr.trimEnd(), "Sum");
+  { // problem 2: the redirect session (also run in real bash in group 4)
+    const sh = S.createShell({ files: { ...FS } });
+    const outs = REDIRECT_SESSION.map((line) => sh.exec(line, "").entries);
+    const text = (es, kind) => es.filter((e) => e.kind === kind).map((e) => e.text).join("\n");
+    const sh2 = S.createShell({ files: { ...FS } });
+    sh2.exec(REDIRECT_SESSION[0], "");
+    keyIs("cse331-w2-l3-p-redirect.a-terminal", text(outs[0], "err"), "shell");
+    keyIs("cse331-w2-l3-p-redirect.a-file", (sh2.files["avg.txt"] || "").trimEnd(), "shell");
+    keyIs("cse331-w2-l3-p-redirect.a-status", text(outs[1], "out"), "shell");
+    keyIs("cse331-w2-l3-p-redirect.b-file", sh.files["avg.txt"].trimEnd(), "shell");
+    keyIs("cse331-w2-l3-p-redirect.b-status", text(outs[3], "out"), "shell");
+    ok("page", text(outs[2], "out") === "" && text(outs[2], "err") === "", "line 3 shows nothing on the terminal");
+  }
+  { const bad = run(["bad.txt"]);
+    keyIs("cse331-w2-l3-repair-manual.error-status", bad.status, "fail's status");
+    keyIs("cse331-w2-l3-repair-manual.message-stream", bad.stdout === "" && bad.stderr ? "stderr" : "stdout", "fail's stream");
+    ok("page", S.scannerInt("-2147483648") !== null && S.scannerInt("-2147483649") === null, "Scanner accepts -2147483648 and not one less");
+    keyIs("cse331-w2-l3-repair-manual.smallest-int", "-2147483648", "int range");
+    keyIs("cse331-w2-l3-repair-manual.empty-sum", run([], "").stdout.trimEnd(), "Sum on no input"); }
+  { const neg = run(["-a", "--precision=-1"], "1 2\n", { neg: false });
+    ok("page", neg.how === "exception" && neg.endLine === 78 && neg.stdout === "" && /UnknownFormatConversionException/.test(neg.stderr), "without lines 40-43: a stack trace at line 78");
+    keyIs("cse331-w2-l3-p-no-negative.format", `%.${-1}f%n`, "line 78's format");
+    keyIs("cse331-w2-l3-p-no-negative.trace", neg.how === "exception" ? "yes" : "no", "the run");
+    keyIs("cse331-w2-l3-p-no-negative.status", neg.status, "the run");
+    keyIs("cse331-w2-l3-quiz-stack-trace-status", neg.status, "a stack-trace run");
+    keyIs("cse331-w2-l3-p-no-negative.with-check", run(["-a", "--precision=-1"], "1 2\n").stderr.trimEnd(), "Sum"); }
+
+  /* ---- Section 1: specs compared by enumerating every outcome on small inputs */
+  const arrays = (len, vals) => { const out = []; const rec = (p) => { if (p.length === len) { out.push(p); return; } for (const v of vals) rec([...p, v]); }; rec([]); return out; };
+  const small = []; for (let len = 0; len <= 4; len++) small.push(...arrays(len, [0, 1, 2]));
+  const matches = (a, lo, hi, x) => { const r = []; for (let i = lo; i < hi; i++) if (a[i] === x) r.push(i); return r; };
+  // indexOf specs A-E (and E2: E with its @throws turned into a @requires); outcomes are an index, -1 or "throw"
+  const IX = {
+    A: { pre: (m) => m.length > 0, ok: (m, o) => m.includes(o) },
+    B: { pre: () => true, ok: (m, o) => (m.length ? o === m[0] : o === -1) },
+    C: { pre: () => true, ok: (m, o) => (m.length ? o === m[m.length - 1] : o === -1) },
+    D: { pre: () => true, ok: (m, o) => (m.length ? m.includes(o) : o === -1) },
+    E: { pre: () => true, ok: (m, o) => (m.length ? o === m[0] : o === "throw") },
+    E2: { pre: (m) => m.length > 0, ok: (m, o) => (m.length ? o === m[0] : false) },
   };
-  const A = (old, n, x, nw, ret) => { const i = old.slice(0, n).indexOf(x); if (i < 0) return ret === n && nw.join() === old.join(); const e = [...old.slice(0, i), ...old.slice(i + 1, n)]; return ret === n - 1 && nw.slice(0, n - 1).join() === e.join() && nw.slice(n).join() === old.slice(n).join(); };
+  const ixInputs = []; for (const a of small) for (let lo = 0; lo <= a.length; lo++) for (let hi = lo; hi <= a.length; hi++) for (let x = 0; x <= 2; x++) ixInputs.push(matches(a, lo, hi, x).concat([]));
+  const ixOutcomes = () => [-1, "throw", 0, 1, 2, 3];
+  const ixStronger = (s1, s2) => ixInputs.every((m) => !IX[s2].pre(m) || (IX[s1].pre(m) && ixOutcomes(m).every((o) => !IX[s1].ok(m, o) || IX[s2].ok(m, o))));
+  const relOf = (st) => (x, y) => (st(x, y) && st(y, x) ? "same" : st(x, y) ? "stronger" : st(y, x) ? "weaker" : "incomparable");
+  const ixRel = relOf(ixStronger);
+  for (const [part, x, y] of [["a-d", "A", "D"], ["b-d", "B", "D"], ["b-c", "B", "C"], ["c-d", "C", "D"], ["b-e", "B", "E"], ["d-e", "D", "E"]])
+    keyIs(`cse331-w2-s1-indexof-table.${part}`, ixRel(x, y), `enumerated ${x} vs ${y}`);
+  keyIs("cse331-w2-l3-qc-add-requires-d", ixRel("A", "D"), "enumerated (D plus x-occurs) vs D");
+  keyIs("cse331-w2-s1-qc-throws-to-requires", ixRel("E2", "E"), "enumerated E2 vs E");
+  ok("page", M.indexOf1([5, 1, 5, 2, 5], 0, 5, 5) === 0 && M.indexOf4([5, 1, 5, 2, 5], 0, 5, 5) === 4, "#l3-strength and #l4-spec-based: implementation 1 returns 0, implementation 4 returns 4");
+
+  // removeValue: four implementations, four specs
+  const sorted = (v) => [...v].sort().join();
+  const RA = (old, n, x, nw, ret) => { const i = old.slice(0, n).indexOf(x); if (i < 0) return ret === n && nw.join() === old.join(); const e = [...old.slice(0, i), ...old.slice(i + 1, n)]; return ret === n - 1 && nw.slice(0, n - 1).join() === e.join() && nw.slice(n).join() === old.slice(n).join(); };
   const RS = {
-    A: { pre: () => true, ok: A },
+    A: { pre: () => true, ok: RA },
     B: { pre: () => true, ok: (old, n, x, nw, ret) => { const i = old.slice(0, n).indexOf(x); if (i < 0) return ret === n && nw.join() === old.join(); const rest = [...old.slice(0, i), ...old.slice(i + 1, n)]; return ret === n - 1 && sorted(nw.slice(0, n - 1)) === sorted(rest) && nw.slice(n).join() === old.slice(n).join(); } },
     C: { pre: () => true, ok: (old, n, x, nw, ret) => { const rest = old.slice(0, n).filter((v) => v !== x); return ret === rest.length && nw.slice(0, rest.length).join() === rest.join() && nw.slice(n).join() === old.slice(n).join(); } },
-    D: { pre: (old, n) => new Set(old.slice(0, n)).size === n, ok: A },
+    D: { pre: (old, n) => new Set(old.slice(0, n)).size === n, ok: RA },
   };
-  const meets = (impl, spec) => { for (const a of smallArrays) for (let n = 0; n <= a.length; n++) for (let x = 0; x <= 3; x++) { if (!RS[spec].pre(a, n, x)) continue; const nw = [...a]; const ret = IMPL[impl](nw, n, x); if (!RS[spec].ok(a, n, x, nw, ret)) return false; } return true; };
+  const meets = (impl, spec) => { for (const a of small) for (let n = 0; n <= a.length; n++) for (let x = 0; x <= 3; x++) { if (!RS[spec].pre(a, n, x)) continue; const nw = [...a]; const ret = M.REMOVE[impl](nw, n, x); if (!RS[spec].ok(a, n, x, nw, ret)) return false; } return true; };
   const setOf = (impl) => "ABCD".split("").filter((s) => meets(impl, s)).join("");
-  for (const i of [1, 2, 3, 4]) ok("practice", keyOf("cse331-w2-s1-which-specs", `impl${i}`) === setOf(i), `Section 1 which-specs impl ${i}: key ${keyOf("cse331-w2-s1-which-specs", `impl${i}`)} vs run ${setOf(i)}`);
-  { const tr = (i) => { const a = [4, 8, 4, 6]; const r = IMPL[i](a, 4, 4); return { r, a }; };
-    ok("practice", String(tr(1).r) === keyOf("cse331-w2-s1-run-impls", "impl1-return") && String(tr(1).a[0]) === keyOf("cse331-w2-s1-run-impls", "impl1-first") && String(tr(3).a[0]) === keyOf("cse331-w2-s1-run-impls", "impl3-first") && String(tr(4).a[0]) === keyOf("cse331-w2-s1-run-impls", "impl4-first"), "Section 1 run-impls traces"); }
-
-  // spec strength, by enumeration of every possible implementation behavior on small inputs
+  for (const i of [1, 2, 3, 4]) keyIs(`cse331-w2-s1-which-specs.impl${i}`, setOf(i), `enumerated impl ${i}`);
+  keyIs("cse331-w2-s1-qc-impl3-spec-a", meets(3, "A") ? "yes" : "no", "enumerated impl 3 vs A");
+  { const t = (i) => java1(`removeValue${i} 4,8,4,6 4 4`);
+    keyIs("cse331-w2-s1-run-impls.impl1-return", t(1).split(" ")[0], "Java");
+    keyIs("cse331-w2-s1-run-impls.impl1-first", t(1).split(" ")[1].slice(1).split(",")[0], "Java");
+    keyIs("cse331-w2-s1-run-impls.impl3-first", t(3).split(" ")[1].slice(1).split(",")[0], "Java");
+    keyIs("cse331-w2-s1-run-impls.impl4-first", t(4).split(" ")[1].slice(1).split(",")[0], "Java");
+    ok("page", t(3) === "3 {4,8,6,6}", `#s1-remove quick check: impl 3 leaves a[0..3] = {4, 8, 6} (${t(3)})`);
+    const old = [4, 8, 4, 6], nw = [6, 8, 4, 6];
+    ok("page", t(4) === "3 {6,8,4,6}" && !RS.A.ok(old, 4, 4, nw, 3) && RS.B.ok(old, 4, 4, nw, 3), "#s1-remove worked example: impl 4 gives {6, 8, 4, 6}, fails A, meets B"); }
+  { // the four implementations #s1-practice prints are Methods.java's, word for word
+    const javaSrc = readFileSync(join(here, "java", "Methods.java"), "utf8");
+    const grid = /<div class="code-grid">([\s\S]*?)<\/div>/.exec(html)[1];
+    const blocks = [...grid.matchAll(/<pre class="code">([\s\S]*?)<\/pre>/g)].map((b) => b[1].replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&").split("\n").slice(1));
+    ok("page", blocks.length === 4, "#s1-practice shows four implementations");
+    blocks.forEach((b, i) => ok("page", javaSrc.includes(b.map((l) => (l ? "            " + l : l)).join("\n")), `#s1-practice Impl ${i + 1} is Remove${i + 1}.removeValue's body`));
+  }
   const outs = (len) => arrays(len, [0, 1, 2, 3]);
   const allowedOf = (spec, inp) => { const r = []; for (let ret = 0; ret <= inp.n; ret++) for (const nw of outs(inp.a.length)) if (RS[spec].ok(inp.a, inp.n, inp.x, nw, ret)) r.push(nw.join() + "|" + ret); return new Set(r); };
-  const inputs = []; for (const a of arrays(3, [0, 1, 2]).concat(arrays(2, [0, 1, 2]), arrays(4, [0, 1])))
-    for (let n = 0; n <= a.length; n++) for (let x = 0; x <= 2; x++) inputs.push({ a, n, x });
-  const stronger = (s1, s2) => inputs.every((i) => !RS[s2].pre(i.a, i.n) || (RS[s1].pre(i.a, i.n) && [...allowedOf(s1, i)].every((o) => allowedOf(s2, i).has(o))));
-  const rel = (x, y) => (stronger(x, y) && stronger(y, x) ? "same" : stronger(x, y) ? "stronger" : stronger(y, x) ? "weaker" : "incomparable");
+  const rvInputs = []; for (const a of arrays(3, [0, 1, 2]).concat(arrays(2, [0, 1, 2]), arrays(4, [0, 1]))) for (let n = 0; n <= a.length; n++) for (let x = 0; x <= 2; x++) rvInputs.push({ a, n, x });
+  const rvStronger = (s1, s2) => rvInputs.every((i) => !RS[s2].pre(i.a, i.n) || (RS[s1].pre(i.a, i.n) && [...allowedOf(s1, i)].every((o) => allowedOf(s2, i).has(o))));
+  const rvRel = relOf(rvStronger);
   for (const [part, x, y] of [["a-b", "A", "B"], ["a-c", "A", "C"], ["c-d", "C", "D"], ["b-d", "B", "D"]])
-    ok("practice", keyOf("cse331-w2-s1-removevalue-strength", part) === rel(x, y), `removeValue ${x} vs ${y}: key ${keyOf("cse331-w2-s1-removevalue-strength", part)} vs enumerated ${rel(x, y)}`);
-
-  // indexOf: the lecture's tests and the `i <= hi` mistake
-  const matches = (a, lo, hi, x) => { const r = []; for (let i = lo; i < hi; i++) if (a[i] === x) r.push(i); return r; };
-  const buggy = (a, lo, hi, x) => { for (let i = lo; i <= hi; i++) { if (i >= a.length) return "throw"; if (a[i] === x) return i; } return -1; };
-  const rows = { A: [[3, 0, 7], 0, 3, 7], B: [[3, 0, 7], 0, 3, 42], C: [[5, 1, 5, 2, 5], 0, 5, 5], D: [[3, 0, 7], 1, 1, 0], E: [[], 0, 0, 3], F: [[7, 0, 3], 0, 3, 7], G: [[7, 0, 3], 1, 3, 7], H: [[3, 0, 7], 0, 2, 7] };
-  const failing = Object.entries(rows).filter(([, [a, lo, hi, x]]) => { const m = matches(a, lo, hi, x); const want = (r) => (m.length ? m.includes(r) : r === -1); return !want(buggy(a, lo, hi, x)); }).map(([k]) => k).join("");
-  ok("practice", keyOf("cse331-w2-l4-boundary-hunt", "failing-rows") === failing, `boundary hunt: key ${keyOf("cse331-w2-l4-boundary-hunt", "failing-rows")} vs run ${failing}`);
-  { // which of the four tests are specification-based under B, C, D: passes every outcome the spec allows
-    const specOk = { B: (m, r) => (m.length ? r === m[0] : r === -1), C: (m, r) => (m.length ? r === m[m.length - 1] : r === -1), D: (m, r) => (m.length ? m.includes(r) : r === -1) };
-    const tests = { A: [[3, 0, 7], 0, 3, 7, (r) => r === 2], B: [[3, 0, 7], 0, 3, 42, (r) => r === -1], C: [[5, 1, 5, 2, 5], 0, 5, 5, (r) => r === 0], D: [[5, 1, 5, 2, 5], 0, 5, 5, (r, a) => r >= 0 && r < 5 && a[r] === 5] };
-    for (const [sp, part] of [["B", "under-b"], ["C", "under-c"], ["D", "under-d"]]) {
-      const got = Object.entries(tests).filter(([, [a, lo, hi, x, t]]) => { const m = matches(a, lo, hi, x); const al = [-1, ...Array.from({ length: hi - lo }, (_, i) => lo + i)].filter((r) => specOk[sp](m, r)); return al.every((r) => t(r, a)); }).map(([k]) => k).join("");
-      ok("practice", keyOf("cse331-w2-l4-spec-based-which", part) === got, `spec-based under ${sp}: key ${keyOf("cse331-w2-l4-spec-based-which", part)} vs run ${got}`);
-    }
-    ok("practice", keyOf("cse331-w2-l4-spec-based-which", "c-expects") === String(matches([5, 1, 5, 2, 5], 0, 5, 5).pop()), "C's largest index is 4");
-  }
-  { const aa = [3, 0, 7]; const impl1 = (a, lo, hi, x) => { for (let i = lo; i < hi; i++) if (a[i] === x) return i; return -1; }; const impl4 = (a, lo, hi, x) => { for (let i = hi - 1; i >= lo; i--) { if (i >= a.length) return "throw"; if (a[i] === x) return i; } return -1; };
-    ok("practice", keyOf("cse331-w2-l4-break-precondition", "impl1") === String(impl1(aa, 0, 4, 7)) && impl4(aa, 0, 4, 7) === "throw" && keyOf("cse331-w2-l4-break-precondition", "impl4") === "yes" && keyOf("cse331-w2-l4-break-precondition", "promises") === "no", "precondition-breaking call: impl 1 returns 2, impl 4 throws, D promises nothing"); }
-
-  // Lecture 5: faulty methods, isPrime loop counts, count with two indexOf implementations
-  const minF = (a, b) => { let r = a; if (a <= b) r = a; return r; };
-  const quad = (x, y) => { let q = 1; if (x < 0) q = 2; if (y < 0) q = q + 1; return q; };
-  const powF = (b, n) => { let r = 1; for (let i = 0; i < n; i++) r = b; return r; };
-  const powRec = (b, n) => { if (n === 0) return 1; powRec(b, n - 1); return b; };
-  ok("practice", [minF(2, 1), quad(1, -1), powF(3, 2), powRec(2, 3)].map(String).join() === ["min", "quadrant", "pow", "powrec"].map((p) => keyOf("cse331-w2-l5-find-the-mistake", p)).join(), "Lecture 5 faulty methods");
-  const smallP = (n) => { if (n < 2) return false; for (let k = 2; k * k <= n; k++) if (n % k === 0) return false; return true; };
-  const badP = (n) => { let runs = 0; if (n < 100) return [smallP(n), 0]; for (let k = 2; k * k < n; k++) { runs++; if (n % k === 0) return [false, runs]; } return [true, runs]; };
-  const wrong = Object.entries({ A: 100, B: 121, C: 143, D: 169, E: 289 }).filter(([, n]) => badP(n)[0] !== smallP(n)).map(([k]) => k).join("");
-  ok("practice", keyOf("cse331-w2-l5-isprime", "wrong") === wrong && keyOf("cse331-w2-l5-isprime", "runs-10007") === String(badP(10007)[1]) && keyOf("cse331-w2-l5-isprime", "runs-100") === String(badP(100)[1]), `isPrime: wrong ${wrong}, runs ${badP(10007)[1]} / ${badP(100)[1]}`);
-  { let first = null; for (let n = 1; n < 1000 && first === null; n++) if (badP(n)[0] !== smallP(n)) first = n; ok("practice", quizKey("cse331-w2-q2-first-bad-prime") === String(first), `first wrong isPrime input ${first}`); }
-  { const front = (a, lo, hi, x) => { for (let i = lo; i < hi; i++) if (a[i] === x) return i; return -1; };
-    const back = (a, lo, hi, x) => { for (let i = hi - 1; i >= lo; i--) if (a[i] === x) return i; return -1; };
-    const count = (f, a, x) => { let body = 0, i = f(a, 0, a.length, x); while (i !== -1) { body++; i = f(a, i + 1, a.length, x); } return body; };
-    ok("practice", keyOf("cse331-w2-l5-count-impls", "front") === String(count(front, [5, 1, 5, 2, 5], 5)) && keyOf("cse331-w2-l5-count-impls", "front-body") === String(count(front, [5, 1, 5, 2, 5], 5)) && keyOf("cse331-w2-l5-count-impls", "back") === String(count(back, [5, 1, 5, 2, 5], 5)), `count: front ${count(front, [5, 1, 5, 2, 5], 5)}, back ${count(back, [5, 1, 5, 2, 5], 5)}`); }
-  { // sumUpTo: each test fixes n and so runs the body exactly n times; loop coverage needs counts 0, 1 and more than 1
-    const body = (n) => { let c = 0; for (let i = 1; i <= n; i++) c++; return c; };
-    ok("practice", keyOf("cse331-w2-l5-plan-tests", "fewest") === "3" && body(0) === 0 && body(1) === 1 && body(3) > 1, "sumUpTo needs three tests (0, 1, many body runs)"); }
-  ok("practice", quizKey("cse331-w2-q2-fewest-tests") === "2", "two tests are the least");
-  { // Section 1 slides: square-root specs S1-S3, compared by enumerating every outcome on small inputs
+    keyIs(`cse331-w2-s1-removevalue-strength.${part}`, rvRel(x, y), `enumerated ${x} vs ${y}`);
+  { // square roots: S1-S3 by enumerating every outcome on small x
     const OUT = [...Array.from({ length: 11 }, (_, i) => i - 5), "throw"];
     const SQ = {
       S1: { pre: (x) => x >= 0, ok: (x, y) => y !== "throw" && y * y === x },
@@ -356,13 +447,80 @@ for (const stdin of ["3 4 5", "1 2 three 4", "2147483647 1", "", "2147483648", "
       S3: { pre: () => true, ok: (x, y) => (x < 0 ? y === "throw" : y !== "throw" && y * y === x && y >= 0) },
     };
     const xs = Array.from({ length: 30 }, (_, i) => i - 5);
-    const st = (a, b) => xs.every((x) => !SQ[b].pre(x) || (SQ[a].pre(x) && OUT.every((y) => !SQ[a].ok(x, y) || SQ[b].ok(x, y))));
-    const rel = (a, b) => (st(a, b) && st(b, a) ? "same" : st(a, b) ? "stronger" : st(b, a) ? "weaker" : "incomparable");
-    const meets = ["S1", "S2", "S3"].filter((s) => SQ[s].ok(4, -2));
-    ok("practice", keyOf("cse331-w2-s1-sqrt-specs", "s2-s1") === rel("S2", "S1") && keyOf("cse331-w2-s1-sqrt-specs", "s3-s2") === rel("S3", "S2") && keyOf("cse331-w2-s1-sqrt-specs", "minus-two") === (meets.join() === "S1" ? "s1" : meets.join()), `sqrt specs: S2/S1 ${rel("S2", "S1")}, S3/S2 ${rel("S3", "S2")}, -2 meets ${meets}`);
-    const qcAt = html.indexOf('data-id="cse331-w2-s1-qc-sqrt"'); ok("practice", attr(html.slice(qcAt, html.indexOf(">", qcAt)), "data-answer") === rel("S2", "S1"), "sqrt quick check");
+    const sqRel = relOf((a, b) => xs.every((x) => !SQ[b].pre(x) || (SQ[a].pre(x) && OUT.every((y) => !SQ[a].ok(x, y) || SQ[b].ok(x, y)))));
+    const met = ["S1", "S2", "S3"].filter((s) => SQ[s].ok(4, -2));
+    keyIs("cse331-w2-s1-sqrt-specs.s2-s1", sqRel("S2", "S1"), "enumerated");
+    keyIs("cse331-w2-s1-sqrt-specs.s3-s2", sqRel("S3", "S2"), "enumerated");
+    keyIs("cse331-w2-s1-sqrt-specs.minus-two", met.join() === "S1" ? "s1" : met.join(), "enumerated"); }
+
+  /* ---- Lecture 4 */
+  ok("page", java1("indexOf1 3,0,7 0 3 7") === "2", "findsTheOnlyMatch: implementation 1 returns 2");
+  for (const row of html.matchAll(/<tr data-call="([^"]+)" data-expect="([^"]+)">/g)) {
+    const [a, lo, hi, x] = row[1].split(" ");
+    const m = matches(a.split(",").map(Number), +lo, +hi, +x);
+    ok("page", (m.length ? m.join("|") : "-1") === row[2], `#l4-inputs table row ${row[1]}: D allows ${m.length ? m.join("|") : "-1"}, table says ${row[2]}`);
   }
-  console.log(`practice keys: ${counts.practice} checks`);
+  { const a = [4, 9, 4], one = (lo, hi, x) => { const m = matches(a, lo, hi, x); return m.length ? m : [-1]; };
+    keyIs("cse331-w2-l4-expected.x9", one(0, 3, 9).join(), "D");
+    keyIs("cse331-w2-l4-expected.x4-count", one(0, 3, 4).length, "D");
+    keyIs("cse331-w2-l4-expected.empty", one(1, 1, 4).join(), "D");
+    keyIs("cse331-w2-l4-expected.lo", one(1, 3, 4).join(), "D");
+    keyIs("cse331-w2-l4-expected.hi", one(0, 2, 4).join(), "D"); }
+  { const rows = { A: [[3, 0, 7], 0, 3, 7], B: [[3, 0, 7], 0, 3, 42], C: [[5, 1, 5, 2, 5], 0, 5, 5], D: [[3, 0, 7], 1, 1, 0], E: [[], 0, 0, 3], F: [[7, 0, 3], 0, 3, 7], G: [[7, 0, 3], 1, 3, 7], H: [[3, 0, 7], 0, 2, 7] };
+    const failing = Object.entries(rows).filter(([, [a, lo, hi, x]]) => { const m = matches(a, lo, hi, x); const o = java1(`indexOfLate ${a.length ? a.join(",") : "-"} ${lo} ${hi} ${x}`); return m.length ? !m.map(String).includes(o) : o !== "-1"; }).map(([k]) => k).join("");
+    keyIs("cse331-w2-l4-boundary-hunt.failing-rows", failing, "Java");
+    ok("page", java1("indexOfLate 3,0,7 0 2 7") === "2", "#l4-inputs stepper: the late loop returns 2 on {3, 0, 7}, 0, 2, 7"); }
+  { const specOk = { B: (m, r) => (m.length ? r === m[0] : r === -1), C: (m, r) => (m.length ? r === m[m.length - 1] : r === -1), D: (m, r) => (m.length ? m.includes(r) : r === -1) };
+    const tests = { A: [[3, 0, 7], 0, 3, 7, (r) => r === 2], B: [[3, 0, 7], 0, 3, 42, (r) => r === -1], C: [[5, 1, 5, 2, 5], 0, 5, 5, (r) => r === 0], D: [[5, 1, 5, 2, 5], 0, 5, 5, (r, a) => r >= 0 && r < 5 && a[r] === 5] };
+    for (const [sp, part] of [["B", "under-b"], ["C", "under-c"], ["D", "under-d"]]) {
+      const got = Object.entries(tests).filter(([, [a, lo, hi, x, t]]) => { const m = matches(a, lo, hi, x); return [-1, ...Array.from({ length: hi - lo }, (_, i) => lo + i)].filter((r) => specOk[sp](m, r)).every((r) => t(r, a)); }).map(([k]) => k).join("");
+      keyIs(`cse331-w2-l4-spec-based-which.${part}`, got, `enumerated under ${sp}`);
+    }
+    keyIs("cse331-w2-l4-spec-based-which.c-expects", matches([5, 1, 5, 2, 5], 0, 5, 5).pop(), "C's largest index"); }
+  keyIs("cse331-w2-l4-break-precondition.impl1", java1("indexOf1 3,0,7 0 4 7"), "Java");
+  keyIs("cse331-w2-l4-break-precondition.impl4", java1("indexOf4 3,0,7 0 4 7") === M.THROW ? "yes" : "no", "Java");
+  keyIs("cse331-w2-l4-break-precondition.promises", 4 <= 3 ? "yes" : "no", "hi 4 <= a.length 3");
+
+  /* ---- Lecture 5 */
+  ok("page", Array.from({ length: 11 }, (_, i) => java1(`isPrime ${i + 2}`) === String(M.primeTrue(i + 2))).every(Boolean) && java1("isPrime 121") === "true", "home and #l5-spec-only: the eleven tests pass, and isPrime(121) is true");
+  ok("page", java1("min 1 2") === "1" && java1("pow 2 0") === "1" && java1("pow 2 1") === "2" && java1("quadrant 1 1") === "1" && java1("quadrant -1 -1") === "3", "the passing tests on #l5-branches, #l5-loops and #l5-enough pass");
+  keyIs("cse331-w2-l5-find-the-mistake.min", java1("min 2 1"), "Java");
+  keyIs("cse331-w2-l5-find-the-mistake.quadrant", java1("quadrant 1 -1"), "Java");
+  keyIs("cse331-w2-l5-find-the-mistake.pow", java1("pow 3 2"), "Java");
+  keyIs("cse331-w2-l5-find-the-mistake.powrec", java1("powRec 2 3"), "Java");
+  const loopRuns = (n) => M.trace.isPrime(n).steps.filter((s) => /^k = /.test(s.lab) && s.line !== "5").length;
+  { const wrong = Object.entries({ A: 100, B: 121, C: 143, D: 169, E: 289 }).filter(([, n]) => java1(`isPrime ${n}`) !== String(M.primeTrue(n))).map(([k]) => k).join("");
+    keyIs("cse331-w2-l5-isprime.wrong", wrong, "Java");
+    keyIs("cse331-w2-l5-isprime.runs-10007", loopRuns(10007), "counted");
+    keyIs("cse331-w2-l5-isprime.runs-100", loopRuns(100), "counted");
+    let first = 1; while (M.isPrime(first) === M.primeTrue(first)) first++;
+    keyIs("cse331-w2-q2-first-bad-prime", first, "first wrong input");
+    keyIs("cse331-w2-l5-qc-isprime-branch", Array.from({ length: 11 }, (_, i) => i + 2).every((n) => n < 100) ? 1 : 0, "tests 2-12 all take the true branch"); }
+  { const body = (a, lo, hi, x) => { let runs = 0; for (let i = lo; i < hi; i++) { runs++; if (a[i] === x) break; } return runs; };
+    const counts = [body([3, 0, 7], 0, 3, 7), body([3, 0, 7], 0, 3, 42), body([5, 1, 5, 2, 5], 0, 5, 5), body([5, 1, 5, 2, 5], 0, 5, 5)];
+    ok("page", counts.join() === "3,3,1,1", `#l5-loops quick check: the four tests run the body ${counts}`);
+    keyIs("cse331-w2-l5-qc-indexof-zero", [0, 1].find((c) => !counts.includes(c)) ?? "none", "missing count"); }
+  keyIs("cse331-w2-l5-count-impls.front", java1("countFront 5,1,5,2,5 5"), "Java");
+  keyIs("cse331-w2-l5-count-impls.front-body", java1("countFront 5,1,5,2,5 5"), "Java (one body run per match)");
+  keyIs("cse331-w2-l5-count-impls.back", java1("countBack 5,1,5,2,5 5"), "Java");
+  { const bodyRuns = (n) => Math.max(0, n);
+    const counts = new Set([0, 1, 2, 3].map(bodyRuns));
+    ok("page", java1("sumUpTo 0") === "0" && java1("sumUpTo 1") === "1" && java1("sumUpTo 3") === "6" && counts.size === 4, "sumUpTo: 0, 1, 6 for n = 0, 1, 3");
+    keyIs("cse331-w2-l5-plan-tests.fewest", 3, "three counts, one per test"); }
+
+  /* ---- every traced stepper ends where Java does */
+  const CALL = { isPrime: "isPrime", min: "min", quadrant: "quadrant", pow: "pow", indexOfLate: "indexOfLate", removeValue4: "removeValue4" };
+  for (const m of html.matchAll(/data-trace="([^"]+)"/g)) {
+    const [name, ...args] = m[1].split(" ");
+    const parsed = args.map((a) => (a.includes(",") ? a.split(",").map(Number) : Number(a)));
+    const t = M.trace[name](...parsed);
+    const sim = name === "removeValue4" ? `${t.result} {${t.array.join(",")}}` : t.result === "throw" ? M.THROW : String(t.result);
+    ok("steppers", java1(`${CALL[name]} ${args.join(" ")}`) === sim, `stepper ${m[1]} ends with ${sim}, as Java does`);
+    const src = M.SRC[name].split("\n");
+    for (const s of t.steps) for (const r of String(s.line).split(",")) { const [a, b = a] = r.split("-").map(Number); ok("steppers", a >= 1 && b <= src.length && src[a - 1].trim() && src[b - 1].trim(), `stepper ${m[1]} highlights real lines (${s.line})`); }
+    ok("steppers", t.steps.at(-1).mth === sim.split(" ")[0], `stepper ${m[1]}'s last step shows the result`);
+  }
+  console.log(`page: ${counts.keys || 0} key checks, ${counts.page || 0} claims, ${counts.steppers || 0} stepper checks`);
 }
 
 rmSync(work, { recursive: true, force: true });
