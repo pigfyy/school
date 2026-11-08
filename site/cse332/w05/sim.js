@@ -1,224 +1,400 @@
 /* CSE 332 week 5 · pure models of the week's code. No DOM. checks/cse332/w05/verify.mjs checks these against its own
    independent implementations and against every answer key on the page.
-   - Sorting (Lectures 12-13, Section 5): insertion, selection, in-place heap, merge, quicksort with the lecture's
-     partition, bucket and radix sort, each with step-by-step frames and comparison counts.
-   - Hashing (Section 5): week 4's tables (chaining, linear / quadratic / double probing, tombstones). */
+   - SORT: one step list per stepper (insertion, in-place heap sort, merge sort, partition, quicksort, selection,
+     bucket and radix sort), each step one meaningful unit with its array, marks, code lines and narration.
+   - HASH: Section 5's hash tables, one state per operation (week 4's tables, with g(k) = 1 + k % R). */
 (function (root, factory) {
   if (typeof module === "object" && module.exports) module.exports = factory();
   else root.Sim = factory();
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
-  /* ---------------------------------------------------------------- sorting (Lectures 12 and 13, Section 5)
-     Each sort returns { out, frames, comparisons, swaps }. A frame is { a: array snapshot, hi: [indices], note, done: [indices] }.
-     "comparisons" counts comparisons between two items of the array (or with the pivot). */
-  const snap = (a, hi, note, done = []) => ({ a: a.slice(), hi, note, done });
-  // insertion sort (slide 7's idea): swap a[j] left while the left neighbour is larger. Ties don't swap (stable).
-  function insertionSort(input) {
-    const a = input.slice(), frames = [snap(a, [], "Start. The sorted prefix is just a[0].", [0])];
-    let comparisons = 0, swaps = 0;
-    for (let i = 1; i < a.length; i++) {
+  /* SORT ---------------------------------------------------------------- Lectures 12-13, Section 5
+     An item is a token: a number ("8"), or a number with a letter that tells equal keys apart ("7a"). Sorts compare
+     values only. A step is { a, marks: { index: role }, ptrs: { index: label }, line: [code line indices], say }.
+     Narration uses fixed forms that verify.mjs rechecks: "9 < 12 is true", "2 ≤ 1 is false", "swap a[4] = 12 and
+     a[11] = 11", "lands at index 7". */
+  const val = (x) => parseInt(x, 10);
+  const parseArr = (s) => String(s).trim().split(/[\s,]+/).filter(Boolean);
+  const words = (xs) => xs.join(" ");
+  const tf = (b) => (b ? "true" : "false");
+  const range = (lo, hi) => Array.from({ length: Math.max(0, hi - lo + 1) }, (_, k) => lo + k);
+  const markAll = (idx, role, into = {}) => { idx.forEach((i) => { into[i] = role; }); return into; };
+  const plural = (n, w) => `${n} ${w}${n === 1 ? "" : /s$/.test(w) ? "es" : "s"}`;
+  const listAnd = (xs) => (xs.length < 3 ? xs.join(" and ") : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+
+  // The code each stepper highlights. Lecture 12's insertion sort with its swap and bound check fixed, the in-place
+  // heap sort, Lecture 13's merge sort and partition with their bounds fixed, Section 5's selection sort.
+  const CODE = {
+    insertion: [
+      "for (i = 1; i < a.length; i++) {",
+      "  j = i;",
+      "  while (j > 0 && a[j] < a[j - 1]) {",
+      "    swap a[j] and a[j - 1];",
+      "    j--;",
+      "  }",
+      "}",
+    ],
+    heap: [
+      "buildHeap(a);",
+      "for (i = a.length - 1; i >= 0; i--) {",
+      "  temp = a[i];",
+      "  a[i] = a[0];",
+      "  a[0] = temp;",
+      "  percolateDown(0, i);  // the heap is a[0..i-1]",
+      "}",
+    ],
+    merge: [
+      "ms_helper(a, low, high) {",
+      "  if (low >= high) return;  // 0 or 1 items",
+      "  mid = (low + high) / 2;",
+      "  ms_helper(a, low, mid);",
+      "  ms_helper(a, mid + 1, high);",
+      "  merge(a, low, mid, high);",
+      "}",
+    ],
+    partition: [
+      "partition(a, lo, hi) {  // the pivot is at a[lo]",
+      "  p = a[lo];",
+      "  begin = lo + 1;  end = hi;",
+      "  while (begin < end) {",
+      "    if (a[begin] < p) begin++;",
+      "    else { swap a[begin] and a[end]; end--; }",
+      "  }",
+      "  if (a[begin] < p) { swap a[lo] and a[begin]; return begin; }",
+      "  else { swap a[lo] and a[begin - 1]; return begin - 1; }",
+      "}",
+    ],
+    quick: [
+      "quicksort(a, lo, hi) {",
+      "  if (lo >= hi) return;  // 0 or 1 items",
+      "  // the pivot is the first item, a[lo]",
+      "  mid = partition(a, lo, hi);",
+      "  quicksort(a, lo, mid - 1);",
+      "  quicksort(a, mid + 1, hi);",
+      "}",
+    ],
+    selection: [
+      "for (i = 0; i < a.length - 1; i++) {",
+      "  min = i;",
+      "  for (j = i + 1; j < a.length; j++)",
+      "    if (a[j] < a[min]) min = j;",
+      "  swap a[i] and a[min];",
+      "}",
+    ],
+    bucket: [
+      "buckets = k empty lists;",
+      "for (x : a) buckets[x].add(x);",
+      "i = 0;",
+      "for (b = 0; b < k; b++)",
+      "  for (x : buckets[b]) a[i++] = x;",
+    ],
+    radix: [
+      "for each digit, 1's first:",
+      "  bucket sort a by that digit",
+      "  (each bucket keeps arrival order)",
+    ],
+  };
+
+  // Lecture 12: insertion sort, one insertion per step. `from` skips insertions that move nothing: a[0..from-1] must
+  // already be in order, as in the lecture's picture.
+  function insertionSteps(arr, from = 1) {
+    const a = parseArr(arr).slice(), steps = [];
+    for (let i = 1; i < from; i++) if (val(a[i]) < val(a[i - 1])) throw new Error("the skipped prefix is not sorted");
+    const snap = (i, extra, say) => steps.push({ a: a.slice(), marks: markAll(range(0, i), "sorted", extra.marks || {}), ptrs: extra.ptrs || {}, line: extra.line || [], say, ...extra.data });
+    snap(from - 1, {}, from > 1
+      ? `The first ${from} items, ${words(a.slice(0, from))}, are already in order: i = 1 to ${from - 1} each made one comparison and no swaps. The sorted prefix is a[0..${from - 1}].`
+      : `The sorted prefix is a[0..0], just ${a[0]}. Each step inserts the next item into it.`);
+    for (let i = from; i < a.length; i++) {
+      const x = a[i], passed = [];
       let j = i;
-      while (j > 0) {
-        comparisons++;
-        if (a[j - 1] > a[j]) { [a[j - 1], a[j]] = [a[j], a[j - 1]]; swaps++; j--; } else break;
-      }
-      frames.push(snap(a, [j], `Inserted ${a[j]}: the prefix a[0..${i}] is sorted.`, [...Array(i + 1).keys()]));
+      while (j > 0 && val(a[j]) < val(a[j - 1])) { passed.push(a[j - 1]); [a[j - 1], a[j]] = [a[j], a[j - 1]]; j--; }
+      const swaps = passed.length;
+      const run = swaps ? `${val(x)} < ${listAnd(passed.map(val))}: ${plural(swaps, "swap")}${j === 0 ? ", and j = 0 stops the loop" : ""}. ` : "";
+      const stop = j > 0 ? `${val(x)} < ${val(a[j - 1])} is false: stop${swaps ? "" : ", no swaps"}. ` : "";
+      const marks = markAll(range(j + 1, i), "moved", { [j]: "cur" });
+      snap(i, { marks, ptrs: { [j]: "x" }, line: swaps ? [1, 2, 3, 4] : [1, 2], data: { i, x, at: j, swaps, comparisons: swaps + (j > 0 ? 1 : 0) } },
+        `i = ${i}: insert ${x}. ${run}${stop}${x} ${swaps ? "lands" : "stays"} at index ${j}. The sorted prefix is a[0..${i}].`);
     }
-    return { out: a, frames, comparisons, swaps };
+    return steps;
   }
-  // selection sort (Section 5, slide 5): find the smallest in the unsorted part, swap it to the front of that part
-  function selectionSort(input) {
-    const a = input.slice(), frames = [snap(a, [], "Start.")];
-    let comparisons = 0, swaps = 0;
-    for (let i = 0; i < a.length - 1; i++) {
-      let m = i;
-      for (let j = i + 1; j < a.length; j++) { comparisons++; if (a[j] < a[m]) m = j; }
-      if (m !== i) { [a[i], a[m]] = [a[m], a[i]]; swaps++; }
-      frames.push(snap(a, [i, m], `Smallest of a[${i}..] is ${a[i]}; swapped into index ${i}.`, [...Array(i + 1).keys()]));
+
+  // Lecture 12: a max heap in a[0..size-1], children of i at 2i+1 and 2i+2. Percolate down: swap with the larger
+  // child while it is larger. Returns the narration of the walk.
+  function percolate(a, k, size) {
+    const said = [];
+    for (;;) {
+      const kids = [2 * k + 1, 2 * k + 2].filter((c) => c < size);
+      if (!kids.length) { said.push("no children: stop"); break; }
+      const c = kids.length === 2 && val(a[kids[1]]) > val(a[kids[0]]) ? kids[1] : kids[0];
+      const lt = val(a[k]) < val(a[c]);
+      said.push(`${kids.length === 2 ? `children ${a[kids[0]]} and ${a[kids[1]]}` : `child ${a[kids[0]]}`}, ${val(a[k])} < ${val(a[c])} is ${tf(lt)}${lt ? ": swap" : ": stop"}`);
+      if (!lt) break;
+      [a[k], a[c]] = [a[c], a[k]]; k = c;
     }
-    return { out: a, frames, comparisons, swaps };
+    return said;
   }
-  // in-place heap sort (slides 22-29), 0-indexed max heap: children 2i+1, 2i+2
-  function percolateDownMax(a, i, size, cnt) {
-    while (2 * i + 1 < size) {
-      let c = 2 * i + 1;
-      if (c + 1 < size) { cnt.c++; if (a[c + 1] > a[c]) c++; }
-      cnt.c++;
-      if (a[c] > a[i]) { [a[c], a[i]] = [a[i], a[c]]; cnt.s++; i = c; } else break;
+  const isMaxHeap = (a, size = a.length) => range(1, size - 1).every((c) => val(a[Math.floor((c - 1) / 2)]) >= val(a[c]));
+  function buildHeap(arr) { const a = parseArr(arr).slice(); for (let i = Math.floor(a.length / 2) - 1; i >= 0; i--) percolate(a, i, a.length); return a; }
+  // Lecture 12: in-place heap sort, one extract per step (swap the max to the end, percolate the new root down)
+  function heapSteps(arr) {
+    const input = parseArr(arr), a = buildHeap(input), steps = [];
+    const was = isMaxHeap(input);
+    steps.push({ a: a.slice(), size: a.length, marks: {}, ptrs: {}, line: [0], say: was
+      ? `buildHeap(a): ${words(a)} is already a max heap, every node larger than its children. The whole array is the heap.`
+      : `buildHeap(a) turns ${words(input)} into the max heap ${words(a)}. The whole array is the heap.` });
+    for (let i = a.length - 1; i >= 1; i--) {
+      const top = a[0], last = a[i];
+      [a[0], a[i]] = [a[i], a[0]];
+      const walk = percolate(a, 0, i);
+      const tail = i === 1 ? " Then i = 0 swaps a[0] with itself: the array is sorted." : "";
+      steps.push({ a: a.slice(), size: i, i, top, marks: markAll(range(i, a.length - 1), "sorted"), ptrs: { [i]: "i" }, line: [2, 3, 4, 5],
+        say: `i = ${i}: swap a[0] = ${top} and a[${i}] = ${last}. ${top} is in its final place. Percolate ${last} down through a[0..${i - 1}]: ${walk.join("; ")}.${tail}` });
     }
+    return steps;
   }
-  function buildMaxHeap(input) { const a = input.slice(), cnt = { c: 0, s: 0 }; for (let i = Math.floor(a.length / 2) - 1; i >= 0; i--) percolateDownMax(a, i, a.length, cnt); return { a, comparisons: cnt.c, swaps: cnt.s }; }
-  function heapSort(input, { prebuilt = false } = {}) {
-    const cnt = { c: 0, s: 0 };
-    const a = input.slice();
-    if (!prebuilt) for (let i = Math.floor(a.length / 2) - 1; i >= 0; i--) percolateDownMax(a, i, a.length, cnt);
-    const frames = [snap(a, [], prebuilt ? "A max heap (slide 14)." : "Floyd's buildHeap made a max heap in place.")];
-    for (let end = a.length - 1; end > 0; end--) {
-      [a[0], a[end]] = [a[end], a[0]]; cnt.s++;
-      percolateDownMax(a, 0, end, cnt);
-      frames.push(snap(a, [end], `Swapped the max ${a[end]} to index ${end}, then percolated down; the heap is a[0..${end - 1}].`, Array.from({ length: a.length - end }, (_, k) => end + k)));
-    }
-    return { out: a, frames, comparisons: cnt.c, swaps: cnt.s };
-  }
-  // merge sort (slides 10-11): inclusive low/high, mid = floor((low+high)/2); ties take the left (stable)
-  function mergeSort(input) {
-    const a = input.slice(), frames = [snap(a, [], "Start.")], merges = [];
-    let comparisons = 0;
-    const ms = (low, high) => {
-      if (low >= high) return;
-      const mid = Math.floor((low + high) / 2);
-      ms(low, mid); ms(mid + 1, high);
-      const merged = []; let l = low, r = mid + 1, c = 0;
-      while (l <= mid && r <= high) { c++; merged.push(a[l] <= a[r] ? a[l++] : a[r++]); }
-      while (l <= mid) merged.push(a[l++]);
-      while (r <= high) merged.push(a[r++]);
-      for (let i = 0; i < merged.length; i++) a[low + i] = merged[i];
-      comparisons += c;
-      merges.push({ low, mid, high, comparisons: c, result: merged.slice() });
-      frames.push(snap(a, Array.from({ length: high - low + 1 }, (_, k) => low + k), `Merged a[${low}..${mid}] and a[${mid + 1}..${high}] with ${c} comparison${c === 1 ? "" : "s"}.`));
+
+  // Lecture 13: merge sort as its recursion levels. Every call is a block { lo, hi, depth }; a step is one merge.
+  // A block shows its items once sorted (single items from the start), else the unsorted items, dimmed.
+  function mergeSteps(arr) {
+    const a = parseArr(arr).slice(), blocks = [], merges = [];
+    const plan = (lo, hi, depth) => {
+      const b = { lo, hi, depth, id: blocks.length };
+      blocks.push(b);
+      if (lo < hi) { const mid = Math.floor((lo + hi) / 2); plan(lo, mid, depth + 1); plan(mid + 1, hi, depth + 1); merges.push({ b, mid }); }
     };
-    ms(0, a.length - 1);
-    return { out: a, frames, comparisons, merges };
-  }
-  // partition (slides 18-22): pivot at a[lo]; Begin = lo+1, End = hi. While Begin < End: if a[Begin] < p move Begin right,
-  // else swap a[Begin] with a[End] and move End left. Then swap p with a[Begin] if a[Begin] < p, else with a[Begin-1].
-  function partition(a, lo, hi, cnt) {
-    const p = a[lo];
-    let b = lo + 1, e = hi;
-    while (b < e) {
-      cnt.c++;
-      if (a[b] < p) b++;
-      else { [a[b], a[e]] = [a[e], a[b]]; cnt.s++; e--; }
-    }
-    cnt.c++;
-    const at = a[b] < p ? b : b - 1;
-    if (at !== lo) { [a[lo], a[at]] = [a[at], a[lo]]; cnt.s++; }
-    return at;
-  }
-  // quicksort with the leftmost element as the pivot (Section 5's assumption); pivot: "first" | "median3"
-  function quickSort(input, pivot = "first") {
-    const a = input.slice(), frames = [snap(a, [], "Start.")], parts = [];
-    const cnt = { c: 0, s: 0 };
-    let depth = 0;
-    const qs = (lo, hi, d) => {
-      if (lo >= hi) return;
-      depth = Math.max(depth, d);
-      if (pivot === "median3") {
-        const mid = Math.floor((lo + hi) / 2);
-        const trio = [lo, mid, hi].sort((x, y) => a[x] - a[y]);
-        const m = trio[1];
-        [a[lo], a[m]] = [a[m], a[lo]];
+    if (a.length) plan(0, a.length - 1, 0);
+    const sorted = new Map(blocks.filter((b) => b.lo === b.hi).map((b) => [b.id, [a[b.lo]]]));
+    const view = (now) => blocks.map((b) => ({ lo: b.lo, hi: b.hi, depth: b.depth, items: sorted.get(b.id) || a.slice(b.lo, b.hi + 1), state: b.id === now ? "now" : sorted.has(b.id) ? "sorted" : "split" }));
+    const steps = [{ a: a.slice(), blocks: view(-1), line: [1], say: `Split until every block has one item. ${a.length === 1 ? "One item" : `Each of the ${a.length} items`} is a base case (low >= high), already sorted.` }];
+    let total = 0;
+    for (const { b, mid } of merges) {
+      const L = a.slice(b.lo, mid + 1), R = a.slice(mid + 1, b.hi + 1), out = [], said = [];
+      let l = 0, r = 0;
+      while (l < L.length && r < R.length) {
+        const le = val(L[l]) <= val(R[r]);
+        said.push(`${val(L[l])} ≤ ${val(R[r])} is ${tf(le)}, take ${le ? L[l] : R[r]}`);
+        out.push(le ? L[l++] : R[r++]);
       }
-      const p = a[lo];
-      const at = partition(a, lo, hi, cnt);
-      parts.push({ lo, hi, pivot: p, at, result: a.slice(lo, hi + 1) });
-      frames.push(snap(a, [at], `Partitioned a[${lo}..${hi}] around ${p}; it lands at index ${at}.`));
-      qs(lo, at - 1, d + 1); qs(at + 1, hi, d + 1);
+      const rest = [...L.slice(l), ...R.slice(r)];
+      out.push(...rest);
+      out.forEach((x, k) => { a[b.lo + k] = x; });
+      sorted.set(b.id, out.slice());
+      total += said.length;
+      steps.push({ a: a.slice(), blocks: view(b.id), line: [5], lo: b.lo, mid, hi: b.hi, comparisons: said.length, total,
+        say: `low = ${b.lo}, mid = ${mid}, high = ${b.hi}: merge ${words(L)} and ${words(R)}. ${said.join("; ")}; copy the rest: ${words(rest)}. ${plural(said.length, "comparison")}: ${words(out)}.` });
+    }
+    return steps;
+  }
+
+  // Lecture 13: the lecture's partition of a[lo..hi] around p = a[lo]. A step is a run of Begin moves, one swap, or
+  // the final placement of the pivot. Returns the steps and where the pivot landed.
+  function partitionRun(a, lo, hi) {
+    const p = a[lo], steps = [], comparisons = [];
+    let b = lo + 1, e = hi, run = [];
+    const ptrs = () => (b === e ? { [b]: "begin=end" } : { [b]: "begin", [e]: "end" });
+    const marks = () => markAll(range(e + 1, hi), "ge", markAll(range(lo + 1, b - 1), "lt", { [lo]: "pivot" }));
+    const snap = (line, say, extra = {}) => steps.push({ a: a.slice(), marks: marks(), ptrs: ptrs(), line, say, ...extra });
+    snap([1, 2], `The pivot p = ${p} is a[${lo}]. begin = ${b}, end = ${e}.`, { kind: "start" });
+    const flush = () => {
+      if (!run.length) return;
+      const stop = b === e ? ` begin = end = ${b}: the loop stops.` : "";
+      snap([3, 4], `${run.join(", ")}: begin moves right to index ${b}.${stop}`, { kind: "run" });
+      run = [];
+    };
+    while (b < e) {
+      const lt = val(a[b]) < val(p);
+      comparisons.push(lt);
+      if (lt) { run.push(`${val(a[b])} < ${val(p)} is true`); b++; continue; }
+      flush();
+      const x = a[b], y = a[e];
+      [a[b], a[e]] = [a[e], a[b]]; e--;
+      const stop = b === e ? ` begin = end = ${b}: the loop stops.` : "";
+      snap([3, 5], `${val(x)} < ${val(p)} is false: swap a[${b}] = ${x} and a[${e + 1}] = ${y}, and end moves left to index ${e}.${stop}`, { kind: "swap" });
+    }
+    flush();
+    const lt = val(a[b]) < val(p);
+    comparisons.push(lt);
+    const at = lt ? b : b - 1;
+    const meet = `begin and end meet at a[${b}] = ${a[b]}. ${val(a[b])} < ${val(p)} is ${tf(lt)}: `;
+    const place = at === lo ? `the pivot goes at a[${b - 1}], where it already is.` : `swap the pivot with a[${at}] = ${a[at]}${lt ? "" : ", just left of begin"}.`;
+    [a[lo], a[at]] = [a[at], a[lo]];
+    steps.push({ a: a.slice(), marks: markAll(range(at + 1, hi), "ge", markAll(range(lo, at - 1), "lt", { [at]: "cur" })), ptrs: { [b]: "begin=end" }, line: [lt ? 7 : 8], kind: "place", at, case: lt ? 1 : 2,
+      say: `${meet}${place} ${p} lands at index ${at}: everything left of it is < ${val(p)}, everything right of it is ≥ ${val(p)}.` });
+    return { steps, at, comparisons: comparisons.length };
+  }
+  const partitionSteps = (arr) => partitionRun(parseArr(arr).slice(), 0, parseArr(arr).length - 1).steps;
+
+  // Lecture 13: quicksort with the first item as the pivot, one partition per step
+  function quickSteps(arr) {
+    const a = parseArr(arr).slice(), done = new Set(), steps = [], calls = [];
+    let total = 0;
+    steps.push({ a: a.slice(), marks: {}, ptrs: {}, line: [], say: `quicksort(a, 0, ${a.length - 1}). Each step is one partition; the pivot is always the first item of its range.`, done: [] });
+    const qs = (lo, hi, depth) => {
+      if (lo > hi) return;
+      if (lo === hi) { done.add(lo); return; }
+      const p = a[lo], r = partitionRun(a, lo, hi);
+      total += r.comparisons;
+      done.add(r.at);
+      const sides = [];
+      for (const [x, y, name] of [[lo, r.at - 1, "left"], [r.at + 1, hi, "right"]]) {
+        if (x > y) sides.push(`nothing on the ${name}`);
+        else if (x === y) { sides.push(`one item on the ${name}, ${a[x]}, already in place`); done.add(x); }
+        else sides.push(`a[${x}..${y}] on the ${name} to sort next`);
+      }
+      calls.push({ lo, hi, pivot: p, at: r.at, depth, comparisons: r.comparisons });
+      const marks = markAll([...done], "sorted", markAll(range(lo, hi), "range"));
+      marks[r.at] = "cur";
+      steps.push({ a: a.slice(), marks, ptrs: { [r.at]: "pivot" }, line: [3], lo, hi, at: r.at, pivot: p, depth, comparisons: r.comparisons, total, done: [...done],
+        say: `quicksort(a, ${lo}, ${hi}): partition around ${p} with ${plural(r.comparisons, "comparison")}. ${p} lands at index ${r.at}; ${sides.join(", ")}.` });
+      qs(lo, r.at - 1, depth + 1);
+      qs(r.at + 1, hi, depth + 1);
     };
     qs(0, a.length - 1, 1);
-    return { out: a, frames, comparisons: cnt.c, swaps: cnt.s, parts, depth };
+    return Object.assign(steps, { calls, total });
   }
-  // bucket sort for integers 0..k-1 (slide 31) and LSD radix sort (slides 34-37); both stable
-  function bucketSort(input, k, key = (x) => x) {
-    const buckets = Array.from({ length: k }, () => []);
-    for (const x of input) buckets[key(x)].push(x);
-    return { out: buckets.flat(), buckets };
-  }
-  function radixSort(input, base = 10) {
-    const max = Math.max(...input, 0);
-    let a = input.slice(), place = 1;
-    const passes = [], frames = [snap(a, [], "Start.")];
-    do {
-      const pl = place;
-      const r = bucketSort(a, base, (x) => Math.floor(x / pl) % base);
-      a = r.out;
-      passes.push({ place: pl, buckets: r.buckets, out: a.slice() });
-      frames.push(snap(a, [], `Bucketed by the ${pl}'s digit: ${r.buckets.map((b, i) => (b.length ? `${i}: [${b.join(", ")}]` : null)).filter(Boolean).join("  ")}.`));
-      place *= base;
-    } while (place <= max);
-    return { out: a, passes, frames };
-  }
-  const inversions = (a) => { let n = 0; for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) if (a[i] > a[j]) n++; return n; };
-  const medianOf3 = (a) => { const lo = 0, hi = a.length - 1, mid = Math.floor(hi / 2); return [a[lo], a[mid], a[hi]].sort((x, y) => x - y)[1]; };
-  const SORTS = { insertion: insertionSort, selection: selectionSort, heap: heapSort, merge: mergeSort, quick: quickSort, radix: radixSort };
 
-  /* ---------------------------------------------------------------- hashing (Lectures 10 and 11) */
-  // the string hashes of slide 18, exactly (BigInt; Java's int arithmetic would wrap, the math here doesn't)
-  const ascii = (s) => [...s].map((c) => BigInt(c.charCodeAt(0)));
-  const H = {
-    h1: (s) => (s.length ? ascii(s)[0] : 0n),
-    h2: (s) => ascii(s).reduce((t, a) => t + a, 0n),
-    h3: (s) => ascii(s).reduce((t, a, i) => t + a * 31n ** BigInt(i), 0n),
-    h4: (s) => 2n * ascii(s).reduce((t, a, i) => t + a * 31n ** BigInt(i), 0n),
+  // Section 5: selection sort, one pass (find the smallest of the rest, swap it to the front) per step
+  function selectionSteps(arr) {
+    const a = parseArr(arr).slice(), steps = [];
+    steps.push({ a: a.slice(), marks: {}, ptrs: {}, line: [], say: "Each step finds the smallest item of the unsorted part and swaps it to the front of that part." });
+    let total = 0;
+    for (let i = 0; i < a.length - 1; i++) {
+      let m = i;
+      for (let j = i + 1; j < a.length; j++) if (val(a[j]) < val(a[m])) m = j;
+      const c = a.length - 1 - i, x = a[i], y = a[m];
+      total += c;
+      [a[i], a[m]] = [a[m], a[i]];
+      const last = i === a.length - 2 ? ` The last item, ${a[i + 1]}, is the largest: sorted.` : "";
+      steps.push({ a: a.slice(), marks: markAll(range(0, i), "sorted", m !== i ? { [m]: "moved", [i]: "cur" } : { [i]: "cur" }), ptrs: m !== i ? { [i]: "i", [m]: "min" } : { [i]: "i = min" }, line: [1, 2, 3, 4], i, min: m, comparisons: c, total,
+        say: `i = ${i}: the smallest of a[${i}..${a.length - 1}] is ${y}, at index ${m} (${plural(c, "comparison")}). ${m === i ? `It is already at index ${i}: swap a[${i}] with itself.` : `Swap a[${i}] = ${x} and a[${m}] = ${y}.`}${last}` });
+    }
+    return Object.assign(steps, { total });
+  }
+
+  // Lecture 13: bucket sort of integers 0..k-1 (distribute, then read the buckets out in order) and LSD radix sort,
+  // one bucket pass per digit. Buckets keep arrival order.
+  const bucketsBy = (a, k, key) => { const bs = Array.from({ length: k }, () => []); a.forEach((x) => bs[key(x)].push(x)); return bs; };
+  function bucketSteps(arr, k) {
+    const a = parseArr(arr), bs = bucketsBy(a, k, val), out = bs.flat();
+    const empty = Array.from({ length: k }, () => []);
+    return [
+      { a: a.slice(), buckets: empty, out: [], line: [0], say: `${k} empty buckets, numbered 0 to ${k - 1}: one for each possible value.` },
+      { a: a.slice(), buckets: bs, out: [], line: [1], say: `Each item goes in the bucket with its own number, in input order: ${a.map((x) => `${x} → bucket ${val(x)}`).join(", ")}.` },
+      { a: out.slice(), buckets: bs, out, line: [2, 3, 4], say: `Read the buckets out from 0 to ${k - 1}: ${words(out)}. Each item was handled once, and each bucket looked at once.` },
+    ];
+  }
+  const digitAt = (x, place) => Math.floor(val(x) / place) % 10;
+  const PLACE = { 1: "1's", 10: "10's", 100: "100's", 1000: "1000's" };
+  function radixSteps(arr) {
+    let a = parseArr(arr).slice();
+    const max = Math.max(0, ...a.map(val)), steps = [];
+    steps.push({ a: a.slice(), buckets: Array.from({ length: 10 }, () => []), out: [], line: [], place: 0, say: `The largest value is ${max}, so ${plural(String(max).length, "pass")} of bucket sort with 10 buckets, one per digit, starting with the 1's digit.` });
+    for (let place = 1; place <= Math.max(1, max); place *= 10) {
+      const bs = bucketsBy(a, 10, (x) => digitAt(x, place));
+      const out = bs.flat();
+      const next = place * 10 <= max ? "" : " That was the last digit: sorted.";
+      steps.push({ a: out.slice(), from: a.slice(), buckets: bs, out, line: [0, 1, 2], place,
+        say: `${PLACE[place]} digit: ${a.map((x) => `${x} → ${digitAt(x, place)}`).join(", ")}. Read the buckets out in order: ${words(out)}.${next}` });
+      a = out;
+    }
+    return steps;
+  }
+
+  // Section 5: the decision tree that sorts three items a, b, c with comparisons
+  const DECISION3 = {
+    q: "a < b",
+    yes: { q: "b < c", yes: "a<b<c", no: { q: "a < c", yes: "a<c<b", no: "c<a<b" } },
+    no: { q: "a < c", yes: "b<a<c", no: { q: "b < c", yes: "b<c<a", no: "c<b<a" } },
   };
-  // slide 20: Horner's rule, from the last character down; returns the running values of h
-  function horner(s) { const a = ascii(s), steps = []; let h = 0n; for (let i = a.length - 1; i >= 0; i--) { h = 31n * h + a[i]; steps.push(h); } return steps; }
-  const mod = (x, m) => Number(((BigInt(x) % BigInt(m)) + BigInt(m)) % BigInt(m));
-  const isPrime = (n) => { if (n < 2) return false; for (let d = 2; d * d <= n; d++) if (n % d === 0) return false; return true; };
-  const nextPrime = (n) => { while (!isPrime(n)) n++; return n; };
-  const TOMB = "†"; // a tombstone
 
-  // a hash table of integer keys with h(k) = k. mode: "chain" | "linear" | "quadratic" | "double". g is for double hashing.
-  function table(size, mode = "chain", g = (k) => 1 + mod(k, Math.max(1, size - 2))) {
-    return { size, mode, g, slots: Array.from({ length: size }, () => (mode === "chain" ? [] : null)), n: 0 };
-  }
-  // the i-th index on k's probe path
-  function probeAt(t, k, i) {
-    const h = mod(k, t.size);
-    if (t.mode === "linear") return (h + i) % t.size;
-    if (t.mode === "quadratic") return (h + i * i) % t.size;
-    return mod(h + i * t.g(k), t.size);
-  }
-  // insert: returns { index, probes (indices looked at), ok, replaced }
-  function insert(t, k) {
-    if (t.mode === "chain") {
-      const i = mod(k, t.size), b = t.slots[i];
-      if (b.includes(k)) return { index: i, probes: [i], ok: true, dup: true, compares: b.indexOf(k) + 1 };
-      b.push(k); t.n++;
-      return { index: i, probes: [i], ok: true, dup: false, compares: b.length - 1 };
+  // a still picture of an array, no sort run
+  const arraySteps = (arr) => [{ a: parseArr(arr), marks: {}, ptrs: {}, line: [], say: "" }];
+  const SORTS = { array: arraySteps, insertion: insertionSteps, heap: heapSteps, merge: mergeSteps, partition: partitionSteps, quick: quickSteps, selection: selectionSteps, bucket: bucketSteps, radix: radixSteps };
+
+  /* HASH ---------------------------------------------------------------- Section 5's hash tables (week 4's lessons)
+     Keys are whole numbers and h(k) = k, so a key's home slot is k % size. hashRun plays one scenario and returns one
+     state per operation (state 0 is the empty table), each with its probes and a narration in a fixed form that
+     verify.mjs rechecks: "k % m = j", "i = 2: (8 + 2) % 10 = 0 is empty", "slot 9 has 9".
+     mode: "chain" (a list per slot, new keys on the end) | "linear" | "quadratic" | "double" (g(k) = 1 + k % R).
+     ops: "7 9 f17 d37": insert 7, insert 9, find 17, delete 37 with a tombstone. */
+  const TOMB = "✝";
+  const mod = (x, m) => ((x % m) + m) % m;
+  const OPS = { f: "find", d: "delete" };
+  const parseOps = (s) => (s.trim() ? s.trim().split(/\s+/) : []).map((w) => (/^\d+$/.test(w) ? { kind: "insert", key: Number(w) } : { kind: OPS[w[0]], key: Number(w.slice(1)) }));
+  const PROBE = {
+    linear: { at: (h, i, m) => (h + i) % m, expr: (h, i) => `(${h} + ${i})` },
+    quadratic: { at: (h, i, m) => (h + i * i) % m, expr: (h, i) => `(${h} + ${i}²)` },
+    double: { at: (h, i, m, s) => (h + i * s) % m, expr: (h, i, s) => `(${h} + ${i}·${s})` },
+  };
+  const holds = (v) => (v === null ? "is empty" : v === TOMB ? "has a tombstone" : `has ${v}`);
+  const list = (xs) => xs.join(", ");
+
+  function hashRun({ size, mode, R = 0, ops }) {
+    const slots = Array.from({ length: size }, () => (mode === "chain" ? [] : null));
+    let n = 0, opi = -1;
+    const steps = [];
+    const snap = (op, extra) => steps.push({ size, mode, n, op, opi, slots: slots.map((v) => (Array.isArray(v) ? [...v] : v)), probes: [], at: -1, ...extra });
+    snap(null, { say: `An empty table of size ${size}.` });
+
+    function walk(k, stop) {
+      const h = mod(k, size), s = mode === "double" ? 1 + mod(k, R) : 0, P = PROBE[mode], probes = [];
+      for (let i = 0; i < size; i++) {
+        const at = P.at(h, i, size, s), v = slots[at];
+        probes.push({ i, at, v });
+        if (stop(v)) break;
+      }
+      const lines = probes.map(({ i, at, v }) => `i = ${i}: ${i ? `${P.expr(h, i, s)} % ${size} = ${at}` : `slot ${at}`} ${holds(v)}`);
+      const head = `${k} % ${size} = ${h}.${mode === "double" ? ` g(${k}) = 1 + ${k} % ${R} = ${s}.` : ""}`;
+      return { probes, lines, head };
     }
-    const probes = []; let dest = -1;
-    for (let i = 0; i < t.size; i++) {
-      const j = probeAt(t, k, i); probes.push(j);
-      const v = t.slots[j];
-      if (v === k) return { index: j, probes, ok: true, dup: true };
-      if (v === TOMB) { if (dest < 0) dest = j; continue; }
-      if (v === null) { const at = dest >= 0 ? dest : j; t.slots[at] = k; t.n++; return { index: at, probes, ok: true, dup: false }; }
+    const sentences = (lines) => lines.map((l) => `${l}.`).join(" ");
+
+    function insertOpen(k) {
+      const w = walk(k, (v) => v === null || v === k);
+      const last = w.probes.at(-1), tomb = w.probes.find((p) => p.v === TOMB);
+      const probes = w.probes.map(({ i, at }) => ({ i, at }));
+      if (last.v === k) return { probes, at: last.at, result: "dup", say: `insert ${k}: ${w.head} ${sentences(w.lines.slice(0, -1))} ${w.lines.at(-1)}: ${k} is already there, so insert just updates its value.`.replace(/ {2}/g, " ") };
+      if (last.v !== null && !tomb) return { probes, at: -1, result: "full", say: `insert ${k}: ${w.head} Probes i = 0 to ${size - 1} visit ${list(w.probes.map((p) => p.at))}, all taken. From i = ${size} on the indices repeat, so the insert fails.` };
+      const at = tomb ? tomb.at : last.at;
+      slots[at] = k; n++;
+      const end = tomb ? `${w.lines.at(-1)}, so ${k} isn't in the table. It goes in the first tombstone's slot, ${at}.` : `${w.lines.at(-1)}, so ${k} goes there.`;
+      return { probes, at, result: "placed", say: `insert ${k}: ${w.head} ${sentences(w.lines.slice(0, -1))} ${end}`.replace(/ {2}/g, " ") };
     }
-    if (dest >= 0) { t.slots[dest] = k; t.n++; return { index: dest, probes, ok: true, dup: false }; }
-    return { index: -1, probes, ok: false }; // probed table.length times without finding a spot
-  }
-  function find(t, k) {
-    if (t.mode === "chain") { const i = mod(k, t.size), b = t.slots[i], at = b.indexOf(k); return { found: at >= 0, index: i, probes: [i], compares: at >= 0 ? at + 1 : b.length }; }
-    const probes = [];
-    for (let i = 0; i < t.size; i++) {
-      const j = probeAt(t, k, i); probes.push(j);
-      if (t.slots[j] === k) return { found: true, index: j, probes };
-      if (t.slots[j] === null) return { found: false, index: -1, probes };
+    function findOpen(k, verb) {
+      const w = walk(k, (v) => v === null || v === k);
+      const last = w.probes.at(-1), probes = w.probes.map(({ i, at }) => ({ i, at }));
+      const tail = last.v === k ? `: found after ${w.probes.length} probe${w.probes.length > 1 ? "s" : ""}.` : last.v === null ? `: ${k} is not in the table.` : `. From i = ${size} on the indices repeat: ${k} is not in the table.`;
+      const lines = w.lines.map((l, j) => (j < w.lines.length - 1 && w.probes[j].v === TOMB ? `${l}: keep going` : l));
+      return { probes, at: last.v === k ? last.at : -1, result: last.v === k ? "found" : "missing", say: `${verb} ${k}: ${w.head} ${sentences(lines.slice(0, -1))} ${lines.at(-1)}${tail}`.replace(/ {2}/g, " ") };
     }
-    return { found: false, index: -1, probes };
+    function chainOp(kind, k) {
+      const h = mod(k, size), b = slots[h], has = b.indexOf(k);
+      const holdsTxt = b.length ? `Chain ${h} holds ${list(b)}` : `Chain ${h} is empty`;
+      const probes = [{ i: 0, at: h }];
+      if (kind === "find") return { probes, at: has >= 0 ? h : -1, hit: k, result: has >= 0 ? "found" : "missing", say: `find ${k}: ${k} % ${size} = ${h}. ${holdsTxt}${has >= 0 ? `: found on comparison ${has + 1}.` : `${b.length ? `: ${b.length} comparison${b.length > 1 ? "s" : ""}, no match` : ""}, so ${k} is not in the table.`}` };
+      if (kind === "delete") { if (has >= 0) { b.splice(has, 1); n--; } return { probes, at: has >= 0 ? h : -1, result: has >= 0 ? "deleted" : "missing", say: `delete ${k}: ${k} % ${size} = ${h}. ${holdsTxt}${has >= 0 ? `: remove ${k} from it.` : ", so there is nothing to delete."}` }; }
+      if (has >= 0) return { probes, at: h, hit: k, result: "dup", say: `insert ${k}: ${k} % ${size} = ${h}. ${holdsTxt}, so insert just updates ${k}'s value.` };
+      b.push(k); n++;
+      return { probes, at: h, hit: k, result: "placed", say: `insert ${k}: ${k} % ${size} = ${h}. ${b.length > 1 ? `Chain ${h} holds ${list(b.slice(0, -1))}. ${k} isn't there, so it goes on the end.` : `Chain ${h} is empty, so ${k} starts it.`}` };
+    }
+
+    for (const op of parseOps(ops)) {
+      opi++;
+      const k = op.key;
+      if (mode === "chain") { snap(op, chainOp(op.kind, k)); continue; }
+      if (op.kind === "insert") { snap(op, insertOpen(k)); continue; }
+      const f = findOpen(k, op.kind);
+      if (op.kind === "find" || f.result !== "found") { snap(op, f); continue; }
+      slots[f.at] = TOMB; n--;
+      snap(op, { probes: f.probes, at: f.at, result: "deleted", say: `${f.say.replace(/: found after .*$/, ": found.")} Slot ${f.at} gets a tombstone (${TOMB}).` });
+    }
+    return steps;
   }
-  // delete: chaining removes from the bucket; open addressing leaves a tombstone (slide 24, option 2)
-  function remove(t, k) {
-    const f = find(t, k);
-    if (!f.found) return f;
-    if (t.mode === "chain") t.slots[f.index].splice(t.slots[f.index].indexOf(k), 1); else t.slots[f.index] = TOMB;
-    t.n--;
-    return f;
-  }
-  const load = (t) => t.n / t.size;
-  // rehash (slide 34): a new table of size newSize, re-inserting every key in index order
-  function rehash(t, newSize, g) {
-    const u = table(newSize, t.mode, g);
-    const keys = t.mode === "chain" ? t.slots.flat() : t.slots.filter((v) => v !== null && v !== TOMB);
-    for (const k of keys) insert(u, k);
-    return u;
-  }
-  const buildTable = (size, mode, keys, g) => { const t = table(size, mode, g); const log = keys.map((k) => ({ k, ...insert(t, k) })); return { t, log }; };
 
   return {
-    insertionSort, selectionSort, buildMaxHeap, heapSort, mergeSort, partition, quickSort, bucketSort, radixSort, inversions, medianOf3, SORTS,
-    H, horner, mod, isPrime, nextPrime, TOMB, table, probeAt, insert, find, remove, load, rehash, buildTable,
+    val, parseArr, CODE, SORTS, insertionSteps, percolate, isMaxHeap, buildHeap, heapSteps, mergeSteps, partitionRun, partitionSteps, quickSteps,
+    selectionSteps, bucketSteps, radixSteps, digitAt, DECISION3,
+    TOMB, parseOps, hashRun,
   };
 });

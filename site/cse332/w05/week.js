@@ -1,130 +1,257 @@
 /* CSE 332 w05: misconception feedback and this week's widgets.
-   - .sortlab     step through insertion, selection, heap, merge, quick or radix sort on any array, and compare the
-                  comparisons each sort makes on it
-   - .hashlab     week 4's hash table (Section 5's hashing half): chaining or linear / quadratic probing */
+   - SORT: .sort-step steppers (code on one side; the array, heap tree, merge levels or buckets on the other; one
+     meaningful unit per step) and .sort-pic, one step of the same pictures drawn still for problems and solutions
+   - .dtree: Section 5's decision tree for three items
+   - HASH: .hx-table, Section 5's hash tables after some operations (week 4's pictures) */
 "use strict";
 window.WEEK = window.WEEK || {};
 window.WEEK.messages = {
-  "worst-for-best": "That's the worst case. On this input the algorithm can stop early.",
-  "always-nlogn": "Not this one: its running time depends on the input's order.",
-  "not-adaptive": "This algorithm does the same work whatever the input order, so it's not adaptive.",
-  "counted-swaps": "That counts swaps. The question asks for comparisons between items.",
-  "inversions": "Each swap fixes exactly one out-of-order pair. Count the pairs i < j with a[i] > a[j].",
-  "max-not-min": "It's a max heap: the root is the largest, and every node is larger than its children.",
-  "pivot-at-start": "The pivot ends where the pointers meet (or one to the left), not where it started.",
-  "msd-first": "Radix sort goes from the least significant digit to the most: the 1's digit first.",
-  "unstable-bucket": "Buckets keep their items in arrival order: that's what makes radix sort work.",
-  "no-mod": "The index is the key % table size.",
-  "first-free-not-probe": "Follow the probe sequence: h, h+1, h+2, … (wrapping around), not the first empty slot overall.",
-  "linear-not-quadratic": "That's where linear probing would put it. Quadratic probing tries h+1², h+2², h+3², …",
-  "tomb-is-empty": "A tombstone doesn't end a search. Keep probing until a truly empty slot.",
-  "selection-adaptive": "Selection sort always scans the whole unsorted part to find the minimum, even if the input is sorted.",
-  "quick-best": "With all keys equal, every key falls on one side of the pivot. That's quicksort's worst case.",
+  "worst-for-best": "That's the worst case. On this input the loop can stop early.",
+  "best-for-worst": "That's the best case. Here every item has to travel all the way to the front.",
+  "counted-swaps": "That counts swaps. The question asks for comparisons between two items.",
+  "no-percolate": "That's the array right after the swap. Percolate the new root down before the next extract.",
+  "pivot-stays": "The pivot moves: it ends where begin and end meet, or one to the left.",
+  "case-flip": "Look at the value where begin and end meet. Less than the pivot: the pivot swaps with it. Otherwise: with the one to its left.",
+  "msd-first": "Radix sort starts with the 1's digit, the least significant, and ends with the most significant.",
+  "unstable-bucket": "A bucket keeps its items in the order they arrived. Read each bucket out front to back.",
+  "sorted-already": "That's the fully sorted array. The question asks for the order after this one pass.",
+  "n-not-n-minus-1": "Count the comparisons: the first item has nothing to its left, so it needs none.",
+  "levels-not-merges": "That counts levels. Count the merges themselves: every block of two or more items is one merge.",
+  "nlogn-quick": "That's quicksort's best case, when each pivot splits its range in half. Here the pivot is always at an extreme.",
+  "selection-adaptive": "Selection sort always scans the whole unsorted part to find its smallest item, even when the array is already sorted.",
+  "quick-equal": "With every key equal, nothing is less than the pivot, so every key goes to the right. That's quicksort's worst case.",
+  "insertion-equal": "With every key equal, a[j] < a[j − 1] is false at once: each insertion makes one comparison and no swaps.",
+  "merge-always": "Merge sort always splits in half and merges every level, whatever the input order.",
+  "n-factorial": "Each leaf is one possible order of the items. How many orders do 4 items have?",
+  "tree-height": "The worst case is the longest path from the root to a leaf: count the questions on it.",
+  "home-taken": "That's the key's home slot, and it is already taken. Follow the probes i = 1, 2, … to the first empty slot.",
+  "linear-not-quadratic": "That's where linear probing would put it. Quadratic probing tries h + 1², h + 2², h + 3², …",
+  "quad-not-double": "That's quadratic probing's answer. Double hashing steps by g(k) = 1 + k % 9 each time.",
+  "tomb-is-empty": "A tombstone doesn't end a search. Keep probing past it until a truly empty slot.",
+  "counted-index": "Count every slot looked at, the first one and the empty one where the search stops included.",
+  "new-at-front": "Here new keys go on the end of the chain, after insert has walked it.",
+  "not-adaptive": "Heap sort isn't adaptive: it builds the heap and does every extract whatever the input order.",
+  "counted-copies": "That counts every item copied. Count only the comparisons: once one half runs out, the rest is copied without comparing.",
+  "counted-base-row": "That counts the row of single items too. Those are base cases: no merge happens there.",
+  "too-few-passes": "Count the digits of the largest value: one pass per digit.",
+  "avl-dup-root": "With every key equal, each insert finds the key at the root and only updates it: constant time per insert.",
 };
 
-window.WEEK.widgets = function ({ $, $$, el }) {
+window.WEEK.widgets = function ({ $$, el, REDRAW }) {
   const Sim = window.Sim;
-  const fmt = (x) => BigInt(x).toLocaleString("en-US");
+  const NS = "http://www.w3.org/2000/svg";
+  const svgEl = (tag, attrs = {}, text) => {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  const motion = () => !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // a token like "7a" shows as 7 with a small a: the letter tells equal keys apart
+  const item = (tok) => { const m = /^(\d+)([a-z]?)$/.exec(tok); return m && m[2] ? [m[1], el("sub", { text: m[2] })] : [tok]; };
 
-  /* =========================================================== sort stepper */
-  const NAMES = { insertion: "Insertion sort", selection: "Selection sort", heap: "Heap sort (in place)", merge: "Merge sort", quick: "Quicksort (first element as pivot)", radix: "Radix sort (base 10)" };
-  $$(".sortlab").forEach((panel) => {
-    const algSel = $(".sl-alg", panel), arrIn = $(".sl-arr", panel), cells = $(".sl-cells", panel), out = $(".sl-out", panel), count = $(".sl-count", panel), cmp = $(".sl-compare", panel);
-    const presets = JSON.parse(panel.dataset.presets || "[]");
-    const algs = (panel.dataset.algs || "insertion,selection,heap,merge,quick,radix").split(",");
-    algSel.replaceChildren(...algs.map((k) => el("option", { value: k, text: NAMES[k] })));
-    let frames = [], at = 0, res = null;
-    const parse = () => { const xs = arrIn.value.split(/[\s,]+/).filter(Boolean).map(Number); return xs.length && xs.length <= 24 && xs.every((x) => Number.isInteger(x) && x >= 0 && x < 100000) ? xs : null; };
-    function run() {
-      const xs = parse();
-      if (!xs) { out.textContent = "Type up to 24 whole numbers from 0 to 99999, separated by spaces or commas."; return; }
-      res = Sim.SORTS[algSel.value](xs);
-      frames = res.frames; at = 0; draw();
-      if (cmp) {
-        cmp.replaceChildren(el("tr", {}, el("th", { text: "Sort" }), el("th", { text: "comparisons on this input" })));
-        for (const k of ["insertion", "selection", "heap", "merge", "quick"]) cmp.append(el("tr", { class: k === algSel.value ? "on" : null }, el("td", { text: NAMES[k] }), el("td", { text: fmt(Sim.SORTS[k](xs).comparisons) })));
-      }
+  /* SORT ============================================================ steppers and still pictures of the sorts
+     <div class="panel sort-step" data-sort="insertion" data-arr="3 5 7 …" [data-from="6"] [data-k="5"]> steps through
+     Sim.SORTS[sort]; <div class="sort-pic" data-sort … data-at="2" [data-say]> draws step 2 alone, with its narration. */
+  const stepsOf = (box) => {
+    const { sort, arr } = box.dataset;
+    if (sort === "insertion") return Sim.insertionSteps(arr, Number(box.dataset.from || 1));
+    if (sort === "bucket") return Sim.bucketSteps(arr, Number(box.dataset.k));
+    return Sim.SORTS[sort](arr);
+  };
+  const ROLE_TEXT = { sorted: "in its final place", cur: "this step's item", moved: "moved", lt: "less than the pivot", ge: "at least the pivot", pivot: "pivot", range: "being sorted" };
+
+  function drawCells(box, st, prev) {
+    box.style.setProperty("--n", String(st.a.length));
+    box.replaceChildren(...st.a.map((tok, i) => {
+      const role = st.marks[i] || (st.size !== undefined && i >= st.size ? "sorted" : "");
+      const changed = prev && prev.a[i] !== tok;
+      return el("div", { class: `sx-cell ${role}`.trim() },
+        el("span", { class: "sx-ptr", text: st.ptrs[i] || "" }),
+        el("b", { class: changed && motion() ? "arrive" : null }, ...item(tok)),
+        el("span", { class: "sx-idx", text: String(i) }));
+    }));
+    box.setAttribute("aria-label", `Array: ${st.a.map((t, i) => `${i}: ${t}${st.marks[i] ? ` (${ROLE_TEXT[st.marks[i]] || st.marks[i]})` : ""}`).join(", ")}`);
+  }
+
+  // the heap part a[0..size-1] as a tree; nodes whose value changed this step are marked
+  function drawHeap(svg, st, prev) {
+    const n = st.size, levels = Math.max(1, Math.floor(Math.log2(Math.max(1, st.a.length))) + 1);
+    const narrow = innerWidth < 600, gap = narrow ? 38 : 46, dy = narrow ? 50 : 56, r = narrow ? 14 : 16;
+    const W = 2 ** (levels - 1) * gap, H = (levels - 1) * dy + 2 * r + 12;
+    const pos = (i) => { const d = Math.floor(Math.log2(i + 1)), k = i + 1 - 2 ** d, span = W / 2 ** d; return { x: span * (k + 0.5), y: r + 6 + d * dy }; };
+    svg.replaceChildren();
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.style.maxWidth = `${W}px`;
+    const lines = svgEl("g"), nodes = svgEl("g");
+    for (let i = 0; i < n; i++) {
+      const p = pos(i);
+      if (i) { const q = pos(Math.floor((i - 1) / 2)); lines.append(svgEl("line", { x1: q.x, y1: q.y, x2: p.x, y2: p.y, class: "hp-edge" })); }
+      const moved = prev && prev.a[i] !== st.a[i];
+      const g = svgEl("g", { class: `hp-node${moved ? " moved" : ""}`, transform: `translate(${p.x.toFixed(1)},${p.y.toFixed(1)})` });
+      g.append(svgEl("circle", { r }), svgEl("text", { y: 5, "text-anchor": "middle" }, st.a[i]));
+      nodes.append(g);
     }
-    function draw() {
-      const f = frames[at];
-      cells.replaceChildren(...f.a.map((v, i) => el("div", { class: `sl-cell${f.hi.includes(i) ? " hi" : ""}${f.done.includes(i) ? " done" : ""}` }, el("b", { text: String(v) }), el("span", { text: String(i) }))));
-      out.textContent = f.note;
-      count.textContent = `Step ${at} of ${frames.length - 1}${res.comparisons !== undefined ? ` · ${fmt(res.comparisons)} comparisons in all` : ""}`;
-      $(".sl-prev", panel).disabled = at === 0; $(".sl-next", panel).disabled = at === frames.length - 1;
+    if (!n) svg.append(svgEl("text", { x: W / 2, y: H / 2, "text-anchor": "middle", class: "hp-empty" }, "(empty heap)"));
+    svg.append(lines, nodes);
+    svg.setAttribute("aria-label", n ? `The heap a[0..${n - 1}] as a tree: ${st.a.slice(0, n).join(", ")} in level order.` : "The heap is empty.");
+  }
+
+  // merge sort's recursion: one row per depth, each call a block over its columns
+  function drawLevels(box, st) {
+    const n = st.a.length, depth = Math.max(...st.blocks.map((b) => b.depth));
+    box.style.setProperty("--n", String(n));
+    box.replaceChildren(...Array.from({ length: depth + 1 }, (_, d) => el("div", { class: "ms-row" },
+      ...st.blocks.filter((b) => b.depth === d).map((b) => el("div", { class: `ms-block ${b.state}`, style: `grid-column: ${b.lo + 1} / ${b.hi + 2}; --m: ${b.hi - b.lo + 1}` },
+        ...b.items.map((tok) => el("b", {}, ...item(tok))))))));
+    box.setAttribute("aria-label", st.blocks.map((b) => `a[${b.lo}..${b.hi}] ${b.state === "split" ? "not merged yet" : b.state === "now" ? "just merged" : "sorted"}: ${b.items.join(" ")}`).join("; "));
+  }
+
+  // buckets as columns, the items of each stacked in arrival order; then the array they are read out into
+  function drawBuckets(box, st, prev) {
+    const k = st.buckets.length;
+    const grid = el("div", { class: `bk-grid${k > 5 ? " many" : ""}`, style: `--k: ${k}` }, ...st.buckets.map((b, j) => el("div", { class: "bk-col" },
+      el("span", { class: "bk-no", text: String(j) }),
+      ...b.map((tok) => el("b", { class: "bk-item" }, ...item(tok))))));
+    const label = (t) => el("p", { class: "bk-label", text: t });
+    const cells = (xs) => el("div", { class: "sx-cells", style: `--n: ${xs.length}` }, ...xs.map((tok, i) => el("div", { class: "sx-cell" }, el("b", {}, ...item(tok)), el("span", { class: "sx-idx", text: String(i) }))));
+    const input = st.from || (st.out.length ? null : st.a);
+    box.replaceChildren(...[input && label(st.place ? `Before this pass` : "The array"), input && cells(input),
+      label(st.place ? `Buckets by the ${{ 1: "1's", 10: "10's", 100: "100's", 1000: "1000's" }[st.place]} digit` : "Buckets"), grid,
+      st.out.length ? label("Read out in bucket order") : null, st.out.length ? cells(st.out) : null].filter(Boolean));
+    box.setAttribute("aria-label", `Buckets: ${st.buckets.map((b, j) => `${j}: ${b.length ? b.join(", ") : "empty"}`).join("; ")}.${st.out.length ? ` Read out: ${st.out.join(" ")}.` : ""}`);
+    void prev;
+  }
+
+  // one picture of step `st` (and the step before, for marking what changed)
+  function makePic(sort) {
+    if (sort === "merge") { const box = el("div", { class: "ms-levels", role: "img" }); return { node: box, draw: (st) => drawLevels(box, st) }; }
+    if (sort === "bucket" || sort === "radix") { const box = el("div", { class: "bk", role: "img" }); return { node: box, draw: (st, prev) => drawBuckets(box, st, prev) }; }
+    const cells = el("div", { class: "sx-cells", role: "img" });
+    if (sort !== "heap") return { node: cells, draw: (st, prev) => drawCells(cells, st, prev) };
+    const svg = svgEl("svg", { class: "hp-tree", role: "img" });
+    const node = el("div", { class: "hp-pic" }, el("div", { class: "chart-box" }, svg), cells);
+    return { node, draw: (st, prev) => { drawHeap(svg, st, prev); drawCells(cells, st, prev); } };
+  }
+
+  // On phones a code panel is a short window; grow it to fit the highlighted lines and scroll them into view.
+  function fitHighlight(pre) {
+    const hls = pre.querySelectorAll(".hl");
+    pre.style.maxHeight = "";
+    if (!hls.length || getComputedStyle(pre).maxHeight === "none") { pre.scrollTop = 0; return; }
+    const cs = getComputedStyle(pre), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    const base = pre.firstElementChild.offsetTop, first = hls[0], last = hls[hls.length - 1];
+    const top = (first.previousElementSibling || first).offsetTop - base;
+    const bottom = last.offsetTop + last.offsetHeight - base;
+    if (bottom - top + pad > pre.clientHeight) pre.style.maxHeight = `${bottom - top + pad}px`;
+    pre.scrollTop = top;
+  }
+
+  function setupSortStepper(box) {
+    const sort = box.dataset.sort, steps = stepsOf(box), lines = Sim.CODE[sort];
+    const code = el("pre", { class: `code${lines.length > 6 ? " long" : ""}` });
+    const pic = makePic(sort);
+    const say = el("p", { class: "step-say", role: "status" });
+    const back = el("button", { class: "btn", type: "button", text: "← Back" });
+    const next = el("button", { class: "btn primary", type: "button", text: "Next step →" });
+    const count = el("span", { class: "note" });
+    box.append(el("div", { class: `sx-stepper${sort === "merge" || sort === "radix" || sort === "bucket" ? " wide" : ""}` }, code, el("div", { class: "pic" }, pic.node, el("div", { class: "controls" }, back, next, count), say)));
+    let k = 0;
+    function paint(fresh) {
+      const st = steps[k], hl = new Set(st.line);
+      code.replaceChildren(...lines.map((ln, i) => el("div", { class: `ln${hl.has(i) ? " hl" : ""}` }, el("span", { class: "no", text: String(i + 1) }), el("span", { class: "src", text: ln }))));
+      fitHighlight(code);
+      pic.draw(st, fresh && k ? steps[k - 1] : null);
+      say.textContent = st.say;
+      back.disabled = k === 0;
+      next.disabled = k === steps.length - 1;
+      count.textContent = k === 0 ? "Press Next step." : k === steps.length - 1 ? "Done." : `Step ${k} of ${steps.length - 1}.`;
     }
-    $(".sl-next", panel).addEventListener("click", () => { if (at < frames.length - 1) { at++; draw(); } });
-    $(".sl-prev", panel).addEventListener("click", () => { if (at > 0) { at--; draw(); } });
-    $(".sl-end", panel).addEventListener("click", () => { at = frames.length - 1; draw(); });
-    $(".sl-run", panel).addEventListener("click", run);
-    algSel.addEventListener("change", run);
-    arrIn.addEventListener("keydown", (e) => { if (e.key === "Enter") run(); });
-    const chips = $(".sl-presets", panel);
-    presets.forEach((p, i) => { const c = el("button", { class: "chip", type: "button", text: p.label }); c.addEventListener("click", () => { arrIn.value = p.arr.join(", "); if (p.alg) algSel.value = p.alg; run(); }); chips.append(c); if (i === 0) { arrIn.value = p.arr.join(", "); if (p.alg) algSel.value = p.alg; } });
-    run();
+    back.addEventListener("click", () => { if (k > 0) { k--; paint(false); } });
+    next.addEventListener("click", () => { if (k < steps.length - 1) { k++; paint(true); } });
+    REDRAW.add((pid) => { if (box.closest(".page").id === pid) { fitHighlight(code); if (sort === "heap") pic.draw(steps[k], null); } });
+    paint(false);
+  }
+  $$(".sort-step[data-sort]").forEach(setupSortStepper);
+
+  $$(".sort-pic[data-sort]").forEach((box) => {
+    const steps = stepsOf(box), at = box.dataset.at ? Number(box.dataset.at) : steps.length - 1, st = steps[at];
+    const pic = makePic(box.dataset.sort);
+    box.replaceChildren(pic.node);
+    const paint = () => pic.draw(st, null);
+    paint();
+    if (box.dataset.sort === "heap") REDRAW.add(paint);
+    if (box.hasAttribute("data-say")) box.append(el("p", { class: "sx-say", text: st.say }));
   });
 
-  /* =========================================================== hash table lab */
-  $$(".hashlab").forEach((panel) => {
-    const grid = $(".hl-grid", panel), out = $(".hl-out", panel), stat = $(".hl-stat", panel), keyIn = $(".hl-key", panel);
-    const modeSel = $(".hl-mode", panel), sizeIn = $(".hl-size", panel);
-    const presets = JSON.parse(panel.dataset.presets || "[]");
-    const gOf = (size) => { const r = Number(panel.dataset.r || 0); return r ? (k) => r - Sim.mod(k, r) : undefined; };
-    let t = null, queue = [];
-    function fresh(size, mode) { t = Sim.table(size, mode, mode === "double" ? gOf(size) : undefined); }
-    function draw(mark = {}, msg = "") {
-      grid.replaceChildren();
-      grid.style.setProperty("--cols", String(t.size));
-      t.slots.forEach((v, i) => {
-        const cell = el("div", { class: `hl-cell${mark.path && mark.path.includes(i) ? " path" : ""}${mark.at === i ? " at" : ""}` });
-        if (t.mode === "chain") { const ch = el("div", { class: "hl-chain" }); v.forEach((k) => ch.append(el("b", { class: mark.key === k ? "hit" : null, text: String(k) }))); cell.append(ch); }
-        else cell.append(el("b", { class: v === Sim.TOMB ? "tomb" : v === null ? "empty" : mark.key === v ? "hit" : null, text: v === null ? "" : v === Sim.TOMB ? "✝" : String(v) }));
-        if (mark.path) { const n = mark.path.indexOf(i); if (n >= 0) cell.append(el("span", { class: "hl-step", text: String(n + 1) })); }
-        cell.append(el("span", { class: "hl-idx", text: String(i) }));
-        grid.append(cell);
-      });
-      const lam = `${t.n}/${t.size}`;
-      stat.textContent = `${{ chain: "Separate chaining", linear: "Linear probing", quadratic: "Quadratic probing", double: `Double hashing, g(k) = ${panel.dataset.r} − (k mod ${panel.dataset.r})` }[t.mode]} · h(k) = k mod ${t.size} · n = ${t.n} · λ = ${lam} = ${(t.n / t.size).toFixed(2)}${queue.length ? ` · queue: ${queue.join(", ")}` : ""}`;
-      out.textContent = msg;
-    }
-    const readKey = () => {
-      const v = keyIn.value.trim();
-      if (v === "" && queue.length) return queue.shift();
-      if (!/^-?\d+$/.test(v)) { out.textContent = "Type a whole number as the key."; return null; }
-      keyIn.value = ""; return Number(v);
+  /* Section 5: the decision tree for three items, leaves placed left to right, each question over its subtrees */
+  $$(".dtree").forEach((svg) => {
+    const t = Sim.DECISION3, leaves = [];
+    const place = (x, d) => {
+      if (typeof x === "string") { const n = { leaf: x, d, i: leaves.length }; leaves.push(n); return n; }
+      const yes = place(x.yes, d + 1), no = place(x.no, d + 1);
+      return { q: x.q, d, yes, no, i: (yes.i + no.i) / 2 };
     };
-    const where = (p) => p.join(" → ");
-    $(".hl-insert", panel).addEventListener("click", () => {
-      const k = readKey(); if (k === null) return;
-      const r = Sim.insert(t, k);
-      if (t.mode === "chain") return draw({ path: r.probes, at: r.index, key: k }, r.dup ? `${k} is already in bucket ${r.index}; insert overwrites its value.` : `${k} % ${t.size} = ${r.index}: added to bucket ${r.index}${r.compares ? ` after checking ${r.compares} key${r.compares === 1 ? "" : "s"} for a duplicate` : ""}.`);
-      if (!r.ok) return draw({ path: r.probes, key: k }, `${k} doesn't fit: probed ${r.probes.length} times (${where(r.probes)}) without finding an open slot. λ is ${t.n}/${t.size}; quadratic probing only guarantees a spot when λ < 1/2 and the size is prime.`);
-      draw({ path: r.probes, at: r.index, key: k }, r.dup ? `${k} is already at index ${r.index}.` : `${k} % ${t.size} = ${r.probes[0]}. Probed ${where(r.probes)}; stored at index ${r.index}${r.probes.length > 1 ? ` (${r.probes.length - 1} collision${r.probes.length > 2 ? "s" : ""})` : ""}.`);
-    });
-    $(".hl-find", panel).addEventListener("click", () => {
-      const k = readKey(); if (k === null) return;
-      const r = Sim.find(t, k);
-      if (t.mode === "chain") return draw({ path: r.probes, key: k }, `Bucket ${r.index}: ${r.found ? `found ${k} after ${r.compares} comparison${r.compares === 1 ? "" : "s"}` : `not found after ${r.compares} comparison${r.compares === 1 ? "" : "s"} (the whole bucket)`}.`);
-      draw({ path: r.probes, at: r.found ? r.index : undefined, key: k }, r.found ? `Found ${k} at index ${r.index}, looking at ${where(r.probes)}.` : `Not found: looked at ${where(r.probes)} and stopped at an empty slot. Tombstones don't stop a find.`);
-    });
-    $(".hl-delete", panel).addEventListener("click", () => {
-      const k = readKey(); if (k === null) return;
-      const r = Sim.remove(t, k);
-      if (!r.found) return draw({ path: r.probes }, `${k} isn't in the table.`);
-      draw({ path: r.probes, at: r.index }, t.mode === "chain" ? `Removed ${k} from bucket ${r.index}.` : `Deleted ${k}: index ${r.index} now holds a tombstone (✝), so later finds keep probing past it.`);
-    });
-    $(".hl-rehash", panel).addEventListener("click", () => {
-      const size = Sim.nextPrime(2 * t.size);
-      const old = t.size;
-      t = Sim.rehash(t, size, t.mode === "double" ? gOf(size) : undefined);
-      sizeIn.value = String(size);
-      draw({}, `Rehashed: a new table of size ${size} (the first prime ≥ 2·${old}), every key re-inserted with k mod ${size}. Tombstones are gone.`);
-    });
-    const reset = () => { fresh(Math.max(2, Math.min(31, parseInt(sizeIn.value, 10) || 10)), modeSel.value); queue = []; draw({}, "Empty table."); };
-    $(".hl-reset", panel).addEventListener("click", reset);
-    modeSel.addEventListener("change", reset); sizeIn.addEventListener("change", reset);
-    keyIn.addEventListener("keydown", (e) => { if (e.key === "Enter") $(".hl-insert", panel).click(); });
-    const chips = $(".hl-presets", panel);
-    const load = (p) => { modeSel.value = p.mode; sizeIn.value = String(p.size); fresh(p.size, p.mode); for (const k of p.keys || []) Sim.insert(t, k); queue = [...(p.seq || [])]; draw({}, p.say || ""); };
-    presets.forEach((p, i) => { const c = el("button", { class: "chip", type: "button", text: p.label }); c.addEventListener("click", () => load(p)); chips.append(c); if (i === 0) load(p); });
+    const root = place(t, 0);
+    const gap = 62, dy = 66, W = leaves.length * gap, H = 3 * dy + 40;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    const at = (n) => ({ x: (n.i + 0.5) * gap, y: 22 + n.d * dy });
+    const lines = svgEl("g"), nodes = svgEl("g");
+    const walk = (n) => {
+      const p = at(n);
+      if (n.leaf) {
+        const g = svgEl("g", { class: "dt-leaf", transform: `translate(${p.x},${p.y})` });
+        g.append(svgEl("rect", { x: -29, y: -13, width: 58, height: 26, rx: 5 }), svgEl("text", { y: 5, "text-anchor": "middle" }, n.leaf));
+        nodes.append(g);
+        return;
+      }
+      for (const [c, word] of [[n.yes, "yes"], [n.no, "no"]]) {
+        const q = at(c);
+        lines.append(svgEl("line", { x1: p.x, y1: p.y, x2: q.x, y2: q.y, class: "dt-edge" }));
+        lines.append(svgEl("text", { x: (p.x + q.x) / 2 + (word === "yes" ? -8 : 8), y: (p.y + q.y) / 2, "text-anchor": word === "yes" ? "end" : "start", class: "dt-word" }, word));
+        walk(c);
+      }
+      const g = svgEl("g", { class: "dt-q", transform: `translate(${p.x},${p.y})` });
+      g.append(svgEl("rect", { x: -29, y: -13, width: 58, height: 26, rx: 13 }), svgEl("text", { y: 5, "text-anchor": "middle" }, `${n.q}?`));
+      nodes.append(g);
+    };
+    walk(root);
+    svg.append(lines, nodes);
+    svg.setAttribute("aria-label", "Decision tree. Is a < b? If yes, is b < c? Yes: a<b<c. No: is a < c? Yes: a<c<b, no: c<a<b. If a < b is no, is a < c? Yes: b<a<c. No: is b < c? Yes: b<c<a, no: c<b<a.");
   });
+
+  /* HASH ============================================================ Section 5's tables (week 4's pictures)
+     <div class="hx-table" data-size data-mode data-ops [data-r] [data-at] [data-say]> the table after those
+     operations (or after state data-at of them), with that step's probes marked and, with data-say, its narration. */
+  {
+    function drawTable(grid, st) {
+      const badges = new Map();
+      for (const p of st.probes) badges.set(p.at, [...(badges.get(p.at) || []), p.i]);
+      grid.style.setProperty("--cols", String(st.size));
+      grid.classList.toggle("chain", st.mode === "chain");
+      grid.setAttribute("aria-label", `Table of size ${st.size}: ${st.slots.map((v, j) => `${j}: ${Array.isArray(v) ? (v.length ? v.join(" then ") : "empty") : v === null ? "empty" : v === Sim.TOMB ? "tombstone" : v}`).join("; ")}`);
+      grid.replaceChildren(...st.slots.map((v, j) => {
+        const looked = badges.has(j);
+        const col = el("div", { class: "hx-col" }, el("span", { class: "hx-idx", text: String(j) }));
+        if (st.mode === "chain") {
+          col.append(el("b", { class: `hx-cell head${v.length ? "" : " empty"}${looked ? " look" : ""}`, text: v.length ? "↓" : "/" }));
+          col.append(...v.map((k) => el("b", { class: `hx-cell node${k === st.hit && st.result !== "missing" ? " hit" : ""}`, text: String(k) })));
+          return col;
+        }
+        const kind = v === null ? " empty" : v === Sim.TOMB ? " tomb" : "";
+        col.append(el("b", { class: `hx-cell${kind}${j === st.at ? " hit" : looked ? " look" : ""}`, text: v === null ? "" : String(v) }));
+        col.append(el("span", { class: "hx-badge", text: looked ? badges.get(j).join(",") : "" }));
+        return col;
+      }));
+    }
+    const sayLines = (say) => say.split(/(?<=\.) (?=i = |[A-Z])/).map((t) => el("span", { class: "hx-line", text: t }));
+    $$(".hx-table[data-ops]").forEach((box) => {
+      const steps = Sim.hashRun({ size: Number(box.dataset.size), mode: box.dataset.mode, R: Number(box.dataset.r || 0), ops: box.dataset.ops || "" });
+      const st = steps[box.dataset.at ? Number(box.dataset.at) : steps.length - 1];
+      const grid = el("div", { class: "hx-grid", role: "img" });
+      box.replaceChildren(grid);
+      drawTable(grid, st);
+      if (box.hasAttribute("data-say")) box.append(el("p", { class: "hx-say" }, ...sayLines(st.say)));
+    });
+  }
 };
