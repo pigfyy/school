@@ -63,6 +63,10 @@ of `site/core/grader.js`. Answer keys go either in the markup (`data-type`, `dat
   - Draw the starting state (the array, the nodes, the tree).
   - Define every name it uses. Never write "`contains`", "Example 2", "the ArrayList code" or "the summary's choice"
     without saying what that is.
+  - Letter and number names don't travel. "Spec D", "implementation 4", "check B" or "Lecture 2's A" mean nothing on
+    another page. Prefer a descriptive name ("the some-match spec", "the back-to-front search"); if the course's
+    letter matters, restate what it stands for in the same problem or paragraph. Within a week, never use one letter
+    for two different things (spec A on one page, test A on the next).
   - Open with one plain line on what it practices and how it connects to the lecture ("This is the lecture's
     second counting example: two nested loops.").
   - All parts of one problem are about one thing, and each part's label says exactly what to enter. Don't tack an
