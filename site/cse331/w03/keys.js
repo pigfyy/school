@@ -16,7 +16,7 @@
   root.WEEK = root.WEEK || {};
   root.WEEK.keys = {
     /* ================================================================ Lecture 6 */
-    "cse331-w3-l6-qc-minus-order": output("[5]", [m("[-5]", "right-on-left", LEFT), m("5", "no-brackets", "p prints the whole stack, bottom first, the way the runs above show it.")]),
+    "cse331-w3-l6-qc-minus-order": output("[5]", [m("[-5]", "right-on-left", LEFT), m("5", "no-brackets", "p prints the whole stack, bottom first, the way the runs above show it."), m("72", "one-number", "Spaces split the line into words: 7 and 2 are two separate numbers. Then what does - do to them?"), m("[72]", "one-number", "Spaces split the line into words: 7 and 2 are two separate numbers. Then what does - do to them?"), m("[7 2]", "skipped-op", "That is the stack before -. The - takes the top two off and puts one number back.")]),
     "cse331-w3-l6-qc-parseint": choice("exception"),
     "cse331-w3-l6-qc-declared": yesno("yes", [m("no", "must-catch", "The compiler asks every caller to catch it or declare it. Which of the two did this copy do?")]),
     "cse331-w3-l6-qc-bloch": choice("checked"),
