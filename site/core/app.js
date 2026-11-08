@@ -562,7 +562,9 @@ function buildTask(task) {
     if (p.type === "output") p.spec.classList.add("mono-answer");
     p.spec.dataset.itemId = p.pid;
     p.fb = el("p", { class: "part-fb", role: "status" });
-    p.spec.append(el("label", { for: domId, text: d.label || (parts.length === 1 ? "Your answer" : `Part ${i + 1}`) }), input);
+    // labels stay text (one shows <b> on purpose) except <code>…</code>
+    const labelParts = (d.label || (parts.length === 1 ? "Your answer" : `Part ${i + 1}`)).split(/<code>(.*?)<\/code>/);
+    p.spec.append(el("label", { for: domId }, ...labelParts.map((t, k) => (k % 2 ? el("code", { text: t }) : t))), input);
     if (p.template) {
       p.preview = mathPreview(input);
       p.spec.append(p.preview.box);
