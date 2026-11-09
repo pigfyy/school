@@ -54,6 +54,14 @@ window.WEEK.keys = {
   "cse332-mt-23sp-q7.b": { type: "text", answer: maxHeapOrders([99, 37, 11, 10, 9, 3, 2, 1]).flatMap((a) => [a.join(" "), a.join(", ")]).join("|"), misconceptions: [
     { when: "1 2 3 9 10 11 37 99|1, 2, 3, 9, 10, 11, 37, 99", kind: "ascending-order", message: "Smallest first makes every new value climb all the way up. Which order lets each value stay where it lands?" },
   ] },
+  // mock 3 Q5c: the input halves, so the base cases are at log₂ N; a bare log is base 2
+  "cse332-mt-mock3-q5.c": { type: "text", answer: LOG2, misconceptions: [{ when: "log_8 n|log8 n|log_8(n)|log8(n)", kind: "base-is-shrink", message: "The base cases sit where the input reaches 1. The input halves at each level." }] },
+  // mock 3 Q6c: the values that can be at index 2 of a min heap holding 1..7
+  "cse332-mt-mock3-q6.c": { type: "set", tokens: ["1", "2", "3", "4", "5", "6", "7"], answer: "2,3,4,5", misconceptions: [
+    { when: "2|3|2,3", kind: "index2-not-small", message: "Index 2 doesn't need a small value. It only has to be larger than the root and smaller than its own two children. How large can it be?" },
+    { when: "3,4,5", kind: "two-at-index2", message: "2 can be at index 2 too: it only has to be larger than the root." },
+    { when: "2,3,4,5,6|2,3,4,5,6,7|3,4,5,6,7", kind: "two-larger-children", message: "Index 2 has two children, and both must hold larger values. Which values still leave two larger ones?" },
+  ] },
 };
 function maxHeapOrders(values) {
   const out = [];
@@ -163,6 +171,31 @@ window.WEEK.messages = {
   "rl-is-double": "Look at the insert of 45: from the unbalanced node it went right, then left. What does a zig-zag need?",
   "nodes-not-leaves": "That's the number of nodes. How many of them have no children?",
   "full-leaves": "That's the leaves of a full tree of height 4. The smallest AVL tree is far from full.",
+  "heap-no-search": "A heap doesn't order left against right, so there is no single path to follow. How many nodes might you have to look at?",
+  "sum-of-n": "Each call does work equal to its input: N + (N − 1) + … + 1. What does that sum come to?",
+  "parent-not-grand": "That's the parent. Go up one more level.",
+  "one-indexed": "That's the 1-indexed formula, ⌊i/2⌋. This array starts at index 0, so the parent of i is ⌊(i − 1)/2⌋.",
+  "exp-beats-poly": "An exponential with a base above 1 eventually outgrows any power of N.",
+  "pre-not-post": "That's pre-order (the node first). Post-order visits both subtrees before the node.",
+  "in-not-post": "That's in-order, which for a BST is sorted order. Post-order visits both subtrees, then the node.",
+  "five-is-constant": "Each deleteMin costs log N, and 5 is a constant number of them.",
+  "tail-no-prev": "The last node is easy to reach, but after the pop the node before it becomes the last. How do you find that node?",
+  "sqrt-inner": "The inner loop stops once j·j reaches i. How many values of j is that?",
+  "doubling-inner": "j doubles on each pass, so the inner loop doesn't run i² times. How many doublings reach i²?",
+  "inner-not-constant": "The inner loop isn't constant: it doubles j up to i², and i grows to n.",
+  "calls-double": "Each call makes two calls, so the calls double at each level. How many calls are at the bottom level?",
+  "quarter-levels": "The calls double at each level, but the input shrinks by 4 each time: there are log₄ n levels, not log₂ n.",
+  "increasing-no-climb": "Each new value is larger than everything already in the heap. How far does it percolate up?",
+  "step-by-n": "findMin returns n², but j moves by n on each pass. How many passes is that?",
+  "full-work-halved": "That counts the calls but gives each one the full work N². Each level halves the input.",
+  "square-the-input": "The work per call is its input squared: (N/2^i)².",
+  "levels-grow": "The levels don't all do the same work: level i does twice the work of level i − 1. Which level dominates?",
+  "single-not-double-lr": "That's a single rotation at 60. From 60, 45 went left and then right: a zig-zag needs a double rotation.",
+  "root-still-ok": "The root's subtrees have heights 2 and 3: still within 1. Look lower on the path to 45.",
+  "child-still-ok": "That node's subtrees still differ by at most 1. Keep going up the path toward the root.",
+  "min-not-max-40": "That's the shortest a 40-node tree can be. The question asks for the tallest AVL tree.",
+  "taller-side": "That's the left subtree, the taller one. How tall is the right one, and how small can it be?",
+  "whole-tree": "That's the whole tree. How many nodes are in the root's right subtree alone?",
 };
 
 window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
