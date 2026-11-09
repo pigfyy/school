@@ -301,6 +301,8 @@ window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
       const tries = () => ((store.get(id) || {}).attempts || []).length;
       const before = tries();
       if (auto.some((p) => !blank(p.input.value))) {
+        // Earlier practice feedback is still in the notes (hidden); empty them so a failed read shows only its own notes.
+        auto.forEach((p) => { const fb = $(".part-fb", p.spec); fb.textContent = ""; fb.className = "part-fb"; });
         ITEMS.get(id).check();
         if (tries() === before) { // the engine couldn't read a box: it marked it, so show just that note
           auto.forEach((p) => { if ($(".part-fb", p.spec).textContent) p.spec.classList.add("exam-unread"); });
@@ -311,7 +313,9 @@ window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
       }
       const s = store.get(id) || { parts: {}, work: "", hintsRevealed: 0 };
       const right = auto.filter((p) => s.parts?.[p.part]?.correct === true).length;
-      store.event(id, "problem", "exam-submit", { right, graded: auto.length, written: self.length });
+      // The submitted answers go in the event too, so Try again never drops them (written parts have no attempt).
+      const answers = Object.fromEntries(specs.map((p) => [p.part, p.input.value]));
+      store.event(id, "problem", "exam-submit", { right, graded: auto.length, written: self.length, answers, work: $(".my-work textarea", task)?.value || "" });
       store.put(id, "problem", { ...s, title: s.title || page.dataset.title, examSubmitted: new Date().toISOString() });
       ITEMS.get(id).restore();
     });
