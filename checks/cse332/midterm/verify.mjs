@@ -194,7 +194,7 @@ const EXPECT = {};
   ok(!shapeIsMinHeap("1(3,2(4,10))") && !shapeIsMinHeap("1(2(4(8,),10),6(5,7))") && shapeIsMinHeap("1(2(4,10),3)"), "25au Q7a: invalid, invalid, valid");
   Object.assign(EXPECT, { [`${P}-q7.a1`]: "invalid", [`${P}-q7.a2`]: "invalid", [`${P}-q7.a3`]: "valid" });
   const H = [23, 16, 20, 5, 4, 18, 1];
-  ok(heapOK(H, maxCmp) && arrIn(H) && heapIn(H), "25au Q7b: the given array is a max heap, drawn as array and tree");
+  ok(heapOK(H, maxCmp) && arrIn(H) && heapIn(H), "25au Q7b: the given array is a max heap, drawn as an array (and as a tree in the solution)");
   const ins = [], del = [];
   const afterIns = heapInsert(H, 19, maxCmp, ins), afterDel = heapDelete(H, maxCmp, del);
   ok(ins.every((s) => arrIn(s) && heapIn(s)), "25au Q7b-i: every insert step is drawn as array and tree");
