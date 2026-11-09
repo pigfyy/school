@@ -1,6 +1,7 @@
 // Ground truth for CSE 331 week 3 (site/cse331/w03/). Compiles the lectures' Java and runs it for real.
-//   1. Lecture 6's Calculator.java (the 238-line listing from the notes) and the notes' copies of main with one
-//      check taken out, built here from Calculator.java by the line edits in calc-sim.js. The two copies that do
+//   1. Lecture 6's Calculator.java (the 238-line listing from the notes), the notes' copies of main with one check
+//      taken out, and every other changed copy a page shows, built here from Calculator.java by the line edits in
+//      calc-sim.js. The two copies that do
 //      not compile must fail with the notes' error. Curated sessions run as separate processes; random sessions
 //      run through CalcHarness (one JVM). stdout and status must match site/cse331/w03/calc-sim.js exactly;
 //      stderr must match on the exception line and the Calculator frames (this JDK numbers java.base lines
@@ -17,9 +18,11 @@
 //      Sum's main into jobs is checked line by line, and the split main is run against the original.
 //   8. Names: a letter name (P, Q, I…) only where the same unit defines it, and one meaning all week. A quick check or
 //      problem that says "line N", names a method, or says "the invariant" shows that code or states it itself. On
-//      Lecture 6's pages, any unit that names a calculator method, exception or main's handling of a command shows it.
+//      Lecture 6's pages, a unit listed in L6_SHOWS shows exactly the lines it lists, once; any other unit that names a
+//      calculator method, exception or main's handling of a command shows it.
 //   9. Lecture 6's code page (#l6-code) is the notes' Calculator.java, word for word, and compiles and runs the same;
-//      every excerpt on a Lecture 6 page is a slice of it, and every changed copy matches its copy in calc-sim.js.
+//      every excerpt on a Lecture 6 page is a slice of it, every changed copy names its copy in calc-sim.js and
+//      matches it line for line (kept, removed and added), and each copy is run for the answer its unit states.
 // Usage: bun checks/cse331/w03/verify.mjs   (java 17+; uses javac, else `java -m jdk.compiler`)
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -35,9 +38,45 @@ const html = (() => { try { return readFileSync(join(here, "../../../site/cse331
 // Lecture 6's pages: the code page (#l6-code) and the pages whose excerpts must be slices of it
 const L6_PAGES = ["home", "l6-goals", "l6-calc", "l6-six", "l6-forget", "l6-choose", "l6-practice"];
 const pageOf = (id) => new RegExp(`<section class="page" id="${id}"[^>]*>([\\s\\S]*?)(?=<section class="page"|</main>)`).exec(html)?.[1] ?? "";
+// What each Lecture 6 unit must show, and nothing else: Calculator.java line ranges, or "<copy>:ranges" for the rows
+// of a changed copy (calc-sim.js). Units: a problem or quick check by its id, "<page>:example" for a page's worked
+// example, "<page>:<way>" for a row of a table, "<page>" for the rest of the page. Section 9 checks each.
+const L6_SHOWS = {
+  home: ["148-150,154,156-157"], // add's sum promise and its arithmetic
+  "l6-calc:example": ["69-74,99-107,154-159"], // main's + and main's other words, and add, for 1 + then x
+  "cse331-w3-l6-qc-minus-order": ["168,172-174"], // subtract's pops and subtraction
+  "l6-six:precondition": ["83,86-87,177,181"],
+  "l6-six:special": ["56-57,129-132"],
+  "l6-six:flag": ["70-71,151-155"],
+  "l6-six:wrapper": ["63-64,67,138-142"],
+  "l6-six:exception": ["90-92,95,198,204"], // the throws and the catches
+  "l6-six:checked": ["76-78,166-170"],
+  "l6-six:example": ["89-98,196-207"], // the 1 0 / stepper: main's / and divide, whole
+  "cse331-w3-l6-qc-parseint": ["99-107"],
+  "l6-forget:flag": ["flag:69-71,74", "154-155"], // each row: the changed branch, and the callee's failure lines
+  "l6-forget:precondition": ["precondition:82-83,86-88", "131-132,181-182"],
+  "l6-forget:special-int": ["special-int:55-61", "131-132"],
+  "l6-forget:exception": ["exception:89-92,98", "197-199"],
+  "l6-forget:wrapper": ["wrapper:62-68", "141-142"],
+  "l6-forget:checked": ["checked:75-78,81", "168"],
+  "l6-forget": ["168,170,196,198,222,228"], // checked and unchecked: the signatures, throws and extends lines
+  "cse331-w3-l6-qc-declared": ["checked-declared:38,75-78,81", "168,222"],
+  "l6-choose": ["83,86-87,100-103"], // cheap to check first, and checking costs the work
+  "l6-choose:example": ["148-150,154,156-157"],
+  "cse331-w3-l6-p-runs": ["55-61,131-132,168,172-174,196,201-207"],
+  "cse331-w3-l6-p-ways": ["129-131,138-141,151-154,166-168,177,179-181,222"],
+  "cse331-w3-l6-qc-minus-one": ["137-141"],
+  "cse331-w3-l6-p-forget": ["flag:69-71,74", "special-integer:55-61", "exception:89-92,98", "checked:75-78,81", "131-132,154-155,168,197-199,222,228"],
+  "cse331-w3-l6-p-pop-exception": ["55-61,125-135,198-199,228"],
+  "cse331-w3-l6-p-overflow": ["add-exact:154-159", "196,201-205"],
+  "cse331-w3-l6-qc-stream": ["71-74"],
+};
 
 let checks = 0, fails = 0;
 const counts = {};
+// the changed copies some check ran to get an answer a page states; section 9 requires one for every copy shown
+const ranFor = new Map();
+const ranCopy = (v, what) => { ranFor.set(v, what); return v; };
 const ok = (group, cond, msg) => { checks++; counts[group] = (counts[group] || 0) + 1; if (!cond) { fails++; if (fails <= 40) console.log(`MISMATCH [${group}]:`, msg); } };
 
 /* ---------------------------------------------------------------- compile */
@@ -336,7 +375,7 @@ for (const m of html.matchAll(/<li data-domain="[^"]*"[^>]*>/g)) {
   ok("page", lastOut("1 2 + p") === "[3]", "#home starts with 1 2 + p");
   for (const m of html.matchAll(/<tr data-variant="([^"]+)"(?: data-input="([^"]*)")?>([\s\S]*?)<\/tr>/g)) {
     const [, v, input, row] = m, said = ent(row.replace(/<[^>]+>/g, ""));
-    const r = C.run(v, ent(input || "") + "\n");
+    const r = C.run(ranCopy(v, `the forget table's ${v} row`), ent(input || "") + "\n");
     if (/javac refuses/.test(said)) ok("page", r.compileError && said.includes(r.compileError.split("\n")[0].replace(/^Calculator\.java:\d+: error: /, "")), `forget table ${v}: ${r.compileError}`);
     else if (/Stack trace/.test(said)) {
       const name = /Stack trace: (\w+)/.exec(said)[1], msg = /: (\w+: [^<]+)$/.exec(said.trim());
@@ -416,9 +455,9 @@ const pickOpt = (id, test) => {
   eqKey("cse331-w3-l6-p-runs.zero", lastOut("4 0 / p"));
   eqKey("cse331-w3-l6-p-runs.pop", lastOut("3 4 . . ."));
   eqKey("cse331-w3-l6-qc-parseint", /catch \(NumberFormatException e\)/.test(calcSrc.join("\n")) ? "exception" : "?");
-  eqKey("cse331-w3-l6-qc-declared", yn(Boolean(CP["checked-declared"])));
+  eqKey("cse331-w3-l6-qc-declared", yn(Boolean(CP[ranCopy("checked-declared", "cse331-w3-l6-qc-declared")])));
   eqKey("cse331-w3-l6-qc-minus-one", yn(lastOut("-1 t") !== "-1"));
-  const outcome = (v, input) => { const r = C.run(v, input); if (r.compileError) return "compile"; if (r.stderr) return "trace"; const o = r.transcript.filter((x) => x.out !== undefined); return o.length === 0 ? "silent" : o.at(-1).out === "null" ? "null" : "other"; };
+  const outcome = (v, input) => { const r = C.run(ranCopy(v, "cse331-w3-l6-p-forget"), input); if (r.compileError) return "compile"; if (r.stderr) return "trace"; const o = r.transcript.filter((x) => x.out !== undefined); return o.length === 0 ? "silent" : o.at(-1).out === "null" ? "null" : "other"; };
   eqKey("cse331-w3-l6-p-forget.flag", outcome("flag", "1 +\n"));
   eqKey("cse331-w3-l6-p-forget.null", outcome("special-integer", ".\n"));
   eqKey("cse331-w3-l6-p-forget.divide", outcome("exception", "1 /\n"));
@@ -429,6 +468,12 @@ const pickOpt = (id, test) => {
     eqKey(`cse331-w3-l6-p-checked.${part}`, yn(javac(dir, [join(dir, "T.java")]).status === 0));
   }
   eqKey("cse331-w3-l6-p-overflow.left", java1("overflowAdd 2147483647 1"));
+  {
+    const java = await runProcess(CP[ranCopy("add-exact", "cse331-w3-l6-p-overflow")], "2147483647 1 +\np\n");
+    const outs = java.stdout.split("> ").map((x) => x.trim()).filter(Boolean);
+    eqKey("cse331-w3-l6-p-overflow.left", outs.at(-1));
+    ok("keys", outs[0] === "error: integer overflow", `the add-exact copy reports the overflow: ${JSON.stringify(java.stdout)}`);
+  }
   ok("keys", C.run("original", "2147483647 1 + p\n").stderr === "", "add wraps silently today");
 
   eqKey("cse331-w3-s2-qc-exhaustive-boolean", [true, false].length);
@@ -832,7 +877,7 @@ console.log(`keys: ${counts.keys || 0} checks`);
     return [body, ...attrs].join("\n").replace(/<code>([^<]*)<\/code>/g, (m, x) => `⟦${ent(x)}⟧`).split(/\n+|(?<=[.?!])\s+/).filter((x) => x.trim());
   };
   let l6refs = 0;
-  for (const u of units.filter((x) => L6_PAGES.includes(x.page))) {
+  for (const u of units.filter((x) => L6_PAGES.includes(x.page) && !L6_SHOWS[x.id])) {
     const code = listingText(u.html);
     const said = sentencesOf(u.html);
     const need = new Map(); // what -> the code that must appear
@@ -858,15 +903,15 @@ console.log(`keys: ${counts.keys || 0} checks`);
 // class="src">text</span></div>). It is the notes' listing: Calculator.java is checked against the notes word for word,
 // the page against Calculator.java line by line (LISTING_DIFFS would list any difference, with its reason: there are
 // none), and the page's own text is compiled and run. Every other pre.code on a Lecture 6 page is an excerpt: each
-// numbered row is that line of the listing, all rows of one excerpt dedented by the same amount, in order, with a
-// "..." row wherever lines are skipped. Two markers opt out: data-changed (a changed copy, labelled on the page;
-// data-changed="<copy>" names a copy in calc-sim.js, and then its rows are checked against that copy, .ln.removed rows
-// against the original) and data-not-calculator (a template or another program).
+// numbered row is that line of the listing, in order, with a "..." row wherever lines are skipped, and the rows between
+// two "..." rows dedented by the same amount. data-changed="<copy>" marks a changed copy (labelled on the page): it
+// names a copy in calc-sim.js, its kept and .ln.added rows are that copy's lines, its .ln.removed rows the original's,
+// and only lines the copy changes are marked. data-not-calculator marks a template or another program.
 {
   const ENT = (t) => ent(t.replace(/<[^>]+>/g, ""));
   const blocks = (h) => [...h.matchAll(/<pre class="code([^"]*)"([^>]*)>([\s\S]*?)<\/pre>/g)].map((m) => ({
     cls: m[1].trim().split(/\s+/).filter(Boolean), attrs: m[2], body: m[3],
-    rows: [...m[3].matchAll(/<div class="ln([^"]*)"><span class="no">(\d*)<\/span><span class="src">([\s\S]*?)<\/span><\/div>/g)].map((r) => {
+    rows: [...m[3].matchAll(/<div class="ln([^"]*)"(?: id="[\w-]+")?><span class="no">(\d*)<\/span><span class="src">([\s\S]*?)<\/span><\/div>/g)].map((r) => {
       const src = ENT(r[3]);
       return { kind: r[1].trim(), n: r[2] ? Number(r[2]) : null, src: src.trim() ? src : "" };
     }),
@@ -923,7 +968,8 @@ console.log(`keys: ${counts.keys || 0} checks`);
     if (/\sdata-not-calculator\b/.test(b.attrs)) { other++; continue; }
     const ch = /\sdata-changed(?:="([^"]*)")?/.exec(b.attrs), v = ch?.[1];
     ok("l6-excerpts", b.cls.includes("excerpt") && b.rows.length > 0, `#${id}: a listing that isn't an excerpt with numbered rows (mark it data-not-calculator if it isn't the calculator): ${label(b)}`);
-    ok("l6-excerpts", !v || C.VARIANTS[v], `#${id}: data-changed="${v}" names no copy in calc-sim.js`);
+    ok("l6-excerpts", !ch || (v && C.VARIANTS[v]), `#${id} ${label(b)}: data-changed="${v ?? ""}" names no copy in calc-sim.js`);
+    if (v) ok("l6-excerpts", ranFor.has(v), `#${id} ${label(b)}: no check runs the ${v} copy for the answer its unit states`);
     if (ch) changed++; else excerpts++;
     const copy = v && C.VARIANTS[v] ? variantLines(v) : calcSrc;
     let dedent = null, last = null, skipped = false;
@@ -931,6 +977,7 @@ console.log(`keys: ${counts.keys || 0} checks`);
       if (r.n === null) {
         ok("l6-excerpts", r.src.trim() === "..." && last !== null && !skipped, `#${id} ${label(b)}: a row with no number must be "..." between two numbered rows`);
         skipped = true;
+        dedent = null;
         continue;
       }
       ok("l6-excerpts", !r.kind || ch, `#${id} ${label(b)}: line ${r.n} is marked ${r.kind}, but the excerpt isn't a changed copy`);
@@ -940,10 +987,11 @@ console.log(`keys: ${counts.keys || 0} checks`);
         ok("l6-excerpts", skipped ? step > 1 : step === 1 || same, `#${id} ${label(b)}: line ${r.n} follows line ${last.n}${skipped ? " across a ... that skips nothing" : " with no ... for the lines skipped"}`);
       }
       last = r; skipped = false;
-      const base = r.kind === "removed" ? calcSrc : r.kind === "added" ? (v ? copy : null) : copy;
-      if (!base) continue; // a line this changed copy adds, with no copy in calc-sim.js to check it against
+      const base = r.kind === "removed" ? calcSrc : copy;
       const want = base[r.n - 1] ?? "";
       if (r.kind === "removed" && v) ok("l6-excerpts", C.VARIANTS[v].blank.includes(r.n) || r.n in C.VARIANTS[v].replace, `#${id} ${label(b)}: line ${r.n} is marked removed, but the ${v} copy keeps it`);
+      if (r.kind === "added" && v) ok("l6-excerpts", r.n in C.VARIANTS[v].replace, `#${id} ${label(b)}: line ${r.n} is marked added, but the ${v} copy doesn't change it`);
+      if (!r.kind && v) ok("l6-excerpts", !C.VARIANTS[v].blank.includes(r.n) && !(r.n in C.VARIANTS[v].replace), `#${id} ${label(b)}: line ${r.n} is shown unmarked, but the ${v} copy changes it`);
       if (!r.src || !want.trim()) { ok("l6-excerpts", !r.src && !want.trim(), `#${id} ${label(b)}: line ${r.n} is ${JSON.stringify(r.src)}; the listing has ${JSON.stringify(want)}`); continue; }
       dedent ??= want.length - r.src.length;
       ok("l6-excerpts", dedent >= 0 && want === " ".repeat(dedent) + r.src, `#${id} ${label(b)}: line ${r.n} is ${JSON.stringify(r.src)}; the ${base === calcSrc ? "listing" : `${v} copy`} has ${JSON.stringify(want)}`);
@@ -951,7 +999,60 @@ console.log(`keys: ${counts.keys || 0} checks`);
     ok("l6-excerpts", !skipped, `#${id} ${label(b)} ends with "..."`);
   }
   console.log(`l6-code: #l6-code is the notes' Calculator.java (${listing.size} rows; it compiles and runs the same); ${excerpts} excerpts and ${changed} changed copies on Lecture 6's pages checked against it, ${other} listings that aren't the calculator`);
+
+  // Each Lecture 6 unit shows exactly the lines L6_SHOWS lists for it, each once. Units here are finer than section 8's:
+  // a problem, a quick check, a worked example, a row of the six-ways or forget table, and the rest of the page.
+  const examplesOf = (h) => {
+    const out = [];
+    for (let i = h.indexOf('<div class="example">'); i >= 0; i = h.indexOf('<div class="example">', i + 1)) {
+      const tag = /<div\b|<\/div>/g;
+      tag.lastIndex = i + 4;
+      for (let depth = 1, m; depth && (m = tag.exec(h));) depth += m[0] === "</div>" ? -1 : 1;
+      out.push(h.slice(i, tag.lastIndex));
+    }
+    return out;
+  };
+  const fine = [];
+  for (const page of L6_PAGES) {
+    let rest = pageOf(page);
+    const cut = (re, id) => { for (const m of rest.matchAll(re)) fine.push({ id: id(m), page, html: m[0] }); rest = rest.replace(re, " "); };
+    cut(/<article class="task" data-id="([^"]+)"[^>]*>[\s\S]*?<\/article>/g, (m) => m[1]);
+    cut(/<div class="check" data-id="([^"]+)">[\s\S]*?<p class="feedback" role="status"><\/p>\s*<\/div>/g, (m) => m[1]);
+    cut(/<tr data-(?:way|variant)="([^"]+)"[^>]*>[\s\S]*?<\/tr>/g, (m) => `${page}:${m[1]}`);
+    examplesOf(rest).forEach((h, k) => { fine.push({ id: `${page}:example${k ? k + 1 : ""}`, page, html: h }); rest = rest.replace(h, " "); });
+    fine.push({ id: page, page, html: rest });
+  }
+  const shownIn = (h) => {
+    const seen = new Map(); // "copy:line" -> how many listings in the unit show it
+    const count = (key) => seen.set(key, (seen.get(key) || 0) + 1);
+    for (const b of blocks(h)) {
+      if (/\sdata-not-calculator\b/.test(b.attrs)) continue;
+      const copy = /\sdata-changed="([^"]*)"/.exec(b.attrs)?.[1] ?? "original";
+      for (const n of new Set(b.rows.filter((r) => r.n).map((r) => r.n))) count(`${copy}:${n}`);
+    }
+    for (const _ of h.matchAll(/data-trace="slash"/g)) W.SLASH_LINES.filter(Boolean).forEach((n) => count(`original:${n}`));
+    return seen;
+  };
+  const listed = (specs) => new Set(specs.flatMap((sp) => {
+    const [copy, ranges] = sp.includes(":") ? sp.split(":") : ["original", sp];
+    return ranges.split(",").flatMap((r) => { const [a, b = a] = r.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, k) => `${copy}:${a + k}`); });
+  }));
+  const brief = (keys) => [...keys].join(" ") || "none";
+  let shows = 0;
+  for (const u of fine) {
+    const seen = shownIn(u.html), want = L6_SHOWS[u.id];
+    if (!want) { ok("l6-shows", seen.size === 0, `${u.id} (#${u.page}) shows calculator code but L6_SHOWS doesn't list what it must show: ${brief(seen.keys())}`); continue; }
+    shows++;
+    const need = listed(want);
+    const missing = [...need].filter((k) => !seen.has(k)), extra = [...seen.keys()].filter((k) => !need.has(k)), twice = [...seen].filter(([, c]) => c > 1).map(([k]) => k);
+    ok("l6-shows", !missing.length, `${u.id} (#${u.page}) must show ${brief(missing)}`);
+    ok("l6-shows", !extra.length, `${u.id} (#${u.page}) shows ${brief(extra)}, which its question doesn't use (or add it to L6_SHOWS)`);
+    ok("l6-shows", !twice.length, `${u.id} (#${u.page}) shows ${brief(twice)} twice`);
+  }
+  for (const id of Object.keys(L6_SHOWS)) ok("l6-shows", fine.some((u) => u.id === id), `L6_SHOWS lists ${id}, which no Lecture 6 page has`);
+  console.log(`l6-shows: ${shows} Lecture 6 units each show exactly the lines L6_SHOWS lists, once; ${fine.length - shows} show no calculator code`);
 }
+
 
 rmSync(work, { recursive: true, force: true });
 console.log(`groups: ${Object.entries(counts).map(([k, v]) => `${k} ${v}`).join(", ")}`);

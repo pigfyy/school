@@ -1,6 +1,6 @@
 /* CSE 331 week 3: a simulator of Lecture 6's Calculator.java (main + CalcStack, 238 lines), and of the notes'
-   copies of main with one check taken out ("When the client forgets"). Pure functions: window.CalcSim in the
-   browser, require() in Node. checks/cse331/w03/verify.mjs compiles the real Calculator.java and each copy and
+   copies of main with one check taken out ("When the client forgets"), and of every other changed copy a Lecture 6
+   page shows (add with Math.addExact). Pure functions: window.CalcSim in the browser, require() in Node. checks/cse331/w03/verify.mjs compiles the real Calculator.java and each copy and
    compares this simulator with them on curated and random sessions.
 
    run(variant, input) -> { stdout, stderr, status, transcript, compileError }
@@ -17,7 +17,7 @@
   const MIN = -2147483648, MAX = 2147483647;
   const NPE = 'java.lang.NullPointerException: Cannot invoke "java.lang.Integer.intValue()" because the return value of "CalcStack.pop()" is null';
 
-  /* The copies. Each names the lines of main it changes, as the notes do; verify.mjs builds the Java from these. */
+  /* The copies. Each names the lines it changes, as the notes do; verify.mjs builds the Java from these. */
   const VARIANTS = {
     original: { label: "Calculator.java, as in the notes", blank: [], replace: {} },
     flag: { label: "the flag: no check of add's answer (lines 71 to 74 blank)", blank: [71, 72, 73, 74], replace: {} },
@@ -32,6 +32,8 @@
       compileError: "Calculator.java:77: error: unreported exception StackException; must be caught or declared to be thrown\n                        stack.subtract();\n                                      ^\n1 error" },
     "checked-declared": { label: "the checked exception, with main declaring throws StackException (line 38 changed)", blank: [76, 78, 79, 80, 81],
       replace: { 38: "    public static void main(String[] args) throws StackException {" } },
+    "add-exact": { label: "add with Math.addExact (line 157 changed), and main catching its ArithmeticException (line 70 changed)", blank: [],
+      replace: { 70: '                    boolean ok; try { ok = stack.add(); } catch (ArithmeticException e) { System.out.println("error: " + e.getMessage()); ok = true; }', 157: "        push(Math.addExact(a, b));" } },
   };
 
   const wrapInt = (x) => x | 0;
@@ -86,7 +88,11 @@
             } else out(String(items[items.length - 1]));
           } else if (token === "+") {
             if (items.length < 2) { if (variant !== "flag") out("error: need two numbers to add"); }
-            else { const b = pop(), a = pop(); items.push(wrapInt(a + b)); }
+            else {
+              const b = pop(), a = pop();
+              if (variant === "add-exact" && wrapInt(a + b) !== a + b) out("error: integer overflow");
+              else items.push(wrapInt(a + b));
+            }
           } else if (token === "-") {
             if (items.length < 2) {
               if (variant === "checked-declared") throw new Crash('Exception in thread "main" StackException: need two numbers to subtract\n\tat CalcStack.subtract(Calculator.java:170)\n\tat Calculator.main(Calculator.java:77)');

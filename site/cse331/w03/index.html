@@ -9,8 +9,9 @@
   Lecture 6's code: #l6-code (after the cheat sheet, opened in its own tab from the rail and from a link on each
   Lecture 6 page) shows Calculator.java in pre.code.listing, one .ln row per line with the lecture's line numbers.
   Every other pre.code on a Lecture 6 page is a pre.code.excerpt of it: the same rows and numbers, "..." (.ln.elide)
-  for skipped lines. A changed copy carries data-changed (="<copy>" when calc-sim.js has that copy) and marks lines
-  .ln.removed / .ln.added; code that isn't the calculator carries data-not-calculator. verify.mjs checks all of it.
+  for skipped lines. A changed copy carries data-changed="<copy>", naming its copy in calc-sim.js, and marks lines
+  .ln.removed / .ln.added; code that isn't the calculator carries data-not-calculator. verify.mjs checks all of it,
+  and its L6_SHOWS table lists the lines each Lecture 6 unit must show.
   Ground truth: checks/cse331/w03/verify.mjs runs Calculator.java and W03.java, traces every code stepper under the
   debugger, and rechecks every reasoning step and key by brute force.
 -->
@@ -113,20 +114,14 @@
     <div class="prose">
       <p>Yes. Here is one example: type <code>2147483647 1 + p</code>. The stack shows <code>[-2147483648]</code>. The sum doesn't fit in an <code>int</code>, so it wraps around to the most negative <code>int</code>, and nothing says so. The other operations can overflow too: <code>-2147483648 1 - p</code> prints <code>[2147483647]</code>, <code>65536 65536 * p</code> prints <code>[0]</code>, and <code>-2147483648 -1 / p</code> prints <code>[-2147483648]</code>. Nobody decided what <code>add</code> should do when the sum doesn't fit:</p>
     </div>
-    <pre class="code excerpt"><div class="ln"><span class="no">146</span><span class="src">/**</span></div>
-<div class="ln"><span class="no">147</span><span class="src"> * @modifies this</span></div>
-<div class="ln"><span class="no">148</span><span class="src"> * @effects if the stack has at least two numbers, pops the top</span></div>
+    <pre class="code excerpt"><div class="ln"><span class="no">148</span><span class="src"> * @effects if the stack has at least two numbers, pops the top</span></div>
 <div class="ln"><span class="no">149</span><span class="src"> *     two and pushes their sum; otherwise leaves the stack</span></div>
 <div class="ln"><span class="no">150</span><span class="src"> *     unchanged</span></div>
-<div class="ln"><span class="no">151</span><span class="src"> * @return true if the top two numbers were replaced with their</span></div>
-<div class="ln"><span class="no">152</span><span class="src"> *     sum, or false if the stack had fewer than two numbers</span></div>
-<div class="ln"><span class="no">153</span><span class="src"> */</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
 <div class="ln"><span class="no">154</span><span class="src">public boolean add() {</span></div>
-<div class="ln"><span class="no">155</span><span class="src">    if (items.size() &lt; 2) { return false; }</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">    ...</span></div>
 <div class="ln"><span class="no">156</span><span class="src">    int b = pop(); int a = pop();</span></div>
-<div class="ln"><span class="no">157</span><span class="src">    push(a + b);</span></div>
-<div class="ln"><span class="no">158</span><span class="src">    return true;</span></div>
-<div class="ln"><span class="no">159</span><span class="src">}</span></div></pre>
+<div class="ln"><span class="no">157</span><span class="src">    push(a + b);</span></div></pre>
     <div class="prose">
       <p><a href="#l6-choose">Lecture 6</a> lists the ways a method can say no instead. Lectures 7 and 8 show how to prove a method right on every input, not just the ones you tried.</p>
     </div>
@@ -235,9 +230,7 @@
   <div class="check" data-id="cse331-w3-l6-qc-minus-order">
     <p>Quick check: the calculator starts with an empty stack, and you type the line <code>7 2 - p</code>. That is four words: <code>7</code> goes on the stack, then <code>2</code> goes on top of it, then <code>-</code> takes both off and puts back their difference (second from the top on the left), then <code>p</code> prints the stack in brackets, bottom first. What does <code>p</code> print?</p>
     <pre class="code excerpt"><div class="ln"><span class="no">168</span><span class="src">public void subtract() throws StackException {</span></div>
-<div class="ln"><span class="no">169</span><span class="src">    if (items.size() &lt; 2) {</span></div>
-<div class="ln"><span class="no">170</span><span class="src">        throw new StackException("need two numbers to subtract");</span></div>
-<div class="ln"><span class="no">171</span><span class="src">    }</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">    ...</span></div>
 <div class="ln"><span class="no">172</span><span class="src">    int b = pop(); int a = pop();</span></div>
 <div class="ln"><span class="no">173</span><span class="src">    push(a - b);</span></div>
 <div class="ln"><span class="no">174</span><span class="src">}</span></div></pre>
@@ -256,76 +249,45 @@
   <div class="table-wrap">
   <table class="plain way-table">
     <tr><th>Way</th><th><code>CalcStack</code> says no by</th><th><code>main</code> checks with</th></tr>
-    <tr><td>Precondition</td><td><code>multiply</code> has <code>@requires 2 &lt;= size()</code> and checks nothing<pre class="code excerpt"><div class="ln"><span class="no">177</span><span class="src"> * @requires 2 &lt;= size()</span></div>
+    <tr data-way="precondition"><td>Precondition</td><td><code>multiply</code> has <code>@requires 2 &lt;= size()</code> and checks nothing<pre class="code excerpt"><div class="ln"><span class="no">177</span><span class="src"> * @requires 2 &lt;= size()</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">181</span><span class="src">public void multiply() {</span></div>
-<div class="ln"><span class="no">182</span><span class="src">    int b = pop(); int a = pop();</span></div>
-<div class="ln"><span class="no">183</span><span class="src">    push(a * b);</span></div>
-<div class="ln"><span class="no">184</span><span class="src">}</span></div></pre></td><td><code>if (stack.size() &lt; 2)</code>, before the call<pre class="code excerpt"><div class="ln"><span class="no">82</span><span class="src">} else if (token.equals("*")) {</span></div>
-<div class="ln"><span class="no">83</span><span class="src">    if (stack.size() &lt; 2) {</span></div>
-<div class="ln"><span class="no">84</span><span class="src">        System.out.println(</span></div>
-<div class="ln"><span class="no">85</span><span class="src">            "error: need two numbers to multiply");</span></div>
-<div class="ln"><span class="no">86</span><span class="src">    } else {</span></div>
-<div class="ln"><span class="no">87</span><span class="src">        stack.multiply();</span></div>
-<div class="ln"><span class="no">88</span><span class="src">    }</span></div></pre></td></tr>
-    <tr><td>Special value</td><td><code>pop</code> returns <code>null</code> (its return type is <code>Integer</code>, which can hold <code>null</code>)<pre class="code excerpt"><div class="ln"><span class="no">129</span><span class="src"> * @return the number removed, or null if the stack was empty</span></div>
+<div class="ln"><span class="no">181</span><span class="src">public void multiply() {</span></div></pre></td><td><code>if (stack.size() &lt; 2)</code>, before the call<pre class="code excerpt"><div class="ln"><span class="no">83</span><span class="src">if (stack.size() &lt; 2) {</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">86</span><span class="src">} else {</span></div>
+<div class="ln"><span class="no">87</span><span class="src">    stack.multiply();</span></div></pre></td></tr>
+    <tr data-way="special"><td>Special value</td><td><code>pop</code> returns <code>null</code> (its return type is <code>Integer</code>, which can hold <code>null</code>)<pre class="code excerpt"><div class="ln"><span class="no">129</span><span class="src"> * @return the number removed, or null if the stack was empty</span></div>
 <div class="ln"><span class="no">130</span><span class="src"> */</span></div>
 <div class="ln"><span class="no">131</span><span class="src">public Integer pop() {</span></div>
-<div class="ln"><span class="no">132</span><span class="src">    if (items.size() == 0) { return null; }</span></div></pre></td><td><code>if (top == null)</code><pre class="code excerpt"><div class="ln"><span class="no">55</span><span class="src">} else if (token.equals(".")) {</span></div>
-<div class="ln"><span class="no">56</span><span class="src">    Integer top = stack.pop();</span></div>
-<div class="ln"><span class="no">57</span><span class="src">    if (top == null) {</span></div>
-<div class="ln"><span class="no">58</span><span class="src">        System.out.println("error: stack is empty");</span></div>
-<div class="ln"><span class="no">59</span><span class="src">    } else {</span></div>
-<div class="ln"><span class="no">60</span><span class="src">        System.out.println(top);</span></div>
-<div class="ln"><span class="no">61</span><span class="src">    }</span></div></pre></td></tr>
-    <tr><td>Flag</td><td><code>add</code> returns <code>false</code> instead of <code>true</code><pre class="code excerpt"><div class="ln"><span class="no">151</span><span class="src"> * @return true if the top two numbers were replaced with their</span></div>
+<div class="ln"><span class="no">132</span><span class="src">    if (items.size() == 0) { return null; }</span></div></pre></td><td><code>if (top == null)</code><pre class="code excerpt"><div class="ln"><span class="no">56</span><span class="src">Integer top = stack.pop();</span></div>
+<div class="ln"><span class="no">57</span><span class="src">if (top == null) {</span></div></pre></td></tr>
+    <tr data-way="flag"><td>Flag</td><td><code>add</code> returns <code>false</code> instead of <code>true</code><pre class="code excerpt"><div class="ln"><span class="no">151</span><span class="src"> * @return true if the top two numbers were replaced with their</span></div>
 <div class="ln"><span class="no">152</span><span class="src"> *     sum, or false if the stack had fewer than two numbers</span></div>
 <div class="ln"><span class="no">153</span><span class="src"> */</span></div>
 <div class="ln"><span class="no">154</span><span class="src">public boolean add() {</span></div>
-<div class="ln"><span class="no">155</span><span class="src">    if (items.size() &lt; 2) { return false; }</span></div></pre></td><td><code>if (!ok)</code><pre class="code excerpt"><div class="ln"><span class="no">69</span><span class="src">} else if (token.equals("+")) {</span></div>
-<div class="ln"><span class="no">70</span><span class="src">    boolean ok = stack.add();</span></div>
-<div class="ln"><span class="no">71</span><span class="src">    if (!ok) {</span></div>
-<div class="ln"><span class="no">72</span><span class="src">        System.out.println(</span></div>
-<div class="ln"><span class="no">73</span><span class="src">            "error: need two numbers to add");</span></div>
-<div class="ln"><span class="no">74</span><span class="src">    }</span></div></pre></td></tr>
-    <tr><td>Wrapper</td><td><code>top</code> returns an empty <code>OptionalInt</code> (a box that holds one <code>int</code> or nothing)<pre class="code excerpt"><div class="ln"><span class="no">138</span><span class="src"> * @return an OptionalInt holding the top number of the stack, or</span></div>
+<div class="ln"><span class="no">155</span><span class="src">    if (items.size() &lt; 2) { return false; }</span></div></pre></td><td><code>if (!ok)</code><pre class="code excerpt"><div class="ln"><span class="no">70</span><span class="src">boolean ok = stack.add();</span></div>
+<div class="ln"><span class="no">71</span><span class="src">if (!ok) {</span></div></pre></td></tr>
+    <tr data-way="wrapper"><td>Wrapper</td><td><code>top</code> returns an empty <code>OptionalInt</code> (a box that holds one <code>int</code> or nothing)<pre class="code excerpt"><div class="ln"><span class="no">138</span><span class="src"> * @return an OptionalInt holding the top number of the stack, or</span></div>
 <div class="ln"><span class="no">139</span><span class="src"> *     an empty OptionalInt if the stack is empty</span></div>
 <div class="ln"><span class="no">140</span><span class="src"> */</span></div>
 <div class="ln"><span class="no">141</span><span class="src">public OptionalInt top() {</span></div>
-<div class="ln"><span class="no">142</span><span class="src">    if (items.size() == 0) { return OptionalInt.empty(); }</span></div></pre></td><td><code>if (top.isEmpty())</code>, then <code>top.getAsInt()</code><pre class="code excerpt"><div class="ln"><span class="no">62</span><span class="src">} else if (token.equals("t")) {</span></div>
-<div class="ln"><span class="no">63</span><span class="src">    OptionalInt top = stack.top();</span></div>
-<div class="ln"><span class="no">64</span><span class="src">    if (top.isEmpty()) {</span></div>
-<div class="ln"><span class="no">65</span><span class="src">        System.out.println("error: stack is empty");</span></div>
-<div class="ln"><span class="no">66</span><span class="src">    } else {</span></div>
-<div class="ln"><span class="no">67</span><span class="src">        System.out.println(top.getAsInt());</span></div>
-<div class="ln"><span class="no">68</span><span class="src">    }</span></div></pre></td></tr>
-    <tr><td>Exception</td><td><code>divide</code> throws <code>TooFewOperandsException</code> or <code>DivideByZeroException</code><pre class="code excerpt"><div class="ln"><span class="no">196</span><span class="src">public void divide() {</span></div>
-<div class="ln"><span class="no">197</span><span class="src">    if (items.size() &lt; 2) {</span></div>
-<div class="ln"><span class="no">198</span><span class="src">        throw new TooFewOperandsException(</span></div>
-<div class="ln"><span class="no">199</span><span class="src">            "need two numbers to divide");</span></div>
-<div class="ln"><span class="no">200</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">142</span><span class="src">    if (items.size() == 0) { return OptionalInt.empty(); }</span></div></pre></td><td><code>if (top.isEmpty())</code>, then <code>top.getAsInt()</code><pre class="code excerpt"><div class="ln"><span class="no">63</span><span class="src">OptionalInt top = stack.top();</span></div>
+<div class="ln"><span class="no">64</span><span class="src">if (top.isEmpty()) {</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">    ...</span></div>
-<div class="ln"><span class="no">202</span><span class="src">    if (b == 0) {</span></div>
-<div class="ln"><span class="no">203</span><span class="src">        push(a); push(b);</span></div>
-<div class="ln"><span class="no">204</span><span class="src">        throw new DivideByZeroException("cannot divide by zero");</span></div>
-<div class="ln"><span class="no">205</span><span class="src">    }</span></div></pre></td><td><code>try { … } catch (…) { … }</code><pre class="code excerpt"><div class="ln"><span class="no">90</span><span class="src">try {</span></div>
+<div class="ln"><span class="no">67</span><span class="src">    System.out.println(top.getAsInt());</span></div></pre></td></tr>
+    <tr data-way="exception"><td>Exception</td><td><code>divide</code> throws <code>TooFewOperandsException</code> or <code>DivideByZeroException</code><pre class="code excerpt"><div class="ln"><span class="no">198</span><span class="src">throw new TooFewOperandsException(</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">204</span><span class="src">throw new DivideByZeroException("cannot divide by zero");</span></div></pre></td><td><code>try { … } catch (…) { … }</code><pre class="code excerpt"><div class="ln"><span class="no">90</span><span class="src">try {</span></div>
 <div class="ln"><span class="no">91</span><span class="src">    stack.divide();</span></div>
 <div class="ln"><span class="no">92</span><span class="src">} catch (TooFewOperandsException e) {</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">95</span><span class="src">} catch (DivideByZeroException e) {</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">98</span><span class="src">}</span></div></pre></td></tr>
-    <tr><td>Checked exception</td><td><code>subtract</code> throws <code>StackException</code><pre class="code excerpt"><div class="ln"><span class="no">166</span><span class="src"> * @throws StackException if the stack had fewer than two numbers</span></div>
+<div class="ln"><span class="no">95</span><span class="src">} catch (DivideByZeroException e) {</span></div></pre></td></tr>
+    <tr data-way="checked"><td>Checked exception</td><td><code>subtract</code> throws <code>StackException</code><pre class="code excerpt"><div class="ln"><span class="no">166</span><span class="src"> * @throws StackException if the stack had fewer than two numbers</span></div>
 <div class="ln"><span class="no">167</span><span class="src"> */</span></div>
 <div class="ln"><span class="no">168</span><span class="src">public void subtract() throws StackException {</span></div>
 <div class="ln"><span class="no">169</span><span class="src">    if (items.size() &lt; 2) {</span></div>
-<div class="ln"><span class="no">170</span><span class="src">        throw new StackException("need two numbers to subtract");</span></div></pre></td><td><code>try { … } catch (StackException e) { … }</code><pre class="code excerpt"><div class="ln"><span class="no">75</span><span class="src">} else if (token.equals("-")) {</span></div>
-<div class="ln"><span class="no">76</span><span class="src">    try {</span></div>
-<div class="ln"><span class="no">77</span><span class="src">        stack.subtract();</span></div>
-<div class="ln"><span class="no">78</span><span class="src">    } catch (StackException e) {</span></div>
-<div class="ln"><span class="no">79</span><span class="src">        System.out.println(</span></div>
-<div class="ln"><span class="no">80</span><span class="src">            "error: " + e.getMessage());</span></div>
-<div class="ln"><span class="no">81</span><span class="src">    }</span></div></pre></td></tr>
+<div class="ln"><span class="no">170</span><span class="src">        throw new StackException("need two numbers to subtract");</span></div></pre></td><td><code>try { … } catch (StackException e) { … }</code><pre class="code excerpt"><div class="ln"><span class="no">76</span><span class="src">try {</span></div>
+<div class="ln"><span class="no">77</span><span class="src">    stack.subtract();</span></div>
+<div class="ln"><span class="no">78</span><span class="src">} catch (StackException e) {</span></div></pre></td></tr>
   </table>
   </div>
   <div class="prose"><p>A special value must be one the method never returns otherwise. −1 works for an index search, since an index is never negative. It can't work for a stack of numbers, since −1 can be on the stack.</p></div>
@@ -337,20 +299,10 @@
 } catch (KindOfException e) {
     what to do instead
 }</pre></div>
-    <div><span class="rn-label">Filled in: main's code for <code>/</code></span><pre class="code excerpt"><div class="ln"><span class="no">89</span><span class="src">} else if (token.equals("/")) {</span></div>
-<div class="ln"><span class="no">90</span><span class="src">    try {</span></div>
-<div class="ln"><span class="no">91</span><span class="src">        stack.divide();</span></div>
-<div class="ln"><span class="no">92</span><span class="src">    } catch (TooFewOperandsException e) {</span></div>
-<div class="ln"><span class="no">93</span><span class="src">        System.out.println(</span></div>
-<div class="ln"><span class="no">94</span><span class="src">            "error: " + e.getMessage());</span></div>
-<div class="ln"><span class="no">95</span><span class="src">    } catch (DivideByZeroException e) {</span></div>
-<div class="ln"><span class="no">96</span><span class="src">        System.out.println(</span></div>
-<div class="ln"><span class="no">97</span><span class="src">            "error: " + e.getMessage());</span></div>
-<div class="ln"><span class="no">98</span><span class="src">    }</span></div></pre></div>
   </div>
   <div class="example">
-    <p class="example-head">Worked example</p>
-    <p class="example-q">The user types <code>1 0 /</code>. Follow the throw from <code>divide</code> back to <code>main</code>'s <code>catch</code>, one line at a time. Lines 89 to 98 are <code>main</code>'s code for <code>/</code>; lines 196 to 207 are <code>CalcStack.divide</code>.</p>
+    <p class="example-head">Worked example: the template filled in</p>
+    <p class="example-q">The user types <code>1 0 /</code>. Lines 89 to 98 are <code>main</code>'s code for <code>/</code>, the template filled in; lines 196 to 207 are <code>CalcStack.divide</code>. Follow the throw from <code>divide</code> back to <code>main</code>'s <code>catch</code>, one line at a time.</p>
     <div class="code-step" data-trace="slash"></div>
   </div>
   <div class="prose"><p><code>e.getMessage()</code> is the message <code>divide</code> gave when it threw. The stack is still <code>[1 0]</code>.</p></div>
@@ -386,22 +338,23 @@
   <div class="prose"><p>All six ways work when <code>main</code> checks. The code that calls a method is its <strong>client</strong>, and a programmer can forget. So take <code>main</code>'s check out of a copy of the calculator, one way at a time, and run it.</p></div>
   <div class="table-wrap">
   <table class="plain forget-table">
-    <tr><th>Way</th><th>The copy of <code>main</code></th><th>The user types</th><th>What happens</th></tr>
+    <tr><th>Way</th><th>The copy of <code>main</code>, and the code it calls</th><th>The user types</th><th>What happens</th></tr>
     <tr data-variant="flag" data-input="1 +&#10;p"><td>Flag</td><td>calls <code>add()</code> and ignores what it returns<pre class="code excerpt" data-changed="flag"><div class="ln"><span class="no">69</span><span class="src">} else if (token.equals("+")) {</span></div>
 <div class="ln"><span class="no">70</span><span class="src">    boolean ok = stack.add();</span></div>
 <div class="ln removed"><span class="no">71</span><span class="src">    if (!ok) {</span></div>
-<div class="ln removed"><span class="no">72</span><span class="src">        System.out.println(</span></div>
-<div class="ln removed"><span class="no">73</span><span class="src">            "error: need two numbers to add");</span></div>
-<div class="ln removed"><span class="no">74</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">75</span><span class="src">} else if (token.equals("-")) {</span></div></pre></td><td><code>1 +</code>, then <code>p</code></td><td>No message. <code>p</code> prints <code>[1]</code>.</td></tr>
+<div class="ln elide"><span class="no"></span><span class="src">    ...</span></div>
+<div class="ln removed"><span class="no">74</span><span class="src">    }</span></div></pre><pre class="code excerpt"><div class="ln"><span class="no">154</span><span class="src">public boolean add() {</span></div>
+<div class="ln"><span class="no">155</span><span class="src">    if (items.size() &lt; 2) { return false; }</span></div></pre></td><td><code>1 +</code>, then <code>p</code></td><td>No message. <code>p</code> prints <code>[1]</code>.</td></tr>
     <tr data-variant="precondition" data-input="1 *"><td>Precondition</td><td>calls <code>multiply()</code> without checking <code>size()</code><pre class="code excerpt" data-changed="precondition"><div class="ln"><span class="no">82</span><span class="src">} else if (token.equals("*")) {</span></div>
 <div class="ln removed"><span class="no">83</span><span class="src">    if (stack.size() &lt; 2) {</span></div>
-<div class="ln removed"><span class="no">84</span><span class="src">        System.out.println(</span></div>
-<div class="ln removed"><span class="no">85</span><span class="src">            "error: need two numbers to multiply");</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">    ...</span></div>
 <div class="ln removed"><span class="no">86</span><span class="src">    } else {</span></div>
 <div class="ln"><span class="no">87</span><span class="src">        stack.multiply();</span></div>
-<div class="ln removed"><span class="no">88</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">89</span><span class="src">} else if (token.equals("/")) {</span></div></pre></td><td><code>1 *</code></td><td>Stack trace: <code>NullPointerException</code> inside <code>multiply</code>, about a <code>null</code> from <code>pop</code></td></tr>
+<div class="ln removed"><span class="no">88</span><span class="src">    }</span></div></pre><pre class="code excerpt"><div class="ln"><span class="no">131</span><span class="src">public Integer pop() {</span></div>
+<div class="ln"><span class="no">132</span><span class="src">    if (items.size() == 0) { return null; }</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">181</span><span class="src">public void multiply() {</span></div>
+<div class="ln"><span class="no">182</span><span class="src">    int b = pop(); int a = pop();</span></div></pre></td><td><code>1 *</code></td><td>Stack trace: <code>NullPointerException</code> inside <code>multiply</code>, about a <code>null</code> from <code>pop</code></td></tr>
     <tr data-variant="special-int" data-input="."><td>Special value</td><td>stores <code>pop()</code>'s answer in an <code>int</code>, no <code>null</code> check<pre class="code excerpt" data-changed="special-int"><div class="ln"><span class="no">55</span><span class="src">} else if (token.equals(".")) {</span></div>
 <div class="ln removed"><span class="no">56</span><span class="src">    Integer top = stack.pop();</span></div>
 <div class="ln added"><span class="no">56</span><span class="src">    int top = stack.pop();</span></div>
@@ -409,35 +362,30 @@
 <div class="ln removed"><span class="no">58</span><span class="src">        System.out.println("error: stack is empty");</span></div>
 <div class="ln removed"><span class="no">59</span><span class="src">    } else {</span></div>
 <div class="ln"><span class="no">60</span><span class="src">        System.out.println(top);</span></div>
-<div class="ln removed"><span class="no">61</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">62</span><span class="src">} else if (token.equals("t")) {</span></div></pre></td><td><code>.</code></td><td>Stack trace: <code>NullPointerException</code> in <code>main</code></td></tr>
+<div class="ln removed"><span class="no">61</span><span class="src">    }</span></div></pre><pre class="code excerpt"><div class="ln"><span class="no">131</span><span class="src">public Integer pop() {</span></div>
+<div class="ln"><span class="no">132</span><span class="src">    if (items.size() == 0) { return null; }</span></div></pre></td><td><code>.</code></td><td>Stack trace: <code>NullPointerException</code> in <code>main</code></td></tr>
     <tr data-variant="exception" data-input="1 /"><td>Exception</td><td>calls <code>divide()</code> with no <code>try</code><pre class="code excerpt" data-changed="exception"><div class="ln"><span class="no">89</span><span class="src">} else if (token.equals("/")) {</span></div>
 <div class="ln removed"><span class="no">90</span><span class="src">    try {</span></div>
 <div class="ln"><span class="no">91</span><span class="src">        stack.divide();</span></div>
 <div class="ln removed"><span class="no">92</span><span class="src">    } catch (TooFewOperandsException e) {</span></div>
-<div class="ln removed"><span class="no">93</span><span class="src">        System.out.println(</span></div>
-<div class="ln removed"><span class="no">94</span><span class="src">            "error: " + e.getMessage());</span></div>
-<div class="ln removed"><span class="no">95</span><span class="src">    } catch (DivideByZeroException e) {</span></div>
-<div class="ln removed"><span class="no">96</span><span class="src">        System.out.println(</span></div>
-<div class="ln removed"><span class="no">97</span><span class="src">            "error: " + e.getMessage());</span></div>
-<div class="ln removed"><span class="no">98</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">99</span><span class="src">} else {</span></div></pre></td><td><code>1 /</code></td><td>Stack trace: <code>TooFewOperandsException: need two numbers to divide</code></td></tr>
+<div class="ln elide"><span class="no"></span><span class="src">    ...</span></div>
+<div class="ln removed"><span class="no">98</span><span class="src">    }</span></div></pre><pre class="code excerpt"><div class="ln"><span class="no">197</span><span class="src">if (items.size() &lt; 2) {</span></div>
+<div class="ln"><span class="no">198</span><span class="src">    throw new TooFewOperandsException(</span></div>
+<div class="ln"><span class="no">199</span><span class="src">        "need two numbers to divide");</span></div></pre></td><td><code>1 /</code></td><td>Stack trace: <code>TooFewOperandsException: need two numbers to divide</code></td></tr>
     <tr data-variant="wrapper" data-input="t"><td>Wrapper</td><td>calls <code>getAsInt()</code> without <code>isEmpty()</code><pre class="code excerpt" data-changed="wrapper"><div class="ln"><span class="no">62</span><span class="src">} else if (token.equals("t")) {</span></div>
 <div class="ln"><span class="no">63</span><span class="src">    OptionalInt top = stack.top();</span></div>
 <div class="ln removed"><span class="no">64</span><span class="src">    if (top.isEmpty()) {</span></div>
 <div class="ln removed"><span class="no">65</span><span class="src">        System.out.println("error: stack is empty");</span></div>
 <div class="ln removed"><span class="no">66</span><span class="src">    } else {</span></div>
 <div class="ln"><span class="no">67</span><span class="src">        System.out.println(top.getAsInt());</span></div>
-<div class="ln removed"><span class="no">68</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">69</span><span class="src">} else if (token.equals("+")) {</span></div></pre></td><td><code>t</code></td><td>Stack trace: <code>NoSuchElementException: No value present</code></td></tr>
+<div class="ln removed"><span class="no">68</span><span class="src">    }</span></div></pre><pre class="code excerpt"><div class="ln"><span class="no">141</span><span class="src">public OptionalInt top() {</span></div>
+<div class="ln"><span class="no">142</span><span class="src">    if (items.size() == 0) { return OptionalInt.empty(); }</span></div></pre></td><td><code>t</code></td><td>Stack trace: <code>NoSuchElementException: No value present</code></td></tr>
     <tr data-variant="checked"><td>Checked exception</td><td>calls <code>subtract()</code> with no <code>try</code><pre class="code excerpt" data-changed="checked"><div class="ln"><span class="no">75</span><span class="src">} else if (token.equals("-")) {</span></div>
 <div class="ln removed"><span class="no">76</span><span class="src">    try {</span></div>
 <div class="ln"><span class="no">77</span><span class="src">        stack.subtract();</span></div>
 <div class="ln removed"><span class="no">78</span><span class="src">    } catch (StackException e) {</span></div>
-<div class="ln removed"><span class="no">79</span><span class="src">        System.out.println(</span></div>
-<div class="ln removed"><span class="no">80</span><span class="src">            "error: " + e.getMessage());</span></div>
-<div class="ln removed"><span class="no">81</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">82</span><span class="src">} else if (token.equals("*")) {</span></div></pre></td><td>nothing: it never runs</td><td><code>javac</code> refuses it: <code>unreported exception StackException; must be caught or declared to be thrown</code></td></tr>
+<div class="ln elide"><span class="no"></span><span class="src">    ...</span></div>
+<div class="ln removed"><span class="no">81</span><span class="src">    }</span></div></pre><pre class="code excerpt"><div class="ln"><span class="no">168</span><span class="src">public void subtract() throws StackException {</span></div></pre></td><td>nothing: it never runs</td><td><code>javac</code> refuses it: <code>unreported exception StackException; must be caught or declared to be thrown</code></td></tr>
   </table>
   </div>
 
@@ -451,31 +399,22 @@
 
   <h2>Checked and unchecked exceptions</h2>
   <div class="template">
-    <div><span class="rn-label">Unchecked: extends RuntimeException</span><pre class="code excerpt"><div class="ln"><span class="no">196</span><span class="src">    public void divide() {</span></div>
-<div class="ln"><span class="no">197</span><span class="src">        if (items.size() &lt; 2) {</span></div>
-<div class="ln"><span class="no">198</span><span class="src">            throw new TooFewOperandsException(</span></div>
-<div class="ln"><span class="no">199</span><span class="src">                "need two numbers to divide");</span></div>
+    <div><span class="rn-label">Unchecked: extends RuntimeException</span><pre class="code excerpt"><div class="ln"><span class="no">196</span><span class="src">public void divide() {</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">        ...</span></div>
+<div class="ln"><span class="no">198</span><span class="src">        throw new TooFewOperandsException(</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">228</span><span class="src">class TooFewOperandsException extends RuntimeException {</span></div>
-<div class="ln"><span class="no">229</span><span class="src">    public TooFewOperandsException(String message) {</span></div>
-<div class="ln"><span class="no">230</span><span class="src">        super(message);</span></div>
-<div class="ln"><span class="no">231</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">232</span><span class="src">}</span></div></pre></div>
-    <div><span class="rn-label">Checked: extends Exception</span><pre class="code excerpt"><div class="ln"><span class="no">168</span><span class="src">    public void subtract() throws StackException {</span></div>
-<div class="ln"><span class="no">169</span><span class="src">        if (items.size() &lt; 2) {</span></div>
-<div class="ln"><span class="no">170</span><span class="src">            throw new StackException("need two numbers to subtract");</span></div>
+<div class="ln"><span class="no">228</span><span class="src">class TooFewOperandsException extends RuntimeException {</span></div></pre></div>
+    <div><span class="rn-label">Checked: extends Exception</span><pre class="code excerpt"><div class="ln"><span class="no">168</span><span class="src">public void subtract() throws StackException {</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">        ...</span></div>
+<div class="ln"><span class="no">170</span><span class="src">        throw new StackException("need two numbers to subtract");</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">222</span><span class="src">class StackException extends Exception {</span></div>
-<div class="ln"><span class="no">223</span><span class="src">    public StackException(String message) {</span></div>
-<div class="ln"><span class="no">224</span><span class="src">        super(message);</span></div>
-<div class="ln"><span class="no">225</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">226</span><span class="src">}</span></div></pre></div>
+<div class="ln"><span class="no">222</span><span class="src">class StackException extends Exception {</span></div></pre></div>
   </div>
   <div class="rule"><p><strong>The rule.</strong> A method that may throw a <strong>checked</strong> exception must say so in a <code>throws</code> clause, and every caller must catch it or declare it in its own <code>throws</code> clause. The compiler checks every caller, so a forgotten check never reaches a run. An <strong>unchecked</strong> exception needs no clause, and nobody has to catch it. The names don't help: <code>RuntimeException</code> is itself a kind of <code>Exception</code>.</p></div>
 
   <div class="check" data-id="cse331-w3-l6-qc-declared">
     <p>Quick check: <code>subtract()</code> throws <code>StackException</code>, which extends <code>Exception</code>, so it is checked. Another copy of <code>main</code> leaves out the <code>try</code> around <code>subtract()</code>, and changes <code>main</code>'s first line to <code>public static void main(String[] args) throws StackException</code>. Does it compile?</p>
-    <pre class="code excerpt"><div class="ln"><span class="no">168</span><span class="src">    public void subtract() throws StackException {</span></div>
+    <pre class="code excerpt"><div class="ln"><span class="no">168</span><span class="src">public void subtract() throws StackException {</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
 <div class="ln"><span class="no">222</span><span class="src">class StackException extends Exception {</span></div></pre>
     <pre class="code excerpt" data-changed="checked-declared"><div class="ln removed"><span class="no">38</span><span class="src">public static void main(String[] args) {</span></div>
@@ -485,10 +424,8 @@
 <div class="ln removed"><span class="no">76</span><span class="src">                try {</span></div>
 <div class="ln"><span class="no">77</span><span class="src">                    stack.subtract();</span></div>
 <div class="ln removed"><span class="no">78</span><span class="src">                } catch (StackException e) {</span></div>
-<div class="ln removed"><span class="no">79</span><span class="src">                    System.out.println(</span></div>
-<div class="ln removed"><span class="no">80</span><span class="src">                        "error: " + e.getMessage());</span></div>
-<div class="ln removed"><span class="no">81</span><span class="src">                }</span></div>
-<div class="ln"><span class="no">82</span><span class="src">            } else if (token.equals("*")) {</span></div></pre>
+<div class="ln elide"><span class="no"></span><span class="src">                ...</span></div>
+<div class="ln removed"><span class="no">81</span><span class="src">                }</span></div></pre>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -509,22 +446,14 @@
     </ol>
   </div>
   <div class="template">
-    <div><span class="rn-label">Cheap to check first: main's code for <code>*</code></span><pre class="code excerpt"><div class="ln"><span class="no">82</span><span class="src">} else if (token.equals("*")) {</span></div>
-<div class="ln"><span class="no">83</span><span class="src">    if (stack.size() &lt; 2) {</span></div>
-<div class="ln"><span class="no">84</span><span class="src">        System.out.println(</span></div>
-<div class="ln"><span class="no">85</span><span class="src">            "error: need two numbers to multiply");</span></div>
-<div class="ln"><span class="no">86</span><span class="src">    } else {</span></div>
-<div class="ln"><span class="no">87</span><span class="src">        stack.multiply();</span></div>
-<div class="ln"><span class="no">88</span><span class="src">    }</span></div></pre></div>
-    <div><span class="rn-label">Checking costs the work: main's code for a number</span><pre class="code excerpt"><div class="ln"><span class="no">99</span><span class="src">} else {</span></div>
-<div class="ln"><span class="no">100</span><span class="src">    try {</span></div>
-<div class="ln"><span class="no">101</span><span class="src">        int value = Integer.parseInt(token);</span></div>
-<div class="ln"><span class="no">102</span><span class="src">        stack.push(value);</span></div>
-<div class="ln"><span class="no">103</span><span class="src">    } catch (NumberFormatException e) {</span></div>
-<div class="ln"><span class="no">104</span><span class="src">        System.out.println("error: don't understand '"</span></div>
-<div class="ln"><span class="no">105</span><span class="src">            + token + "'");</span></div>
-<div class="ln"><span class="no">106</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">107</span><span class="src">}</span></div></pre></div>
+    <div><span class="rn-label">Cheap to check first: <code>main</code>, before it calls <code>multiply</code></span><pre class="code excerpt"><div class="ln"><span class="no">83</span><span class="src">if (stack.size() &lt; 2) {</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">86</span><span class="src">} else {</span></div>
+<div class="ln"><span class="no">87</span><span class="src">    stack.multiply();</span></div></pre></div>
+    <div><span class="rn-label">Checking costs the work: <code>main</code>, for a word that may be a number</span><pre class="code excerpt"><div class="ln"><span class="no">100</span><span class="src">try {</span></div>
+<div class="ln"><span class="no">101</span><span class="src">    int value = Integer.parseInt(token);</span></div>
+<div class="ln"><span class="no">102</span><span class="src">    stack.push(value);</span></div>
+<div class="ln"><span class="no">103</span><span class="src">} catch (NumberFormatException e) {</span></div></pre></div>
   </div>
   <div class="table-wrap">
   <table class="plain">
@@ -538,20 +467,14 @@
     <p class="example-head">Worked example: the seventh way</p>
     <p class="example-q">Say nothing, and make up an answer. The calculator does this when an answer doesn't fit in an <code>int</code>. Here is one example.</p>
     <div class="term static"><div class="term-head"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="term-title">java Calculator</span></div><pre class="term-body" data-calc-run="2147483647 1 + p"><span class="tl"><span class="pr">&gt; </span><span class="typed">2147483647 1 + p</span></span><span class="tl out">[-2147483648]</span></pre></div>
-    <pre class="code excerpt"><div class="ln"><span class="no">146</span><span class="src">/**</span></div>
-<div class="ln"><span class="no">147</span><span class="src"> * @modifies this</span></div>
-<div class="ln"><span class="no">148</span><span class="src"> * @effects if the stack has at least two numbers, pops the top</span></div>
+    <pre class="code excerpt"><div class="ln"><span class="no">148</span><span class="src"> * @effects if the stack has at least two numbers, pops the top</span></div>
 <div class="ln"><span class="no">149</span><span class="src"> *     two and pushes their sum; otherwise leaves the stack</span></div>
 <div class="ln"><span class="no">150</span><span class="src"> *     unchanged</span></div>
-<div class="ln"><span class="no">151</span><span class="src"> * @return true if the top two numbers were replaced with their</span></div>
-<div class="ln"><span class="no">152</span><span class="src"> *     sum, or false if the stack had fewer than two numbers</span></div>
-<div class="ln"><span class="no">153</span><span class="src"> */</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
 <div class="ln"><span class="no">154</span><span class="src">public boolean add() {</span></div>
-<div class="ln"><span class="no">155</span><span class="src">    if (items.size() &lt; 2) { return false; }</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">    ...</span></div>
 <div class="ln"><span class="no">156</span><span class="src">    int b = pop(); int a = pop();</span></div>
-<div class="ln"><span class="no">157</span><span class="src">    push(a + b);</span></div>
-<div class="ln"><span class="no">158</span><span class="src">    return true;</span></div>
-<div class="ln"><span class="no">159</span><span class="src">}</span></div></pre>
+<div class="ln"><span class="no">157</span><span class="src">    push(a + b);</span></div></pre>
     <div class="prose"><p>2147483647 is the largest <code>int</code>, so the sum wraps around to the most negative one. <code>add</code>'s spec promises the sum, so this is a bug, not a way of saying no. Nobody decided what <code>add</code> does when the sum doesn't fit, so Java's arithmetic decided. The other operations can overflow too: <code>-2147483648 1 - p</code> prints <code>[2147483647]</code>, <code>65536 65536 * p</code> prints <code>[0]</code>, and <code>-2147483648 -1 / p</code> prints <code>[-2147483648]</code>.</p></div>
   </div>
   <div class="rule"><p><strong>The rule.</strong> Never make up an answer: a wrong value travels on into later results, and the mistake shows far from its cause, or never. The fix is a decision. Say no in one of the six ways, or promise less (the spec says the sum wraps). Also, a <code>@throws</code> clause is a stronger spec than a precondition, because it promises something on a bad call. So once a library has published one, it can't swap it for a precondition.</p></div>
@@ -589,17 +512,17 @@
 <div class="ln"><span class="no">59</span><span class="src">    } else {</span></div>
 <div class="ln"><span class="no">60</span><span class="src">        System.out.println(top);</span></div>
 <div class="ln"><span class="no">61</span><span class="src">    }</span></div></pre>
-    <pre class="code excerpt"><div class="ln"><span class="no">168</span><span class="src">public void subtract() throws StackException {</span></div>
+    <pre class="code excerpt"><div class="ln"><span class="no">131</span><span class="src">public Integer pop() {</span></div>
+<div class="ln"><span class="no">132</span><span class="src">    if (items.size() == 0) { return null; }</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">168</span><span class="src">public void subtract() throws StackException {</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">    ...</span></div>
 <div class="ln"><span class="no">172</span><span class="src">    int b = pop(); int a = pop();</span></div>
 <div class="ln"><span class="no">173</span><span class="src">    push(a - b);</span></div>
 <div class="ln"><span class="no">174</span><span class="src">}</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
 <div class="ln"><span class="no">196</span><span class="src">public void divide() {</span></div>
-<div class="ln"><span class="no">197</span><span class="src">    if (items.size() &lt; 2) {</span></div>
-<div class="ln"><span class="no">198</span><span class="src">        throw new TooFewOperandsException(</span></div>
-<div class="ln"><span class="no">199</span><span class="src">            "need two numbers to divide");</span></div>
-<div class="ln"><span class="no">200</span><span class="src">    }</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">    ...</span></div>
 <div class="ln"><span class="no">201</span><span class="src">    int b = pop(); int a = pop();</span></div>
 <div class="ln"><span class="no">202</span><span class="src">    if (b == 0) {</span></div>
 <div class="ln"><span class="no">203</span><span class="src">        push(a); push(b);</span></div>
@@ -670,15 +593,12 @@
   </article>
 
   <div class="check" data-id="cse331-w3-l6-qc-minus-one">
-    <p>Quick check: <code>top()</code> returns the stack's top number without removing it, and must also say when the stack is empty. Could it return −1 for an empty stack, the way an index search returns −1 for "not found"?</p>
+    <p>Quick check: <code>top()</code> returns the stack's top number without removing it, and must also say when the stack is empty. The user can push any <code>int</code>, so −1 can be on the stack. Could <code>top()</code> return −1 for an empty stack, the way an index search returns −1 for "not found"?</p>
     <pre class="code excerpt"><div class="ln"><span class="no">137</span><span class="src">/**</span></div>
 <div class="ln"><span class="no">138</span><span class="src"> * @return an OptionalInt holding the top number of the stack, or</span></div>
 <div class="ln"><span class="no">139</span><span class="src"> *     an empty OptionalInt if the stack is empty</span></div>
 <div class="ln"><span class="no">140</span><span class="src"> */</span></div>
-<div class="ln"><span class="no">141</span><span class="src">public OptionalInt top() {</span></div>
-<div class="ln"><span class="no">142</span><span class="src">    if (items.size() == 0) { return OptionalInt.empty(); }</span></div>
-<div class="ln"><span class="no">143</span><span class="src">    return OptionalInt.of(items.get(items.size() - 1));</span></div>
-<div class="ln"><span class="no">144</span><span class="src">}</span></div></pre>
+<div class="ln"><span class="no">141</span><span class="src">public OptionalInt top() {</span></div></pre>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -688,52 +608,47 @@
 
   <article class="task" data-id="cse331-w3-l6-p-forget" data-part-checks>
     <h2>3. Take the check out</h2>
-    <p class="prompt">Each part changes one piece of the calculator's <code>main</code>. Here is that piece in the original, with the exceptions it catches. An exception's superclass decides whether it is checked: <code>extends Exception</code> makes it checked, <code>extends RuntimeException</code> unchecked.</p>
-    <pre class="code excerpt"><div class="ln"><span class="no">55</span><span class="src">} else if (token.equals(".")) {</span></div>
-<div class="ln"><span class="no">56</span><span class="src">    Integer top = stack.pop();</span></div>
-<div class="ln"><span class="no">57</span><span class="src">    if (top == null) {</span></div>
-<div class="ln"><span class="no">58</span><span class="src">        System.out.println("error: stack is empty");</span></div>
-<div class="ln"><span class="no">59</span><span class="src">    } else {</span></div>
-<div class="ln"><span class="no">60</span><span class="src">        System.out.println(top);</span></div>
-<div class="ln"><span class="no">61</span><span class="src">    }</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">69</span><span class="src">} else if (token.equals("+")) {</span></div>
-<div class="ln"><span class="no">70</span><span class="src">    boolean ok = stack.add();</span></div>
-<div class="ln"><span class="no">71</span><span class="src">    if (!ok) {</span></div>
-<div class="ln"><span class="no">72</span><span class="src">        System.out.println(</span></div>
-<div class="ln"><span class="no">73</span><span class="src">            "error: need two numbers to add");</span></div>
-<div class="ln"><span class="no">74</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">75</span><span class="src">} else if (token.equals("-")) {</span></div>
-<div class="ln"><span class="no">76</span><span class="src">    try {</span></div>
-<div class="ln"><span class="no">77</span><span class="src">        stack.subtract();</span></div>
-<div class="ln"><span class="no">78</span><span class="src">    } catch (StackException e) {</span></div>
-<div class="ln"><span class="no">79</span><span class="src">        System.out.println(</span></div>
-<div class="ln"><span class="no">80</span><span class="src">            "error: " + e.getMessage());</span></div>
-<div class="ln"><span class="no">81</span><span class="src">    }</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">89</span><span class="src">} else if (token.equals("/")) {</span></div>
-<div class="ln"><span class="no">90</span><span class="src">    try {</span></div>
-<div class="ln"><span class="no">91</span><span class="src">        stack.divide();</span></div>
-<div class="ln"><span class="no">92</span><span class="src">    } catch (TooFewOperandsException e) {</span></div>
-<div class="ln"><span class="no">93</span><span class="src">        System.out.println(</span></div>
-<div class="ln"><span class="no">94</span><span class="src">            "error: " + e.getMessage());</span></div>
-<div class="ln"><span class="no">95</span><span class="src">    } catch (DivideByZeroException e) {</span></div>
-<div class="ln"><span class="no">96</span><span class="src">        System.out.println(</span></div>
-<div class="ln"><span class="no">97</span><span class="src">            "error: " + e.getMessage());</span></div>
-<div class="ln"><span class="no">98</span><span class="src">    }</span></div></pre>
+    <p class="prompt">Each part shows a changed copy of one piece of the calculator's <code>main</code>, and the code it calls. The user types the line given into a fresh calculator, with an empty stack. What happens? An exception's superclass decides whether it is checked: <code>extends Exception</code> makes it checked, <code>extends RuntimeException</code> unchecked.</p>
     <pre class="code excerpt"><div class="ln"><span class="no">222</span><span class="src">class StackException extends Exception {</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">228</span><span class="src">class TooFewOperandsException extends RuntimeException {</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">234</span><span class="src">class DivideByZeroException extends RuntimeException {</span></div></pre>
-    <p class="prompt">For each changed copy, what happens when the user types the line given into a fresh calculator, with an empty stack?</p>
-    <div class="answer-spec" data-part="flag" data-options="silent:no message, the run goes on|null:prints null|trace:a stack trace|compile:doesn't compile" data-label="<code>+</code> becomes just <code>stack.add();</code> The user types <code>1 +</code>"></div>
-    <div class="answer-spec" data-part="null" data-options="silent:no message, the run goes on|null:prints null|trace:a stack trace|compile:doesn't compile" data-label="<code>.</code> keeps <code>Integer top = stack.pop();</code> and becomes just <code>System.out.println(top);</code> The user types <code>.</code>"></div>
-    <div class="answer-spec" data-part="divide" data-options="silent:no message, the run goes on|null:prints null|trace:a stack trace|compile:doesn't compile" data-label="<code>/</code> loses its <code>try</code>: just <code>stack.divide();</code> The user types <code>1 /</code>"></div>
-    <div class="answer-spec" data-part="subtract" data-options="silent:no message, the run goes on|null:prints null|trace:a stack trace|compile:doesn't compile" data-label="<code>-</code> loses its <code>try</code>: just <code>stack.subtract();</code> The user types <code>1 -</code>"></div>
+<div class="ln"><span class="no">228</span><span class="src">class TooFewOperandsException extends RuntimeException {</span></div></pre>
+    <div class="template">
+      <div><span class="rn-label">For <code>+</code>: the user types <code>1 +</code></span><pre class="code excerpt" data-changed="flag"><div class="ln"><span class="no">69</span><span class="src">} else if (token.equals("+")) {</span></div>
+<div class="ln"><span class="no">70</span><span class="src">    boolean ok = stack.add();</span></div>
+<div class="ln removed"><span class="no">71</span><span class="src">    if (!ok) {</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">    ...</span></div>
+<div class="ln removed"><span class="no">74</span><span class="src">    }</span></div></pre><pre class="code excerpt"><div class="ln"><span class="no">154</span><span class="src">public boolean add() {</span></div>
+<div class="ln"><span class="no">155</span><span class="src">    if (items.size() &lt; 2) { return false; }</span></div></pre></div>
+      <div><span class="rn-label">For <code>.</code>: the user types <code>.</code></span><pre class="code excerpt" data-changed="special-integer"><div class="ln"><span class="no">55</span><span class="src">} else if (token.equals(".")) {</span></div>
+<div class="ln"><span class="no">56</span><span class="src">    Integer top = stack.pop();</span></div>
+<div class="ln removed"><span class="no">57</span><span class="src">    if (top == null) {</span></div>
+<div class="ln removed"><span class="no">58</span><span class="src">        System.out.println("error: stack is empty");</span></div>
+<div class="ln removed"><span class="no">59</span><span class="src">    } else {</span></div>
+<div class="ln"><span class="no">60</span><span class="src">        System.out.println(top);</span></div>
+<div class="ln removed"><span class="no">61</span><span class="src">    }</span></div></pre><pre class="code excerpt"><div class="ln"><span class="no">131</span><span class="src">public Integer pop() {</span></div>
+<div class="ln"><span class="no">132</span><span class="src">    if (items.size() == 0) { return null; }</span></div></pre></div>
+      <div><span class="rn-label">For <code>/</code>: the user types <code>1 /</code></span><pre class="code excerpt" data-changed="exception"><div class="ln"><span class="no">89</span><span class="src">} else if (token.equals("/")) {</span></div>
+<div class="ln removed"><span class="no">90</span><span class="src">    try {</span></div>
+<div class="ln"><span class="no">91</span><span class="src">        stack.divide();</span></div>
+<div class="ln removed"><span class="no">92</span><span class="src">    } catch (TooFewOperandsException e) {</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">    ...</span></div>
+<div class="ln removed"><span class="no">98</span><span class="src">    }</span></div></pre><pre class="code excerpt"><div class="ln"><span class="no">197</span><span class="src">if (items.size() &lt; 2) {</span></div>
+<div class="ln"><span class="no">198</span><span class="src">    throw new TooFewOperandsException(</span></div>
+<div class="ln"><span class="no">199</span><span class="src">        "need two numbers to divide");</span></div></pre></div>
+      <div><span class="rn-label">For <code>-</code>: the user types <code>1 -</code></span><pre class="code excerpt" data-changed="checked"><div class="ln"><span class="no">75</span><span class="src">} else if (token.equals("-")) {</span></div>
+<div class="ln removed"><span class="no">76</span><span class="src">    try {</span></div>
+<div class="ln"><span class="no">77</span><span class="src">        stack.subtract();</span></div>
+<div class="ln removed"><span class="no">78</span><span class="src">    } catch (StackException e) {</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">    ...</span></div>
+<div class="ln removed"><span class="no">81</span><span class="src">    }</span></div></pre><pre class="code excerpt"><div class="ln"><span class="no">168</span><span class="src">public void subtract() throws StackException {</span></div></pre></div>
+    </div>
+    <div class="answer-spec" data-part="flag" data-options="silent:no message, the run goes on|null:prints null|trace:a stack trace|compile:doesn't compile" data-label="For <code>+</code>, the user types <code>1 +</code>"></div>
+    <div class="answer-spec" data-part="null" data-options="silent:no message, the run goes on|null:prints null|trace:a stack trace|compile:doesn't compile" data-label="For <code>.</code>, the user types <code>.</code>"></div>
+    <div class="answer-spec" data-part="divide" data-options="silent:no message, the run goes on|null:prints null|trace:a stack trace|compile:doesn't compile" data-label="For <code>/</code>, the user types <code>1 /</code>"></div>
+    <div class="answer-spec" data-part="subtract" data-options="silent:no message, the run goes on|null:prints null|trace:a stack trace|compile:doesn't compile" data-label="For <code>-</code>, the user types <code>1 -</code>"></div>
     <ol class="hints">
       <li><code>Integer</code> can hold <code>null</code>, and <code>println</code> prints it as the word <code>null</code>.</li>
-      <li>Which of the three exceptions extends <code>Exception</code> rather than <code>RuntimeException</code>?</li>
+      <li>Which of the two exceptions extends <code>Exception</code> rather than <code>RuntimeException</code>?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
       <li>Flag: <code>add</code> returns <code>false</code> and leaves the stack alone; nobody looks, so nothing is printed.</li>
@@ -784,17 +699,10 @@ static void caller() {
 <div class="ln"><span class="no">134</span><span class="src">    return last;</span></div>
 <div class="ln"><span class="no">135</span><span class="src">}</span></div></pre>
     <p class="prompt">Change it to throw a new unchecked exception, <code>StackEmptyException</code>, the way <code>divide()</code> throws <code>TooFewOperandsException</code> on a stack with fewer than two numbers:</p>
-    <pre class="code excerpt"><div class="ln"><span class="no">196</span><span class="src">    public void divide() {</span></div>
-<div class="ln"><span class="no">197</span><span class="src">        if (items.size() &lt; 2) {</span></div>
-<div class="ln"><span class="no">198</span><span class="src">            throw new TooFewOperandsException(</span></div>
-<div class="ln"><span class="no">199</span><span class="src">                "need two numbers to divide");</span></div>
-<div class="ln"><span class="no">200</span><span class="src">        }</span></div>
+    <pre class="code excerpt"><div class="ln"><span class="no">198</span><span class="src">throw new TooFewOperandsException(</span></div>
+<div class="ln"><span class="no">199</span><span class="src">    "need two numbers to divide");</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">228</span><span class="src">class TooFewOperandsException extends RuntimeException {</span></div>
-<div class="ln"><span class="no">229</span><span class="src">    public TooFewOperandsException(String message) {</span></div>
-<div class="ln"><span class="no">230</span><span class="src">        super(message);</span></div>
-<div class="ln"><span class="no">231</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">232</span><span class="src">}</span></div></pre>
+<div class="ln"><span class="no">228</span><span class="src">class TooFewOperandsException extends RuntimeException {</span></div></pre>
     <p class="prompt">And <code>main</code>'s code for <code>.</code> today:</p>
     <pre class="code excerpt"><div class="ln"><span class="no">55</span><span class="src">} else if (token.equals(".")) {</span></div>
 <div class="ln"><span class="no">56</span><span class="src">    Integer top = stack.pop();</span></div>
@@ -821,7 +729,7 @@ static void caller() {
   <article class="task" data-id="cse331-w3-l6-p-overflow" data-part-checks>
     <h2>6. add and overflow</h2>
     <p class="prompt">The lecture's exercise 2. <code>add</code> already returns <code>false</code> for too few numbers. <code>Math.addExact(a, b)</code> returns <code>a + b</code>, or throws an unchecked <code>ArithmeticException</code> when the sum doesn't fit in an <code>int</code>. A first try:</p>
-    <pre class="code excerpt" data-changed><div class="ln"><span class="no">154</span><span class="src">public boolean add() {</span></div>
+    <pre class="code excerpt" data-changed="add-exact"><div class="ln"><span class="no">154</span><span class="src">public boolean add() {</span></div>
 <div class="ln"><span class="no">155</span><span class="src">    if (items.size() &lt; 2) { return false; }</span></div>
 <div class="ln"><span class="no">156</span><span class="src">    int b = pop(); int a = pop();</span></div>
 <div class="ln removed"><span class="no">157</span><span class="src">    push(a + b);</span></div>
@@ -849,13 +757,11 @@ static void caller() {
   </article>
 
   <div class="check" data-id="cse331-w3-l6-qc-stream">
-    <p>Quick check: the calculator prints its error messages on standard output, like this one from <code>main</code>'s code for <code>+</code>:</p>
-    <pre class="code excerpt"><div class="ln"><span class="no">69</span><span class="src">} else if (token.equals("+")) {</span></div>
-<div class="ln"><span class="no">70</span><span class="src">    boolean ok = stack.add();</span></div>
-<div class="ln"><span class="no">71</span><span class="src">    if (!ok) {</span></div>
-<div class="ln"><span class="no">72</span><span class="src">        System.out.println(</span></div>
-<div class="ln"><span class="no">73</span><span class="src">            "error: need two numbers to add");</span></div>
-<div class="ln"><span class="no">74</span><span class="src">    }</span></div></pre>
+    <p>Quick check: the calculator prints its error messages on standard output, like this one, which <code>main</code> prints when <code>+</code> finds too few numbers:</p>
+    <pre class="code excerpt"><div class="ln"><span class="no">71</span><span class="src">if (!ok) {</span></div>
+<div class="ln"><span class="no">72</span><span class="src">    System.out.println(</span></div>
+<div class="ln"><span class="no">73</span><span class="src">        "error: need two numbers to add");</span></div>
+<div class="ln"><span class="no">74</span><span class="src">}</span></div></pre>
     <p>A script feeds it lines and reads the answers from standard output. Which stream should the messages go to, so the script sees only answers?</p>
     <div class="opts">
       <label data-option="stdout"><input type="radio" name="cse331-w3-l6-qc-stream"> Standard output<span class="why" hidden>Then the script finds <code>error: need two numbers to add</code> where it expected a number.</span></label>
@@ -1995,25 +1901,22 @@ while (b) {
   <p class="where">Lecture 6 · <span class="today-chip" data-date="2026-10-12">Mon Oct 12</span> · reference</p>
   <h1>Lecture 6 code</h1>
   <p class="note">The lecture's calculator, <code>Calculator.java</code>, with the lecture's line numbers.</p>
+  <nav class="code-index" aria-label="Jump to">
+    <p><span>Parts</span><a href="#l6-code" data-to="l6-code-commands">The commands</a><a href="#l6-code" data-to="l6-code-main"><code>main</code></a><a href="#l6-code" data-to="l6-code-stack"><code>CalcStack</code></a><a href="#l6-code" data-to="l6-code-exceptions">The exceptions</a></p>
+    <p><span>Methods</span><a href="#l6-code" data-to="l6-code-size"><code>size</code></a><a href="#l6-code" data-to="l6-code-push"><code>push</code></a><a href="#l6-code" data-to="l6-code-pop"><code>pop</code></a><a href="#l6-code" data-to="l6-code-top"><code>top</code></a><a href="#l6-code" data-to="l6-code-add"><code>add</code></a><a href="#l6-code" data-to="l6-code-subtract"><code>subtract</code></a><a href="#l6-code" data-to="l6-code-multiply"><code>multiply</code></a><a href="#l6-code" data-to="l6-code-divide"><code>divide</code></a><a href="#l6-code" data-to="l6-code-toString"><code>toString</code></a></p>
+  </nav>
 
-  <h2>The commands</h2>
+  <h2 id="l6-code-commands">The commands</h2>
   <div class="table-wrap">
   <table class="plain cmd-table">
-    <tr><th>Type</th><th>The calculator</th></tr>
-    <tr><td>a number, like <code>7</code> or <code>-3</code></td><td>pushes it onto the stack</td></tr>
-    <tr><td><code>+</code></td><td>pops two numbers, pushes their sum</td></tr>
-    <tr><td><code>-</code></td><td>pops two numbers, pushes second − first</td></tr>
-    <tr><td><code>*</code></td><td>pops two numbers, pushes their product</td></tr>
-    <tr><td><code>/</code></td><td>pops two numbers, pushes second / first (integer division)</td></tr>
-    <tr><td><code>p</code></td><td>prints the whole stack, bottom first: <code>[1 2]</code></td></tr>
-    <tr><td><code>.</code></td><td>pops the top number and prints it</td></tr>
-    <tr><td><code>t</code></td><td>prints the top number without removing it</td></tr>
-    <tr><td><code>q</code></td><td>quits</td></tr>
+    <tr><td>a number</td><td>push it</td></tr>
+    <tr><td><code>+ - * /</code></td><td>pop two, push the answer: the number second from the top on the left, so <code>1 2 -</code> is 1 − 2; <code>/</code> drops the fraction</td></tr>
+    <tr><td><code>p</code> · <code>.</code> · <code>t</code> · <code>q</code></td><td>print the stack, bottom first · pop and print the top · print the top · quit</td></tr>
   </table>
   </div>
-  <p class="note">Spaces separate words: <code>7 2</code> is two numbers. Second from the top goes on the left: <code>1 2 -</code> computes 1 − 2.</p>
+  <p class="note">Spaces separate words: <code>7 2</code> is two numbers. The listing's comment, lines 26 to 35, lists the same commands.</p>
 
-  <h2><code>main</code>: the conversation with the user</h2>
+  <h2 id="l6-code-main"><code>main</code>: the conversation with the user</h2>
   <pre class="code listing"><div class="ln"><span class="no">1</span><span class="src">import java.util.*;</span></div>
 <div class="ln"><span class="no">2</span><span class="src"> </span></div>
 <div class="ln"><span class="no">3</span><span class="src">/**</span></div>
@@ -2126,20 +2029,20 @@ while (b) {
 <div class="ln"><span class="no">110</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">111</span><span class="src">}</span></div></pre>
 
-  <h2><code>CalcStack</code>: the stack and its arithmetic</h2>
+  <h2 id="l6-code-stack"><code>CalcStack</code>: the stack and its arithmetic</h2>
   <pre class="code listing"><div class="ln"><span class="no">113</span><span class="src">class CalcStack {</span></div>
 <div class="ln"><span class="no">114</span><span class="src">    private List&lt;Integer&gt; items = new ArrayList&lt;Integer&gt;();</span></div>
 <div class="ln"><span class="no">115</span><span class="src"> </span></div>
-<div class="ln"><span class="no">116</span><span class="src">    /** @return the number of numbers on the stack */</span></div>
+<div class="ln" id="l6-code-size"><span class="no">116</span><span class="src">    /** @return the number of numbers on the stack */</span></div>
 <div class="ln"><span class="no">117</span><span class="src">    public int size() { return items.size(); }</span></div>
 <div class="ln"><span class="no">118</span><span class="src"> </span></div>
-<div class="ln"><span class="no">119</span><span class="src">    /**</span></div>
+<div class="ln" id="l6-code-push"><span class="no">119</span><span class="src">    /**</span></div>
 <div class="ln"><span class="no">120</span><span class="src">     * @modifies this</span></div>
 <div class="ln"><span class="no">121</span><span class="src">     * @effects pushes value onto the top of the stack</span></div>
 <div class="ln"><span class="no">122</span><span class="src">     */</span></div>
 <div class="ln"><span class="no">123</span><span class="src">    public void push(int value) { items.add(value); }</span></div>
 <div class="ln"><span class="no">124</span><span class="src"> </span></div>
-<div class="ln"><span class="no">125</span><span class="src">    /**</span></div>
+<div class="ln" id="l6-code-pop"><span class="no">125</span><span class="src">    /**</span></div>
 <div class="ln"><span class="no">126</span><span class="src">     * @modifies this</span></div>
 <div class="ln"><span class="no">127</span><span class="src">     * @effects removes the top number from the stack, if the stack is</span></div>
 <div class="ln"><span class="no">128</span><span class="src">     *     non-empty</span></div>
@@ -2151,7 +2054,7 @@ while (b) {
 <div class="ln"><span class="no">134</span><span class="src">        return last;</span></div>
 <div class="ln"><span class="no">135</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">136</span><span class="src"> </span></div>
-<div class="ln"><span class="no">137</span><span class="src">    /**</span></div>
+<div class="ln" id="l6-code-top"><span class="no">137</span><span class="src">    /**</span></div>
 <div class="ln"><span class="no">138</span><span class="src">     * @return an OptionalInt holding the top number of the stack, or</span></div>
 <div class="ln"><span class="no">139</span><span class="src">     *     an empty OptionalInt if the stack is empty</span></div>
 <div class="ln"><span class="no">140</span><span class="src">     */</span></div>
@@ -2160,7 +2063,7 @@ while (b) {
 <div class="ln"><span class="no">143</span><span class="src">        return OptionalInt.of(items.get(items.size() - 1));</span></div>
 <div class="ln"><span class="no">144</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">145</span><span class="src"> </span></div>
-<div class="ln"><span class="no">146</span><span class="src">    /**</span></div>
+<div class="ln" id="l6-code-add"><span class="no">146</span><span class="src">    /**</span></div>
 <div class="ln"><span class="no">147</span><span class="src">     * @modifies this</span></div>
 <div class="ln"><span class="no">148</span><span class="src">     * @effects if the stack has at least two numbers, pops the top</span></div>
 <div class="ln"><span class="no">149</span><span class="src">     *     two and pushes their sum; otherwise leaves the stack</span></div>
@@ -2175,7 +2078,7 @@ while (b) {
 <div class="ln"><span class="no">158</span><span class="src">        return true;</span></div>
 <div class="ln"><span class="no">159</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">160</span><span class="src"> </span></div>
-<div class="ln"><span class="no">161</span><span class="src">    /**</span></div>
+<div class="ln" id="l6-code-subtract"><span class="no">161</span><span class="src">    /**</span></div>
 <div class="ln"><span class="no">162</span><span class="src">     * @modifies this</span></div>
 <div class="ln"><span class="no">163</span><span class="src">     * @effects if the stack has at least two numbers, pops the top</span></div>
 <div class="ln"><span class="no">164</span><span class="src">     *     two (first and second) and pushes second - first; otherwise</span></div>
@@ -2190,7 +2093,7 @@ while (b) {
 <div class="ln"><span class="no">173</span><span class="src">        push(a - b);</span></div>
 <div class="ln"><span class="no">174</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">175</span><span class="src"> </span></div>
-<div class="ln"><span class="no">176</span><span class="src">    /**</span></div>
+<div class="ln" id="l6-code-multiply"><span class="no">176</span><span class="src">    /**</span></div>
 <div class="ln"><span class="no">177</span><span class="src">     * @requires 2 &lt;= size()</span></div>
 <div class="ln"><span class="no">178</span><span class="src">     * @modifies this</span></div>
 <div class="ln"><span class="no">179</span><span class="src">     * @effects pops the top two numbers and pushes their product</span></div>
@@ -2200,7 +2103,7 @@ while (b) {
 <div class="ln"><span class="no">183</span><span class="src">        push(a * b);</span></div>
 <div class="ln"><span class="no">184</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">185</span><span class="src"> </span></div>
-<div class="ln"><span class="no">186</span><span class="src">    /**</span></div>
+<div class="ln" id="l6-code-divide"><span class="no">186</span><span class="src">    /**</span></div>
 <div class="ln"><span class="no">187</span><span class="src">     * @modifies this</span></div>
 <div class="ln"><span class="no">188</span><span class="src">     * @effects if the stack has at least two numbers and the top</span></div>
 <div class="ln"><span class="no">189</span><span class="src">     *     number is non-zero, pops the top two (first and second) and</span></div>
@@ -2223,7 +2126,7 @@ while (b) {
 <div class="ln"><span class="no">206</span><span class="src">        push(a / b);</span></div>
 <div class="ln"><span class="no">207</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">208</span><span class="src"> </span></div>
-<div class="ln"><span class="no">209</span><span class="src">    /**</span></div>
+<div class="ln" id="l6-code-toString"><span class="no">209</span><span class="src">    /**</span></div>
 <div class="ln"><span class="no">210</span><span class="src">     * @return a string showing the stack's numbers from bottom to top</span></div>
 <div class="ln"><span class="no">211</span><span class="src">     */</span></div>
 <div class="ln"><span class="no">212</span><span class="src">    public String toString() {</span></div>
@@ -2236,7 +2139,7 @@ while (b) {
 <div class="ln"><span class="no">219</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">220</span><span class="src">}</span></div></pre>
 
-  <h2>The exceptions</h2>
+  <h2 id="l6-code-exceptions">The exceptions</h2>
   <p class="note"><code>extends Exception</code> makes an exception checked; <code>extends RuntimeException</code> makes it unchecked.</p>
   <pre class="code listing"><div class="ln"><span class="no">222</span><span class="src">class StackException extends Exception {</span></div>
 <div class="ln"><span class="no">223</span><span class="src">    public StackException(String message) {</span></div>

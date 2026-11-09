@@ -6,6 +6,7 @@
      .hoare-step[data-hoare]   a reasoning stepper (W3Sim.HOARE): one claim per step, written into the listing
      .calc[data-start]         a terminal running Lecture 6's Calculator (calc-sim.js); data-start is typed first
      pre.code.listing/.excerpt Lecture 6's code page and its excerpts, static .ln rows; leading spaces go in a span.ind
+     .code-index a[data-to]    the code page's index: scrolls to the element with that id
      .claim-sets               each claim of data-claims as the set of values of data-var it allows
      .triple-run               a one-line triple run from every value of data-var in range: where it starts, ends, and
                                whether the claim after holds */
@@ -19,13 +20,22 @@ window.WEEK.widgets = function ({ $$, el, REDRAW }) {
 
   // Lecture 6's code page and excerpts: each row's leading spaces in a span.ind, which week.css draws at half width on a
   // phone so main's deepest lines keep room to wrap. The text itself is unchanged.
-  $$("pre.code.listing .src, pre.code.excerpt .src").forEach((src) => {
+  const splitIndent = (root) => $$("pre.code.listing .src, pre.code.excerpt .src", root).forEach((src) => {
     const first = document.createTreeWalker(src, NodeFilter.SHOW_TEXT).nextNode();
     const ws = first && /^ +/.exec(first.data)?.[0];
     if (!ws || !src.textContent.trim()) return;
     first.splitText(ws.length);
     first.replaceWith(el("span", { class: "ind", text: ws }));
   });
+  splitIndent(document);
+
+  // The code page's index: scroll to the part or method without changing the page in the address bar.
+  $$(".code-index a[data-to]").forEach((a) => a.addEventListener("click", (e) => {
+    const to = document.getElementById(a.dataset.to);
+    if (!to) return;
+    e.preventDefault();
+    to.scrollIntoView({ block: "start" });
+  }));
 
   $$("pre.code[data-src]").forEach((pre) => {
     pre.replaceChildren(...SOURCES[pre.dataset.src].map((t, i) => row(i + 1, t)));
@@ -76,8 +86,13 @@ window.WEEK.widgets = function ({ $$, el, REDRAW }) {
     const nums = (s) => s.split(",").filter(Boolean).map(Number);
     const t = name === "sum" ? W.trace.sum(nums(args[0]), args[1]) : name === "removeValue" ? W.trace.removeValue(nums(args[0]), Number(args[1]), Number(args[2])) : W.trace[name]();
     const src = name === "sum" ? args[1] || "sum" : name === "sumJobs" ? "sumMain" : name;
+    // the 1 0 / stepper is Lecture 6's code: an excerpt, in a window that scrolls to the highlighted lines
     const shown = src === "slash" ? W.SLASH_LINES : null;
-    const pre = el("pre", { class: "code" }, ...SOURCES[src].map((s, i) => row(i + 1, shown && shown[i] == null ? "..." : s, shown ? shown[i] : i + 1)));
+    const pre = el("pre", { class: shown ? "code excerpt long" : "code" }, ...SOURCES[src].map((s, i) => row(i + 1, shown && shown[i] == null ? "..." : s, shown ? shown[i] : i + 1)));
+    if (shown) {
+      $$(".ln", pre).forEach((ln, i) => ln.classList.toggle("elide", shown[i] == null));
+      splitIndent(pre);
+    }
     const lines = $$(".ln", pre);
     const lit = t.steps.map((s) => lineSet(s.line));
     stepper(box, pre, t.steps.map((s) => boardItem(s.lab, s.mth, s.note)), (k) => lines.forEach((ln) => ln.classList.toggle("hl", k > 0 && lit[k - 1].has(Number(ln.dataset.line)))));
