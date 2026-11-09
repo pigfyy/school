@@ -2594,6 +2594,121 @@ const P = "cse332-mt-mock";
   }
 }
 
+/* ================================================================ Q2 drill: code analysis */
+{
+  const P = "cse332-mt-d2";
+  const num = (q) => Number(q.n) / Number(q.d);
+  const growth = (e) => { const c = cls(e); return (n) => num(c.b) ** n * n ** num(c.d) * Math.log2(n) ** num(c.l) * Math.log2(Math.log2(n)) ** num(c.m); };
+  // count(n) / want(n) stays flat on ns; count(n) / g(n) does not for every misconception g on the page
+  const drill = (pid, want, f, ns, spread = 1.5) => {
+    const spec = SPECS.get(pid);
+    ok(spec, `${pid}: on the page`);
+    if (!spec) return;
+    ok(flat(f, growth(want), ns, spread), `d2 ${pid}: the counted steps are Θ(${want})`);
+    for (const w of Object.keys(spec.miscon || {})) ok(!flat(f, growth(w), ns, spread), `d2 ${pid}: the counted steps are not Θ(${w})`);
+    EXPECT[pid] = want;
+  };
+  const pow2 = (...ks) => ks.map((k) => 2 ** k);
+  const half = (n) => Math.floor(n / 2);
+  // a min heap that counts its steps: one per insert or deleteMin, plus one per swap
+  const heap = () => {
+    const a = []; let steps = 0;
+    return {
+      insert(x) { a.push(x); steps++; let i = a.length - 1; while (i > 0 && a[(i - 1) >> 1] > a[i]) { const p = (i - 1) >> 1; [a[i], a[p]] = [a[p], a[i]]; i = p; steps++; } },
+      deleteMin() { const top = a[0]; const last = a.pop(); steps++; if (a.length) { a[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let c = l; if (l >= a.length) break; if (r < a.length && a[r] < a[l]) c = r; if (a[c] >= a[i]) break; [a[i], a[c]] = [a[c], a[i]]; i = c; steps++; } } return top; },
+      findMin() { steps++; return a[0]; },
+      get steps() { return steps; },
+    };
+  };
+
+  /* pattern 1: a doubling outer loop, inner count tied to i */
+  drill(`${P}-p1-1.a`, "n log n", (n) => { let c = 0; for (let i = n; i > 0; i = half(i)) for (let j = 0; j < n; j += 2) c++; return c; }, pow2(10, 14, 18, 22));
+  drill(`${P}-p1-2.a`, "n", (n) => { let c = 0; for (let i = 1; i <= n; i *= 2) for (let j = 0; j < i; j++) c++; return c; }, pow2(10, 14, 18, 22));
+  drill(`${P}-p1-3.a`, "n", (n) => { let c = 0; for (let i = 1; i < n; i *= 4) for (let j = n; j > 0; j -= i) c++; return c; }, pow2(10, 14, 18, 22));
+  drill(`${P}-p1-4.a`, "n log n", (n) => { let c = 0; for (let i = 1; i < n; i = 2 * i) for (let j = 0; j < n - i; j += 2) c++; return c; }, pow2(10, 14, 18, 22));
+  drill(`${P}-p1-5.a`, "n^2", (n) => { let c = 0; for (let i = 1; i < n; i *= 2) { for (let j = 0; j < i * i; j++) c++; for (let k = 0; k < n; k++) c++; } return c; }, pow2(6, 8, 10, 12));
+  { // the worked example: 25au flipACoin, the inner count n/i beside each i
+    const inner = (n, i) => { let c = 0; for (let j = i; j < n; j += i) c++; return c; };
+    ok([1, 2, 4, 8].map((i) => inner(16, i)).join() === "15,7,3,1" && [1, 2, 4, 8].reduce((s, i) => s + inner(16, i), 0) === 26, "d2 p1 example: at n = 16 the inner loop runs 15, 7, 3, 1 times: 26 in all, under 2n");
+  }
+
+  /* pattern 2: recursion, count the calls */
+  { const digits = (n) => (n < 3 ? 1 : 1 + digits(Math.floor(n / 3))); drill(`${P}-p2-1.a`, "log n", digits, [3 ** 6, 3 ** 12, 3 ** 18, 3 ** 24]); }
+  { const pair = (n) => (n <= 1 ? 1 : 1 + pair(half(n)) + pair(half(n))); drill(`${P}-p2-2.a`, "n", pair, pow2(10, 13, 16, 19)); }
+  { const quads = (n) => { if (n < 2) return 1; let c = 1; for (let q = 0; q < 4; q++) c += quads(half(n)); return c; }; drill(`${P}-p2-3.a`, "n^2", quads, pow2(4, 6, 8, 10)); }
+  { const taper = (n) => { if (n <= 1) return 1; let c = 1; for (let i = 0; i < n; i++) c++; return c + taper(half(n)); }; drill(`${P}-p2-4.a`, "n", taper, pow2(10, 14, 18, 22)); }
+  { const loom = (n) => { if (n < 64) return 1; let c = 1; for (let i = 0; i < n; i++) c++; return c + loom(half(n)) + loom(half(n)); }; drill(`${P}-p2-5.a`, "n log n", loom, pow2(12, 16, 20, 22)); }
+  { // the worked example: 25au mystery makes about n/2500 leaf calls, each constant
+    const calls = (n) => (n < 5000 ? 1 : 1 + calls(half(n)) + calls(half(n)));
+    ok(calls(4999) === 1 && calls(5000) === 3 && calls(10000) === 7 && flat(calls, (n) => n, pow2(16, 20, 24), 1.2), "d2 p2 example: mystery's call tree doubles each level; calls grow like n");
+  }
+
+  /* pattern 3: the inner count depends on i, write the sum */
+  drill(`${P}-p3-1.a`, "n^2", (n) => { let c = 0; for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) c++; return c; }, [250, 500, 1000, 2000]);
+  drill(`${P}-p3-2.a`, "n^3", (n) => { let c = 0; for (let i = 0; i < n; i++) for (let j = 0; j < i * i; j++) c++; return c; }, [50, 100, 200, 400]);
+  drill(`${P}-p3-3.a`, "n", (n) => { let c = 0; for (let i = 0; i * i < n; i++) for (let j = 0; j < i; j++) c++; return c; }, [1e4, 1e5, 1e6, 1e7]);
+  drill(`${P}-p3-4.a`, "n log n", (n) => { let c = 0; for (let i = 1; i <= n; i++) for (let j = 1; j < i; j *= 2) c++; return c; }, pow2(10, 13, 16, 20));
+  drill(`${P}-p3-5.a`, "n^3", (n) => { let c = 0; for (let i = 0; i < n * n; i += 3) for (let j = 0; j * j < i; j++) c++; return c; }, [40, 80, 160, 320]);
+  { // the worked example: 25wi ski, i up to n², every 10th pass runs i times
+    const ski = (n) => { let c = 0; for (let i = 0; i < n * n; i++) if (i % 10 === 0) for (let j = 0; j < i; j++) c++; return c; };
+    ok(flat(ski, (n) => n ** 4, [20, 40, 80], 1.2) && Math.abs(ski(80) / 80 ** 4 - 0.05) < 0.002, "d2 p3 example: ski counts about n⁴/20");
+  }
+
+  /* pattern 4: count each loop exactly from its start, test and step */
+  drill(`${P}-p4-1.a`, "n log n", (n) => { let c = 0; for (let i = 0; i < n * n * n; i += n * n) for (let j = 1; j < n; j *= 2) c++; return c; }, pow2(6, 10, 14, 17));
+  drill(`${P}-p4-2.a`, "log n", (n) => { let c = 0; for (let i = 1; i < n; i += i) c++; for (let j = n; j > 1; j = Math.floor(j / 3)) c++; return c; }, pow2(10, 20, 30, 40));
+  drill(`${P}-p4-3.a`, "sqrt(n) log n", (n) => { let c = 0; for (let i = 0; i * i < n; i++) for (let k = 1; k < n * n * n; k *= 2) c++; return c; }, pow2(8, 12, 16, 17));
+  drill(`${P}-p4-4.a`, "log n log log n", (n) => { let c = 0; for (let j = 1; j < n; j *= 2) for (let i = 2; i < n; i = i * i) c++; return c; }, pow2(8, 16, 30));
+  drill(`${P}-p4-5.a`, "log^3 n", (n) => { let p = 0, c = 0; for (let i = n; i > 1; i = half(i)) { p++; c++; } for (let j = 0; j < p * p; j++) for (let k = 1; k < n; k *= 4) c++; return c; }, pow2(10, 20, 30, 40));
+  { // the worked example: mock 4 squares, i = 2, 4, 16, 256, …
+    const passes = (n) => { let c = 0; for (let i = 2; i < n; i = i * i) c++; return c; };
+    ok(passes(2 ** 16) === 4 && passes(2 ** 16 + 1) === 5 && passes(2 ** 30) === 5 && Math.sqrt(2 ** 30) > 1000 * passes(2 ** 30), "d2 p4 example: squaring reaches 2^16 in 4 passes and 2^30 in 5, far fewer than √n");
+  }
+
+  /* pattern 5: branches, early exits, data structures */
+  drill(`${P}-p5-1.a`, "n^2", (n) => { let c = 0; for (let i = 0; i < n; i++) { if (i % 3 === 0) for (let j = 0; j < n; j++) c++; else c++; } return c; }, [300, 600, 1200, 2400]);
+  drill(`${P}-p5-2.a`, "n log n", (n) => { let c = 0, next = 1; for (let i = 1; i <= n; i++) { c++; if (i === next) { for (let j = 0; j < n; j++) c++; next *= 2; } } return c; }, pow2(10, 14, 18, 22));
+  drill(`${P}-p5-3.a`, "n log n", (n) => { const h = heap(); for (let i = 0; i < n; i++) h.insert(n - i); h.findMin(); return h.steps; }, pow2(10, 13, 16, 20));
+  { const width = (n, t) => { let c = 0; for (let i = 1; i < n; i *= 2) { c++; t.s++; } return c; };
+    drill(`${P}-p5-4.a`, "log^2 n", (n) => { const t = { s: 0 }; let count = 0; for (let k = 0; k < width(n, t); k++) count++; return t.s + count; }, pow2(10, 20, 30, 40)); }
+  drill(`${P}-p5-5.a`, "n log n", (n) => { const h = heap(); for (let i = 0; i < n; i++) h.insert(i); let count = 0; while (h.findMin() < half(n)) { h.deleteMin(); count++; } return h.steps; }, pow2(10, 13, 16, 20));
+  { const h = heap(); for (let i = 0; i < 1024; i++) h.insert(i); ok(h.steps === 1024, "d2 p5-5: increasing inserts into a min heap never swap"); }
+  { const h = heap(); for (let i = 1024; i > 0; i--) h.insert(i); ok(h.steps > 1024 * 8, "d2 p5-3: decreasing inserts climb about log n levels each"); }
+  { // the worked example: mock 4 pick, the branch holds for √n values of i
+    const taken = (n) => { let c = 0; for (let i = 0; i < n; i++) if (i * i < n) c++; return c; };
+    ok(taken(10000) === 100 && taken(1e6) === 1000, "d2 p5 example: i * i < n holds for exactly √n values of i");
+  }
+
+  /* the mixed page: pattern, then bound */
+  const MIX = [
+    ["sum", "n^3", (n) => { let c = 0; for (let i = 1; i <= n; i++) for (let j = 0; j < i * i * i; j += i) c++; return c; }, [50, 100, 200, 400]],
+    ["calls", "2^n", (n) => { const f = (k) => (k <= 0 ? 1 : 1 + f(k - 1) + f(k - 1)); return f(n); }, [8, 12, 16, 20]],
+    ["branch", "n^2", (n) => { let c = 0; if (n % 2 === 1) { for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) c++; } else for (let i = 0; i < n; i++) c++; return c; }, [101, 401, 1601, 3201]],
+    ["mult", "n log n", (n) => { let c = 0; for (let i = 1; i < n; i *= 3) for (let j = 0; j + i < n; j++) c++; return c; }, [3 ** 8, 3 ** 11, 3 ** 14, 3 ** 16]],
+    ["exact", "log log n", (n) => { let c = 0; while (n > 1) { n = Math.floor(Math.sqrt(n)); c++; } return c; }, pow2(8, 16, 30)],
+    ["sum", "n^1.5", (n) => { let c = 0; for (let i = 0; i < n; i++) { c++; if (i < 10) for (let j = 0; j < n; j++) c++; } for (let i = 0; i < n; i++) for (let j = 0; j * j < i; j++) c++; return c; }, pow2(12, 14, 16, 18)],
+    ["calls", "sqrt(n)", (n) => { const f = (k) => { if (k < 16) return 1; let c = 1; for (let q = 0; q < 4; q++) c += f(Math.floor(k / 16)); return c; }; return f(n); }, [16 ** 3, 16 ** 5, 16 ** 7, 16 ** 8]],
+    ["exact", "n log n", (n) => { let c = 0; for (let i = 0; i < n; i++) for (let k = 1; k < n * n; k *= 2) c++; const fan = (m) => (m <= 1 ? 1 : 1 + fan(half(m)) + fan(half(m))); return c + fan(n); }, pow2(10, 13, 16, 19)],
+    ["mult", "n", (n) => { let c = 0; for (let i = n; i >= 1; i = Math.floor(i / 3)) for (let j = 0; j < i; j++) c++; return c; }, [3 ** 8, 3 ** 11, 3 ** 14, 3 ** 16]],
+    ["branch", "n log n", (n) => { const h = heap(); for (let i = n; i > 0; i--) h.insert(i); let c = 0; for (let i = 1; i < n; i *= 2) for (let j = 0; j < i; j++) c++; return h.steps + c; }, pow2(10, 13, 16, 20)],
+  ];
+  MIX.forEach(([pattern, want, f, ns], k) => {
+    const id = `${P}-mix-${k + 1}`;
+    EXPECT[`${id}.pattern`] = pattern;
+    drill(`${id}.bound`, want, f, ns);
+  });
+  { // the combined ones: the dominant part alone has the same class as the whole
+    const sumPart = (n) => { let c = 0; for (let i = 0; i < n; i++) for (let j = 0; j * j < i; j++) c++; return c; };
+    const branchPart = (n) => 11 * n;
+    ok(sumPart(2 ** 18) > 10 * branchPart(2 ** 18), "d2 mix-6: the Σ√i loop is over 10 times the branch's work at n = 2^18");
+    const loops = (n) => { let c = 0; for (let i = 0; i < n; i++) for (let k = 1; k < n * n; k *= 2) c++; return c; };
+    const fan = (m) => (m <= 1 ? 1 : 1 + fan(half(m)) + fan(half(m)));
+    ok(fan(2 ** 16) === 2 ** 17 - 1 && loops(2 ** 16) === 2 ** 16 * 32, "d2 mix-8: fan makes 2n − 1 calls; the loops run n · 2 log₂ n");
+    const h = heap(); for (let i = 2 ** 16; i > 0; i--) h.insert(i); let c = 0; for (let i = 1; i < 2 ** 16; i *= 2) for (let j = 0; j < i; j++) c++;
+    ok(h.steps > 10 * c, "d2 mix-10: the decreasing inserts cost over 10 times the doubling loop at n = 2^16");
+  }
+}
+
 /* ---------------------------------------------------------------- 1. every auto part: expected value, own key, miscons */
 for (const [pid, spec] of SPECS) {
   if (spec.type === "self") continue;

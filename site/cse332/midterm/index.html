@@ -17,6 +17,8 @@
   Mock midterm 10 (m10-*, cse332-mt-mock10-*) is another, checked the same way.
   Mock midterm 11 (m11-*, cse332-mt-mock11-*) is another, checked the same way.
   Mock midterm 12 (m12-*, cse332-mt-mock12-*) is another, checked the same way.
+  The Q2 drill (d2-*, cse332-mt-d2-*) is regular practice, not an exam: five pattern pages and a mixed page of new
+  code-analysis functions, with hints and solutions. Its worked examples are the student's own first-try misses.
   Every stateful element has a stable data-id. Change the id when the question changes.
 -->
 <html lang="en">
@@ -220,6 +222,17 @@
       </ol>
     </div>
     <div>
+      <h2>Q2 drill: code analysis</h2>
+      <ol class="modules">
+        <li><a href="#d2-p1">1. Doubling outer loop</a></li>
+        <li><a href="#d2-p2">2. Count the calls</a></li>
+        <li><a href="#d2-p3">3. Write the sum</a></li>
+        <li><a href="#d2-p4">4. Exact loop counts</a></li>
+        <li><a href="#d2-p5">5. Branches and structures</a></li>
+        <li><a href="#d2-mix">Mixed: name the pattern</a></li>
+      </ol>
+    </div>
+    <div>
       <h2>Reference</h2>
       <ul class="plain-links">
         <li><a href="#home">Midterm overview</a></li>
@@ -266,6 +279,7 @@
 
   <h2>The exams</h2>
   <div class="exam-cards">
+    <a href="#d2-p1"><span class="when">Start here today · 6 pages</span><strong>Q2 drill: code analysis</strong><span>The five patterns behind the Q2 parts you missed, one page each with a worked miss of yours and five graded functions with hints, then ten mixed functions where you name the pattern before the bound.</span></a>
     <a href="#au-q1"><span class="when">Autumn 2025 · 7 questions</span><strong>25au midterm</strong><span>74 points. Short answer, code analysis, O/Ω/Θ, a recurrence, the tree method, AVL, heaps.</span></a>
     <a href="#wi-q1"><span class="when">Winter 2025 · 7 questions</span><strong>25wi midterm</strong><span>81 points. Short answer, code analysis, O/Ω/Θ, a recurrence, the tree method, heaps, AVL.</span></a>
     <a href="#sp-q1"><span class="when">Spring 2023 · 7 questions</span><strong>23sp midterm</strong><span>70 points. Short answer, code analysis, O/Ω/Θ, a recurrence to write and one to solve, AVL, heaps. The parts on other topics are left out.</span></a>
@@ -6125,6 +6139,1228 @@ int capped(int n) {
       <li data-ask="Check the whole tree.">35 has 30 (height 1) and 40 (height 1): height 2, the same as 30's subtree before the insert. So the root is back to 2 against 2.<svg class="htree" data-shape="50(35(30(20,33),40(,45)),70(60,80(,90)))" data-new="33" data-cmp="35"></svg>Pre-order: 50, 35, 30, 20, 33, 40, 45, 70, 60, 80, 90.</li>
       <li data-ask="c) Compare each node's parent before and after.">Before the insert: 35's parent was 40, 40's was 30, 30's was 50. After: 35's parent is 50, and 30 and 40 are both children of 35. 20 is still under 30, and 45 still under 40; nothing under 70 moved. 33 also changed parent (35, then 30), but it wasn't in the tree before. So 3 nodes: 30, 35 and 40.<div class="table-wrap"><table class="plain"><tr><th>node</th><th>parent before</th><th>parent after</th></tr><tr><td>30</td><td>50</td><td>35</td></tr><tr><td>35</td><td>40</td><td>50</td></tr><tr><td>40</td><td>30</td><td>35</td></tr><tr><td>20, 45, 60, 70, 80, 90</td><td colspan="2">unchanged</td></tr></table></div></li>
       <li class="answer">a) A, D; b) pre-order 50 35 30 20 33 40 45 70 60 80 90; c) 3.</li>
+    </ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ Q2 DRILL: CODE ANALYSIS -->
+<section class="page" id="d2-p1" data-title="Q2 drill 1: A doubling outer loop">
+  <p class="where">Q2 drill · pattern 1 of 5</p>
+  <h1>Pattern 1: a doubling outer loop</h1>
+  <div class="prose"><p>Five pages, one per pattern behind the Q2 parts you missed, then a mixed page. Each has a pattern card, one of your own misses worked through, and five new functions, easiest first. Answers are tight Big-O classes, typed like <code>n log n</code>, <code>n^2</code> or <code>sqrt(n)</code>. Every answer is checked by running the code.</p></div>
+
+  <div class="proof">
+    <p class="proof-head">Pattern card</p>
+    <p><strong>Spot it.</strong> The outer header multiplies or divides: <code>i *= 2</code>, <code>i = 2 * i</code>, <code>i /= 2</code>. The inner loop's header mentions <code>i</code>, or doesn't.</p>
+    <p><strong>Recipe.</strong></p>
+    <ol>
+      <li>List i's values: \(1, 2, 4, \ldots\) up to the bound. That's about \(\log_2 n\) passes.</li>
+      <li>Next to each, write the inner count for that i.</li>
+      <li>Add the column. Don't multiply the biggest entry by the number of passes.</li>
+    </ol>
+    <p><strong>The four shapes</strong>, at \(n = 16\):</p>
+    <div class="table-wrap"><table class="vals">
+      <thead><tr><th>inner loop</th><th>\(i = 1, 2, 4, 8\)</th><th>class</th></tr></thead>
+      <tr><td><code>j &lt; i</code></td><td>1, 2, 4, 8</td><td>\(n\): doubles, so about the last entry</td></tr>
+      <tr><td><code>j += i</code> up to n</td><td>16, 8, 4, 2</td><td>\(n\): halves, so about the first entry</td></tr>
+      <tr><td><code>j = i</code> up to n</td><td>15, 14, 12, 8</td><td>\(n \log n\): every entry is at least \(\frac n2\)</td></tr>
+      <tr><td><code>j &lt; n</code></td><td>16, 16, 16, 16</td><td>\(n \log n\): n on each of \(\log n\) passes</td></tr>
+    </table></div>
+    <p><strong>The one formula.</strong> \(1 + 2 + 4 + \cdots + 2^k = 2^{k+1} - 1\), less than twice the last term. A column that doubles (or halves) is about its biggest entry. A column that stays near n is n per pass.</p>
+  </div>
+
+  <div class="example">
+    <p class="example-head">Worked example · one of your misses</p>
+    <p class="example-q">You answered \(\log^2 n\), then \(n \log n\), on 25au Q2a. The 25au exam's <code>flipACoin</code>. The key is \(O(n)\).</p>
+<pre class="code">public static void flipACoin(int n) {
+    int coinSide = 0; // even is heads, odd is tails
+    for (int i = 1; i &lt; n; i *= 2) {
+        int j = i;
+        while (j &lt; n) {
+            coinSide += 1;
+            j += i;
+        }
+    }
+    if (coinSide % 2 == 0) {
+        System.out.println("Heads!");
+    } else {
+        System.out.println("Tails!");
+    }
+}</pre>
+    <div class="steps board"><ol>
+      <li><span class="lab">the slip</span><span class="mth">\(\log n \times \text{?}\)</span><span class="note">Both answers multiply \(\log n\) passes by one fixed inner cost (\(\log n\), then \(n\)). But the inner cost changes with i. That's the step to replace with a table.</span></li>
+      <li><span class="lab">outer</span><span class="mth">\(i = 1, 2, 4, \ldots &lt; n\)</span><span class="note">about \(\log_2 n\) passes</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(\frac{n}{i} - 1\)</span><span class="note">j starts at i and steps by i until n: \(i, 2i, 3i, \ldots\)</span></li>
+      <li class="wide"><div class="table-wrap"><table class="vals"><thead><tr><th>i</th><th>1</th><th>2</th><th>4</th><th>8</th></tr></thead><tr><th>inner, \(n = 16\)</th><td>15</td><td>7</td><td>3</td><td>1</td></tr></table></div></li>
+      <li><span class="lab">add</span><span class="mth">\(n\left(1 + \frac12 + \frac14 + \cdots\right) &lt; 2n\)</span><span class="note">the column halves, so its first entry wins</span></li>
+      <li class="wide"><p class="answer">\(O(n)\). At \(n = 16\) the column adds to 26, under \(2n = 32\).</p></li>
+    </ol></div>
+  </div>
+
+  <h2 class="practice-group">Practice</h2>
+  <div data-progress-bar></div>
+
+  <article class="task" data-id="cse332-mt-d2-p1-1">
+    <h2>1. A halving outer loop</h2>
+    <p class="prompt">The outer loop divides instead of multiplying. Give a tight bound for <code>sweepHalf</code>.</p>
+<pre class="code">void sweepHalf(int n) {
+    int count = 0;
+    for (int i = n; i &gt; 0; i /= 2) {
+        for (int j = 0; j &lt; n; j += 2) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n log n" data-miscon='{"n":"d2-outer-passes","log n":"d2-inner-ignored","n^2":"d2-halving-passes","log^2 n":"d2-inner-ignored"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>Count the outer passes: i goes \(n, \frac n2, \frac n4, \ldots, 1\). Then look at the inner header: does it mention i?</li>
+      <li>The inner count is \(\frac n2\) on every pass. Write passes \(\times\) inner.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">outer</span><span class="mth">\(n, \frac n2, \ldots, 1\)</span><span class="note">\(\log_2 n + 1\) passes</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(\frac n2\)</span><span class="note">j steps by 2 up to n, whatever i is</span></li>
+      <li><span class="lab">total</span><span class="mth">\((\log_2 n + 1) \cdot \frac n2\)</span><span class="note">the column is constant, so multiplying is right here</span></li>
+      <li class="wide"><p class="answer">\(O(n \log n)\)</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p1-2">
+    <h2>2. The inner loop runs i times</h2>
+    <p class="prompt">The first shape on the card. Give a tight bound for <code>pile</code>.</p>
+<pre class="code">int pile(int n) {
+    int total = 0;
+    for (int i = 1; i &lt;= n; i *= 2) {
+        for (int j = 0; j &lt; i; j++) {
+            total += j;
+        }
+    }
+    return total;
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n" data-miscon='{"n log n":"d2-geo-column","log^2 n":"d2-geo-column","log n":"d2-inner-ignored","n^2":"d2-geo-column"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>Make the table: i = 1, 2, 4, …, and the inner count beside each.</li>
+      <li>The inner count is i itself: \(1 + 2 + 4 + \cdots + 2^k\) with \(2^k \le n\). Use the card's formula.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">outer</span><span class="mth">\(i = 1, 2, 4, \ldots, 2^k \le n\)</span><span class="note">about \(\log_2 n\) passes</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(i\)</span><span class="note">j counts from 0 up to i</span></li>
+      <li><span class="lab">add</span><span class="mth">\(1 + 2 + \cdots + 2^k = 2^{k+1} - 1 &lt; 2n\)</span><span class="note">doubling column: under twice its last entry, which is at most n</span></li>
+      <li class="wide"><p class="answer">\(O(n)\). Not \(n \log n\): only the last pass or two are near n.</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p1-3">
+    <h2>3. The inner loop steps by i</h2>
+    <p class="prompt">The second shape on the card, with a factor of 4 and a loop that counts down. Give a tight bound for <code>jumps</code>.</p>
+<pre class="code">void jumps(int n) {
+    int count = 0;
+    for (int i = 1; i &lt; n; i *= 4) {
+        for (int j = n; j &gt; 0; j -= i) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n" data-miscon='{"n log n":"d2-geo-column","log^2 n":"d2-geo-column","log n":"d2-inner-ignored"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>The inner loop goes from n down to 0 in steps of i. How many steps is that for i = 1, 4, 16?</li>
+      <li>The column is \(n, \frac n4, \frac n{16}, \ldots\). Add it: \(n\left(1 + \frac14 + \frac1{16} + \cdots\right)\).</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">outer</span><span class="mth">\(i = 1, 4, 16, \ldots &lt; n\)</span><span class="note">about \(\log_4 n\) passes</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(\lceil n / i \rceil\)</span><span class="note">j drops by i from n to 0. At \(n = 256\):</span></li>
+      <li class="wide"><div class="table-wrap"><table class="vals"><thead><tr><th>i</th><th>1</th><th>4</th><th>16</th><th>64</th></tr></thead><tr><th>runs</th><td>256</td><td>64</td><td>16</td><td>4</td></tr></table></div></li>
+      <li><span class="lab">add</span><span class="mth">\(n\left(1 + \frac14 + \frac1{16} + \cdots\right) &lt; \frac43 n\)</span><span class="note">the column shrinks by 4 each pass: its first entry wins</span></li>
+      <li class="wide"><p class="answer">\(O(n)\)</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p1-4">
+    <h2>4. The inner loop runs n − i times</h2>
+    <p class="prompt">The third shape on the card. Give a tight bound for <code>taper</code>.</p>
+<pre class="code">void taper(int n) {
+    int count = 0;
+    for (int i = 1; i &lt; n; i = 2 * i) {
+        for (int j = 0; j &lt; n - i; j += 2) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n log n" data-miscon='{"n":"d2-n-minus-i","log^2 n":"d2-n-minus-i","n^2":"d2-halving-passes"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>Write the inner count for i = 1, 2, 4, …: it's \(\frac{n - i}{2}\). Does that column shrink fast, or stay near \(\frac n2\)?</li>
+      <li>For every \(i \le \frac n2\), the inner count is at least \(\frac n4\). How many passes have \(i \le \frac n2\)?</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">outer</span><span class="mth">\(i = 1, 2, 4, \ldots &lt; n\)</span><span class="note">about \(\log_2 n\) passes</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(\frac{n - i}{2}\)</span><span class="note">j steps by 2 up to \(n - i\)</span></li>
+      <li class="wide"><div class="table-wrap"><table class="vals"><thead><tr><th>i</th><th>1</th><th>2</th><th>4</th><th>8</th></tr></thead><tr><th>inner, \(n = 16\)</th><td>8</td><td>7</td><td>6</td><td>4</td></tr></table></div></li>
+      <li><span class="lab">bound</span><span class="mth">\(\frac n4 \cdot (\log_2 n - 1) \le \text{total} \le \frac n2 \log_2 n\)</span><span class="note">all but the last pass run at least \(\frac n4\); none runs more than \(\frac n2\)</span></li>
+      <li class="wide"><p class="answer">\(O(n \log n)\). Subtracting i barely dents n, so this column doesn't shrink.</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p1-5">
+    <h2>5. Exam level: two inner loops</h2>
+    <p class="prompt">One doubling outer loop with two loops inside it, one after the other. Give a tight bound for <code>tower</code>.</p>
+<pre class="code">int tower(int n) {
+    int count = 0;
+    for (int i = 1; i &lt; n; i *= 2) {
+        for (int j = 0; j &lt; i * i; j++) {
+            count++;
+        }
+        for (int k = 0; k &lt; n; k++) {
+            count++;
+        }
+    }
+    return count;
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n^2" data-miscon='{"n^2 log n":"d2-geo-column","n log n":"d2-both-inner","n^3":"d2-geo-column","log^2 n":"d2-inner-ignored"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>Make two columns, one per inner loop: \(i^2\) and \(n\). Add each column on its own, then add the two totals.</li>
+      <li>The \(i^2\) column is \(1, 4, 16, \ldots\): it grows by 4 each pass, so it's under \(\frac43\) of its last entry. The last i is under n.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">outer</span><span class="mth">\(i = 1, 2, 4, \ldots &lt; n\)</span><span class="note">about \(\log_2 n\) passes</span></li>
+      <li><span class="lab">j loop</span><span class="mth">\(1 + 4 + 16 + \cdots + i_{\text{last}}^2 &lt; \frac43 n^2\)</span><span class="note">a column that grows by 4: about its last entry, and \(i_{\text{last}} &lt; n\)</span></li>
+      <li><span class="lab">k loop</span><span class="mth">\(n \cdot \log_2 n\)</span><span class="note">n on every pass</span></li>
+      <li><span class="lab">add</span><span class="mth">\(\frac43 n^2 + n \log n\)</span><span class="note">the j loop's total dominates</span></li>
+      <li class="wide"><p class="answer">\(O(n^2)\). Not \(n^2 \log n\): only the last pass is near \(n^2\).</p></li>
+    </ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<section class="page" id="d2-p2" data-title="Q2 drill 2: Count the calls">
+  <p class="where">Q2 drill · pattern 2 of 5</p>
+  <h1>Pattern 2: recursion, count the calls</h1>
+  <div class="prose"><p>The habit to break: "it halves, so \(\log n\)". Halving tells you how many <em>levels</em> the call tree has. If a call makes two or more calls, each level has more calls than the one above, and the calls are what cost time.</p></div>
+
+  <div class="proof">
+    <p class="proof-head">Pattern card</p>
+    <p><strong>Spot it.</strong> The function calls itself. Count the calls in its body (a loop around a call counts each pass), the size of each (\(\frac nb\) or \(n - 1\)), and any loop over n in the body.</p>
+    <p><strong>Recipe.</strong></p>
+    <ol>
+      <li>Write \(T(n) = a\,T(n/b) + f(n)\). A base case at <code>n &lt; 5000</code> is still a constant: whatever it does, it does on a bounded n.</li>
+      <li>Level k has \(a^k\) calls of size \(\frac n{b^k}\). There are \(\log_b n\) levels.</li>
+      <li>Constant work per call: count the calls. With \(a \ge 2\) the bottom level dominates: \(a^{\log_b n} = n^{\log_b a}\). With \(a = 1\) it's a path: \(\log_b n\).</li>
+      <li>A loop over n in each call: level k does \(n\left(\frac ab\right)^k\). Shrinking: the top wins, \(n\). Equal: \(n \log n\). Growing: the bottom wins, \(n^{\log_b a}\).</li>
+    </ol>
+    <p><strong>Calls in the tree</strong>, constant work per call:</p>
+    <div class="table-wrap"><table class="vals">
+      <thead><tr><th>calls</th><th>bottom level</th><th>class</th></tr></thead>
+      <tr><td>1 on \(\frac n2\)</td><td>1 (a path)</td><td>\(\log n\)</td></tr>
+      <tr><td>2 on \(\frac n2\)</td><td>\(2^{\log_2 n} = n\)</td><td>\(n\)</td></tr>
+      <tr><td>2 on \(\frac n4\)</td><td>\(2^{\log_4 n} = n^{1/2}\)</td><td>\(\sqrt n\)</td></tr>
+      <tr><td>3 on \(\frac n9\)</td><td>\(3^{\log_9 n} = n^{1/2}\)</td><td>\(\sqrt n\)</td></tr>
+      <tr><td>4 on \(\frac n2\)</td><td>\(4^{\log_2 n} = n^2\)</td><td>\(n^2\)</td></tr>
+      <tr><td>2 on \(n - 1\)</td><td>\(2^n\)</td><td>\(2^n\)</td></tr>
+    </table></div>
+    <p><strong>The one formula.</strong> \(a^{\log_b n} = n^{\log_b a}\) (it's on the formula sheet). The whole tree is at most a constant times its bottom level when \(a \ge 2\).</p>
+  </div>
+
+  <div class="example">
+    <p class="example-head">Worked example · one of your misses</p>
+    <p class="example-q">You answered \(\log n\), twice, on 25au Q2b. The 25au exam's <code>mystery</code>. The key is \(O(n)\).</p>
+<pre class="code">public static int mystery(int n, int k) {
+    if (n &lt; 100) {
+        for (int i = 0; i &lt; n * n * n; i++) {
+            k++;
+        }
+        return k;
+    } else if (n &lt; 5000) {
+        return n * n;
+    }
+    k += mystery(n / 2, k);
+    return k * mystery(n / 2, k);
+}</pre>
+    <div class="steps board"><ol>
+      <li><span class="lab">the slip</span><span class="mth">\(\log n\)</span><span class="note">That counts the levels: n halves each time. But <code>mystery</code> appears twice in the last two lines, so every call makes two calls.</span></li>
+      <li><span class="lab">base cases</span><span class="mth">constant</span><span class="note">Below 5000 it returns <code>n * n</code> in one step. (The \(n^3\) loop only runs for \(n &lt; 100\), and a recursive call never gets there: sizes stop between 2500 and 4999.)</span></li>
+      <li><span class="lab">recurrence</span><span class="mth">\(T(n) = 2T(n/2) + c\)</span><span class="note">two calls on half, constant work around them</span></li>
+      <li class="wide"><div class="table-wrap"><table class="vals"><thead><tr><th>level</th><th>0</th><th>1</th><th>2</th><th>…</th><th>bottom</th></tr></thead><tr><th>calls</th><td>1</td><td>2</td><td>4</td><td>…</td><td>about \(\frac{n}{2500}\)</td></tr></table></div></li>
+      <li><span class="lab">add</span><span class="mth">\(1 + 2 + 4 + \cdots + \frac{n}{2500} &lt; \frac{2n}{2500}\)</span><span class="note">a doubling column: the bottom level wins</span></li>
+      <li class="wide"><p class="answer">\(O(n)\). The 2500 is a constant, so it doesn't change the class.</p></li>
+    </ol></div>
+  </div>
+
+  <h2 class="practice-group">Practice</h2>
+  <div data-progress-bar></div>
+
+  <article class="task" data-id="cse332-mt-d2-p2-1">
+    <h2>1. One call on a third</h2>
+    <p class="prompt">The \(a = 1\) row of the card. Give a tight bound for <code>digits</code>.</p>
+<pre class="code">int digits(int n) {
+    if (n &lt; 3) {
+        return 1;
+    }
+    return 1 + digits(n / 3);
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="log n" data-miscon='{"n":"d2-one-call","1":"d2-one-call"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>How many calls does one call make? Then: how many times can n be divided by 3 before it drops below 3?</li>
+      <li>\(T(n) = T(n/3) + c\): one call per level, and \(\log_3 n\) levels.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">calls</span><span class="mth">\(a = 1\)</span><span class="note">one call to <code>digits</code> in the body</span></li>
+      <li><span class="lab">sizes</span><span class="mth">\(n, \frac n3, \frac n9, \ldots\)</span><span class="note">stops below 3: about \(\log_3 n\) calls in a single path</span></li>
+      <li class="wide"><p class="answer">\(O(\log n)\). Here "it divides, so log" is right, because there is only one call.</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p2-2">
+    <h2>2. Two calls on half</h2>
+    <p class="prompt">The same halving, but two calls. Give a tight bound for <code>pair</code>.</p>
+<pre class="code">int pair(int n) {
+    if (n &lt;= 1) {
+        return 1;
+    }
+    int left = pair(n / 2);
+    int right = pair(n / 2);
+    return left + right;
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n" data-miscon='{"log n":"d2-halves-so-log","n log n":"d2-constant-work"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>Draw three levels of the call tree. How many calls are on level k?</li>
+      <li>Level k has \(2^k\) calls, and the bottom level is \(\log_2 n\). Add \(1 + 2 + 4 + \cdots + 2^{\log_2 n}\).</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">recurrence</span><span class="mth">\(T(n) = 2T(n/2) + c\)</span><span class="note">two calls, constant work per call</span></li>
+      <li><span class="lab">level k</span><span class="mth">\(2^k\) calls</span><span class="note">each call doubles the count below it</span></li>
+      <li><span class="lab">bottom</span><span class="mth">\(2^{\log_2 n} = n\)</span><span class="note">level \(\log_2 n\)</span></li>
+      <li><span class="lab">add</span><span class="mth">\(1 + 2 + \cdots + n &lt; 2n\)</span><span class="note">a doubling column: the bottom wins</span></li>
+      <li class="wide"><p class="answer">\(O(n)\)</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p2-3">
+    <h2>3. Four calls from a loop</h2>
+    <p class="prompt">The calls sit inside a loop. Count them per call. Give a tight bound for <code>quads</code>.</p>
+<pre class="code">int quads(int n) {
+    if (n &lt; 2) {
+        return 1;
+    }
+    int s = 0;
+    for (int q = 0; q &lt; 4; q++) {
+        s += quads(n / 2);
+    }
+    return s;
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n^2" data-miscon='{"n":"d2-a-from-loop","log n":"d2-halves-so-log","n log n":"d2-a-from-loop","n^4":"d2-power-flip"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>The loop runs 4 times and calls once per pass, so \(a = 4\). What is the size of each call?</li>
+      <li>Bottom level: \(4^{\log_2 n}\). Rewrite it with \(a^{\log_b n} = n^{\log_b a}\).</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">recurrence</span><span class="mth">\(T(n) = 4T(n/2) + c\)</span><span class="note">4 passes, one call each, on half</span></li>
+      <li><span class="lab">level k</span><span class="mth">\(4^k\) calls</span><span class="note">\(\log_2 n\) levels</span></li>
+      <li><span class="lab">bottom</span><span class="mth">\(4^{\log_2 n} = n^{\log_2 4} = n^2\)</span><span class="note">the log rule from the formula sheet</span></li>
+      <li><span class="lab">add</span><span class="mth">\(1 + 4 + 16 + \cdots + n^2 &lt; \frac43 n^2\)</span><span class="note">the bottom wins</span></li>
+      <li class="wide"><p class="answer">\(O(n^2)\)</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p2-4">
+    <h2>4. One call, with a loop in every call</h2>
+    <p class="prompt">Now each call does work of its own size. Give a tight bound for <code>taperSum</code>.</p>
+<pre class="code">int taperSum(int n) {
+    if (n &lt;= 1) {
+        return 0;
+    }
+    int c = 0;
+    for (int i = 0; i &lt; n; i++) {
+        c++;
+    }
+    return c + taperSum(n / 2);
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n" data-miscon='{"n log n":"d2-work-shrinks","log n":"d2-loop-in-call"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>Write the work on each level: the call on size m runs its loop m times.</li>
+      <li>One call per level, sizes \(n, \frac n2, \frac n4, \ldots\). Add those loop counts.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">recurrence</span><span class="mth">\(T(n) = T(n/2) + n\)</span><span class="note">one call on half, plus a loop of n</span></li>
+      <li><span class="lab">levels</span><span class="mth">\(n, \frac n2, \frac n4, \ldots, 1\)</span><span class="note">one call each, and each does its own size</span></li>
+      <li><span class="lab">add</span><span class="mth">\(n\left(1 + \frac12 + \frac14 + \cdots\right) &lt; 2n\)</span><span class="note">a halving column: the top wins</span></li>
+      <li class="wide"><p class="answer">\(O(n)\). Not \(n \log n\): the levels don't each do n.</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p2-5">
+    <h2>5. Exam level: two calls, a loop, a big base case</h2>
+    <p class="prompt">Every idea on the card at once. Give a tight bound for <code>loom</code>.</p>
+<pre class="code">int loom(int n) {
+    if (n &lt; 64) {
+        return n * n;
+    }
+    int s = 0;
+    for (int i = 0; i &lt; n; i++) {
+        s += i % 7;
+    }
+    return s + loom(n / 2) + loom(n / 2);
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n log n" data-miscon='{"n":"d2-loop-in-call","n^2":"d2-base-constant","log n":"d2-halves-so-log"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>Three things to read off: how many calls, what size, and what one call does outside them. What does the base case cost?</li>
+      <li>\(T(n) = 2T(n/2) + n\). Level k has \(2^k\) calls of size \(\frac n{2^k}\): how much work is that level?</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">base case</span><span class="mth">constant</span><span class="note"><code>n * n</code> is one multiplication, not a loop, and n is under 64 there</span></li>
+      <li><span class="lab">recurrence</span><span class="mth">\(T(n) = 2T(n/2) + n\)</span><span class="note">two calls on half, and a loop of n</span></li>
+      <li><span class="lab">level k</span><span class="mth">\(2^k \cdot \frac{n}{2^k} = n\)</span><span class="note">every level does the same n</span></li>
+      <li><span class="lab">levels</span><span class="mth">about \(\log_2 n - 5\)</span><span class="note">down to size 64, then the constant base cases</span></li>
+      <li class="wide"><p class="answer">\(O(n \log n)\)</p></li>
+    </ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<section class="page" id="d2-p3" data-title="Q2 drill 3: Write the sum">
+  <p class="where">Q2 drill · pattern 3 of 5</p>
+  <h1>Pattern 3: the inner count depends on i, write the sum</h1>
+  <div class="prose"><p>Your misses here were all too small. Each one either undercounted the inner loop or took the outer loop's range as n when it wasn't. Writing the sum forces both into the open.</p></div>
+
+  <div class="proof">
+    <p class="proof-head">Pattern card</p>
+    <p><strong>Spot it.</strong> The outer loop steps by 1 (or by a constant), and the inner header has i in its bound: <code>j &lt; i</code>, <code>j * j &lt; i</code>, <code>j &lt; i * i</code>, <code>j = i + 1</code> up to n.</p>
+    <p><strong>Recipe.</strong></p>
+    <ol>
+      <li>Find where the outer loop really stops: n, \(n^2\), or \(\sqrt n\) (when the test is <code>i * i &lt; n</code>). Call it M.</li>
+      <li>Write the inner count as a function of i.</li>
+      <li>Write \(\sum_{i=1}^{M} (\text{inner count})\) and evaluate it with the table. Then put M in.</li>
+      <li>Only every k-th pass runs the loop? That divides by k, a constant.</li>
+    </ol>
+    <p><strong>The sums to know</strong>, for i from 1 to M:</p>
+    <div class="table-wrap"><table class="vals">
+      <thead><tr><th>inner</th><th>sum to M</th><th>class</th></tr></thead>
+      <tr><td>\(i\)</td><td>\(\approx \frac{M^2}{2}\)</td><td>\(M^2\)</td></tr>
+      <tr><td>\(i^2\)</td><td>\(\approx \frac{M^3}{3}\)</td><td>\(M^3\)</td></tr>
+      <tr><td>\(\sqrt i\)</td><td>\(\approx \frac23 M^{1.5}\)</td><td>\(M^{1.5}\)</td></tr>
+      <tr><td>\(\log i\)</td><td>\(\approx M \log M\)</td><td>\(M \log M\)</td></tr>
+    </table></div>
+    <p><strong>Then put M in.</strong> Your three misses on this pattern:</p>
+    <div class="table-wrap"><table class="vals">
+      <thead><tr><th>inner</th><th>M</th><th>class</th></tr></thead>
+      <tr><td>\(i\), every 10th pass</td><td>\(n^2\)</td><td>\((n^2)^2 = n^4\)</td></tr>
+      <tr><td>\(i^2\)</td><td>\(\sqrt n\)</td><td>\((\sqrt n)^3 = n^{1.5}\)</td></tr>
+      <tr><td>\(\sqrt i\)</td><td>\(n\)</td><td>\(n^{1.5}\)</td></tr>
+    </table></div>
+    <p><strong>The shortcut.</strong> For any of these, the sum is about \(M \times (\text{the last inner count})\), up to a constant: the second half of the passes each run at least the count at \(\frac M2\).</p>
+  </div>
+
+  <div class="example">
+    <p class="example-head">Worked example · one of your misses</p>
+    <p class="example-q">You answered \(n^2\), then \(n^3\), on 25wi Q2d. The 25wi exam's <code>ski</code>. The key is \(O(n^4)\).</p>
+<pre class="code">int ski(int n) {
+    for (int i = 0; i &lt; n * n; i++) {
+        if (i % 10 == 0) {
+            for (int j = 0; j &lt; i; j++) {
+                sum++;
+            }
+        }
+    }
+    return sum;
+}</pre>
+    <div class="steps board"><ol>
+      <li><span class="lab">the slip</span><span class="mth">\(M = n\)?</span><span class="note">Both answers are too small. The outer loop runs to \(n^2\), not n, and on its late passes the inner loop runs nearly \(n^2\) times too.</span></li>
+      <li><span class="lab">outer</span><span class="mth">\(M = n^2\)</span><span class="note">i goes from 0 to \(n^2 - 1\)</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(i\), on every 10th pass</span><span class="note">the other passes only test the <code>if</code></span></li>
+      <li><span class="lab">sum</span><span class="mth">\(\frac{1}{10}\sum_{i&lt;n^2} i \approx \frac{1}{10} \cdot \frac{(n^2)^2}{2}\)</span><span class="note">the \(\frac1{10}\) is a constant</span></li>
+      <li class="wide"><p class="answer">\(O(n^4)\). The <code>% 10</code> cuts the work to a tenth, which Big-O ignores.</p></li>
+    </ol></div>
+  </div>
+
+  <h2 class="practice-group">Practice</h2>
+  <div data-progress-bar></div>
+
+  <article class="task" data-id="cse332-mt-d2-p3-1">
+    <h2>1. Every pair once</h2>
+    <p class="prompt">The inner loop starts after i. Give a tight bound for <code>pairs</code>.</p>
+<pre class="code">void pairs(int n) {
+    int count = 0;
+    for (int i = 0; i &lt; n; i++) {
+        for (int j = i + 1; j &lt; n; j++) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n^2" data-miscon='{"n":"d2-sum-not-max","n log n":"d2-sum-not-max"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>Write the inner count for pass i: j goes from \(i + 1\) to \(n - 1\).</li>
+      <li>\(\sum_{i=0}^{n-1} (n - 1 - i) = (n-1) + (n-2) + \cdots + 0\). That's the \(i\) row of the table, backwards.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">outer</span><span class="mth">\(M = n\)</span><span class="note">i from 0 to \(n - 1\)</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(n - 1 - i\)</span><span class="note">j from \(i + 1\) up to \(n - 1\)</span></li>
+      <li><span class="lab">sum</span><span class="mth">\(0 + 1 + \cdots + (n - 1) = \frac{n(n-1)}{2}\)</span><span class="note">the same terms in reverse</span></li>
+      <li class="wide"><p class="answer">\(O(n^2)\)</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p3-2">
+    <h2>2. The inner loop runs i² times</h2>
+    <p class="prompt">The \(i^2\) row of the table. Give a tight bound for <code>cubes</code>.</p>
+<pre class="code">void cubes(int n) {
+    int count = 0;
+    for (int i = 0; i &lt; n; i++) {
+        for (int j = 0; j &lt; i * i; j++) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n^3" data-miscon='{"n^2":"d2-inner-squared","n^4":"d2-sum-overshoot"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>Pass i runs the inner loop \(i^2\) times. Write the sum over i from 0 to \(n - 1\).</li>
+      <li>\(\sum i^2 \approx \frac{M^3}{3}\), with \(M = n\).</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">outer</span><span class="mth">\(M = n\)</span><span class="note">i from 0 to \(n - 1\)</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(i^2\)</span><span class="note">j up to <code>i * i</code></span></li>
+      <li><span class="lab">sum</span><span class="mth">\(0^2 + 1^2 + \cdots + (n-1)^2 \approx \frac{n^3}{3}\)</span><span class="note">the formula sheet's \(\sum i^2\)</span></li>
+      <li class="wide"><p class="answer">\(O(n^3)\)</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p3-3">
+    <h2>3. The outer loop stops at √n</h2>
+    <p class="prompt">Find M first. Give a tight bound for <code>under</code>.</p>
+<pre class="code">void under(int n) {
+    int count = 0;
+    for (int i = 0; i * i &lt; n; i++) {
+        for (int j = 0; j &lt; i; j++) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n" data-miscon='{"sqrt(n)":"d2-forgot-inner","n^1.5":"d2-outer-range","n log n":"d2-outer-range"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>The outer test is <code>i * i &lt; n</code>. What is the last i it lets through?</li>
+      <li>\(M = \sqrt n\) and the inner count is i: \(\sum_{i &lt; \sqrt n} i \approx \frac{M^2}{2}\).</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">outer</span><span class="mth">\(M = \sqrt n\)</span><span class="note">it stops once \(i^2 \ge n\)</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(i\)</span><span class="note">j up to i</span></li>
+      <li><span class="lab">sum</span><span class="mth">\(\approx \frac{(\sqrt n)^2}{2} = \frac n2\)</span><span class="note">the \(i\) row with \(M = \sqrt n\)</span></li>
+      <li class="wide"><p class="answer">\(O(n)\)</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p3-4">
+    <h2>4. The inner loop runs log i times</h2>
+    <p class="prompt">The inner loop doubles, but up to i. Give a tight bound for <code>bits</code>.</p>
+<pre class="code">void bits(int n) {
+    int count = 0;
+    for (int i = 1; i &lt;= n; i++) {
+        for (int j = 1; j &lt; i; j *= 2) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n log n" data-miscon='{"log^2 n":"d2-log-sum","log n":"d2-forgot-outer","n":"d2-forgot-inner"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>For one pass, j doubles from 1 up to i: about \(\log_2 i\) steps. Now the outer loop: how many passes, and how far does i go?</li>
+      <li>\(\sum_{i=1}^{n} \log_2 i\). Half the passes have \(i \ge \frac n2\), and each of those runs at least \(\log_2 \frac n2\) times.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">outer</span><span class="mth">\(M = n\)</span><span class="note">i from 1 to n, by 1</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(\lceil \log_2 i \rceil\)</span><span class="note">j doubles from 1 until it reaches i</span></li>
+      <li><span class="lab">upper</span><span class="mth">\(\le n \log_2 n\)</span><span class="note">no pass runs more than \(\log_2 n\)</span></li>
+      <li><span class="lab">lower</span><span class="mth">\(\ge \frac n2 \log_2 \frac n2\)</span><span class="note">the second half of the passes</span></li>
+      <li class="wide"><p class="answer">\(O(n \log n)\)</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p3-5">
+    <h2>5. Exam level: a range of n² and a √i loop</h2>
+    <p class="prompt">Both of the slips on this page are waiting here. Give a tight bound for <code>slope</code>.</p>
+<pre class="code">int slope(int n) {
+    int sum = 0;
+    for (int i = 0; i &lt; n * n; i += 3) {
+        for (int j = 0; j * j &lt; i; j++) {
+            sum++;
+        }
+    }
+    return sum;
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n^3" data-miscon='{"n^1.5":"d2-outer-range","n^2":"d2-sqrt-late","n^4":"d2-inner-sqrt"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>Read both tests. The outer loop runs i to \(n^2\) in steps of 3. The inner one stops when \(j^2\) reaches i: how many passes is that?</li>
+      <li>\(\frac13 \sum_{i &lt; n^2} \sqrt i\). Use the \(\sqrt i\) row of the table with \(M = n^2\).</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">outer</span><span class="mth">\(M = n^2\), every 3rd i</span><span class="note">\(\frac{n^2}{3}\) passes</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(\approx \sqrt i\)</span><span class="note">it stops once \(j^2 \ge i\)</span></li>
+      <li><span class="lab">sum</span><span class="mth">\(\frac13 \sum_{i &lt; n^2} \sqrt i \approx \frac13 \cdot \frac23 (n^2)^{1.5}\)</span><span class="note">\((n^2)^{1.5} = n^3\)</span></li>
+      <li class="wide"><p class="answer">\(O(n^3)\). Check with the shortcut: \(\frac{n^2}{3}\) passes, the last ones about n each.</p></li>
+    </ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<section class="page" id="d2-p4" data-title="Q2 drill 4: Count each loop exactly">
+  <p class="where">Q2 drill · pattern 4 of 5</p>
+  <h1>Pattern 4: count each loop exactly</h1>
+  <div class="prose"><p>Here the loops don't depend on each other, so there's no sum to write. The risk is misreading one header: a step of n, a bound of \(n^3\), or a variable that squares itself.</p></div>
+
+  <div class="proof">
+    <p class="proof-head">Pattern card</p>
+    <p><strong>Spot it.</strong> No inner bound mentions the outer variable. The headers have odd parts: <code>j += n</code>, <code>k &lt; n * n * n</code>, <code>i = i * i</code>, <code>i += i</code>, <code>i * i &lt; n</code>, or a bound set by an earlier loop.</p>
+    <p><strong>Recipe.</strong></p>
+    <ol>
+      <li>For each loop, read start, test and step, then use the table.</li>
+      <li>Nested loops multiply. Loops one after the other add, and the biggest one wins.</li>
+      <li>A log of a power is a constant times a log: \(\log(n^3) = 3 \log n\).</li>
+    </ol>
+    <div class="table-wrap"><table class="vals">
+      <thead><tr><th>header</th><th>passes</th></tr></thead>
+      <tr><td><code>j += n</code>, <code>j &lt; n * n</code></td><td>\(0, n, 2n, \ldots\): \(n\)</td></tr>
+      <tr><td><code>k *= 2</code>, <code>k &lt; n * n * n</code></td><td>\(\log_2 n^3 = 3 \log_2 n\)</td></tr>
+      <tr><td><code>i += i</code></td><td>\(1, 2, 4, 8, \ldots\): \(\log_2 n\)</td></tr>
+      <tr><td><code>i *= 3</code></td><td>\(1, 3, 9, \ldots\): \(\log_3 n\)</td></tr>
+      <tr><td><code>i * i &lt; n</code>, <code>i++</code></td><td>\(\sqrt n\)</td></tr>
+      <tr><td><code>i = i * i</code>, from 2</td><td>\(2, 4, 16, 256, \ldots\): \(\log_2 \log_2 n\)</td></tr>
+      <tr><td>doubling up to \(p \approx \log n\)</td><td>\(\log_2 p = \log \log n\)</td></tr>
+    </table></div>
+    <p><strong>The one formula.</strong> Passes = (how far it has to go) ÷ (how far each step goes), for adding. For multiplying by c, it's \(\log_c\) of the bound. For squaring, the exponent doubles: after k passes \(i = 2^{2^k}\).</p>
+  </div>
+
+  <div class="example">
+    <p class="example-head">Worked example · one of your misses</p>
+    <p class="example-q">You answered \(n^{1.5}\) on Mock 4 Q2a. Mock 4's <code>squares</code>. The key is \(O(n \log \log n)\).</p>
+<pre class="code">void squares(int n) {
+    int count = 0;
+    for (int i = 2; i &lt; n; i = i * i) {
+        for (int j = n; j &gt; 0; j--) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="steps board"><ol>
+      <li><span class="lab">the slip</span><span class="mth">\(\sqrt n \cdot n\)</span><span class="note">\(n^{1.5}\) is what you get if the outer loop runs \(\sqrt n\) times, as it would for <code>i * i &lt; n</code> with <code>i++</code>. Here i itself is squared every pass, which is much faster.</span></li>
+      <li class="wide"><div class="table-wrap"><table class="vals"><thead><tr><th>pass</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th></tr></thead><tr><th>i</th><td>2</td><td>4</td><td>16</td><td>256</td><td>65536</td></tr><tr><th>\(\log_2 i\)</th><td>1</td><td>2</td><td>4</td><td>8</td><td>16</td></tr></table></div></li>
+      <li><span class="lab">outer</span><span class="mth">\(\log_2 \log_2 n\)</span><span class="note">\(\log_2 i\) doubles each pass, so it reaches \(\log_2 n\) after \(\log_2 \log_2 n\) passes</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(n\)</span><span class="note">j from n down to 1</span></li>
+      <li class="wide"><p class="answer">\(O(n \log \log n)\). Even at \(n = 2^{30}\) the outer loop runs only 5 times.</p></li>
+    </ol></div>
+  </div>
+
+  <h2 class="practice-group">Practice</h2>
+  <div data-progress-bar></div>
+
+  <article class="task" data-id="cse332-mt-d2-p4-1">
+    <h2>1. A big bound and a big step</h2>
+    <p class="prompt">Read the outer header's step. Give a tight bound for <code>strider</code>.</p>
+<pre class="code">void strider(int n) {
+    int count = 0;
+    for (int i = 0; i &lt; n * n * n; i += n * n) {
+        for (int j = 1; j &lt; n; j *= 2) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n log n" data-miscon='{"n^3 log n":"d2-step-size","n^3":"d2-step-size","log n":"d2-forgot-outer"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>The outer loop has to cover \(n^3\), and each step covers \(n^2\). How many steps?</li>
+      <li>Outer: \(\frac{n^3}{n^2}\) passes. Inner: j doubles up to n. Multiply.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">outer</span><span class="mth">\(\frac{n^3}{n^2} = n\)</span><span class="note">i = \(0, n^2, 2n^2, \ldots\) below \(n^3\)</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(\log_2 n\)</span><span class="note">j doubles from 1 to n</span></li>
+      <li><span class="lab">nested</span><span class="mth">\(n \cdot \log_2 n\)</span><span class="note">multiply</span></li>
+      <li class="wide"><p class="answer">\(O(n \log n)\)</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p4-2">
+    <h2>2. Two loops, one after the other</h2>
+    <p class="prompt">Read each header, then decide: add or multiply? Give a tight bound for <code>twice</code>.</p>
+<pre class="code">void twice(int n) {
+    int count = 0;
+    for (int i = 1; i &lt; n; i += i) {
+        count++;
+    }
+    for (int j = n; j &gt; 1; j /= 3) {
+        count++;
+    }
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="log n" data-miscon='{"n":"d2-i-plus-i","log^2 n":"d2-add-not-multiply"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li><code>i += i</code> adds i to itself. Write its first few values.</li>
+      <li>The first loop doubles, the second divides by 3. They aren't nested, so add their counts.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">first</span><span class="mth">\(1, 2, 4, 8, \ldots\)</span><span class="note"><code>i += i</code> is <code>i *= 2</code>: \(\log_2 n\) passes</span></li>
+      <li><span class="lab">second</span><span class="mth">\(n, \frac n3, \frac n9, \ldots\)</span><span class="note">\(\log_3 n\) passes</span></li>
+      <li><span class="lab">sequential</span><span class="mth">\(\log_2 n + \log_3 n\)</span><span class="note">add, don't multiply</span></li>
+      <li class="wide"><p class="answer">\(O(\log n)\)</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p4-3">
+    <h2>3. √n passes of a log of n³</h2>
+    <p class="prompt">Two table rows in one function. Give a tight bound for <code>peek</code>.</p>
+<pre class="code">void peek(int n) {
+    int count = 0;
+    for (int i = 0; i * i &lt; n; i++) {
+        for (int k = 1; k &lt; n * n * n; k *= 2) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="sqrt(n) log n" data-miscon='{"n log n":"d2-sqrt-outer","sqrt(n) log^3 n":"d2-log-of-power","n^1.5":"d2-doubling-bound","n^3.5":"d2-doubling-bound"}' data-label="Tight bound: O( … ). Type a square root as sqrt(n)."></div>
+    <ol class="hints">
+      <li>The outer loop stops once \(i^2 \ge n\). The inner one doubles k up to \(n^3\).</li>
+      <li>Outer: \(\sqrt n\). Inner: \(\log_2(n^3)\). Use a log rule on the inner count, then multiply.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">outer</span><span class="mth">\(\sqrt n\)</span><span class="note">i from 0 while \(i^2 &lt; n\)</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(\log_2 n^3 = 3 \log_2 n\)</span><span class="note">doubling up to \(n^3\); the 3 is a constant</span></li>
+      <li><span class="lab">nested</span><span class="mth">\(\sqrt n \cdot 3 \log_2 n\)</span><span class="note">multiply</span></li>
+      <li class="wide"><p class="answer">\(O(\sqrt n \log n)\)</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p4-4">
+    <h2>4. A squaring loop inside a doubling loop</h2>
+    <p class="prompt">The squaring row of the table. Give a tight bound for <code>rungs</code>.</p>
+<pre class="code">void rungs(int n) {
+    int count = 0;
+    for (int j = 1; j &lt; n; j *= 2) {
+        for (long i = 2; i &lt; n; i = i * i) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="log n log log n" data-miscon='{"log^2 n":"d2-squaring","log n":"d2-squaring-counts","sqrt(n) log n":"d2-squaring"}' data-label="Tight bound: O( … ). Type log log n for a log of a log."></div>
+    <ol class="hints">
+      <li>Write i's values in the inner loop: 2, 4, 16, … How many before it reaches n?</li>
+      <li>\(\log_2 i\) doubles each pass: 1, 2, 4, 8. It reaches \(\log_2 n\) after \(\log_2 \log_2 n\) passes. Multiply by the outer count.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">outer</span><span class="mth">\(\log_2 n\)</span><span class="note">j doubles up to n</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(\log_2 \log_2 n\)</span><span class="note">i = 2, 4, 16, 256, …: the exponent doubles</span></li>
+      <li><span class="lab">nested</span><span class="mth">\(\log_2 n \cdot \log_2 \log_2 n\)</span><span class="note">multiply</span></li>
+      <li class="wide"><p class="answer">\(O(\log n \log \log n)\)</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p4-5">
+    <h2>5. Exam level: a bound set by an earlier loop</h2>
+    <p class="prompt">The first loop computes p. The second loop's bound uses p, not n. Give a tight bound for <code>measure</code>.</p>
+<pre class="code">void measure(int n) {
+    int p = 0;
+    for (int i = n; i &gt; 1; i /= 2) {
+        p++;
+    }
+    int count = 0;
+    for (int j = 0; j &lt; p * p; j++) {
+        for (int k = 1; k &lt; n; k *= 4) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="log^3 n" data-miscon='{"n^2 log n":"d2-p-is-log","log^2 n":"d2-forgot-inner","n log n":"d2-p-is-log","log n":"d2-p-is-log"}' data-label="Tight bound: O( … ). Type a power of a log like log^2 n."></div>
+    <ol class="hints">
+      <li>What is p after the first loop? It counts the halvings of n.</li>
+      <li>\(p \approx \log_2 n\). The second part runs \(p^2\) passes of a loop that multiplies k by 4 up to n.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">first</span><span class="mth">\(p = \lfloor \log_2 n \rfloor\)</span><span class="note">and it costs \(\log_2 n\) steps</span></li>
+      <li><span class="lab">j loop</span><span class="mth">\(p^2 \approx \log_2^2 n\)</span><span class="note">j up to <code>p * p</code></span></li>
+      <li><span class="lab">k loop</span><span class="mth">\(\log_4 n\)</span><span class="note">k multiplies by 4 up to n</span></li>
+      <li><span class="lab">total</span><span class="mth">\(\log_2 n + \log_2^2 n \cdot \log_4 n\)</span><span class="note">the nested part dominates</span></li>
+      <li class="wide"><p class="answer">\(O(\log^3 n)\)</p></li>
+    </ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<section class="page" id="d2-p5" data-title="Q2 drill 5: Branches and data structures">
+  <p class="where">Q2 drill · pattern 5 of 5</p>
+  <h1>Pattern 5: branches, early exits, data structures</h1>
+  <div class="prose"><p>The loop headers alone don't give the count here. An <code>if</code> decides which passes are expensive, the input decides which branch runs, or a heap or queue operation costs more (or less) than one step.</p></div>
+
+  <div class="proof">
+    <p class="proof-head">Pattern card</p>
+    <p><strong>Spot it.</strong> An <code>if</code> inside a loop, a test on the input (<code>n % 2</code>, <code>arr[0]</code>), a <code>return</code> or <code>break</code> in a loop, a heap or queue call, or a method call in a loop's condition.</p>
+    <p><strong>Recipe.</strong></p>
+    <ol>
+      <li>Split the passes by branch: how many take the expensive one? Multiply by its cost, then add the cheap passes.</li>
+      <li>A test on the input: Q2 asks for the worst case, so take the input that sends it down the slow branch.</li>
+      <li>Price each data-structure call for the order the values arrive in (table below).</li>
+      <li>A call in a loop condition runs on every check: (passes + 1) × its cost.</li>
+    </ol>
+    <div class="table-wrap"><table class="vals">
+      <thead><tr><th>branch test</th><th>passes taking it</th></tr></thead>
+      <tr><td><code>i * i &lt; n</code></td><td>\(\sqrt n\)</td></tr>
+      <tr><td><code>i % 10 == 0</code></td><td>\(\frac{n}{10}\), still \(\Theta(n)\)</td></tr>
+      <tr><td><code>i == next</code>, next doubling</td><td>\(\log_2 n\)</td></tr>
+      <tr><td><code>i &lt; 100</code></td><td>100, a constant</td></tr>
+    </table></div>
+    <div class="table-wrap"><table class="vals">
+      <thead><tr><th>min-heap call</th><th>cost</th></tr></thead>
+      <tr><td><code>insert</code>, values increasing</td><td>\(O(1)\): each is bigger than its parent, so it stays put</td></tr>
+      <tr><td><code>insert</code>, values decreasing</td><td>\(O(\log n)\): each is the new minimum and climbs to the root</td></tr>
+      <tr><td><code>deleteMin</code></td><td>\(O(\log n)\): the last value moves to the root and sinks</td></tr>
+      <tr><td><code>findMin</code></td><td>\(O(1)\)</td></tr>
+    </table></div>
+    <p><strong>A queue that takes values back</strong>: if each value goes back in halved until it reaches 1, value v comes out about \(\log_2 v\) times.</p>
+  </div>
+
+  <div class="example">
+    <p class="example-head">Worked example · one of your misses</p>
+    <p class="example-q">You answered \(n^2\) on Mock 4 Q2d. Mock 4's <code>pick</code>. The key is \(O(n^{1.5})\).</p>
+<pre class="code">void pick(int n) {
+    int count = 0;
+    for (int i = 0; i &lt; n; i++) {
+        if (i * i &lt; n) {
+            for (int j = 0; j &lt; n; j++) {
+                count++;
+            }
+        } else {
+            count++;
+        }
+    }
+}</pre>
+    <div class="steps board"><ol>
+      <li><span class="lab">the slip</span><span class="mth">\(n \cdot n\)</span><span class="note">That charges every pass for the inner loop. But the inner loop only runs on passes where <code>i * i &lt; n</code>.</span></li>
+      <li><span class="lab">split</span><span class="mth">\(i &lt; \sqrt n\) vs. the rest</span><span class="note">\(i^2 &lt; n\) holds for \(i = 0, 1, \ldots, \lceil\sqrt n\,\rceil - 1\): \(\sqrt n\) passes</span></li>
+      <li><span class="lab">expensive</span><span class="mth">\(\sqrt n \cdot n\)</span><span class="note">each runs the inner loop n times</span></li>
+      <li><span class="lab">cheap</span><span class="mth">\(n - \sqrt n\)</span><span class="note">one step each</span></li>
+      <li class="wide"><p class="answer">\(O(n^{1.5})\). At \(n = 10{,}000\), only 100 passes take the branch.</p></li>
+    </ol></div>
+  </div>
+
+  <h2 class="practice-group">Practice</h2>
+  <div data-progress-bar></div>
+
+  <article class="task" data-id="cse332-mt-d2-p5-1">
+    <h2>1. A branch on every third pass</h2>
+    <p class="prompt">Count the passes that take the branch. Give a tight bound for <code>everyThird</code>.</p>
+<pre class="code">void everyThird(int n) {
+    int count = 0;
+    for (int i = 0; i &lt; n; i++) {
+        if (i % 3 == 0) {
+            for (int j = 0; j &lt; n; j++) {
+                count++;
+            }
+        } else {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n^2" data-miscon='{"n":"d2-branch-fraction","n log n":"d2-branch-fraction"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>How many i between 0 and \(n - 1\) are multiples of 3?</li>
+      <li>\(\frac n3\) passes cost n each; the other \(\frac{2n}3\) cost 1.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">expensive</span><span class="mth">\(\frac n3 \cdot n\)</span><span class="note">every multiple of 3 runs the inner loop</span></li>
+      <li><span class="lab">cheap</span><span class="mth">\(\frac{2n}{3}\)</span><span class="note">one step each</span></li>
+      <li class="wide"><p class="answer">\(O(n^2)\). A third of the passes is still \(\Theta(n)\) passes.</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p5-2">
+    <h2>2. A branch at the powers of 2</h2>
+    <p class="prompt"><code>next</code> doubles every time the branch is taken. Give a tight bound for <code>milestones</code>.</p>
+<pre class="code">void milestones(int n) {
+    int count = 0;
+    int next = 1;
+    for (int i = 1; i &lt;= n; i++) {
+        if (i == next) {
+            for (int j = 0; j &lt; n; j++) {
+                count++;
+            }
+            next *= 2;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n log n" data-miscon='{"n^2":"d2-branch-always","n":"d2-branch-ignored","log n":"d2-branch-ignored"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>Which values of i equal <code>next</code>? Write the first few.</li>
+      <li>The branch runs at i = 1, 2, 4, 8, …: \(\log_2 n + 1\) times, n steps each. The other passes cost 1.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">taken at</span><span class="mth">\(i = 1, 2, 4, \ldots \le n\)</span><span class="note">\(\lfloor \log_2 n \rfloor + 1\) passes</span></li>
+      <li><span class="lab">expensive</span><span class="mth">\((\log_2 n + 1) \cdot n\)</span><span class="note">n each</span></li>
+      <li><span class="lab">cheap</span><span class="mth">\(n\)</span><span class="note">every pass tests the <code>if</code></span></li>
+      <li class="wide"><p class="answer">\(O(n \log n)\)</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p5-3">
+    <h2>3. Heap inserts, largest first</h2>
+    <p class="prompt"><code>MinHeap</code> is an array-based binary min heap. The values arrive \(n, n - 1, \ldots, 1\). Give a tight bound for <code>rise</code>.</p>
+<pre class="code">int rise(int n) {
+    MinHeap h = new MinHeap();
+    for (int i = 0; i &lt; n; i++) {
+        h.insert(n - i);
+    }
+    return h.findMin();
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n log n" data-miscon='{"n":"d2-heap-climb","log n":"d2-heap-many","n^2":"d2-heap-height"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>When \(n - i\) is inserted, how does it compare with every value already in the heap?</li>
+      <li>Each new value is the smallest so far, so it percolates up the full height, about \(\log_2 i\) swaps. Add over the inserts.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">each insert</span><span class="mth">\(\approx \log_2 i\) swaps</span><span class="note">the new value is the minimum, so it climbs from the bottom to the root</span></li>
+      <li><span class="lab">all inserts</span><span class="mth">\(\sum_{i=1}^{n} \log_2 i \approx n \log_2 n\)</span><span class="note">the second half each climb at least \(\log_2 \frac n2\)</span></li>
+      <li><span class="lab">findMin</span><span class="mth">\(O(1)\)</span><span class="note">the root</span></li>
+      <li class="wide"><p class="answer">\(O(n \log n)\). In increasing order the same inserts would be \(O(n)\).</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p5-4">
+    <h2>4. A call in the loop condition</h2>
+    <p class="prompt">The loop's condition calls <code>width</code> before every pass. Give a tight bound for <code>scanWide</code>.</p>
+<pre class="code">int width(int n) {
+    int c = 0;
+    for (int i = 1; i &lt; n; i *= 2) {
+        c++;
+    }
+    return c;
+}
+
+int scanWide(int n) {
+    int count = 0;
+    for (int k = 0; k &lt; width(n); k++) {
+        count++;
+    }
+    return count;
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="log^2 n" data-miscon='{"log n":"d2-cond-call","n":"d2-cond-call","n log n":"d2-cond-call"}' data-label="Tight bound: O( … ). Type a power of a log like log^3 n."></div>
+    <ol class="hints">
+      <li>What does one call to <code>width(n)</code> cost, and what does it return?</li>
+      <li>It costs and returns about \(\log_2 n\). The condition is checked \(\log_2 n + 1\) times, and each check calls it.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">one call</span><span class="mth">\(\log_2 n\)</span><span class="note">width doubles i up to n, and returns that count</span></li>
+      <li><span class="lab">checks</span><span class="mth">\(\log_2 n + 1\)</span><span class="note">k goes up to width(n), and the condition runs once more to stop</span></li>
+      <li><span class="lab">total</span><span class="mth">\((\log_2 n + 1) \cdot \log_2 n\)</span><span class="note">every check pays for a full call</span></li>
+      <li class="wide"><p class="answer">\(O(\log^2 n)\). Calling width once before the loop would make it \(O(\log n)\).</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-p5-5">
+    <h2>5. Exam level: cheap inserts, then deleteMins</h2>
+    <p class="prompt"><code>MinHeap</code> is an array-based binary min heap. Price each call for the order the values arrive in. Give a tight bound for <code>crest</code>.</p>
+<pre class="code">int crest(int n) {
+    MinHeap h = new MinHeap();
+    for (int i = 0; i &lt; n; i++) {
+        h.insert(i);
+    }
+    int count = 0;
+    while (h.findMin() &lt; n / 2) {
+        h.deleteMin();
+        count++;
+    }
+    return count;
+}</pre>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n log n" data-miscon='{"n":"d2-deletemin","n^2":"d2-heap-height","log n":"d2-heap-many"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>Two phases. The inserts arrive in increasing order: what does each cost? Then how many times does the while loop run?</li>
+      <li>The minimum goes 0, 1, 2, …, so the loop runs \(\frac n2\) times. Each deleteMin sinks a value from the root: about \(\log_2 n\).</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">inserts</span><span class="mth">\(n \cdot O(1)\)</span><span class="note">each value is bigger than its parent: no swaps</span></li>
+      <li><span class="lab">passes</span><span class="mth">\(\frac n2\)</span><span class="note">it deletes 0, 1, …, \(\frac n2 - 1\); findMin is \(O(1)\) each check</span></li>
+      <li><span class="lab">deleteMin</span><span class="mth">\(\approx \log_2 n\) each</span><span class="note">the last value moves to the root and sinks down a heap of at least \(\frac n2\) values</span></li>
+      <li><span class="lab">total</span><span class="mth">\(n + \frac n2 \log_2 n\)</span><span class="note">the deleteMins dominate</span></li>
+      <li class="wide"><p class="answer">\(O(n \log n)\)</p></li>
+    </ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<section class="page" id="d2-mix" data-title="Q2 drill: Mixed">
+  <p class="where">Q2 drill · mixed</p>
+  <h1>Mixed: name the pattern, then the bound</h1>
+  <div class="prose"><p>Ten new functions in no particular order. For each, first pick which pattern it is, before you count anything. Then give the tight bound. Three of them combine two patterns: pick the one whose part sets the bound.</p></div>
+  <div class="table-wrap"><table class="vals">
+    <thead><tr><th>pattern</th><th>what to look for</th></tr></thead>
+    <tr><td><a href="#d2-p1">Doubling outer loop</a></td><td><code>i *= 2</code> outside, inner count tied to i</td></tr>
+    <tr><td><a href="#d2-p2">Count the calls</a></td><td>the function calls itself</td></tr>
+    <tr><td><a href="#d2-p3">Write the sum</a></td><td><code>i++</code> outside, i in the inner bound</td></tr>
+    <tr><td><a href="#d2-p4">Exact loop counts</a></td><td>independent loops with odd headers</td></tr>
+    <tr><td><a href="#d2-p5">Branches and structures</a></td><td>an <code>if</code>, an input test, a heap or queue, a call in a condition</td></tr>
+  </table></div>
+  <div data-progress-bar></div>
+
+  <article class="task" data-id="cse332-mt-d2-mix-1">
+    <h2>Function 1</h2>
+    <p class="prompt">Give a tight bound for <code>cubeStep</code>.</p>
+<pre class="code">void cubeStep(int n) {
+    int count = 0;
+    for (int i = 1; i &lt;= n; i++) {
+        for (int j = 0; j &lt; i * i * i; j += i) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="pattern" data-grader="choice" data-answer="sum" data-options="mult:Doubling outer loop|calls:Count the calls|sum:Write the sum|exact:Exact loop counts|branch:Branches and structures" data-label="Pattern"></div>
+    <div class="answer-spec" data-part="bound" data-grader="bigo" data-answer="n^3" data-miscon='{"n^4":"d2-step-by-i","n^2":"d2-inner-squared"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>The outer loop steps by 1 and the inner bound has i in it. Read the inner loop's step, too.</li>
+      <li>j goes up to \(i^3\) in steps of i: \(i^2\) passes. Sum \(i^2\) for i up to n.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">pattern</span><span class="mth">write the sum</span><span class="note"><code>i++</code> outside, i in the inner header</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(\frac{i^3}{i} = i^2\)</span><span class="note">bound \(i^3\), step i</span></li>
+      <li><span class="lab">sum</span><span class="mth">\(\sum_{i=1}^{n} i^2 \approx \frac{n^3}{3}\)</span><span class="note">the formula sheet's sum of squares</span></li>
+      <li class="wide"><p class="answer">Write the sum; \(O(n^3)\).</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-mix-2">
+    <h2>Function 2</h2>
+    <p class="prompt">Give a tight bound for <code>doubleDown</code>.</p>
+<pre class="code">int doubleDown(int n) {
+    if (n &lt;= 0) {
+        return 1;
+    }
+    return doubleDown(n - 1) + doubleDown(n - 1);
+}</pre>
+    <div class="answer-spec" data-part="pattern" data-grader="choice" data-answer="calls" data-options="mult:Doubling outer loop|calls:Count the calls|sum:Write the sum|exact:Exact loop counts|branch:Branches and structures" data-label="Pattern"></div>
+    <div class="answer-spec" data-part="bound" data-grader="bigo" data-answer="2^n" data-miscon='{"n":"d2-chip-calls","n^2":"d2-chip-calls","log n":"d2-halves-so-log"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>It calls itself. How many calls per call, and on what size?</li>
+      <li>Two calls on \(n - 1\): level k has \(2^k\) calls, and there are n levels.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">pattern</span><span class="mth">count the calls</span><span class="note">recursive, constant work per call</span></li>
+      <li><span class="lab">recurrence</span><span class="mth">\(T(n) = 2T(n-1) + c\)</span><span class="note">chip and conquer, but two calls</span></li>
+      <li><span class="lab">calls</span><span class="mth">\(1 + 2 + 4 + \cdots + 2^n = 2^{n+1} - 1\)</span><span class="note">n levels below the first call, doubling</span></li>
+      <li class="wide"><p class="answer">Count the calls; \(O(2^n)\).</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-mix-3">
+    <h2>Function 3</h2>
+    <p class="prompt">Give a tight bound for <code>oddWork</code>, worst case over n.</p>
+<pre class="code">void oddWork(int n) {
+    int count = 0;
+    if (n % 2 == 1) {
+        for (int i = 0; i &lt; n; i++) {
+            for (int j = 0; j &lt; n; j++) {
+                count++;
+            }
+        }
+    } else {
+        for (int i = 0; i &lt; n; i++) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="pattern" data-grader="choice" data-answer="branch" data-options="mult:Doubling outer loop|calls:Count the calls|sum:Write the sum|exact:Exact loop counts|branch:Branches and structures" data-label="Pattern"></div>
+    <div class="answer-spec" data-part="bound" data-grader="bigo" data-answer="n^2" data-miscon='{"n":"d2-best-case"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>The branch tests n itself. Which values of n take the slow side?</li>
+      <li>Every odd n runs the nested loops: \(n \cdot n\).</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">pattern</span><span class="mth">branches</span><span class="note">a test on the input decides the cost</span></li>
+      <li><span class="lab">odd n</span><span class="mth">\(n^2\)</span><span class="note">nested loops, n each</span></li>
+      <li><span class="lab">even n</span><span class="mth">\(n\)</span><span class="note">one loop</span></li>
+      <li class="wide"><p class="answer">Branches; \(O(n^2)\). Big-O here is the worst case, and half of all n are odd.</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-mix-4">
+    <h2>Function 4</h2>
+    <p class="prompt">Give a tight bound for <code>gapLoop</code>.</p>
+<pre class="code">void gapLoop(int n) {
+    int count = 0;
+    for (int i = 1; i &lt; n; i *= 3) {
+        for (int j = 0; j + i &lt; n; j++) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="pattern" data-grader="choice" data-answer="mult" data-options="mult:Doubling outer loop|calls:Count the calls|sum:Write the sum|exact:Exact loop counts|branch:Branches and structures" data-label="Pattern"></div>
+    <div class="answer-spec" data-part="bound" data-grader="bigo" data-answer="n log n" data-miscon='{"n":"d2-n-minus-i","log^2 n":"d2-n-minus-i"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>The outer loop multiplies by 3. Rewrite the inner test <code>j + i &lt; n</code> as a bound on j.</li>
+      <li>Inner: \(n - i\) passes. Make the column for i = 1, 3, 9, …: does it shrink fast, or stay near n?</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">pattern</span><span class="mth">multiplying outer loop</span><span class="note"><code>i *= 3</code>, inner count tied to i</span></li>
+      <li><span class="lab">outer</span><span class="mth">\(\log_3 n\)</span><span class="note">i = 1, 3, 9, …</span></li>
+      <li><span class="lab">inner</span><span class="mth">\(n - i\)</span><span class="note">at least \(\frac{2n}{3}\) on every pass but the last</span></li>
+      <li class="wide"><p class="answer">Doubling outer loop (here tripling); \(O(n \log n)\).</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-mix-5">
+    <h2>Function 5</h2>
+    <p class="prompt">Give a tight bound for <code>rootDown</code>.</p>
+<pre class="code">int rootDown(int n) {
+    int count = 0;
+    while (n &gt; 1) {
+        n = (int) Math.sqrt(n);
+        count++;
+    }
+    return count;
+}</pre>
+    <div class="answer-spec" data-part="pattern" data-grader="choice" data-answer="exact" data-options="mult:Doubling outer loop|calls:Count the calls|sum:Write the sum|exact:Exact loop counts|branch:Branches and structures" data-label="Pattern"></div>
+    <div class="answer-spec" data-part="bound" data-grader="bigo" data-answer="log log n" data-miscon='{"log n":"d2-root-steps","sqrt(n)":"d2-root-steps"}' data-label="Tight bound: O( … ). Type log log n for a log of a log."></div>
+    <ol class="hints">
+      <li>One loop with an odd step: n becomes its own square root. Write \(n = 2^{16}\) and follow it.</li>
+      <li>\(2^{16} \to 2^8 \to 2^4 \to 2^2 \to 2\): the exponent halves each pass. How many halvings take \(\log_2 n\) down to 1?</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">pattern</span><span class="mth">exact loop counts</span><span class="note">one loop; read its step</span></li>
+      <li><span class="lab">values</span><span class="mth">\(n, n^{1/2}, n^{1/4}, \ldots\)</span><span class="note">\(\log_2 n\) halves each pass</span></li>
+      <li><span class="lab">passes</span><span class="mth">\(\log_2 \log_2 n\)</span><span class="note">the squaring loop run backwards</span></li>
+      <li class="wide"><p class="answer">Exact loop counts; \(O(\log \log n)\).</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-mix-6">
+    <h2>Function 6</h2>
+    <p class="prompt">Give a tight bound for <code>mixRoot</code>.</p>
+<pre class="code">void mixRoot(int n) {
+    int count = 0;
+    for (int i = 0; i &lt; n; i++) {
+        if (i &lt; 10) {
+            for (int j = 0; j &lt; n; j++) {
+                count++;
+            }
+        }
+    }
+    for (int i = 0; i &lt; n; i++) {
+        for (int j = 0; j * j &lt; i; j++) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="pattern" data-grader="choice" data-answer="sum" data-options="mult:Doubling outer loop|calls:Count the calls|sum:Write the sum|exact:Exact loop counts|branch:Branches and structures" data-miscon='{"branch":"d2-minor-pattern"}' data-label="Pattern: the one that sets the bound"></div>
+    <div class="answer-spec" data-part="bound" data-grader="bigo" data-answer="n^1.5" data-miscon='{"n^2":"d2-branch-always","n":"d2-forgot-inner"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>Two parts, one after the other. Price each one, then keep the bigger.</li>
+      <li>First part: only 10 passes take the branch. Second part: pass i runs about \(\sqrt i\) times, so write \(\sum \sqrt i\).</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">part 1</span><span class="mth">\(10n + n\)</span><span class="note">branches: <code>i &lt; 10</code> holds 10 times, n each</span></li>
+      <li><span class="lab">part 2</span><span class="mth">\(\sum_{i&lt;n} \sqrt i \approx \frac23 n^{1.5}\)</span><span class="note">write the sum: the \(\sqrt i\) row</span></li>
+      <li><span class="lab">dominant</span><span class="mth">\(n^{1.5}\)</span><span class="note">the sum's part sets the bound; the branch's part is only linear</span></li>
+      <li class="wide"><p class="answer">Write the sum (with branches as the smaller part); \(O(n^{1.5})\).</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-mix-7">
+    <h2>Function 7</h2>
+    <p class="prompt">Give a tight bound for <code>sixteen</code>.</p>
+<pre class="code">int sixteen(int n) {
+    if (n &lt; 16) {
+        return 1;
+    }
+    int s = 0;
+    for (int q = 0; q &lt; 4; q++) {
+        s += sixteen(n / 16);
+    }
+    return s;
+}</pre>
+    <div class="answer-spec" data-part="pattern" data-grader="choice" data-answer="calls" data-options="mult:Doubling outer loop|calls:Count the calls|sum:Write the sum|exact:Exact loop counts|branch:Branches and structures" data-label="Pattern"></div>
+    <div class="answer-spec" data-part="bound" data-grader="bigo" data-answer="sqrt(n)" data-miscon='{"log n":"d2-halves-so-log","n":"d2-a-from-loop"}' data-label="Tight bound: O( … ). Type a square root as sqrt(n)."></div>
+    <ol class="hints">
+      <li>It calls itself from a loop: \(a = 4\). What size is each call?</li>
+      <li>Bottom level: \(4^{\log_{16} n}\). Rewrite it as \(n^{\log_{16} 4}\).</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">pattern</span><span class="mth">count the calls</span><span class="note">4 calls on \(\frac n{16}\), constant work each</span></li>
+      <li><span class="lab">recurrence</span><span class="mth">\(T(n) = 4T(n/16) + c\)</span><span class="note">\(\log_{16} n\) levels</span></li>
+      <li><span class="lab">bottom</span><span class="mth">\(4^{\log_{16} n} = n^{\log_{16} 4} = n^{1/2}\)</span><span class="note">\(16^{1/2} = 4\)</span></li>
+      <li class="wide"><p class="answer">Count the calls; \(O(\sqrt n)\).</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-mix-8">
+    <h2>Function 8</h2>
+    <p class="prompt">Give a tight bound for <code>loopsAndFan</code>.</p>
+<pre class="code">int fan(int n) {
+    if (n &lt;= 1) {
+        return 1;
+    }
+    return fan(n / 2) + fan(n / 2);
+}
+
+int loopsAndFan(int n) {
+    int count = 0;
+    for (int i = 0; i &lt; n; i++) {
+        for (int k = 1; k &lt; n * n; k *= 2) {
+            count++;
+        }
+    }
+    return count + fan(n);
+}</pre>
+    <div class="answer-spec" data-part="pattern" data-grader="choice" data-answer="exact" data-options="mult:Doubling outer loop|calls:Count the calls|sum:Write the sum|exact:Exact loop counts|branch:Branches and structures" data-miscon='{"calls":"d2-minor-pattern"}' data-label="Pattern: the one that sets the bound"></div>
+    <div class="answer-spec" data-part="bound" data-grader="bigo" data-answer="n log n" data-miscon='{"n":"d2-minor-part","n^3":"d2-doubling-bound","n^2":"d2-doubling-bound"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>Two parts: the nested loops, then one call to <code>fan</code>. Price each.</li>
+      <li>The loops: n passes of a doubling loop up to \(n^2\). <code>fan</code>: two calls on half, constant work.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">loops</span><span class="mth">\(n \cdot \log_2 n^2 = 2n \log_2 n\)</span><span class="note">exact counts: \(\log(n^2) = 2 \log n\)</span></li>
+      <li><span class="lab">fan</span><span class="mth">\(2n - 1\) calls</span><span class="note">count the calls: \(2T(n/2) + c\), the bottom level has n</span></li>
+      <li><span class="lab">dominant</span><span class="mth">\(2n \log n\)</span><span class="note">the loops set the bound; the recursion is only linear</span></li>
+      <li class="wide"><p class="answer">Exact loop counts (with a call tree as the smaller part); \(O(n \log n)\).</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-mix-9">
+    <h2>Function 9</h2>
+    <p class="prompt">Give a tight bound for <code>thirds</code>.</p>
+<pre class="code">void thirds(int n) {
+    int count = 0;
+    for (int i = n; i &gt;= 1; i /= 3) {
+        for (int j = 0; j &lt; i; j++) {
+            count++;
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="pattern" data-grader="choice" data-answer="mult" data-options="mult:Doubling outer loop|calls:Count the calls|sum:Write the sum|exact:Exact loop counts|branch:Branches and structures" data-label="Pattern"></div>
+    <div class="answer-spec" data-part="bound" data-grader="bigo" data-answer="n" data-miscon='{"n log n":"d2-geo-column","log n":"d2-inner-ignored"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>The outer loop divides by 3, and the inner loop runs i times. Make the column.</li>
+      <li>\(n + \frac n3 + \frac n9 + \cdots\). Add it with the geometric series.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">pattern</span><span class="mth">multiplying outer loop</span><span class="note">i divides by 3, inner count is i</span></li>
+      <li><span class="lab">column</span><span class="mth">\(n, \frac n3, \frac n9, \ldots, 1\)</span><span class="note">\(\log_3 n\) passes</span></li>
+      <li><span class="lab">add</span><span class="mth">\(n \cdot \frac{1}{1 - 1/3} = \frac32 n\)</span><span class="note">the first entry wins</span></li>
+      <li class="wide"><p class="answer">Doubling outer loop (here dividing by 3); \(O(n)\).</p></li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-mt-d2-mix-10">
+    <h2>Function 10</h2>
+    <p class="prompt"><code>MinHeap</code> is an array-based binary min heap. Give a tight bound for <code>pileUp</code>.</p>
+<pre class="code">int pileUp(int n) {
+    MinHeap h = new MinHeap();
+    for (int i = n; i &gt; 0; i--) {
+        h.insert(i);
+    }
+    int count = 0;
+    for (int i = 1; i &lt; n; i *= 2) {
+        for (int j = 0; j &lt; i; j++) {
+            count++;
+        }
+    }
+    return count + h.findMin();
+}</pre>
+    <div class="answer-spec" data-part="pattern" data-grader="choice" data-answer="branch" data-options="mult:Doubling outer loop|calls:Count the calls|sum:Write the sum|exact:Exact loop counts|branch:Branches and structures" data-miscon='{"mult":"d2-minor-pattern"}' data-label="Pattern: the one that sets the bound"></div>
+    <div class="answer-spec" data-part="bound" data-grader="bigo" data-answer="n log n" data-miscon='{"n":"d2-heap-climb","log n":"d2-heap-many"}' data-label="Tight bound: O( … )"></div>
+    <ol class="hints">
+      <li>Two parts: n inserts, then a doubling loop. In what order do the values reach the heap?</li>
+      <li>Decreasing, so each new value climbs to the root: about \(\log_2 i\) each. The loop's column is \(1, 2, 4, \ldots\).</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">inserts</span><span class="mth">\(\sum \log_2 i \approx n \log_2 n\)</span><span class="note">data structures: each value is a new minimum and climbs</span></li>
+      <li><span class="lab">loop</span><span class="mth">\(1 + 2 + 4 + \cdots &lt; 2n\)</span><span class="note">doubling outer loop: under twice the last entry</span></li>
+      <li><span class="lab">dominant</span><span class="mth">\(n \log n\)</span><span class="note">the heap part sets the bound; the loop is only linear</span></li>
+      <li class="wide"><p class="answer">Branches and structures (with a doubling loop as the smaller part); \(O(n \log n)\).</p></li>
     </ol></div></div>
   </article>
   <nav class="pager"></nav>

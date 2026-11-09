@@ -195,14 +195,16 @@ function maxHeapOrders(values) {
 document.querySelectorAll(".task[data-id]").forEach((task) => { task.dataset.partChecks = ""; task.dataset.oneStep = ""; });
 
 // The engine builds each problem's answer boxes in one place; a slot marks where each box sat in the exam.
-// These pages have no hints, so a plain wrong answer points to Show answer instead.
+// Exam pages have no hints, so a plain wrong answer there points to Show answer; the Q2 drill points to its hints.
 const WRONG = "Not quite. Try again, or press Show answer.";
+const WRONG_HINTS = "Not quite. Try again, or open a hint.";
 document.querySelectorAll(".task .answer-spec").forEach((spec) => {
   const slot = document.createElement("span");
   slot.className = "spec-slot";
   spec.before(slot);
-  const pid = `${spec.closest(".task").dataset.id}.${spec.dataset.part}`;
-  window.WEEK.keys[pid] = { wrongMessage: WRONG, ...window.WEEK.keys[pid] };
+  const task = spec.closest(".task");
+  const pid = `${task.dataset.id}.${spec.dataset.part}`;
+  window.WEEK.keys[pid] = { wrongMessage: task.querySelector(".hints") ? WRONG_HINTS : WRONG, ...window.WEEK.keys[pid] };
 });
 
 window.WEEK.messages = {
@@ -635,6 +637,52 @@ window.WEEK.messages = {
   "m12-half-a-double": "That's only the first rotation of the double rotation. 30 is still unbalanced: rotate again.",
   "m12-count-the-new-node": "33 wasn't in the tree before the insert, so it doesn't count.",
   "m12-moved-node-parent": "Count the node that moved up too: what was its parent before, and what is it now?",
+  "d2-geo-column": "That multiplies the biggest pass by the number of passes. The inner count changes with i: write it beside i = 1, 2, 4, … and add the column. A column that doubles or halves adds up to about its biggest entry.",
+  "d2-inner-ignored": "That counts only the outer loop. Each pass also runs the inner loop: how many times?",
+  "d2-outer-passes": "That counts one pass. Count the outer passes too: i halves from n down to 1.",
+  "d2-halving-passes": "The outer loop doesn't run n times: i doubles or halves, so count how many steps that takes.",
+  "d2-n-minus-i": "Write the column for n − i: subtracting i barely dents n until the last pass. Most passes still run about n times.",
+  "d2-both-inner": "Both inner loops run on every pass. Add each one's column on its own; the bigger total sets the bound.",
+  "d2-halves-so-log": "Halving gives the number of levels, but this function calls itself more than once. Count the calls on each level: they multiply going down.",
+  "d2-one-call": "One call per call, so the tree is a single path. How long is the path?",
+  "d2-constant-work": "Each call does constant work, not n. Count the calls in the whole tree instead of the work per level.",
+  "d2-a-from-loop": "Check a: the loop runs its call several times, and every pass is a recursive call. The bottom level has a to the power of the number of levels calls.",
+  "d2-power-flip": "Rewrite a^(log_b n) as n^(log_b a): the exponent is log_b a, not a.",
+  "d2-work-shrinks": "The loop runs over the call's own input, and that shrinks every level. Add the levels' work instead of giving every level n.",
+  "d2-loop-in-call": "Each call also runs a loop over its own input. Add that work level by level.",
+  "d2-base-constant": "The base case runs only for small n, so whatever it computes costs a constant. n * n there is one multiplication, not a loop.",
+  "d2-sum-not-max": "Too small: the inner loop runs about n times on the early passes. Write the inner count for pass i and add it up.",
+  "d2-inner-squared": "The inner loop runs about i² times, not i. Write that count and sum it.",
+  "d2-sum-overshoot": "Too big. Write the sum of the inner counts and use the table: the sum of i^k is about M^(k+1).",
+  "d2-forgot-inner": "That is only the outer loop's passes. Pass i also runs an inner loop that depends on i: add those counts.",
+  "d2-outer-range": "Check where the outer loop stops. Its test isn't i < n: find M first.",
+  "d2-log-sum": "The sum of log i isn't (log n)²: there are n passes, and half of them run at least log(n/2) times.",
+  "d2-forgot-outer": "That is one pass of the inner loop. How many outer passes are there?",
+  "d2-sqrt-late": "The inner loop stops when j² reaches i, and i gets close to n² here. How long are the late passes?",
+  "d2-inner-sqrt": "The inner test is j * j < i, so the inner loop runs about √i times, not i.",
+  "d2-step-size": "Check the outer loop's step: passes = (how far it goes) ÷ (how far each step goes).",
+  "d2-doubling-bound": "A doubling loop up to a bound B runs log₂ B times, however big B is. It never runs B times.",
+  "d2-i-plus-i": "i += i adds i to itself: 1, 2, 4, 8, … It doesn't step by 1.",
+  "d2-add-not-multiply": "These loops run one after the other, not one inside the other: add their counts.",
+  "d2-sqrt-outer": "The outer test is i * i < n: it stops once i reaches √n, not n.",
+  "d2-log-of-power": "log(n³) is 3 · log n, a constant times log n. It isn't (log n)³.",
+  "d2-squaring": "i = i * i squares i: 2, 4, 16, 256, 65536. That reaches n in far fewer steps than doubling does.",
+  "d2-squaring-counts": "Don't forget the inner loop: i squares itself, but it still takes more than a constant number of passes to reach n.",
+  "d2-p-is-log": "p isn't n: the first loop counts halvings, so p is about log₂ n. Then the next loop runs up to p², not n².",
+  "d2-branch-fraction": "A fixed fraction of the passes is still Θ(n) passes. Multiply them by the inner loop's cost.",
+  "d2-branch-always": "The inner loop doesn't run on every pass. Count how many passes take the branch.",
+  "d2-branch-ignored": "The expensive branch does run sometimes. List the values of i that take it, then multiply by its cost.",
+  "d2-heap-climb": "Each new value is smaller than everything already in the heap, so it percolates all the way to the root. That isn't O(1).",
+  "d2-heap-many": "That is one heap operation. The function makes many of them: count them, then multiply.",
+  "d2-heap-height": "A heap operation climbs or sinks at most the heap's height, about log₂ n levels. It never touches every value.",
+  "d2-deletemin": "The inserts are cheap here, but deleteMin isn't O(1): the last value moves to the root and sinks.",
+  "d2-cond-call": "The loop condition runs before every pass, and each check calls width again. Price one call, then count the checks.",
+  "d2-best-case": "That's the cheap branch. Q2 asks for the worst case: which values of n send it down the other branch?",
+  "d2-step-by-i": "Read the inner loop's step: j goes up by i, so it runs (its bound) ÷ i times.",
+  "d2-chip-calls": "n − 1 means n levels, but each call makes two calls. Count the calls on each level.",
+  "d2-root-steps": "n becomes √n each pass: the exponent of n halves. Count the halvings of log₂ n, not of n.",
+  "d2-minor-pattern": "That pattern is in this function, but its part is the smaller one. Which part sets the bound?",
+  "d2-minor-part": "That is the recursion's cost, and it's the smaller part. Price the nested loops too.",
 };
 
 window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
