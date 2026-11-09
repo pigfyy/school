@@ -123,9 +123,17 @@ export function createApp(db) {
     if (request.method === "GET") return json({ name: row.user_name });
     const password = String((await readJson(request))?.password ?? "");
     if (password.length < 8) return json({ error: "Use at least 8 characters." }, 400);
-    if (!(await db.query("DELETE FROM invites WHERE token_hash = $1 RETURNING 1", [sha256(token)])).length) return gone();
-    await addUser(db, row.user_name, password);
-    return startSession(url, row.user_name);
+    // Taking the invite and checking it is still fresh is one statement, so it works once and never late. If the
+    // account can't be written, the invite goes back so the link can be retried.
+    const [taken] = await db.query("DELETE FROM invites WHERE token_hash = $1 AND created_at > now() - interval '7 days' RETURNING user_name, created_at", [sha256(token)]);
+    if (!taken) return gone();
+    try {
+      await addUser(db, taken.user_name, password);
+    } catch (e) {
+      await db.query("INSERT INTO invites (token_hash, user_name, created_at) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [sha256(token), taken.user_name, taken.created_at]).catch(() => {});
+      throw e;
+    }
+    return startSession(url, taken.user_name);
   }
 
   async function logout(request, url) {

@@ -200,6 +200,29 @@ test("an invite for an existing user resets their password and signs out their s
   await login("u1", "brand new pw");
 });
 
+test("an invite that expires while its request is in flight is refused", async () => {
+  const token = await createInvite(db, "slow");
+  const body = new ReadableStream({
+    async pull(c) {
+      await db.query("UPDATE invites SET created_at = now() - interval '8 days'", []);
+      c.enqueue(new TextEncoder().encode(JSON.stringify({ password: "long enough" })));
+      c.close();
+    },
+  }, { highWaterMark: 0 });
+  const res = await app.fetch(new Request(`${origin}/api/invite/${token}`, { method: "POST", body, duplex: "half", headers: { "content-type": "application/json" } }));
+  expect(res.status).toBe(404);
+  expect((await db.query("SELECT 1 FROM users WHERE name = 'slow'", [])).length).toBe(0);
+});
+
+test("an invite survives a failed account write, so the link can be retried", async () => {
+  const token = await createInvite(db, "retry");
+  const flaky = createApp({ query: (text, params) => (text.startsWith("INSERT INTO users") ? Promise.reject(new Error("network")) : db.query(text, params)) });
+  const post = (a) => a.fetch(new Request(`${origin}/api/invite/${token}`, { method: "POST", body: JSON.stringify({ password: "long enough" }), headers: { "content-type": "application/json" } }));
+  await expect(post(flaky)).rejects.toThrow("network");
+  expect((await post(app)).status).toBe(200);
+  await login("retry", "long enough");
+});
+
 test("an invite older than a week no longer works", async () => {
   const token = await createInvite(db, "late");
   await db.query("UPDATE invites SET created_at = now() - interval '8 days'", []);
