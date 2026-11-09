@@ -2,7 +2,8 @@
 
 Dot (the user's ChatGPT agent) sends course materials and asks for weeks to be added or changed. You build the
 pages here, check them, commit and deploy. Dot never touches this code or the deploy.
-Saved answers go to the site's database on purpose: Dot reads them to make review material. Don't hide or encrypt them.
+Saved answers go to the site's Neon database on purpose: Dot reads them to make review material (Dot's read access to Neon is
+not set up yet). Don't hide or encrypt them.
 
 ## Layout
 
@@ -77,4 +78,4 @@ for it). `list-users` lists them. Add `--local` for the PGlite database (stop `b
 step. Vercel serves `site/` as-is and sends `/api/*` to `api/index.mjs`. After changing `server/schema.sql`, run
 `bun tools/db.mjs setup` before the deploy.
 
-Live site: TODO(parent): production URL
+Live site: https://cse-study-pigfy.vercel.app (Vercel project `cse-study`, Neon database `cse-study` through the Vercel integration)
