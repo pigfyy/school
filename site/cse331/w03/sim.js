@@ -188,7 +188,8 @@ public void divide() {
     push(a / b);
 }`,
   };
-  // Where each line of SRC.slash comes from in Calculator.java (null: the blank line between the two pieces)
+  // Where each line of SRC.slash comes from in Calculator.java (null: the skip between the two pieces). The stepper
+  // shows these numbers, so they match the Lecture 6 code page.
   const SLASH_LINES = [89, 90, 91, 92, 93, 94, 95, 96, 97, 98, null, 196, 197, 198, 199, 200, 201, 202, 203, 204, 205, 206, 207];
 
   /* ------------------------------------------------------------ claims */
@@ -410,11 +411,11 @@ public void divide() {
       return { steps: [
         { line: "1", lab: "main", mth: "", note: "The user typed 1 0 /, so the stack is [1 0]. The token is /, so main takes this branch." },
         { line: "2-3", lab: "try", mth: "", note: "Inside the try, main calls stack.divide()." },
-        { line: "13", lab: "divide", mth: "", note: "The stack holds two numbers, so lines 14 and 15 don't run." },
+        { line: "13", lab: "divide", mth: "", note: "The stack holds two numbers, so lines 198 and 199 don't run." },
         { line: "17", lab: "pop twice", mth: "b = 0; a = 1", note: "The top number is the divisor." },
         { line: "18", lab: "if", mth: "b == 0 is true", note: "The divisor is 0." },
         { line: "19", lab: "push back", mth: "", note: "Both numbers go back: the stack is [1 0] again." },
-        { line: "20", lab: "throw", mth: "", note: "divide ends here. Line 22 never runs, and the call on line 3 never returns." },
+        { line: "20", lab: "throw", mth: "", note: "divide ends here. Line 206 never runs, and the call on line 91 never returns." },
         { line: "7-10", lab: "catch", mth: "", note: "Java skips the catch for TooFewOperandsException and runs the first catch whose kind matches. It prints error: cannot divide by zero, and the loop goes on." },
       ] };
     },

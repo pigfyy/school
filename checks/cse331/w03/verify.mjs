@@ -16,7 +16,10 @@
 //   7. Every code stepper, step by step, against the Java run under the debugger (Tracer.java). The stepper that splits
 //      Sum's main into jobs is checked line by line, and the split main is run against the original.
 //   8. Names: a letter name (P, Q, I…) only where the same unit defines it, and one meaning all week. A quick check or
-//      problem that says "line N", names a method, or says "the invariant" shows that code or states it itself.
+//      problem that says "line N", names a method, or says "the invariant" shows that code or states it itself. On
+//      Lecture 6's pages, any unit that names a calculator method, exception or main's handling of a command shows it.
+//   9. Lecture 6's code page (#l6-code) is the notes' Calculator.java, word for word, and compiles and runs the same;
+//      every excerpt on a Lecture 6 page is a slice of it, and every changed copy matches its copy in calc-sim.js.
 // Usage: bun checks/cse331/w03/verify.mjs   (java 17+; uses javac, else `java -m jdk.compiler`)
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, rmSync } from "node:fs";
@@ -29,6 +32,9 @@ const here = dirname(fileURLToPath(import.meta.url));
 const req = createRequire(import.meta.url);
 const C = req("../../../site/cse331/w03/calc-sim.js");
 const html = (() => { try { return readFileSync(join(here, "../../../site/cse331/w03/index.html"), "utf8"); } catch { return ""; } })();
+// Lecture 6's pages: the code page (#l6-code) and the pages whose excerpts must be slices of it
+const L6_PAGES = ["home", "l6-goals", "l6-calc", "l6-six", "l6-forget", "l6-choose", "l6-practice"];
+const pageOf = (id) => new RegExp(`<section class="page" id="${id}"[^>]*>([\\s\\S]*?)(?=<section class="page"|</main>)`).exec(html)?.[1] ?? "";
 
 let checks = 0, fails = 0;
 const counts = {};
@@ -785,8 +791,10 @@ console.log(`keys: ${counts.keys || 0} checks`);
   // A quick check or problem that refers to code shows it or states it in the same unit: "line N" needs a listing of
   // at least N lines, a method of the week needs its code or a sentence saying what it does, and "invariant" needs the
   // invariant written out.
-  const listingLines = (h) => [...h.matchAll(/<pre class="code"([^>]*)>([\s\S]*?)<\/pre>/g)].map((m) => { const src = /data-src="(\w+)"/.exec(m[1]); return src ? W.SRC[src[1]].split("\n").length : m[2].split("\n").length; });
-  const listingText = (h) => [...h.matchAll(/<pre class="code"([^>]*)>([\s\S]*?)<\/pre>/g)].map((m) => { const src = /data-src="(\w+)"/.exec(m[1]); return src ? W.SRC[src[1]] : ent(m[2]); }).join("\n");
+  // A listing of .ln rows (Lecture 6's excerpts) is as long as its highest line number; its text is its rows' text.
+  const listingLines = (h) => [...h.matchAll(/<pre class="code[^"]*"([^>]*)>([\s\S]*?)<\/pre>/g)].map((m) => { const src = /data-src="(\w+)"/.exec(m[1]); const nos = [...m[2].matchAll(/<span class="no">(\d+)<\/span>/g)].map((x) => Number(x[1])); return src ? W.SRC[src[1]].split("\n").length : nos.length ? Math.max(...nos) : m[2].split("\n").length; });
+  const listingText = (h) => [...[...h.matchAll(/<pre class="code[^"]*"([^>]*)>([\s\S]*?)<\/pre>/g)].map((m) => { const src = /data-src="(\w+)"/.exec(m[1]); return src ? W.SRC[src[1]] : ent(m[2].replace(/<\/div>/g, "\n").replace(/<[^>]+>/g, "")); }),
+    ...[...h.matchAll(/data-trace="slash"/g)].map(() => W.SRC.slash)].join("\n");
   const METHODS = ["seconds", "abs", "min", "quadrant", "compare", "removeValue", "sum", "sumTo", "quotient", "factorial", "find", "count", "arraySum", "computeSum", "parseArguments", "readNumbers", "pop", "add", "top", "multiply", "subtract", "divide", "store", "parseInt"];
   const SAYS = /^\s*(?:, which\s+)?(?:returns|should return|requires|promises|throws|already returns|removes|converts|turns|counts|fails|says no|starts|takes|loops|reads|adds|changes|pops|pushes)\b/;
   let refs = 0;
@@ -803,6 +811,146 @@ console.log(`keys: ${counts.keys || 0} checks`);
     if (/invariant/.test(text)) { refs++; ok("refs", /\{\{ Inv:/.test(u.html) || /invariant[^<.?]{0,40}<code>[^<]*(?:=|&lt;)/.test(u.html), `${u.id} (#${u.page}) mentions the invariant without writing it out`); }
   }
   console.log(`refs: ${refs} references to lines, methods and invariants, each backed in its own unit`);
+
+  // Lecture 6 is stricter: a unit (a page, worked example, quick check or problem) that names a calculator method, one
+  // of its exception classes, or main's handling of a command (a sentence with main and a lone command such as + in
+  // code) shows code containing it: the method called or defined, the class, or main's token.equals("+") branch.
+  // A sentence saying what the method does is not enough. A unit that names one only in passing is listed in
+  // L6_PASSING with the reason.
+  const L6_METHODS = ["size", "push", "pop", "top", "add", "subtract", "multiply", "divide", "parseInt", "getAsInt", "isEmpty", "getMessage"];
+  const L6_EXCEPTIONS = ["StackException", "TooFewOperandsException", "DivideByZeroException"];
+  const L6_COMMANDS = ["+", "-", "*", "/", ".", "t", "p", "q"];
+  const L6_PASSING = {
+  };
+  const TAG = /<\/?[a-zA-Z][\w-]*(?:\s+[\w-]+(?:=(?:"[^"]*"|'[^']*'|[^\s>]+))?)*\s*\/?>/g;
+  const BLOCK = /^<\/?(?:p|li|td|th|tr|div|label|h\d|summary|ol|ul|table|span class="rn-label")\b/i;
+  // the unit's words outside listings, with each piece of inline code as ⟦…⟧, cut into sentences
+  const sentencesOf = (h) => {
+    const noPre = h.replace(/<pre[\s\S]*?<\/pre>/g, "\n");
+    const attrs = [...noPre.matchAll(/\b(?:data-label|data-options)="([^"]*)"/g)].map((m) => ent(m[1]));
+    const body = noPre.replace(TAG, (t) => (/^<\/?code>$/.test(t) ? t : BLOCK.test(t) ? "\n" : " "));
+    return [body, ...attrs].join("\n").replace(/<code>([^<]*)<\/code>/g, (m, x) => `⟦${ent(x)}⟧`).split(/\n+|(?<=[.?!])\s+/).filter((x) => x.trim());
+  };
+  let l6refs = 0;
+  for (const u of units.filter((x) => L6_PAGES.includes(x.page))) {
+    const code = listingText(u.html);
+    const said = sentencesOf(u.html);
+    const need = new Map(); // what -> the code that must appear
+    for (const sentence of said) {
+      for (const m of sentence.matchAll(/⟦([^⟧]*)⟧/g)) {
+        const name = /^(?:[\w.]+\.)?(\w+)(?:\(.*\))?;?$/.exec(m[1].trim())?.[1];
+        if (L6_METHODS.includes(name)) need.set(name, new RegExp(`\\b${name}\\(`));
+        if (/\bmain\b/.test(sentence) && L6_COMMANDS.includes(m[1].trim())) need.set(`main's ${m[1].trim()}`, new RegExp(`token\\.equals\\("${m[1].trim().replace(/[.*+/\\-]/g, "\\$&")}"\\)`));
+      }
+      for (const m of sentence.matchAll(new RegExp(`\\b(${L6_EXCEPTIONS.join("|")})\\b`, "g"))) need.set(m[1], new RegExp(`\\b${m[1]}\\b`));
+    }
+    for (const [what, re] of need) {
+      l6refs++;
+      const passing = L6_PASSING[`${u.id} ${what}`];
+      ok("l6-refs", re.test(code) || passing, `${u.id} (#${u.page}) names ${what} but shows no code with it`);
+    }
+  }
+  console.log(`l6-refs: ${l6refs} calculator methods, exceptions and commands named in Lecture 6, each with its code in the same unit`);
+}
+
+/* ---------------------------------------------------------------- 9. Lecture 6's code page and its excerpts */
+// #l6-code shows Calculator.java in pre.code.listing rows (<div class="ln"><span class="no">N</span><span
+// class="src">text</span></div>). It is the notes' listing: Calculator.java is checked against the notes word for word,
+// the page against Calculator.java line by line (LISTING_DIFFS would list any difference, with its reason: there are
+// none), and the page's own text is compiled and run. Every other pre.code on a Lecture 6 page is an excerpt: each
+// numbered row is that line of the listing, all rows of one excerpt dedented by the same amount, in order, with a
+// "..." row wherever lines are skipped. Two markers opt out: data-changed (a changed copy, labelled on the page;
+// data-changed="<copy>" names a copy in calc-sim.js, and then its rows are checked against that copy, .ln.removed rows
+// against the original) and data-not-calculator (a template or another program).
+{
+  const ENT = (t) => ent(t.replace(/<[^>]+>/g, ""));
+  const blocks = (h) => [...h.matchAll(/<pre class="code([^"]*)"([^>]*)>([\s\S]*?)<\/pre>/g)].map((m) => ({
+    cls: m[1].trim().split(/\s+/).filter(Boolean), attrs: m[2], body: m[3],
+    rows: [...m[3].matchAll(/<div class="ln([^"]*)"><span class="no">(\d*)<\/span><span class="src">([\s\S]*?)<\/span><\/div>/g)].map((r) => {
+      const src = ENT(r[3]);
+      return { kind: r[1].trim(), n: r[2] ? Number(r[2]) : null, src: src.trim() ? src : "" };
+    }),
+  }));
+  const label = (b) => (b.rows.find((r) => r.n) ? `the excerpt from line ${b.rows.find((r) => r.n).n}` : JSON.stringify(ENT(b.body).slice(0, 50)));
+
+  // the notes' two code blocks: main (lines 1-111) and CalcStack with the exceptions (113-238). In the notes' text the
+  // line-number column runs straight into the block's first line, e.g. "111import java.util.*;".
+  const notes = readFileSync(join(here, "../../../materials/cse331/w03/text/lecture06-notes.txt"), "utf8").split("\n");
+  const notesBlock = (first, last, start) => {
+    const i = notes.findIndex((l) => l === `${last}${start}`);
+    ok("l6-code", i > 0 && notes[i - (last - first)].trim() === String(first), `the notes number a block ${first} to ${last} starting "${start}"`);
+    return i > 0 ? [start, ...notes.slice(i + 1, i + 1 + last - first)] : [];
+  };
+  const nMain = notesBlock(1, 111, "import java.util.*;"), nStack = notesBlock(113, 238, "class CalcStack {");
+  const firstDiff = (a, off) => a.findIndex((l, k) => l !== calcSrc[off + k]);
+  ok("l6-code", nMain.length === 111 && firstDiff(nMain, 0) < 0, `Calculator.java lines 1-111 are the notes' main; first difference at line ${firstDiff(nMain, 0) + 1}`);
+  ok("l6-code", nStack.length === 126 && firstDiff(nStack, 112) < 0, `Calculator.java lines 113-238 are the notes' CalcStack; first difference at line ${firstDiff(nStack, 112) + 113}`);
+  ok("l6-code", calcSrc[111] === "" && calcSrc.length <= 239 && !calcSrc.slice(238).some((l) => l.trim()), "Calculator.java is the notes' 238 lines, with line 112 blank");
+
+  // the code page against Calculator.java
+  const LISTING_DIFFS = {}; // line number -> [the page's text, why it differs from Calculator.java]. None.
+  const code = blocks(pageOf("l6-code"));
+  const listing = new Map();
+  let prev = 0;
+  ok("l6-code", code.length === 3 && code.every((b) => b.cls.includes("listing")), `#l6-code has its three listings (main, CalcStack, the exceptions): ${code.length}`);
+  for (const b of code) for (const r of b.rows) {
+    ok("l6-code", r.n > prev && !r.kind, `#l6-code: row ${r.n} after ${prev} (${r.kind || "plain"})`);
+    prev = r.n ?? prev;
+    listing.set(r.n, r.src);
+  }
+  for (let n = 1; n <= 238; n++) {
+    const want = calcSrc[n - 1], got = listing.get(n);
+    if (got === undefined) ok("l6-code", want === "", `#l6-code leaves out line ${n}: ${JSON.stringify(want)}`);
+    else ok("l6-code", got === want || (LISTING_DIFFS[n] && LISTING_DIFFS[n][0] === got), `#l6-code line ${n} is ${JSON.stringify(got)}; Calculator.java has ${JSON.stringify(want)}`);
+  }
+  ok("l6-code", Math.max(...listing.keys()) === 238, "#l6-code ends at line 238");
+  // the page's own text, compiled and run beside Calculator.java on the curated sessions
+  const pageDir = join(work, "codepage");
+  mkdirSync(pageDir);
+  writeFileSync(join(pageDir, "Calculator.java"), Array.from({ length: 238 }, (_, i) => listing.get(i + 1) ?? "").join("\n") + "\n");
+  const built = javac(pageDir, ["Calculator.java", join(here, "java", "CalcHarness.java")]);
+  ok("l6-code", built.status === 0, `#l6-code's listing compiles: ${built.stderr}`);
+  if (built.status === 0 && CP.original) {
+    const harness = (cp) => spawnSync("java", ["-cp", cp, "CalcHarness"], { input: CURATED.join("\u0000"), encoding: "utf8", maxBuffer: 1 << 26 }).stdout;
+    const a = harness(pageDir), b = harness(CP.original);
+    ok("l6-code", a.trim().split("\n").length === CURATED.length && a === b, "#l6-code's listing, run on the curated sessions, prints exactly what Calculator.java prints");
+  }
+
+  // every excerpt on a Lecture 6 page is a slice of the listing
+  const variantLines = (v) => calcSrc.map((l, i) => (C.VARIANTS[v].blank.includes(i + 1) ? "" : C.VARIANTS[v].replace[i + 1] ?? l));
+  let excerpts = 0, changed = 0, other = 0;
+  for (const id of L6_PAGES) for (const b of blocks(pageOf(id))) {
+    if (/\sdata-not-calculator\b/.test(b.attrs)) { other++; continue; }
+    const ch = /\sdata-changed(?:="([^"]*)")?/.exec(b.attrs), v = ch?.[1];
+    ok("l6-excerpts", b.cls.includes("excerpt") && b.rows.length > 0, `#${id}: a listing that isn't an excerpt with numbered rows (mark it data-not-calculator if it isn't the calculator): ${label(b)}`);
+    ok("l6-excerpts", !v || C.VARIANTS[v], `#${id}: data-changed="${v}" names no copy in calc-sim.js`);
+    if (ch) changed++; else excerpts++;
+    const copy = v && C.VARIANTS[v] ? variantLines(v) : calcSrc;
+    let dedent = null, last = null, skipped = false;
+    for (const r of b.rows) {
+      if (r.n === null) {
+        ok("l6-excerpts", r.src.trim() === "..." && last !== null && !skipped, `#${id} ${label(b)}: a row with no number must be "..." between two numbered rows`);
+        skipped = true;
+        continue;
+      }
+      ok("l6-excerpts", !r.kind || ch, `#${id} ${label(b)}: line ${r.n} is marked ${r.kind}, but the excerpt isn't a changed copy`);
+      if (last !== null) {
+        const step = r.n - last.n;
+        const same = step === 0 && last.kind === "removed" && r.kind === "added";
+        ok("l6-excerpts", skipped ? step > 1 : step === 1 || same, `#${id} ${label(b)}: line ${r.n} follows line ${last.n}${skipped ? " across a ... that skips nothing" : " with no ... for the lines skipped"}`);
+      }
+      last = r; skipped = false;
+      const base = r.kind === "removed" ? calcSrc : r.kind === "added" ? (v ? copy : null) : copy;
+      if (!base) continue; // a line this changed copy adds, with no copy in calc-sim.js to check it against
+      const want = base[r.n - 1] ?? "";
+      if (r.kind === "removed" && v) ok("l6-excerpts", C.VARIANTS[v].blank.includes(r.n) || r.n in C.VARIANTS[v].replace, `#${id} ${label(b)}: line ${r.n} is marked removed, but the ${v} copy keeps it`);
+      if (!r.src || !want.trim()) { ok("l6-excerpts", !r.src && !want.trim(), `#${id} ${label(b)}: line ${r.n} is ${JSON.stringify(r.src)}; the listing has ${JSON.stringify(want)}`); continue; }
+      dedent ??= want.length - r.src.length;
+      ok("l6-excerpts", dedent >= 0 && want === " ".repeat(dedent) + r.src, `#${id} ${label(b)}: line ${r.n} is ${JSON.stringify(r.src)}; the ${base === calcSrc ? "listing" : `${v} copy`} has ${JSON.stringify(want)}`);
+    }
+    ok("l6-excerpts", !skipped, `#${id} ${label(b)} ends with "..."`);
+  }
+  console.log(`l6-code: #l6-code is the notes' Calculator.java (${listing.size} rows; it compiles and runs the same); ${excerpts} excerpts and ${changed} changed copies on Lecture 6's pages checked against it, ${other} listings that aren't the calculator`);
 }
 
 rmSync(work, { recursive: true, force: true });
