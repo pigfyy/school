@@ -2682,6 +2682,108 @@ const P = "cse332-mt-mock";
   Object.assign(EXPECT, Object.fromEntries([["a", "always"], ["b", "never"], ["c", "sometimes"], ["d", "never"], ["e", "always"], ["f", "always"], ["g", "never"], ["h", "always"], ["i", "sometimes"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
 }
 
+/* ================================================================ mock midterm 14 */
+{
+  const P = "cse332-mt-mock14";
+  const depth = (i) => { let d = 0; while (i > 0) { i = (i - 1) >> 1; d++; } return d; };
+  const isMin = (a) => a.every((v, i) => i === 0 || a[(i - 1) >> 1] < v);
+  const isMax = (a) => a.every((v, i) => i === 0 || a[(i - 1) >> 1] > v);
+  const idx = (n) => Array.from({ length: n }, (_, i) => i);
+  const anc = (i) => { const s = []; while (i > 0) { i = (i - 1) >> 1; s.push(i); } return s; };
+  const desc = (i, n) => { const s = []; const go = (j) => { for (const c of [2 * j + 1, 2 * j + 2]) if (c < n) { s.push(c); go(c); } }; go(i); return s; };
+  const build = (n, fixed) => { const a = Array(n).fill(0), used = new Set(Object.values(fixed)); let v = 1; for (const i of idx(n)) { if (i in fixed) { a[i] = fixed[i]; continue; } while (used.has(v)) v++; a[i] = v++; } return a; };
+  const NMIN = [1, 2]; for (let h = 2; h <= 8; h++) NMIN[h] = NMIN[h - 1] + NMIN[h - 2] + 1;
+  // every AVL shape as (nodes, height) → { leafMin: shallowest leaf depth set, bottom: nodes-at-depth-h set }
+  const memo = new Map();
+  const shapes = (n, h) => {
+    const key = `${n},${h}`; if (memo.has(key)) return memo.get(key);
+    let r = null;
+    if (n === 0 && h === -1) r = { leaf: new Set([Infinity]), bottom: new Set([0]) };
+    else if (n === 1 && h === 0) r = { leaf: new Set([0]), bottom: new Set([1]) };
+    else if (n >= 2 && h >= 1) {
+      const leaf = new Set(), bottom = new Set();
+      for (let nl = 0; nl <= n - 1; nl++) for (const [hl, hr] of [[h - 1, h - 1], [h - 1, h - 2], [h - 2, h - 1]]) {
+        const L = shapes(nl, hl), R = shapes(n - 1 - nl, hr); if (!L || !R) continue;
+        for (const a of L.leaf) for (const b of R.leaf) leaf.add(1 + Math.min(a, b));
+        for (const a of hl === h - 1 ? L.bottom : [0]) for (const b of hr === h - 1 ? R.bottom : [0]) bottom.add(a + b);
+      }
+      if (leaf.size) r = { leaf, bottom };
+    }
+    memo.set(key, r); return r;
+  };
+  const heights = (n) => idx(n + 1).filter((h) => shapes(n, h));
+
+  /* Q1 */
+  { const at5 = idx(50).filter((i) => depth(i) === 5), one = idx(50).filter((i) => (2 * i + 1 < 50) !== (2 * i + 2 < 50));
+    ok(at5.length === 19 && one.join() === "24", "m14 Q1a: a 50-element heap has 19 nodes at depth 5 and one node (24) with one child");
+    EXPECT[`${P}-q1.a1`] = String(at5.length); EXPECT[`${P}-q1.a2`] = String(one.length); }
+  { const shallow = build(31, { 0: 1, 2: 2, 5: 3, 1: 4 }), deep = build(31, { 0: 1, 1: 2, 3: 3, 7: 4 });
+    ok(isMin(shallow) && depth(1) === 1 && isMin(deep) && depth(7) === 3 && idx(31).every((i) => anc(i).length === depth(i)), "m14 Q1b: heaps with the 4th-smallest at depth 1 and at depth 3 are valid");
+    ok(idx(31).filter((i) => depth(i) >= 4).length === 16 && 4 - 1 === 3, "m14 Q1b: depth 4 would need 4 smaller ancestors, and only 3 values are smaller");
+    EXPECT[`${P}-q1.b1`] = "1"; EXPECT[`${P}-q1.b2`] = "3"; }
+  { const can = idx(12).filter((i) => { const a = idx(12).map((j) => 13 - (j + 1)); const at = a.indexOf(1); [a[i], a[at]] = [a[at], a[i]]; return isMax(a); });
+    ok(can.join() === "6,7,8,9,10,11" && idx(12).filter((i) => 2 * i + 1 >= 12).join() === can.join(), "m14 Q1c: in a 12-element max heap the smallest can be at the 6 leaves, indices 6 to 11");
+    EXPECT[`${P}-q1.c`] = String(can.length); }
+  { const all6 = new Set(); for (let n = NMIN[6]; n <= 127; n++) if (shapes(n, 6)) for (const d of shapes(n, 6).leaf) all6.add(d);
+    ok(Math.min(...all6) === 3, `m14 Q1d: over every AVL tree of height 6, the shallowest leaf is at depth ${Math.min(...all6)}`);
+    EXPECT[`${P}-q1.d`] = String(Math.min(...all6)); }
+  { const hs = heights(12);
+    ok(hs.join() === "3,4" && NMIN.slice(0, 6).join() === "1,2,4,7,12,20", `m14 Q1e: AVL trees of 12 nodes have heights ${hs}`);
+    EXPECT[`${P}-q1.e1`] = String(Math.min(...hs)); EXPECT[`${P}-q1.e2`] = String(Math.max(...hs)); }
+  { const ns = idx(64).filter((n) => n > 0 && depth(n - 1) === 4);
+    ok(ns[0] === 16 && ns[ns.length - 1] === 31, "m14 Q1f: heaps of height 4 hold 16 to 31 elements");
+    EXPECT[`${P}-q1.f1`] = String(ns[0]); EXPECT[`${P}-q1.f2`] = String(ns[ns.length - 1]); }
+  { const n = 41, leaves = idx(n).filter((i) => 2 * i + 1 >= n);
+    ok(idx(n).filter((i) => depth(i) === 5).length === 10 && depth(n - 1) === 5 && leaves.length === 21 && leaves.filter((i) => depth(i) === 4).length === 11, "m14 Q1g: height 5 with 10 on the last level is 41 nodes and 21 leaves (11 on depth 4)");
+    EXPECT[`${P}-q1.g`] = String(leaves.length); }
+  { const lo = build(15, { 0: 1, 2: 2, 6: 3 }), hi = build(15, { 6: 13, 13: 14, 14: 15 });
+    ok(isMin(lo) && isMin(hi) && anc(6).length === 2 && desc(6, 15).join() === "13,14", "m14 Q1h: index 6 can hold the 3rd and the 13th smallest; it has 2 ancestors and 2 descendants");
+    EXPECT[`${P}-q1.h1`] = String(anc(6).length + 1); EXPECT[`${P}-q1.h2`] = String(15 - desc(6, 15).length); }
+  { const up = (a) => { let i = a.length - 1, s = 0; while (i > 0 && a[(i - 1) >> 1] > a[i]) { const p = (i - 1) >> 1; [a[p], a[i]] = [a[i], a[p]]; i = p; s++; } return s; };
+    const down = (a) => { a[0] = a.pop(); let i = 0, s = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < a.length && a[l] < a[m]) m = l; if (r < a.length && a[r] < a[m]) m = r; if (m === i) return s; [a[m], a[i]] = [a[i], a[m]]; i = m; s++; } };
+    const h31 = idx(31).map((i) => i + 2); h31.push(1); const ins = up(h31);
+    let worst = 0; for (let t = 0; t < 3000; t++) { const vals = idx(32).map((i) => i + 1).sort(() => Math.random() - 0.5); const a = []; for (const v of vals) { a.push(v); up(a); } worst = Math.max(worst, down(a)); }
+    ok(ins === 5 && worst <= 4 && depth(30) === 4, `m14 Q1i: a new minimum climbs 5 from index 31; deleteMin on 32 sinks at most to depth 4 (random worst ${worst})`);
+    EXPECT[`${P}-q1.i1`] = String(ins); EXPECT[`${P}-q1.i2`] = String(depth(30)); }
+  { const s = shapes(20, 5); ok(NMIN[5] === 20 && [...s.bottom].join() === "1", "m14 Q1j: every AVL tree of 20 nodes and height 5 has exactly 1 node at depth 5");
+    EXPECT[`${P}-q1.j`] = String([...s.bottom][0]); }
+
+  /* Q2: the code with a step counter */
+  {
+    const triple = (n) => { let c = 0; for (let i = 1; i < n; i *= 3) for (let j = 0; j < i * i; j++) c++; return c; };
+    const n3 = [3 ** 5, 3 ** 6, 3 ** 7, 3 ** 7 + 1];
+    ok(flat(triple, (n) => n * n, n3, 9.5) && flat(triple, (n) => n * n, [3 ** 5, 3 ** 6, 3 ** 7], 1.01) && !flat(triple, (n) => n * n * Math.log2(n), [3 ** 3, 3 ** 7], 1.3), "m14 Q2a: triple is Θ(n²), not n² log n");
+    const towers = (n) => { let c = 0; for (let i = 2; i < n; i = i * i) for (let j = 1; j < i; j *= 2) c++; return c; };
+    // in log space: i = 2^e with e = 1, 2, 4, …; a pass costs e, and the loop runs while e < log₂ n
+    const towersL = (L) => { let c = 0; for (let e = 1; e < L; e *= 2) c += e; return c; };
+    ok([5, 17, 100, 257, 65536, 65537, 1e6].every((n) => towers(n) === towersL(Math.log2(n))), "m14 Q2b: towers counted in log space matches the loop");
+    const Ls = [10, 100, 1000, 1e5, 1e8, 1e8 + 1, 2 ** 20 + 1];
+    ok(Ls.every((L) => towersL(L) >= L / 2 && towersL(L) < 2 * L) && !flat((L) => towersL(L), (L) => Math.log2(L), Ls, 4) && !flat((L) => towersL(L), (L) => L * Math.log2(L), Ls, 4), "m14 Q2b: towers is between ½ log₂ n and 2 log₂ n: Θ(log n), not log log n or log n log log n");
+    const ladder = (n) => { let c = 0; for (let i = 1; i < n; i *= 2) for (let j = i; j < n; j *= 2) c++; return c; };
+    ok([2, 8, 1024, 2 ** 20].every((n) => { const k = Math.log2(n); return ladder(n) === k * (k + 1) / 2; }), "m14 Q2c: ladder runs k(k + 1)/2 steps for n = 2^k");
+    ok(flat(ladder, (n) => Math.log2(n) ** 2, [2 ** 10, 2 ** 20, 2 ** 30], 1.2) && !flat(ladder, (n) => Math.log2(n), [2 ** 10, 2 ** 20, 2 ** 30], 1.2), "m14 Q2c: Θ(log² n), not log n");
+    const squares = (n) => { let c = 0; for (let i = 1; i * i <= n; i++) for (let j = 0; j < i * i; j++) c++; return c; };
+    ok(flat(squares, (n) => n ** 1.5, [1e4, 1e5, 1e6], 1.1) && !flat(squares, (n) => n, [1e4, 1e5, 1e6], 1.1) && !flat(squares, (n) => n * n, [1e4, 1e5, 1e6], 1.1), "m14 Q2d: squares is Θ(n^1.5), not n or n²");
+    Object.assign(EXPECT, { [`${P}-q2.a`]: "n^2", [`${P}-q2.b`]: "log n", [`${P}-q2.c`]: "log^2 n", [`${P}-q2.d`]: "n^1.5" });
+  }
+
+  /* Q3: each witness checked numerically; the ratio test grows or stays put over n */
+  {
+    const grows = (r, ns = [10, 100, 1000]) => r(ns[2]) > 2 * r(ns[1]) && r(ns[1]) > r(ns[0]);
+    const steady = (r, ns = [10, 100, 1000, 1e4]) => { const v = ns.map(r); return Math.max(...v) / Math.min(...v) < 4; };
+    ok(steady((n) => (2 * n) / n) && steady((n) => (2 * n + 5) / (n + 5)), "m14 Q3a: f(2n)/f(n) stays near 2 for linear f: always");
+    ok(grows((n) => 2 ** (2 * n) / 2 ** n, [5, 10, 20]), "m14 Q3b: f(2n)/f(n) = 2ⁿ for f = 2ⁿ: never O");
+    ok(G.relate("n^3", "n^3").omega && !G.relate("1", "n^3").omega, "m14 Q3c: n · n² is Ω(n³), 1 · 1 is not: sometimes");
+    ok(steady((n) => (n * n + n) / (n * n)) && steady((n) => (n ** 3 + 1) / n ** 3), "m14 Q3d: (f + g)/f stays bounded when f ≥ n² and g ≤ n: always");
+    ok(steady((n) => (n * n) / (n * n)) && grows((n) => 2 ** (n * n) / 2 ** (2 * n), [3, 5, 6]), "m14 Q3e: f = g = n agrees; f = g = 2ⁿ gives 2^(n²) against 4ⁿ: sometimes");
+    ok(steady((n) => ((3 * n + 1) ** 2) / (3 * n * n + 1)) && G.relate("n^2", "n^2").theta, "m14 Q3f: f(n)² and f(n²) are both Θ(n²): always");
+    ok(!G.relate("n log n", "n").o && !G.relate("n log n", "1").o, "m14 Q3g: max(f, g) ≥ n log n is never O(g ≤ n): never");
+    ok(G.relate("1", "1").o && !G.relate("n^2", "n").o, "m14 Q3h: constants make it true, f = g = n makes n² against 2n: sometimes");
+    ok(steady((n) => Math.sqrt(3 * n * n + 7) / n) && G.relate("n", "n").theta, "m14 Q3i: √(Θ(n²)) is Θ(n): always");
+    Object.assign(EXPECT, Object.fromEntries([["a", "always"], ["b", "never"], ["c", "sometimes"], ["d", "always"], ["e", "sometimes"], ["f", "always"], ["g", "never"], ["h", "sometimes"], ["i", "always"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
+  }
+}
+
 /* ================================================================ Q2 drill: code analysis */
 {
   const P = "cse332-mt-d2";
