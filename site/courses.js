@@ -31,6 +31,7 @@ window.COURSES = {
         { id: "w05", title: "Sorting", dates: "Oct 26 – Oct 30", posted: true },
         { id: "w06", dates: "Nov 2 – Nov 6" },
         { id: "midterm", title: "Practice midterms", dates: "Midterm Mon Nov 9", posted: true },
+        { id: "mock", title: "Mock midterm", dates: "A new exam in last year's format", posted: true },
         { id: "w07", dates: "Nov 9 – Nov 13" },
         { id: "w08", dates: "Nov 16 – Nov 20" },
         { id: "w09", dates: "Nov 23 – Nov 27" },
