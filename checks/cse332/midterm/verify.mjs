@@ -2233,10 +2233,11 @@ const P = "cse332-mt-mock";
     ok(allBST, "m11 Q1e: AVL trees built from random inserts are all BSTs");
     Object.assign(EXPECT, { [`${P}-q1.e1`]: "yes", [`${P}-q1.e2`]: "no" });
   }
-  { // g) T(N) = T(N/2) + log N: one call per level, log N − i at level i
-    const T = (n) => (n === 1 ? 1 : T(n / 2) + Math.log2(n));
-    ok(Array.from({ length: 41 }, (_, L) => L).every((L) => T(2 ** L) === 1 + (L * (L + 1)) / 2), "m11 Q1g: T(2^L) = 1 + L(L + 1)/2");
-    ok(flat((N) => T(N), (N) => Math.log2(N) ** 2, [2 ** 125, 2 ** 250, 2 ** 500, 2 ** 1000], 1.1) && !flat((N) => T(N), (N) => Math.log2(N), [2 ** 125, 2 ** 250, 2 ** 500, 2 ** 1000], 1.1), "m11 Q1g: T(N) is Θ(log² N), not log N");
+  { // g) T(N) = T(N/2) + √N: one call per level, √N · (1/√2)^i at level i
+    const T = (n) => (n === 1 ? 1 : T(n / 2) + Math.sqrt(n));
+    const ns = [2 ** 20, 2 ** 40, 2 ** 80, 2 ** 160];
+    ok(ns.every((N) => T(N) <= Math.sqrt(N) / (1 - Math.SQRT1_2) + 1 && T(N) >= Math.sqrt(N)), "m11 Q1g: √N ≤ T(N) ≤ √N/(1 − 1/√2) + 1");
+    ok(flat(T, (N) => Math.sqrt(N), ns, 1.1) && !flat(T, (N) => Math.sqrt(N) * Math.log2(N), ns, 1.1), "m11 Q1g: T(N) is Θ(√N), not √N log N");
   }
   { // h) the smallest c with n0 = 2
     const need = (n) => (4 * n * n + 6 * n + 8) / (n * n);
@@ -2263,7 +2264,7 @@ const P = "cse332-mt-mock";
     ok(html.includes("<tr><td>3 × dequeue, push</td><td>4 5</td><td>3 2 1</td></tr><tr><td>pop, enqueue</td><td>4 5 3</td><td>2 1</td></tr><tr><td>pop, enqueue</td><td>4 5 3 2</td><td>1</td></tr>"), "m11 Q1j: the table matches the simulation");
     EXPECT[`${P}-q1.j`] = Q.join(", ");
   }
-  Object.assign(EXPECT, { [`${P}-q1.a`]: "N", [`${P}-q1.b`]: "N", [`${P}-q1.d`]: "N^1.5", [`${P}-q1.f`]: "1", [`${P}-q1.g`]: "log^2 N" });
+  Object.assign(EXPECT, { [`${P}-q1.a`]: "N", [`${P}-q1.b`]: "N", [`${P}-q1.d`]: "N^1.5", [`${P}-q1.f`]: "1", [`${P}-q1.g`]: "sqrt(N)" });
 
   /* Q2: the code with a step counter */
   {
