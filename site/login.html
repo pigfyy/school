@@ -32,7 +32,19 @@
     <label for="password">Password</label>
     <input id="password" name="password" type="password" autocomplete="current-password" required>
     <button class="btn primary" type="submit">Sign in</button>
-    <p class="feedback" id="error" role="alert"></p>
+    <p class="feedback" role="alert"></p>
+  </form>
+  <form class="signin" id="signup" hidden>
+    <h1>Create your account</h1>
+    <p class="note">Choose a password of at least 8 characters. Your password manager can make one and remember it. You'll stay signed in on this browser.</p>
+    <label for="new-name">Name</label>
+    <input id="new-name" name="username" autocomplete="username" readonly>
+    <label for="new-password">New password</label>
+    <input id="new-password" name="new-password" type="password" autocomplete="new-password" minlength="8" required>
+    <label for="confirm-password">Confirm password</label>
+    <input id="confirm-password" name="confirm-password" type="password" autocomplete="new-password" minlength="8" required>
+    <button class="btn primary" type="submit">Create account</button>
+    <p class="feedback" role="alert"></p>
   </form>
 </main>
 </div>
@@ -48,36 +60,38 @@
     return "./";
   })();
   const $ = (id) => document.getElementById(id);
-  const form = $("signin"), error = $("error"), button = form.querySelector("button");
-  // ?invite=<token>: a one-time link from `bun tools/db.mjs invite <name>`, where that person chooses their password.
+  // ?invite=<token>: a one-time link from `bun tools/db.mjs invite <name>`, where that person creates their account
+  // (or resets their password). It's a separate sign-up form so password managers offer to generate a password.
   const invite = new URLSearchParams(location.search).get("invite");
-  const ready = !invite ? Promise.resolve() : fetch(`/api/invite/${encodeURIComponent(invite)}`).then(async (res) => {
-    const body = await res.json();
-    if (!res.ok) { error.textContent = body.error; return; }
-    form.querySelector("h1").textContent = "Choose your password";
-    form.querySelector(".note").textContent = "At least 8 characters. Your password manager can make one and remember it. You'll stay signed in on this browser.";
-    $("name").value = body.name;
-    $("name").readOnly = true;
-    $("password").autocomplete = "new-password";
-    $("password").minLength = 8;
-    button.textContent = "Save password and sign in";
-    form.dataset.invite = invite;
-  }).catch(() => { error.textContent = "Couldn't reach the site. Check your connection and reload."; });
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    await ready;
+  const form = invite ? $("signup") : $("signin");
+  const error = form.querySelector(".feedback"), button = form.querySelector("button");
+  if (invite) {
+    $("signin").hidden = true;
+    form.hidden = false;
+    fetch(`/api/invite/${encodeURIComponent(invite)}`).then(async (res) => {
+      const body = await res.json();
+      if (res.ok) $("new-name").value = body.name;
+      else { error.textContent = body.error; button.disabled = true; }
+    }).catch(() => { error.textContent = "Couldn't reach the site. Check your connection and reload."; });
+  }
+
+  async function post(path, body) {
     button.disabled = true;
     error.textContent = "";
-    const path = form.dataset.invite ? `/api/invite/${encodeURIComponent(form.dataset.invite)}` : "/api/login";
     try {
-      const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: $("name").value, password: $("password").value }) });
+      const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       if (res.ok) { location.replace(next); return; }
       error.textContent = [400, 401, 404].includes(res.status) ? (await res.json()).error : "Signing in isn't working right now. Try again in a minute.";
     } catch {
       error.textContent = "Couldn't reach the site. Check your connection and try again.";
     }
     button.disabled = false;
-    $("password").select();
+  }
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!invite) return post("/api/login", { name: $("name").value, password: $("password").value }).then(() => $("password").select());
+    if ($("new-password").value !== $("confirm-password").value) { error.textContent = "The two passwords don't match."; return; }
+    post(`/api/invite/${encodeURIComponent(invite)}`, { password: $("new-password").value });
   });
 </script>
 </body>
