@@ -1512,13 +1512,14 @@ const P = "cse332-mt-mock";
   const sect = (id) => { const i = html.indexOf(`<section class="page" id="${id}"`); return html.slice(i, html.indexOf("</section>", i)); };
 
   /* Q1 */
-  { // a) an array stack that doubles when full: the push that finds it full copies every element
-    let cap = 1, size = 0, worst = 0;
-    const push = () => { let w = 1; if (size === cap) { w += size; cap *= 2; } size++; return w; };
-    const costs = Array.from({ length: 4096 }, push);
-    worst = Math.max(...costs.slice(0, 2048));
-    ok(costs[1024] === 1025 && worst === 1025 && costs[1025] === 1 && costs.reduce((a, b) => a + b) < 3 * 4096, "m7 Q1a: the push onto a full array of 1024 copies all 1024 (Θ(N)), the next costs 1, and the average stays under 3 (the amortized-not-worst miscon)");
-    EXPECT[`${P}-q1.a`] = "N";
+  { // a) an array stack of capacity 4 that doubles when full, after 100 pushes
+    let cap = 4, size = 0, copies = 0;
+    const resizes = [];
+    for (let k = 1; k <= 100; k++) { if (size === cap) { copies += size; resizes.push(k); cap *= 2; } size++; }
+    ok(copies === 124 && resizes.join() === "5,9,17,33,65" && cap === 128, "m7 Q1a: 100 pushes resize at pushes 5, 9, 17, 33, 65 and copy 124 elements; the array of 128 never fills");
+    ok(copies + 128 === 252 && copies + 100 === 224 && copies - 64 === 60, "m7 Q1a: the miscons are one resize too many (252), copies plus writes (224), and missing push 65 (60)");
+    EXPECT[`${P}-q1.a`] = "4 + 8 + 16 + 32 + 64";
+    ok(right(`${P}-q1.a`, "124") && !right(`${P}-q1.a`, "252"), "m7 Q1a: 124 accepted, the extra resize not");
   }
   ok([2 ** 8, 2 ** 20, 2 ** 40].every((n) => Math.abs(Math.log2(n ** 3) * Math.log2(n ** 2) + 100 * Math.log2(n) - (6 * Math.log2(n) ** 2 + 100 * Math.log2(n))) < 1e-6) && sameCls("6 log^2 n + 100 log n", "log^2 n") && !sameCls("6 log^2 n + 100 log n", "log n"), "m7 Q1b: log(N³)·log(N²) + log(N¹⁰⁰) = 6 log² N + 100 log N, Θ(log² N)");
   EXPECT[`${P}-q1.b`] = "log^2 N";
@@ -1595,29 +1596,36 @@ const P = "cse332-mt-mock";
   ok(G.relate("n^2", "n^2").o && G.relate("1", "n^2").o && !G.relate("n^2", "1").o, "m7 Q3i: f = g = n² is O(g); f = n², g = 1 are both O(n²) but n² isn't O(1): sometimes");
   Object.assign(EXPECT, Object.fromEntries([["a", "always"], ["b", "sometimes"], ["c", "never"], ["d", "always"], ["e", "never"], ["f", "sometimes"], ["g", "never"], ["h", "always"], ["i", "sometimes"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
 
-  /* Q4: fold makes one call on n/2 and loops n times */
+  /* Q4: fold makes one call on n/2 and one on n/4, and loops n · ⌊log₂ n⌋ times */
   {
-    let calls = 0, loop = 0;
-    const fold = (n) => { calls++; if (n < 4) return 1; const half = fold(Math.trunc(n / 2)); let sum = 0; for (let i = 0; i < n; i++) { sum += half; loop++; } return sum + half; };
+    let calls = 0, loop = 0, args = null;
+    const fold = (n) => { calls++; if (args) args.push(n); if (n < 4) return 1; const half = fold(Math.trunc(n / 2)); let sum = 0; for (let i = 0; i < n; i++) { for (let j = n; j > 1; j = Math.trunc(j / 2)) { sum += half; loop++; } } return sum + half + fold(Math.trunc(n / 4)); };
     const run = (n) => { calls = loop = 0; fold(n); return { calls, loop }; };
     for (const n of [4, 9, 100, 1000, 54321]) {
-      const all = run(n), sub = run(Math.trunc(n / 2));
-      ok(all.calls === 1 + sub.calls && all.loop - sub.loop === n, `m7 Q4: fold(${n}) makes exactly one call, on n/2, and loops n times itself`);
+      const all = run(n), a = run(Math.trunc(n / 2)), b = run(Math.trunc(n / 4));
+      ok(all.calls === 1 + a.calls + b.calls && all.loop - a.loop - b.loop === n * Math.floor(Math.log2(n)), `m7 Q4: fold(${n}) calls itself on n/2 and n/4 once each and loops n · ⌊log₂ n⌋ times itself`);
     }
+    args = []; fold(64);
+    ok(args[1] === 32 && args.filter((x) => x === 32).length === 1, "m7 Q4: reusing half makes no second call on n/2");
+    args = null;
     ok([0, 1, 2, 3].every((n) => run(n).calls === 1 && run(n).loop === 0), "m7 Q4: n < 4 makes no call and no loop");
   }
 
-  /* Q5: T(1) = 1, T(N) = 2T(N/2) + N */
-  for (let k = 0; k <= 20; k++) {
-    const N = 2 ** k, T = (n) => (n === 1 ? 1 : 2 * T(n / 2) + n);
-    let levels = 0; for (let i = 0; i <= k; i++) levels += 2 ** i * (N / 2 ** i);
-    ok(T(N) === levels && T(N) === N * k + N && 2 ** k === N, `m7 Q5: T(2^${k}) is the level sum, N log₂ N + N, with N base cases at level log₂ N`);
+  /* Q5: T(1) = 1, T(N) = 8T(N/4) + N */
+  for (let k = 0; k <= 10; k++) {
+    const N = 4 ** k, T = (n) => (n === 1 ? 1 : 8 * T(n / 4) + n);
+    let levels = 0; for (let i = 0; i <= k; i++) levels += 8 ** i * (N / 4 ** i);
+    ok(T(N) === levels && T(N) === 2 * N * 2 ** k - N && 2 ** k === Math.sqrt(N) && 8 ** k === N * Math.sqrt(N), `m7 Q5: T(4^${k}) is the level sum 2N^(3/2) − N, with N^(3/2) base cases at level log₄ N`);
   }
-  ok(flat((N) => N * Math.log2(N) + N, (N) => N * Math.log2(N), [2 ** 8, 2 ** 12, 2 ** 16, 2 ** 20], 1.2) && !flat((N) => N * Math.log2(N) + N, (N) => N, [2 ** 8, 2 ** 12, 2 ** 16, 2 ** 20], 1.2), "m7 Q5d: T(N) is Θ(N log N), not Θ(N)");
-  ok((sect("m7-q5").match(/data-tree="2T\(N\/2\)\+N"/g) || []).length === 2 && (sect("m7-q5").match(/data-levels="N\|N\/2\|N\/4" data-branch="2"/g) || []).length === 2, "m7 Q5a: the level table and the drawn tree are shown in the answer and the solution");
-  Object.assign(EXPECT, { [`${P}-q5.b`]: "2^i*(n/2^i)", [`${P}-q5.c`]: "log_2 n", [`${P}-q5.d`]: "N log N" });
-  ok(right(`${P}-q5.b`, "n") && !right(`${P}-q5.b`, "n/2^i"), "m7 Q5b: the level work N is accepted, the per-call work is not");
-  ok(right(`${P}-q5.c`, "log n") && right(`${P}-q5.c`, "log2 n") && right(`${P}-q5.c`, "log_2(n)"), "m7 Q5c: log base 2 accepted with or without the base");
+  {
+    const T = (n) => (n === 1 ? 1 : 8 * T(n / 4) + n), Ns = [4 ** 5, 4 ** 7, 4 ** 9, 4 ** 11];
+    ok(flat(T, (N) => N ** 1.5, Ns, 1.1) && !flat(T, (N) => N * Math.log2(N), Ns, 1.5) && !flat(T, (N) => N ** 2, Ns, 1.5), "m7 Q5d: T(N) is Θ(N^(3/2)), not Θ(N log N) or Θ(N²)");
+  }
+  ok((sect("m7-q5").match(/data-tree="8T\(N\/4\)\+N"/g) || []).length === 2 && (sect("m7-q5").match(/data-levels="N\|N\/4\|N\/16" data-branch="8"/g) || []).length === 2, "m7 Q5a: the level table and the drawn tree are shown in the answer and the solution");
+  Object.assign(EXPECT, { [`${P}-q5.b`]: "8^i*(n/4^i)", [`${P}-q5.c`]: "log_4 n", [`${P}-q5.d`]: "N^(3/2)" });
+  ok(right(`${P}-q5.b`, "2^i*n") && !right(`${P}-q5.b`, "n") && !right(`${P}-q5.b`, "n/4^i") && !right(`${P}-q5.b`, "8^i*n"), "m7 Q5b: the level work 2^i N is accepted; N, the per-call work and the unshrunk input are not");
+  ok(right(`${P}-q5.c`, "log_4 n") && right(`${P}-q5.c`, "log4(n)") && !right(`${P}-q5.c`, "log_2 n") && !right(`${P}-q5.c`, "log n"), "m7 Q5c: log base 4 accepted, base 2 not");
+  ok(right(`${P}-q5.d`, "n^1.5") && right(`${P}-q5.d`, "n sqrt(n)") && right(`${P}-q5.d`, "n^(3/2)") && !right(`${P}-q5.d`, "n log n") && !right(`${P}-q5.d`, "n^2") && !right(`${P}-q5.d`, "n"), "m7 Q5d: N^(3/2) accepted in its forms; N log N, N² and N not");
 
   /* Q6: the min heap 5 8 12 14 10 18 15 20 16 13 25 */
   {
