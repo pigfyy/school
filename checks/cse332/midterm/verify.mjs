@@ -2731,7 +2731,7 @@ const P = "cse332-mt-mock";
   ok([4, 64, 512].every((n) => Math.abs(2 ** (n + lg(n)) / 2 ** n - n) < 1e-6 * n), "m13 Q3g: 2^(n + log n) / 2ⁿ = n, unbounded: never");
   { const lf = (n) => { let s = 0; for (let k = 2; k <= n; k++) s += lg(k); return s; };
     ok(flat(lf, (n) => n * lg(n), [1e4, 1e5, 1e6], 1.15) && [1e3, 1e5].every((n) => lf(n) <= n * lg(n) && lf(n) >= (n / 2) * lg(n / 2)), "m13 Q3h: log(n!) is between (n/2) log(n/2) and n log n: always"); }
-  ok([4, 1024, 2 ** 40].every((n) => Math.abs(n ** (1 / lg(n)) - 2) < 1e-9) && !G.relate("n", "1").o, "m13 Q3i: n^(1/log n) = 2; 2 is O(1), n is Ω(2) but not O(1): sometimes");
+  ok([4, 1024, 2 ** 40].every((n) => Math.abs(3 ** lg(n) - n ** lg(3)) < 1e-9 * n ** lg(3)) && lg(3) > 1.5 && G.relate("n^1.585", "n^1.5").omega && G.relate("1", "n^1.585").o && !G.relate("1", "n^1.5").omega && !G.relate("n", "n^1.5").omega, "m13 Q3i: 3^(log n) = n^(log 3) ≈ n^1.585, which is Ω(n^1.5); 1 is O of it but not Ω(n^1.5): sometimes");
   Object.assign(EXPECT, Object.fromEntries([["a", "always"], ["b", "never"], ["c", "sometimes"], ["d", "never"], ["e", "always"], ["f", "always"], ["g", "never"], ["h", "always"], ["i", "sometimes"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
 }
 
@@ -2764,7 +2764,6 @@ const P = "cse332-mt-mock";
     }
     memo.set(key, r); return r;
   };
-  const heights = (n) => idx(n + 1).filter((h) => shapes(n, h));
 
   /* Q1 */
   { const at5 = idx(50).filter((i) => depth(i) === 5), one = idx(50).filter((i) => (2 * i + 1 < 50) !== (2 * i + 2 < 50));
@@ -2780,12 +2779,28 @@ const P = "cse332-mt-mock";
   { const all6 = new Set(); for (let n = NMIN[6]; n <= 127; n++) if (shapes(n, 6)) for (const d of shapes(n, 6).leaf) all6.add(d);
     ok(Math.min(...all6) === 3, `m14 Q1d: over every AVL tree of height 6, the shallowest leaf is at depth ${Math.min(...all6)}`);
     EXPECT[`${P}-q1.d`] = String(Math.min(...all6)); }
-  { const hs = heights(12);
-    ok(hs.join() === "3,4" && NMIN.slice(0, 6).join() === "1,2,4,7,12,20", `m14 Q1e: AVL trees of 12 nodes have heights ${hs}`);
-    EXPECT[`${P}-q1.e1`] = String(Math.min(...hs)); EXPECT[`${P}-q1.e2`] = String(Math.max(...hs)); }
-  { const ns = idx(64).filter((n) => n > 0 && depth(n - 1) === 4);
-    ok(ns[0] === 16 && ns[ns.length - 1] === 31, "m14 Q1f: heaps of height 4 hold 16 to 31 elements");
-    EXPECT[`${P}-q1.f1`] = String(ns[0]); EXPECT[`${P}-q1.f2`] = String(ns[ns.length - 1]); }
+  { let rots = 0;
+    const H = (t) => (t ? t.h : -1), fix = (t) => { t.h = 1 + Math.max(H(t.l), H(t.r)); return t; };
+    const rotR = (t) => { rots++; const l = t.l; t.l = l.r; l.r = fix(t); return fix(l); }, rotL = (t) => { rots++; const r = t.r; t.r = r.l; r.l = fix(t); return fix(r); };
+    const bal = (t) => { fix(t); const b = H(t.l) - H(t.r);
+      if (b > 1) { if (H(t.l.l) < H(t.l.r)) t.l = rotL(t.l); return rotR(t); }
+      if (b < -1) { if (H(t.r.r) < H(t.r.l)) t.r = rotR(t.r); return rotL(t); }
+      return t; };
+    const put = (t, k) => { if (!t) return { k, l: null, r: null, h: 0 }; if (k < t.k) t.l = put(t.l, k); else t.r = put(t.r, k); return bal(t); };
+    const show = (t) => (t ? `${t.k}(${show(t.l)},${show(t.r)})` : "-");
+    let t = null; for (const k of [4, 2, 6, 1, 3, 5, 7]) t = put(t, k);
+    const perfect = rots === 0 && show(t) === "4(2(1(-,-),3(-,-)),6(5(-,-),7(-,-)))";
+    for (const k of [10, 9, 8]) t = put(t, k);
+    ok(perfect && show(t) === "4(2(1(-,-),3(-,-)),7(6(5(-,-),-),9(8(-,-),10(-,-))))" && rots === 4, `m14 Q1e: inserting 10, 9, 8 into the perfect 1..7 AVL tree gives ${show(t)} after ${rots} single rotations`);
+    EXPECT[`${P}-q1.e1`] = String(t.r.k); EXPECT[`${P}-q1.e2`] = String(rots); }
+  { const n = 20, sink = (a, i) => { let s = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < n && a[l] < a[m]) m = l; if (r < n && a[r] < a[m]) m = r; if (m === i) return s; [a[m], a[i]] = [a[i], a[m]]; i = m; s++; } };
+    const calls = idx(n).filter((i) => 2 * i + 1 < n), build = (a) => calls.slice().reverse().reduce((s, i) => s + sink(a, i), 0);
+    const height = (i) => { let h = 0; while (2 * i + 1 < n) { i = 2 * i + 1; h++; } return h; }, bound = calls.reduce((s, i) => s + height(i), 0);
+    let best = 0, seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;
+    for (let t = 0; t < 100000 && best < bound; t++) { const a = idx(n).map((i) => i + 1); for (let i = n - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } best = Math.max(best, build(a)); }
+    const desc = build(idx(n).map((i) => n - i));
+    ok(calls.length === 10 && calls[calls.length - 1] === 9 && bound === 18 && best === 18 && desc === 17, `m14 Q1f: buildHeap on 20 calls percolateDown at ${calls.length} indices; heights add to ${bound}, a search reaches ${best}, a descending array makes ${desc}`);
+    EXPECT[`${P}-q1.f1`] = String(calls.length); EXPECT[`${P}-q1.f2`] = String(best); }
   { const n = 41, leaves = idx(n).filter((i) => 2 * i + 1 >= n);
     ok(idx(n).filter((i) => depth(i) === 5).length === 10 && depth(n - 1) === 5 && leaves.length === 21 && leaves.filter((i) => depth(i) === 4).length === 11, "m14 Q1g: height 5 with 10 on the last level is 41 nodes and 21 leaves (11 on depth 4)");
     EXPECT[`${P}-q1.g`] = String(leaves.length); }
@@ -2812,12 +2827,13 @@ const P = "cse332-mt-mock";
     ok([5, 17, 100, 257, 65536, 65537, 1e6].every((n) => towers(n) === towersL(Math.log2(n))), "m14 Q2b: towers counted in log space matches the loop");
     const Ls = [10, 100, 1000, 1e5, 1e8, 1e8 + 1, 2 ** 20 + 1];
     ok(Ls.every((L) => towersL(L) >= L / 2 && towersL(L) < 2 * L) && !flat((L) => towersL(L), (L) => Math.log2(L), Ls, 4) && !flat((L) => towersL(L), (L) => L * Math.log2(L), Ls, 4), "m14 Q2b: towers is between ½ log₂ n and 2 log₂ n: Θ(log n), not log log n or log n log log n");
-    const ladder = (n) => { let c = 0; for (let i = 1; i < n; i *= 2) for (let j = i; j < n; j *= 2) c++; return c; };
-    ok([2, 8, 1024, 2 ** 20].every((n) => { const k = Math.log2(n); return ladder(n) === k * (k + 1) / 2; }), "m14 Q2c: ladder runs k(k + 1)/2 steps for n = 2^k");
-    ok(flat(ladder, (n) => Math.log2(n) ** 2, [2 ** 10, 2 ** 20, 2 ** 30], 1.2) && !flat(ladder, (n) => Math.log2(n), [2 ** 10, 2 ** 20, 2 ** 30], 1.2), "m14 Q2c: Θ(log² n), not log n");
-    const squares = (n) => { let c = 0; for (let i = 1; i * i <= n; i++) for (let j = 0; j < i * i; j++) c++; return c; };
-    ok(flat(squares, (n) => n ** 1.5, [1e4, 1e5, 1e6], 1.1) && !flat(squares, (n) => n, [1e4, 1e5, 1e6], 1.1) && !flat(squares, (n) => n * n, [1e4, 1e5, 1e6], 1.1), "m14 Q2d: squares is Θ(n^1.5), not n or n²");
-    Object.assign(EXPECT, { [`${P}-q2.a`]: "n^2", [`${P}-q2.b`]: "log n", [`${P}-q2.c`]: "log^2 n", [`${P}-q2.d`]: "n^1.5" });
+    const blocks = (n) => { let c = 0; for (let i = 1; i < n; i *= 2) for (let j = 0; j < Math.floor(n / i); j++) for (let k = 0; k < i; k++) c++; return c; };
+    const nb = [1e4, 1e5, 1e6, 3e6, 2 ** 20, 2 ** 20 + 1];
+    ok(flat(blocks, (n) => n * Math.log2(n), nb, 1.2) && !flat(blocks, (n) => n, nb, 1.5) && nb.every((n) => blocks(n) <= n * Math.ceil(Math.log2(n))), "m14 Q2c: blocks is Θ(n log n), at most n per pass, not n");
+    const stacks = (n) => { let c = 0; for (let i = 1; i <= n; i++) for (let j = 0; j < i; j++) for (let k = 1; k < i; k *= 2) c++; return c; };
+    const nd = [500, 1000, 2000, 4000];
+    ok(flat(stacks, (n) => n * n * Math.log2(n), nd, 1.15) && !flat(stacks, (n) => n * n, nd, 1.2) && !flat(stacks, (n) => n * Math.log2(n), nd, 2) && !flat(stacks, (n) => n ** 3, nd, 2), "m14 Q2d: stacks is Θ(n² log n), not n², n log n or n³");
+    Object.assign(EXPECT, { [`${P}-q2.a`]: "n^2", [`${P}-q2.b`]: "log n", [`${P}-q2.c`]: "n log n", [`${P}-q2.d`]: "n^2 log n" });
   }
 
   /* Q3: each witness checked numerically; the ratio test grows or stays put over n */
