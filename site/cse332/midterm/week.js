@@ -4,7 +4,7 @@
    - svg.htree[data-shape="7(3(2,5),10)"] or [data-heap="23 16 20"] draws a binary tree; .arr[data-arr] an array;
      svg.rtree[data-levels="N|N/4|N/16"][data-branch="3"] the first levels of a recursion tree, with an optional
      data-work="N²|N²/9|…" written under each call.
-   - .exam-timer[data-exam]: a 60-minute countdown per exam that survives a reload.
+   - .exam-timer[data-exam]: a countdown per exam that survives a reload; 60 minutes, or data-minutes.
    - Exam mode (a switch by each timer and on the home page; off by default, remembered in this browser): no Check,
      Show answer, hints or solution while answering; one Submit per question grades every part, shows every official
      answer and opens the solution. The submit is saved in the problem's record (examSubmitted, an exam-submit
@@ -978,8 +978,7 @@ window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
   }
   applyMode();
 
-  /* ---------------------------------------------------------------- 60-minute timer, one per exam */
-  const LIMIT = 60 * 60 * 1000;
+  /* ---------------------------------------------------------------- one timer per exam, 60 minutes unless data-minutes says */
   const timers = $$(".exam-timer[data-exam]");
   const keyOf = (exam) => `cse332-midterm-timer-${exam}`;
   const read = (exam) => { try { return JSON.parse(localStorage.getItem(keyOf(exam))) || { used: 0, since: null }; } catch { return { used: 0, since: null }; } };
@@ -987,11 +986,11 @@ window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
   const used = (s) => s.used + (s.since ? Date.now() - s.since : 0);
   const clock = (ms) => { const t = Math.max(0, Math.ceil(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, "0")}`; };
   timers.forEach((box) => {
-    const exam = box.dataset.exam;
+    const exam = box.dataset.exam, minutes = Number(box.dataset.minutes) || 60, LIMIT = minutes * 60 * 1000;
     const face = el("span", { class: "tm-face", role: "timer" });
     const go = el("button", { class: "btn primary", type: "button" });
     const reset = el("button", { class: "btn quiet", type: "button", text: "Reset" });
-    box.append(el("span", { class: "tm-label", text: "60-minute timer" }), face, go, reset);
+    box.append(el("span", { class: "tm-label", text: `${minutes}-minute timer` }), face, go, reset);
     go.addEventListener("click", () => {
       const s = read(exam);
       write(exam, s.since ? { used: used(s), since: null } : { used: s.used, since: Date.now() });
