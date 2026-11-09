@@ -96,6 +96,34 @@ window.WEEK.keys = {
     { when: "45,77,85", kind: "leaf-below-ok", message: "Going below a leaf doesn't always unbalance anything. Check 10: after it lands under 20, is any node on its path off by 2?" },
     { when: "10,33,45,73,77,85,99", kind: "only-child-below", message: "Check the keys that land under a node's only child, like 33 under 35: what are 40's two subtree heights then?" },
   ] },
+  // mock 8 Q5: 3T(N/2) + N has 3^(log₂ N) = N^(log₂ 3) base cases, and they dominate. The usual ways of writing
+  // either form are accepted; for the Θ bound, so are the decimals 1.58 to 1.59 for log₂ 3.
+  "cse332-mt-mock8-q5.c1": { type: "text", answer: LOG2, misconceptions: [{ when: "log_3 n|log3 n|log_3(n)|log3(n)", kind: "m8-base-is-calls", message: "The base cases sit where the input reaches 1. Each level halves the input." }] },
+  ...(() => {
+    const e = ["log_2 3", "log_2(3)", "log2 3", "log2(3)", "log 3", "log(3)", "log3", "lg 3", "lg(3)", "log₂ 3", "log₂(3)", "log_{2} 3", "log_{2}(3)"];
+    const a = ["log_2 n", "log_2(n)", "log2 n", "log2(n)", "log n", "log(n)", "logn", "lg n", "lg(n)", "log₂ n", "log₂(n)"];
+    const count = [...e.flatMap((x) => [`n^(${x})`, `n^{${x}}`, `n^${x}`]), ...a.flatMap((x) => [`3^(${x})`, `3^{${x}}`, `3^${x}`])];
+    const decimals = ["1.58", "1.585", "1.5849", "1.59"].flatMap((x) => [`n^${x}`, `n^(${x})`]);
+    const wrap = (xs) => xs.flatMap((x) => [x, `Θ(${x})`, `theta(${x})`, `O(${x})`]).join("|");
+    return {
+      "cse332-mt-mock8-q5.c2": { type: "text", answer: count.join("|"), misconceptions: [
+        { when: "n|3n|n/2", kind: "m8-leaves-not-n", message: "That's the input size. Each level has 3 times as many calls as the one above: how many calls are on the bottom level?" },
+        { when: "3^n", kind: "m8-levels-not-n", message: "The tree doesn't have N levels. The input halves at each level, so how many levels are there?" },
+      ] },
+      "cse332-mt-mock8-q5.d": { type: "text", answer: wrap([...count, ...decimals]), misconceptions: [
+        { when: wrap(["n log n", "nlogn", "n log(n)", "n*log n"]), kind: "m8-levels-not-equal", message: "The calls triple per level but the input only halves, so the levels don't all do N." },
+        { when: wrap(["n"]), kind: "m8-top-not-bottom", message: "That's the root's work. Here each level does 3/2 times the work of the one above: which level does the most?" },
+        { when: wrap(["n^2"]), kind: "m8-three-not-four", message: "That's what 4 calls per level would give. With 3 calls per level, how many base cases are there?" },
+        { when: wrap(["3^n"]), kind: "m8-levels-not-n", message: "The tree doesn't have N levels. The input halves at each level, so how many levels are there?" },
+      ] },
+    };
+  })(),
+  // mock 8 Q6c: the indices that can hold the smallest value of a max heap of 9: the leaves
+  "cse332-mt-mock8-q6.c": { type: "set", tokens: ["0", "1", "2", "3", "4", "5", "6", "7", "8"], answer: "4,5,6,7,8", misconceptions: [
+    { when: "7,8", kind: "m8-bottom-row-only", message: "Indices 7 and 8 work, but they aren't the only nodes with no children. Which other indices have no child in a heap of 9?" },
+    { when: "8", kind: "m8-last-index-only", message: "The smallest value doesn't have to be last. It only needs to have no children." },
+    { when: "3,4,5,6,7,8", kind: "m8-index3-has-children", message: "Index 3 has children at 7 and 8, and both would have to be smaller than it." },
+  ] },
   // mock 7 Q1g: the ADTs among the six; the other three are data structures
   "cse332-mt-mock7-q1.g": { type: "letters", allowed: "ABCDEF", answer: "ACE", miscon: { ACDE: "m7-heap-is-structure", ACEF: "m7-avl-is-structure" } },
   // mock 7 Q5c: the input halves, so the base cases are at log₂ N; a bare log is base 2
@@ -359,6 +387,53 @@ window.WEEK.messages = {
   "m7-double-at-child": "That node is part of the rotation, but it was balanced. Which node was off by 2?",
   "m7-bst-height": "That's the plain BST's height. The rotations made the AVL tree shorter.",
   "m7-avl-not-bst": "That's the AVL tree. Build the plain BST with no rotations: how long is its longest path?",
+  "m8-front-moves": "Each dequeue moves front forward one slot.",
+  "m8-back-wraps": "The array has only 8 slots: after slot 7, back wraps around to slot 0.",
+  "m8-back-is-open": "back is the first open slot, where the next enqueue goes, not the slot of the newest element.",
+  "m8-log-in-denominator": "Dividing by log N puts a term in a smaller class than the term alone. Keep the bound tight.",
+  "m8-log-power-vs-root": "Divide both terms by N^1.5. Which grows faster, √N / log N or log² N?",
+  "m8-height-counts-nodes": "Height counts the edges on the longest path, not the nodes: a single node has height 0.",
+  "m8-bst-not-balanced": "That's the height of a balanced tree. A plain BST isn't balanced: what if the keys arrive in sorted order?",
+  "m8-limit-is-log": "The sum stops at i = log₂ N, not at N.",
+  "m8-squares-cubed": "A sum of m squares is about m³/3 (see the formula sheet), not m².",
+  "m8-removelast-walks": "removeLast isn't O(1) here. With no reference to the last node, how does it reach the second-to-last one?",
+  "m8-each-call-walks": "Each of the √N calls walks the list again, and the list stays longer than N/2 nodes.",
+  "m8-only-sqrt-calls": "There are only √N calls, not N.",
+  "m8-n0-is-3": "That c works from n = 1. With n₀ = 3, only n ≥ 3 has to work.",
+  "m8-c-is-leading": "With c = 1, n² + 6n + 9 ≤ n² fails for every n. The lower-order terms need room at n₀.",
+  "m8-floyd-not-inserts-q1": "That's Floyd's buildHeap. Inserting one value at a time can make every value climb to the root.",
+  "m8-one-insert": "That's the cost of one insert. There are N of them.",
+  "m8-avl-height-off-by-one": "That's the fewest nodes for height 3. Height 4 needs one more level.",
+  "m8-heap-not-avl": "That's the fewest elements in a heap of height 4. An AVL tree can be sparser: its subtrees' heights may differ by 1.",
+  "m8-perfect-not-fewest": "That's a perfect tree, the most nodes for its height, not the fewest.",
+  "m8-rotate-every-level": "After one rotation, single or double, that subtree is back to the height it had before the insert. Does any ancestor still need fixing?",
+  "m8-find-first": "decreaseKey is O(log N) once you know the index. Here you have only the value. How do you find it?",
+  "m8-inner-steps-by-i": "The inner loop doesn't run n times for every i: j jumps by i. How many passes is that for one i?",
+  "m8-harmonic-not-geometric": "The terms n/i shrink, but i goes up by 1, not by doubling, so they don't add up to a constant times n.",
+  "m8-outer-log3": "The inner loop runs n² times, and the outer loop makes about log₃ n passes. Multiply.",
+  "m8-outer-not-n": "i triples each pass, so the outer loop makes only about log₃ n passes, not n.",
+  "m8-one-call-per-level": "There is only one call per level, and its loop shrinks by 3 each time: n + n/3 + n/9 + … is a shrinking geometric series.",
+  "m8-loop-in-each-call": "That counts the calls. Each call also runs a loop as long as its own input.",
+  "m8-condition-reruns": "The loop condition runs before every pass, and each time it calls countDown(n). What does one call cost?",
+  "m8-per-call-not-level": "That's one call's work. Level i has 3^i calls.",
+  "m8-input-not-halved": "That gives every call the full input N. Each level halves the input.",
+  "m8-levels-not-equal": "The calls triple per level but the input only halves, so the levels don't all do N.",
+  "m8-floyd-keep-sinking": "Keep going: after the swap at the root, compare the moved value with its new children too.",
+  "m8-floyd-top-down": "buildHeap starts at the last node with a child and works back to the root, not from the root down.",
+  "m8-floyd-not-inserts": "That's what inserting the values one at a time gives. buildHeap percolates down, from the last parent back to the root.",
+  "m8-insert-no-climb": "That's the array right after 72 goes in. Compare it with its parent.",
+  "m8-insert-keep-climbing": "Keep going: compare 72 with its new parent too.",
+  "m8-no-rotation": "That's the plain BST insert. Check the heights on the way back up: is any node off by 2?",
+  "m8-single-not-double": "From the unbalanced node, the new key went left and then right. A zig-zag needs a double rotation.",
+  "m8-fix-at-root": "The root is unbalanced too, but the fix starts at the lowest unbalanced node on the path from 47.",
+  "m8-root-not-lowest": "30 is unbalanced too, but it isn't the lowest. Walk up from 47 and stop at the first node that is off by 2.",
+  "m8-check-heights": "That node's two subtrees differ by at most 1. Walk up from 47 and compare the heights at each node.",
+  "m8-lr-not-rl": "Name the case by the two steps from the unbalanced node down toward 47: which way first, which way second?",
+  "m8-pre-not-post": "That's the pre-order. Post-order lists each node after both of its subtrees.",
+  "m8-in-not-post": "That's the in-order (sorted) traversal. Post-order lists each node after both of its subtrees.",
+  "m8-post-of-raw": "That's the post-order of the tree before the rotation. Use the tree after the insert is finished.",
+  "m8-ignore-equal": "That's the fewest nodes for height 5 with no extra rule. Here both of the root's subtrees must have the same height.",
+  "m8-wrong-height": "That's the fewest for height 6. The tree has height 5, so its subtrees have height 4.",
 };
 
 window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
