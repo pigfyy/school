@@ -1888,22 +1888,28 @@ const P = "cse332-mt-mock";
   { const need = (n0) => Math.max(...Array.from({ length: 100000 }, (_, k) => n0 + k).map((n) => (4 * n * n + 12 * n) / (n * n)));
     ok(need(6) === 6 && need(1) === 16 && 4 * 36 + 12 * 6 === 6 * 36 && 4 * 36 + 12 * 6 > 5.99 * 36, "m9 Q1f: from n₀ = 6 the smallest c is 6 (tight at n = 6); from n₀ = 1 it is 16");
     EXPECT[`${P}-q1.f`] = String(need(6)); }
-  { const T = (n) => (n === 1 ? 1 : 2 * T(n / 2) + n);
-    ok(Array.from({ length: 21 }, (_, k) => k).every((k) => T(2 ** k) === 2 ** k * (k + 1)), "m9 Q1g: T(N) = 2T(N/2) + N is N(log₂ N + 1)"); }
+  { const T = (n) => (n === 1 ? 1 : 2 * T(n / 2) + n * Math.log2(n));
+    ok(Array.from({ length: 31 }, (_, k) => k).every((k) => T(2 ** k) === 2 ** k * (k * (k + 1) / 2 + 1)), "m9 Q1g: T(N) = 2T(N/2) + N log N is N · log N(log N + 1)/2 + N");
+    const ns = [2 ** 10, 2 ** 15, 2 ** 20, 2 ** 25];
+    ok(flat(T, (N) => N * Math.log2(N) ** 2, ns, 1.2) && !flat(T, (N) => N * Math.log2(N), ns, 1.2), "m9 Q1g: T(N) is Θ(N log² N), not N log N");
+    let lv = 0; for (let i = 0; i < 20; i++) lv += 2 ** i * (2 ** 20 / 2 ** i) * Math.log2(2 ** 20 / 2 ** i);
+    ok(lv === 2 ** 20 * (20 * 21 / 2) && 2 ** 3 * (2 ** 20 / 2 ** 3) * Math.log2(2 ** 20 / 2 ** 3) === 2 ** 20 * (20 - 3), "m9 Q1g: level i does N(log N − i), and the levels above the base cases add to N · log N(log N + 1)/2"); }
   // h) in units of N², with L = log₂ N so that N = 2^800 doesn't overflow
   ok(flat((L) => 100 + L, (L) => L, [200, 400, 800, 1600], 1.6) && !flat((L) => 100 + L, () => 1, [200, 400, 800, 1600], 1.6) && sameCls("100 n^2 + n^2 log n", "n^2 log n"), "m9 Q1h: 100N² + N² log N is Θ(N² log N), not N²");
   { const check = (a) => { let cmps = 0; for (let i = 0; 2 * i + 1 < a.length; i++) for (const c of [2 * i + 1, 2 * i + 2]) if (c < a.length) { cmps++; if (a[c] < a[i]) return { valid: false, cmps }; } return { valid: true, cmps }; };
     ok([1, 2, 10, 1000, 4097].every((N) => { const r = check(Array.from({ length: N }, (_, i) => i)); return r.valid && r.cmps === N - 1; }), "m9 Q1i: checking a valid heap of N values compares all N − 1 parent-child pairs"); }
   ok(Array.from({ length: 200 }, (_, i) => i + 1).every((N) => { let s = 0; for (let i = 1; i <= N; i++) s += i * i; return 6 * s === N * (N + 1) * (2 * N + 1); }) && sameCls("n^3/3 + n^2/2 + n/6", "n^3"), "m9 Q1j: Σ i² is N(N + 1)(2N + 1)/6, Θ(N³)");
-  Object.assign(EXPECT, { [`${P}-q1.a`]: "N^1.5", [`${P}-q1.b`]: "2^h", [`${P}-q1.c`]: "N", [`${P}-q1.d`]: "1", [`${P}-q1.g`]: "N log N", [`${P}-q1.h`]: "N^2 log N", [`${P}-q1.i`]: "N", [`${P}-q1.j`]: "N^3" });
+  Object.assign(EXPECT, { [`${P}-q1.a`]: "N^1.5", [`${P}-q1.b`]: "2^h", [`${P}-q1.c`]: "N", [`${P}-q1.d`]: "1", [`${P}-q1.g`]: "N log^2 N", [`${P}-q1.h`]: "N^2 log N", [`${P}-q1.i`]: "N", [`${P}-q1.j`]: "N^3" });
+  ok(right(`${P}-q1.g`, "n (log n)^2") && right(`${P}-q1.g`, "N log² N") && !right(`${P}-q1.g`, "n log n"), "m9 Q1g: N log² N accepted in either form; N log N not");
   ok(right(`${P}-q1.b`, "2^h") && right(`${P}-q1.b`, "2**h") && !right(`${P}-q1.b`, "2^(h+1)-1") && !right(`${P}-q1.b`, "h^2"), "m9 Q1b: 2^h accepted; the whole-tree count and other forms not");
   ok(right(`${P}-q1.a`, "n sqrt n") && right(`${P}-q1.a`, "O(N^(3/2))") && right(`${P}-q1.h`, "n² log n"), "m9 Q1a, Q1h: equivalent forms accepted");
 
   /* Q2: the code with a step counter */
   {
-    const grid = (n) => { let c = 0; for (let i = 0; i < n; i++) for (let j = 1; j < n * n; j *= 2) c++; return c; };
-    const gs = [2 ** 8, 2 ** 10, 2 ** 12, 2 ** 13];
-    ok(gs.every((n) => grid(n) === n * Math.ceil(Math.log2(n * n))) && flat(grid, (n) => n * Math.log2(n), gs, 1.1) && !flat(grid, (n) => n * n, gs, 1.1), "m9 Q2a: grid runs n · ⌈log₂ n²⌉ steps: Θ(n log n)");
+    const scale = (n) => { let c = 0; for (let i = 1; i <= n; i++) for (let j = 1; j < i * n; j *= 2) c++; return c; };
+    const gs = [2 ** 8, 2 ** 10, 2 ** 12, 2 ** 14];
+    ok([3, 10, 100, 1000].every((n) => { let s = 0; for (let i = 1; i <= n; i++) s += Math.ceil(Math.log2(i * n)); return scale(n) === s; }), "m9 Q2a: pass i of scale runs ⌈log₂(i · n)⌉ times");
+    ok(gs.every((n) => scale(n) >= n * Math.log2(n) && scale(n) <= 2 * n * Math.log2(n) + n) && flat(scale, (n) => n * Math.log2(n), gs, 1.1) && !flat(scale, (n) => n * Math.log2(n) ** 2, gs, 1.1) && !flat(scale, (n) => n * n, gs, 1.1), "m9 Q2a: scale runs between n log n and 2n log n + n steps: Θ(n log n), not n log² n or n²");
     const sprout = (n) => { let c = 0, i = 1; while (i < n) { for (let j = 0; j * j < i; j++) c++; i += i; } return c; };
     const ss = [4 ** 10, 4 ** 13, 4 ** 16, 4 ** 19];
     ok(flat(sprout, Math.sqrt, ss, 1.3) && !flat(sprout, (n) => Math.sqrt(n) * Math.log2(n), ss, 1.3) && !flat(sprout, Math.log2, ss, 1.3) && ss.every((n) => sprout(n) < 4 * Math.sqrt(n)), "m9 Q2b: sprout is Θ(√n), under 4√n; not √n log n or log n");
@@ -1921,30 +1927,31 @@ const P = "cse332-mt-mock";
   ok(G.relate("n", "n^2").o && G.relate("n", "n log n").o && G.relate("n^2", "n^2").o && !G.relate("n^2", "n log n").o, "m9 Q3b: n is both; n² is O(n²) but not O(n log n): sometimes");
   ok(!G.relate("n^2", "n^2.5").omega, "m9 Q3c: Θ(n²) is never Ω(n^2.5)");
   ok(G.relate("n", "log n").omega && G.relate("n", "n").theta && G.relate("log n", "log n").omega && !G.relate("log n", "n").theta, "m9 Q3d: n is both; log n is Ω(log n) but not Θ(n): sometimes");
-  ok(G.relate("n/log n", "n").o, "m9 Q3e: Θ(n / log n) is always O(n)");
+  ok([4, 16, 256, 2 ** 20, 2 ** 40].every((n) => 2 ** (Math.log2(n) / Math.log2(4)) === Math.sqrt(n)) && !G.relate("sqrt(n)", "n").omega, "m9 Q3e: 2^(log₄ n) = √n, which is never Ω(n)");
   ok(!G.relate("log^2 n", "log n").o, "m9 Q3f: Θ(log² n) is never O(log n)");
-  ok(G.relate("n", "n").o && G.relate("n", "sqrt(n)").omega && G.relate("1", "n").o && !G.relate("1", "sqrt(n)").omega, "m9 Q3g: n is both; 1 is O(n) but not Ω(√n): sometimes");
-  ok([["3n^2 + n", "n^2"], ["n log n", "n log n"], ["sqrt(n)", "n"], ["2^n", "n^5"]].every(([f, g]) => !(G.relate(f, g).o && G.relate(g, f).o) || G.relate(f, g).theta), "m9 Q3h: O both ways gives Θ on sample pairs");
-  ok(flat((n) => (3 * n * n + 5 * n) / (2 * n + 7), (n) => n, [10, 1e3, 1e5, 1e7], 1.6), "m9 Q3i: a Θ(n²) function over a Θ(n) function is Θ(n) on a sample");
-  Object.assign(EXPECT, Object.fromEntries([["a", "always"], ["b", "sometimes"], ["c", "never"], ["d", "sometimes"], ["e", "always"], ["f", "never"], ["g", "sometimes"], ["h", "always"], ["i", "always"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
+  ok([1, 2, 10, 40, 100].every((n) => 2 ** n * 2 ** n === 4 ** n) && G.relate("4^n", "4^n").theta && !G.relate("4^n", "2^n").theta, "m9 Q3g: 2ⁿ · 2ⁿ = 4ⁿ, which is Θ(4ⁿ) (and not Θ(2ⁿ)): always");
+  { const big = [2 ** 10, 2 ** 20, 2 ** 40, 2 ** 80];
+    ok([(n) => n, (n) => 3 * n + 5, (n) => Math.ceil(n / 7), (n) => 100 * n].every((f) => flat((n) => Math.log2(f(n)), Math.log2, big, 2) && f(2 ** 80) > 0 && Math.log2(f(2 ** 80)) / 80 > 0.9 && Math.log2(f(2 ** 80)) / 80 < 1.1), "m9 Q3h: the log of each sample Θ(n) function is Θ(log n)"); }
+  ok([2, 2 ** 10, 2 ** 30].every((n) => 2 ** Math.log2(n) === n && 2 ** (2 * Math.log2(n)) === n * n) && G.relate("n", "n").theta && !G.relate("n^2", "n").theta && [5, 100, 1e6].every((n) => 2 ** Math.ceil(Math.log2(n)) >= n && 2 ** Math.ceil(Math.log2(n)) < 2 * n), "m9 Q3i: 2^(log n) = n is Θ(n), 2^(2 log n) = n² is not, and the whole-number 2^⌈log n⌉ stays below 2n: sometimes");
+  Object.assign(EXPECT, Object.fromEntries([["a", "always"], ["b", "sometimes"], ["c", "never"], ["d", "sometimes"], ["e", "never"], ["f", "never"], ["g", "always"], ["h", "always"], ["i", "sometimes"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
 
-  /* Q4: shave makes one call on n − 1 (its result is reused, not recomputed) and loops n/2 and 20 times */
+  /* Q4: shave makes one call on n − 1; its i loop doubles its step (i = 0, 2, 6, 14, …), so it runs ⌈log₂(n + 2)⌉ − 1 times, and its k loop 20 */
   {
-    let calls = 0, half = 0, fixed = 0, base = 0;
+    let calls = 0, steps = 0, fixed = 0, base = 0;
     const shave = (n) => {
       calls++;
       if (n <= 3) { let s = 0; for (let i = 0; i < n; i++) { s += i; base++; } return s; }
-      let total = 0;
-      for (let i = 0; i < Math.trunc(n / 2); i++) { total += i; half++; }
+      let total = 0, step = 1;
+      for (let i = 0; i < n; i += step) { total += i; step *= 2; steps++; }
       for (let k = 0; k < 20; k++) { total--; fixed++; }
-      const r = shave(n - 1);
-      return r + r + total;
+      return total + shave(n - 1);
     };
-    const run = (n) => { calls = half = fixed = base = 0; shave(n); return { calls, half, fixed, base }; };
-    for (const n of [4, 10, 100, 1000]) {
+    const run = (n) => { calls = steps = fixed = base = 0; shave(n); return { calls, steps, fixed, base }; };
+    for (const n of [4, 10, 100, 1000, 4095, 4096]) {
       const all = run(n), sub = run(n - 1);
       ok(all.calls === sub.calls + 1 && all.calls === n - 2, `m9 Q4: shave(${n}) makes exactly one call on n − 1 (${n - 2} calls in all)`);
-      ok(all.half - sub.half === Math.trunc(n / 2) && all.fixed - sub.fixed === 20, `m9 Q4: shave(${n}) itself loops ⌊n/2⌋ and 20 times`);
+      const passes = Math.ceil(Math.log2(n + 2)) - 1;
+      ok(all.steps - sub.steps === passes && passes <= Math.log2(n) + 1 && all.fixed - sub.fixed === 20, `m9 Q4: shave(${n}) itself runs its i loop ⌈log₂(n + 2)⌉ − 1 = ${passes} times and its k loop 20 times`);
     }
     ok([0, 1, 2, 3].every((n) => run(n).calls === 1 && run(n).base === n), "m9 Q4: n ≤ 3 makes no call and loops at most 3 times");
   }
@@ -2003,9 +2010,13 @@ const P = "cse332-mt-mock";
     for (let n = 1; n <= 40; n++) { const s = new Set(); for (let a = 0; a < n; a++) for (const ha of Hs[a]) for (const hb of Hs[n - 1 - a]) if (Math.abs(ha - hb) <= 1) s.add(1 + Math.max(ha, hb)); Hs.push(s); }
     const fewest = (h) => Hs.findIndex((s) => s.has(h));
     ok(fewest(3) === 7 && fewest(2) === 4 && fewest(4) === 12 && fewest(5) === 20 && 2 ** 4 - 1 === 15, "m9 Q7c: the fewest nodes for heights 2, 3, 4, 5 are 4, 7, 12, 20; a perfect tree of height 3 has 15");
-    ok(Math.max(...Hs[12]) === 4 && Math.min(...Hs[12]) === 3 && [...Hs[12]].sort().join() === "3,4", "m9 Q7d: an AVL tree of 12 nodes has height 3 or 4");
-    for (const [s, n, h] of [["5(3(2(1,),4),6(,7))", 7, 3], ["8(5(3(2(1,),4),6(,7)),11(10(9,),12))", 12, 4]]) { const x = parse(s); ok(isAVL(x) && isBST(x) && size(x) === n && hgt(x) === h && shapeIn(s), `m9 Q7c/d: the drawn tree is an AVL tree with ${n} nodes and height ${h}`); }
-    EXPECT[`${P}-q7.c`] = String(fewest(3)); EXPECT[`${P}-q7.d`] = String(Math.max(...Hs[12]));
+    // d) the most nodes of an AVL tree of height 3 whose root's left subtree has height 1, over every split
+    const most = (h) => Math.max(...Hs.map((s, n) => (s.has(h) ? n : -1)));
+    const d = Math.max(...[0, 1, 2, 3].filter((hr) => Math.abs(1 - hr) <= 1 && 1 + Math.max(1, hr) === 3).map((hr) => 1 + most(1) + most(hr)));
+    ok(d === 11 && most(1) === 3 && most(2) === 7 && most(3) === 15 && 1 + most(1) + fewest(2) === 8, "m9 Q7d: with a left subtree of height 1, the right must have height 2: at most 1 + 3 + 7 = 11 nodes (15 for a perfect tree, 8 with a sparsest right side)");
+    for (const [s, n, h] of [["5(3(2(1,),4),6(,7))", 7, 3], ["4(2(1,3),8(6(5,7),10(9,11)))", 11, 3]]) { const x = parse(s); ok(isAVL(x) && isBST(x) && size(x) === n && hgt(x) === h && shapeIn(s), `m9 Q7c/d: the drawn tree is an AVL tree with ${n} nodes and height ${h}`); }
+    ok(hgt(parse("4(2(1,3),8(6(5,7),10(9,11)))")[1]) === 1, "m9 Q7d: the drawn tree's left subtree has height 1");
+    EXPECT[`${P}-q7.c`] = String(fewest(3)); EXPECT[`${P}-q7.d`] = String(d);
   }
 }
 
@@ -2048,30 +2059,31 @@ const P = "cse332-mt-mock";
     ok(heapIn([2, 4, 5, 7, 9, 11, 12]) && heapOK([2, 4, 5, 7, 9, 11, 12], minCmp), "m10 Q1e: the drawn sorted array is a min heap");
     EXPECT[`${P}-q1.e1`] = "yes";
   }
-  { // f) with only the value, the element could be at any leaf: permuting the leaves keeps a min heap
-    const N = 31, a = Array.from({ length: N }, (_, i) => i + 1), leaves = a.slice(15);
-    const all = leaves.map((_, s) => { const b = [...a]; const rot = [...leaves.slice(s), ...leaves.slice(0, s)]; rot.forEach((v, k) => { b[15 + k] = v; }); return b; });
-    ok(all.every((b) => heapOK(b, minCmp)) && new Set(all.map((b) => b.indexOf(31))).size === 16, "m10 Q1f: the value 31 can be at any of the 16 leaves of a 31-element min heap, so finding it by value can check about N/2 slots");
+  { // f) a sorted singly linked list with head and tail: a search walks from the head, so it can take N steps
+    const make = (n) => { let head = null, tail = null; for (let v = n - 1; v >= 0; v--) { head = { v: 2 * v, next: head }; if (!tail) tail = head; } return { head, tail }; };
+    const contains = (L, x) => { let steps = 0; if (L.tail.v === x) return { found: true, steps: 1 }; for (let p = L.head; p; p = p.next) { steps++; if (p.v === x) return { found: true, steps }; if (p.v > x) return { found: false, steps }; } return { found: false, steps }; };
+    ok([10, 1000, 100000].every((n) => { const L = make(n), hit = contains(L, 2 * (n - 2)), miss = contains(L, 2 * (n - 2) + 1); return hit.found && hit.steps === n - 1 && !miss.found && miss.steps === n; }), "m10 Q1f: finding the second-largest value, or one just above it, walks N − 1 or N nodes even with the tail reference");
   }
-  ok(sameCls("n log n + n^2/log n", "n^2/log n") && !sameCls("n^2/log n", "n^2") && [2 ** 10, 2 ** 20].every((n) => (n * n / Math.log2(n)) / (n * Math.log2(n)) === n / Math.log2(n) ** 2), "m10 Q1g: N²/log N beats N log N by N/log² N and is below N²");
-  { // h) a circular queue of capacity 8 with front 6 and size 3
-    const cap = 8, a = new Array(cap); let front = 0, size = 0, last = -1;
-    const enq = (x) => { last = (front + size) % cap; a[last] = x; size++; };
-    const deq = () => { const x = a[front]; front = (front + 1) % cap; size--; return x; };
-    for (let k = 0; k < 6; k++) enq(k); for (let k = 0; k < 6; k++) deq();
-    for (const x of ["p", "q", "r"]) enq(x);
-    const held = [6, 7, 0].map((i) => a[i]).join("");
-    enq("s");
-    ok(front === 6 && held === "pqr" && last === 1, "m10 Q1h: with front 6 and 3 elements at 6, 7, 0, the next enqueue writes index 1");
-    EXPECT[`${P}-q1.h`] = String(last);
+  { // g) log₂ N / log₈ N = 3, so the first term is 3N, which beats √N log² N
+    const ns = [2 ** 12, 2 ** 24, 2 ** 48, 2 ** 96], f = (N) => (N * Math.log2(N)) / (Math.log2(N) / Math.log2(8)) + Math.sqrt(N) * Math.log2(N) ** 2;
+    ok(ns.every((N) => Math.abs(Math.log2(N) / (Math.log2(N) / 3) - 3) < 1e-12) && flat(f, (N) => N, ns.slice(1), 1.1) && sameCls("3n + sqrt(n) log^2 n", "n") && !sameCls("n", "n log n"), "m10 Q1g: log₂ N / log₈ N = 3, and 3N + √N log² N is Θ(N)");
   }
-  { const T = (n) => (n === 1 ? 1 : 2 * T(n / 2) + n);
-    ok(Array.from({ length: 21 }, (_, k) => 2 ** k).every((N) => T(N) === N * Math.log2(N) + N), "m10 Q1i: T(N) = 2T(N/2) + N is N log₂ N + N"); }
+  { // h) 40 elements, 1-indexed: depth d holds indices 2^d to 2^(d+1) − 1
+    const N = 40, depth = (i) => Math.floor(Math.log2(i)), deepest = Math.max(...Array.from({ length: N }, (_, k) => depth(k + 1)));
+    const bottom = Array.from({ length: N }, (_, k) => k + 1).filter((i) => depth(i) === deepest);
+    const leaves = Array.from({ length: N }, (_, k) => k + 1).filter((i) => 2 * i > N);
+    ok(deepest === 5 && bottom.length === 9 && bottom[0] === 32 && bottom.at(-1) === 40 && leaves.length === 20 && leaves.filter((i) => depth(i) === 4).length === 11 && 2 ** deepest === 32, "m10 Q1h: the bottom row of a 40-element 1-indexed heap is indices 32 to 40 (9 elements); 11 of its 20 leaves are on depth 4");
+    EXPECT[`${P}-q1.h`] = String(bottom.length);
+  }
+  { const T = (n) => (n === 1 ? 1 : T(n - 1) + 2 ** n);
+    ok(Array.from({ length: 50 }, (_, k) => k + 1).every((N) => T(N) === 2 ** (N + 1) - 3) && [5, 20, 50].every((N) => 2 ** N <= T(N) && T(N) < 2 ** (N + 1)), "m10 Q1i: T(N) = T(N − 1) + 2^N is 2^(N+1) − 3, between 2^N and 2^(N+1)");
+    ok(right(`${P}-q1.i`, "2^(n+1)") && !right(`${P}-q1.i`, "n 2^n"), "m10 Q1i: 2^(N+1) accepted as the same class; N·2^N not"); }
   { // j) 1, N, 2, N − 1, … makes a chain
     const ok1 = [5, 10, 51, 200].every((N) => { const seq = []; for (let lo = 1, hi = N; lo <= hi; lo++, hi--) { seq.push(lo); if (hi !== lo) seq.push(hi); } let t = null; for (const k of seq) t = bstIns(t, k); return seq.length === N && hgt(t) === N - 1; });
     let t6 = null; for (const k of [1, 6, 2, 5, 3, 4]) t6 = bstIns(t6, k);
     ok(ok1 && shapeIn(t6) && str(t6) === "1(,6(2(,5(3(,4),)),))", "m10 Q1j: inserting 1, N, 2, N − 1, … gives a BST of height N − 1; the N = 6 chain is drawn"); }
-  Object.assign(EXPECT, { [`${P}-q1.c`]: "N^3", [`${P}-q1.d`]: "log N", [`${P}-q1.f`]: "N", [`${P}-q1.g`]: "N^2 / log N", [`${P}-q1.i`]: "N log N", [`${P}-q1.j`]: "N" });
+  Object.assign(EXPECT, { [`${P}-q1.c`]: "N^3", [`${P}-q1.d`]: "log N", [`${P}-q1.f`]: "N", [`${P}-q1.g`]: "N", [`${P}-q1.i`]: "2^N", [`${P}-q1.j`]: "N" });
+  ok(right(`${P}-q1.g`, "3n") && right(`${P}-q1.h`, "40 - 31") && !right(`${P}-q1.h`, "20"), "m10 Q1g/h: 3N accepted as N; 40 − 31 accepted, the leaf count not");
   ok(right(`${P}-q1.d`, "log n") && !right(`${P}-q1.d`, "n^2") && right(`${P}-q1.e1`, "yes"), "m10 Q1d/e: log N accepted, N² not; yes accepted");
 
   /* Q2: the code with a step counter */
@@ -2096,8 +2108,8 @@ const P = "cse332-mt-mock";
   /* Q3 */
   ok(!G.relate("log^2 n", "sqrt(n)").omega, "m10 Q3a: Θ(log² n) is never Ω(√n)");
   ok(!G.relate("n log n", "n^2").omega && G.relate("n log n", "n log n").o, "m10 Q3b: O(n log n) is never Ω(n²)");
-  ok(G.relate("n log n", "n").omega && G.relate("n log n", "n log n").theta && G.relate("n", "n").omega && !G.relate("n", "n log n").theta, "m10 Q3c: n log n is both; n is Ω(n) but not Θ(n log n): sometimes");
-  ok([10, 40, 100].every((n) => 2 ** n / 2 ** (n / 2) === 2 ** (n / 2)) && !G.relate("2^n", "sqrt(2)^n").o, "m10 Q3d: 2ⁿ / 2^(n/2) = 2^(n/2) grows: never");
+  ok([16, 2 ** 20, 2 ** 64].every((n) => Math.log2(n * n) === 2 * Math.log2(n) && Math.log2(n) / Math.log2(4) === Math.log2(n) / 2) && G.relate("log n", "log n").theta && G.relate("n", "log n").omega && !G.relate("n", "log n").o, "m10 Q3c: log(n²) = 2 log n and log₄ n = (log n)/2; log n is both, n is Ω but not O: sometimes");
+  ok([10, 40, 100].every((n) => Math.abs(3 ** (n / 2) / Math.sqrt(3) ** n - 1) < 1e-9) && Math.sqrt(3) < 1.7321 && !G.relate("1.7321^n", "2^n").omega, "m10 Q3d: 3^(n/2) = (√3)ⁿ with √3 < 2, so it is never Ω(2ⁿ)");
   ok(G.relate("n/log n", "sqrt(n)").omega, "m10 Q3e: Θ(n / log n) is always Ω(√n)");
   ok(G.relate("2^n", "n^2").omega && G.relate("2^n", "2^n").theta && G.relate("n^2", "n^2").omega && !G.relate("n^2", "2^n").theta, "m10 Q3f: 2ⁿ is both; n² is Ω(n²) but not Θ(2ⁿ): sometimes");
   ok(Math.log2(3) > 1.58 && Math.log2(3) < 1.59 && G.relate("n^1.585", "n^2").o, "m10 Q3g: n^(log₂ 3) ≈ n^1.585 is always O(n²)");
