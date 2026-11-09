@@ -989,6 +989,7 @@ function boot() {
   show(currentId());
   refreshCounts();
   store.load();
+  window.CourseStore.account({ rail: $(".rail"), root: ROOT, beforeSignOut: () => store.flush() });
   document.documentElement.dataset.ready = "true";
 }
 boot();
