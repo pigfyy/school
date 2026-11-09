@@ -1964,22 +1964,23 @@ const P = "cse332-mt-mock";
     ok([0, 1, 2, 3].every((n) => run(n).calls === 1 && run(n).base === n), "m9 Q4: n ≤ 3 makes no call and loops at most 3 times");
   }
 
-  /* Q5: T(1) = 1, T(N) = 8T(N/4) + N */
-  { const T = (n) => (n === 1 ? 1 : 8 * T(n / 4) + n);
-    for (let k = 0; k <= 12; k++) {
-      const N = 4 ** k, r = 2 ** k;
-      let levels = 0; for (let i = 0; i <= k; i++) levels += 8 ** i * (N / 4 ** i);
-      ok(T(N) === levels && T(N) === 2 * N * r - N && r * r === N, `m9 Q5: T(4^${k}) is the level sum, N(2√N − 1)`);
-      ok(N * 2 ** k === 8 ** k && 8 ** k === N * r, `m9 Q5: at level log₄ N the formula 2^i N gives the N^1.5 base cases at N = 4^${k}`);
+  /* Q5: T(1) = 1, T(N) = 16T(N/2) + N² */
+  { const T = (n) => (n === 1 ? 1 : 16 * T(n / 2) + n * n);
+    for (let k = 0; k <= 10; k++) {
+      const N = 2 ** k;
+      let levels = 0; for (let i = 0; i <= k; i++) levels += 16 ** i * (N / 2 ** i) ** 2;
+      ok(T(N) === levels && 3 * T(N) === 4 * N ** 4 - N * N, `m9 Q5: T(2^${k}) is the level sum, (4N⁴ − N²)/3`);
+      ok(4 ** k * N * N === 16 ** k && 16 ** k === N ** 4, `m9 Q5: at level log₂ N the formula 4^i N² gives the N⁴ base cases at N = 2^${k}`);
     }
-    const ns = [4 ** 5, 4 ** 8, 4 ** 11, 4 ** 14];
-    ok(flat(T, (N) => N ** 1.5, ns, 1.2) && !flat(T, (N) => N, ns, 1.2) && !flat(T, (N) => N * Math.log2(N), ns, 1.2) && !flat(T, (N) => N * N, ns, 1.2), "m9 Q5d: T(N) is Θ(N^1.5), not N, N log N or N²"); }
+    const ns = [2 ** 6, 2 ** 8, 2 ** 10, 2 ** 12];
+    ok(flat(T, (N) => N ** 4, ns, 1.2) && !flat(T, (N) => N * N * Math.log2(N), ns, 1.2) && !flat(T, (N) => N * N, ns, 1.2) && !flat(T, (N) => N ** 4 * Math.log2(N), ns, 1.2) && !flat(T, (N) => N ** 3, ns, 1.2), "m9 Q5d: T(N) is Θ(N⁴), not N² log N, N², N⁴ log N or N³"); }
   const m9q5 = html.match(/<section class="page" id="m9-q5".*?<\/section>/s)[0];
-  ok((m9q5.match(/data-tree="8T\(N\/4\)\+N"/g) || []).length === 2 && (m9q5.match(/data-levels="N\|N\/4" data-branch="8" data-work="N\|N\/4" style/g) || []).length === 2, "m9 Q5a: the level table and the drawn top of the tree are shown in the answer and the solution");
-  Object.assign(EXPECT, { [`${P}-q5.b`]: "8^i*(n/4^i)", [`${P}-q5.c`]: "log_4(n)", [`${P}-q5.d`]: "N^1.5" });
-  ok(right(`${P}-q5.b`, "2^i*n") && right(`${P}-q5.b`, "n*(8/4)^i") && !right(`${P}-q5.b`, "n/4^i") && !right(`${P}-q5.b`, "n"), "m9 Q5b: the level work is accepted in either form, the per-call and root work are not");
-  ok(right(`${P}-q5.c`, "log4 n") && right(`${P}-q5.c`, "(log n)/2") && !right(`${P}-q5.c`, "log n"), "m9 Q5c: log base 4 accepted, plain log not");
-  ok(right(`${P}-q5.d`, "n sqrt n") && right(`${P}-q5.d`, "N^(3/2)") && !right(`${P}-q5.d`, "n") && !right(`${P}-q5.d`, "n^2"), "m9 Q5d: N^1.5 accepted in either form; N and N² not");
+  ok((m9q5.match(/data-tree="16T\(N\/2\)\+N\^2"/g) || []).length === 2 && (m9q5.match(/data-levels="N\|N\/2" data-branch="16" data-work="N²\|N²\/4" style/g) || []).length === 2, "m9 Q5a: the level table and the drawn top of the tree are shown in the answer and the solution");
+  ok(!/16T\\left\(\\frac\{N\}\{2\}/.test(html.replace(m9q5, "")) && (html.match(/data-tree="16T\(N\/2\)\+N\^2"/g) || []).length === 2, "m9 Q5: 16T(N/2) + N² appears in no other part");
+  Object.assign(EXPECT, { [`${P}-q5.b`]: "16^i*(n/2^i)^2", [`${P}-q5.c`]: "log_2(n)", [`${P}-q5.d`]: "N^4" });
+  ok(right(`${P}-q5.b`, "4^i*n^2") && right(`${P}-q5.b`, "n^2*(16/4)^i") && right(`${P}-q5.b`, "2^(2i)*n^2") && ["n^2/4^i", "16^i*n^2", "n^2", "8^i*n^2"].every((w) => !right(`${P}-q5.b`, w)), "m9 Q5b: the level work is accepted in either form; the per-call, unhalved, root and unsquared work are not");
+  ok(right(`${P}-q5.c`, "log2 n") && right(`${P}-q5.c`, "log n") && !right(`${P}-q5.c`, "log_16 n") && !right(`${P}-q5.c`, "log_4 n"), "m9 Q5c: log base 2 (or a bare log) accepted, base 16 and base 4 not");
+  ok(right(`${P}-q5.d`, "n^4") && right(`${P}-q5.d`, "N^4") && ["n^2 log n", "n^2", "n^4 log n", "n^3"].every((w) => !right(`${P}-q5.d`, w)), "m9 Q5d: N⁴ accepted; the misconceptions are not");
 
   /* Q6: 0-indexed min heaps */
   {
@@ -2160,21 +2161,23 @@ const P = "cse332-mt-mock";
     ok([0, 1, 26].every((n) => run(n).calls === 1 && run(n).inner === 0), "m10 Q4: n < 27 makes no call and no loop");
   }
 
-  /* Q5: T(1) = 1, T(N) = 8T(N/4) + N */
-  for (let k = 0; k <= 10; k++) {
-    const N = 4 ** k, T = (n) => (n === 1 ? 1 : 8 * T(n / 4) + n);
-    let levels = 0; for (let i = 0; i <= k; i++) levels += 8 ** i * (N / 4 ** i);
-    ok(T(N) === levels && T(N) === 2 * N * Math.sqrt(N) - N && N ** 1.5 <= T(N) && T(N) < 2 * N ** 1.5, `m10 Q5: T(4^${k}) is the level sum, 2N^1.5 − N`);
-    ok(2 ** k * N === N ** 1.5 && 8 ** k === N ** 1.5 && 2 ** k === Math.sqrt(N) && 8 ** (2 * k) === N ** 3, `m10 Q5: at level log₄ N the formula 2^i N gives the N^1.5 base cases at N = 4^${k}; 8^(log₂ N) would be N³`);
-  }
-  ok(flat((N) => { const T = (n) => (n === 1 ? 1 : 8 * T(n / 4) + n); return T(N); }, (N) => N ** 1.5, [4 ** 5, 4 ** 7, 4 ** 9, 4 ** 11], 1.1), "m10 Q5d: T(N) is Θ(N^1.5)");
-  ok(!flat((N) => { const T = (n) => (n === 1 ? 1 : 8 * T(n / 4) + n); return T(N); }, (N) => N * Math.log2(N), [4 ** 5, 4 ** 7, 4 ** 9, 4 ** 11], 1.5), "m10 Q5d: T(N) is not Θ(N log N)");
+  /* Q5: T(1) = 1, T(N) = 4T(N/2) + N³ */
+  { const T = (n) => (n === 1 ? 1 : 4 * T(n / 2) + n ** 3);
+    for (let k = 0; k <= 12; k++) {
+      const N = 2 ** k;
+      let levels = 0; for (let i = 0; i <= k; i++) levels += 4 ** i * (N / 2 ** i) ** 3;
+      ok(T(N) === levels && T(N) === 2 * N ** 3 - N * N && N ** 3 <= T(N) && T(N) < 2 * N ** 3, `m10 Q5: T(2^${k}) is the level sum, 2N³ − N²`);
+      ok(N ** 3 / 2 ** k === N * N && 4 ** k === N * N, `m10 Q5: at level log₂ N the formula N³/2^i gives the N² base cases at N = 2^${k}`);
+    }
+    const ns = [2 ** 6, 2 ** 9, 2 ** 12, 2 ** 15];
+    ok(flat(T, (N) => N ** 3, ns, 1.1) && !flat(T, (N) => N ** 3 * Math.log2(N), ns, 1.5) && !flat(T, (N) => N * N, ns, 1.5) && !flat(T, (N) => N ** 4, ns, 1.5), "m10 Q5d: T(N) is Θ(N³), not N³ log N, N² or N⁴"); }
   const m10q5 = html.match(/<section class="page" id="m10-q5".*?<\/section>/s)[0];
-  ok((m10q5.match(/data-tree="8T\(N\/4\)\+N"/g) || []).length === 2 && (m10q5.match(/class="rtree" data-levels="N\|N\/4" data-branch="8"/g) || []).length === 2, "m10 Q5a: the level table and the drawn tree are shown in the answer and the solution");
-  Object.assign(EXPECT, { [`${P}-q5.b`]: "8^i*(n/4^i)", [`${P}-q5.c`]: "log_4(n)", [`${P}-q5.d`]: "N^1.5" });
-  ok(right(`${P}-q5.b`, "2^i*n") && right(`${P}-q5.b`, "n*2^i") && !right(`${P}-q5.b`, "n/4^i") && !right(`${P}-q5.b`, "8^i*n") && !right(`${P}-q5.b`, "n"), "m10 Q5b: the level work is accepted in either form; per-call work, unshrunk input and N per level are not");
-  ok(right(`${P}-q5.c`, "log4 n") && right(`${P}-q5.c`, "log(n)/2") && !right(`${P}-q5.c`, "log n") && !right(`${P}-q5.c`, "log_8 n"), "m10 Q5c: log base 4 accepted, plain log and base 8 not");
-  ok(right(`${P}-q5.d`, "n^(3/2)") && right(`${P}-q5.d`, "n sqrt(n)") && ["n log n", "n", "n^3", "n^2"].every((w) => !right(`${P}-q5.d`, w)), "m10 Q5d: N^(3/2) and N√N accepted; the misconceptions are not");
+  ok((m10q5.match(/data-tree="4T\(N\/2\)\+N\^3"/g) || []).length === 2 && (m10q5.match(/class="rtree" data-levels="N\|N\/2\|N\/4" data-branch="4" data-work="N³\|N³\/8\|N³\/64"/g) || []).length === 2, "m10 Q5a: the level table and the drawn tree are shown in the answer and the solution");
+  ok(!/4T\\left\(\\frac\{N\}\{2\}\\right\) \+ N\^3/.test(html.replace(m10q5, "")) && (html.match(/data-tree="4T\(N\/2\)\+N\^3"/g) || []).length === 2, "m10 Q5: 4T(N/2) + N³ appears in no other part");
+  Object.assign(EXPECT, { [`${P}-q5.b`]: "4^i*(n/2^i)^3", [`${P}-q5.c`]: "log_2(n)", [`${P}-q5.d`]: "N^3" });
+  ok(right(`${P}-q5.b`, "n^3/2^i") && right(`${P}-q5.b`, "n^3*(1/2)^i") && right(`${P}-q5.b`, "n^3*0.5^i") && ["n^3/8^i", "4^i*n^3", "n^3", "2^i*n^3"].every((w) => !right(`${P}-q5.b`, w)), "m10 Q5b: the level work is accepted in either form; per-call work, unhalved input, N³ per level and the flipped ratio are not");
+  ok(right(`${P}-q5.c`, "log2 n") && right(`${P}-q5.c`, "log n") && !right(`${P}-q5.c`, "log_4 n") && !right(`${P}-q5.c`, "log_8 n"), "m10 Q5c: log base 2 (or a bare log) accepted, base 4 and base 8 not");
+  ok(right(`${P}-q5.d`, "n^3") && right(`${P}-q5.d`, "N^3") && ["n^3 log n", "n^2", "n^4"].every((w) => !right(`${P}-q5.d`, w)), "m10 Q5d: N³ accepted; the misconceptions are not");
 
   /* Q6: the max heap 95 88 70 60 80 65 40 30 55 75 50 */
   {
@@ -2706,16 +2709,19 @@ const P = "cse332-mt-mock";
     const gb = [12, 15, 18];
     ok(flat((n) => run(grow, n), (n) => 2 ** n, gb, 1.05) && !flat((n) => run(grow, n), (n) => n * 2 ** n, gb, 1.2), "m13 Q2b: grow is Θ(2ⁿ), not n · 2ⁿ");
 
-    const spread = (n) => { st++; if (n < 4) return 1; let total = 0; for (let i = 0; i < n; i++) { total += i; st++; } for (let k = 0; k < 8; k++) total += spread(Math.trunc(n / 4)); return total; };
-    const gc = [4 ** 5, 4 ** 7, 4 ** 9];
-    ok(flat((n) => run(spread, n), (n) => n ** 1.5, gc, 1.1) && !flat((n) => run(spread, n), (n) => n * lg(n), gc, 1.5) && !flat((n) => run(spread, n), (n) => n * n, gc, 1.5) && Math.abs(lg(8) / lg(4) - 1.5) < 1e-12, "m13 Q2c: spread is Θ(n^1.5) (8^(log₄ n) = n^(log₄ 8)), not n log n or n²");
+    let sl = 0;
+    const spread = (n) => { st++; if (n < 4) return 1; let total = 0; for (let i = 0; i * i < n; i++) { total += i; st++; sl++; } for (let k = 0; k < 4; k++) total += spread(Math.trunc(n / 4)); return total; };
+    const gc = [4 ** 6, 4 ** 8, 4 ** 10];
+    ok(flat((n) => run(spread, n), (n) => n, gc, 1.1) && !flat((n) => run(spread, n), Math.sqrt, gc, 1.5) && !flat((n) => run(spread, n), (n) => Math.sqrt(n) * lg(n), gc, 1.5) && !flat((n) => run(spread, n), (n) => n * lg(n), gc, 1.5), "m13 Q2c: spread is Θ(n), not √n, √n log n or n log n");
+    ok([3, 5, 7].every((k) => { sl = 0; spread(4 ** k); let w = 0; for (let i = 0; i < k; i++) w += 4 ** i * 2 ** (k - i); return sl === w && w === 2 ** k * (2 ** k - 1); }), "m13 Q2c: level i loops 4^i · √n/2^i = 2^i √n times; the loops sum to √n(√n − 1)");
 
     const fold = (n) => { st++; if (n <= 1) return 1; let t = 0; for (let i = 0; i < n; i++) for (let j = 1; j < n; j *= 2) { t++; st++; } return t + fold(Math.trunc(n / 2)) + fold(Math.trunc(n / 2)); };
     const gd = [2 ** 8, 2 ** 12, 2 ** 16];
     ok(flat((n) => run(fold, n), (n) => n * lg(n) ** 2, gd, 1.25) && !flat((n) => run(fold, n), (n) => n * lg(n), gd, 1.25), "m13 Q2d: fold is Θ(n log² n), not n log n");
     ok([2 ** 6, 2 ** 10].every((n) => { let w = 0; for (let i = 0; i < lg(n); i++) w += 2 ** i * (n / 2 ** i) * Math.ceil(lg(n / 2 ** i)); st = 0; fold(n); return st - (2 * n - 1) === w; }), "m13 Q2d: the level sum Σ n(log n − i) matches fold's loop count");
-    Object.assign(EXPECT, { [`${P}-q2.a`]: "n^2", [`${P}-q2.b`]: "2^n", [`${P}-q2.c`]: "n^1.5", [`${P}-q2.d`]: "n log^2 n" });
-    ok(right(`${P}-q2.c`, "n^(3/2)") && right(`${P}-q2.c`, "n sqrt n") && !right(`${P}-q2.c`, "n^2"), "m13 Q2c: n^(3/2) and n√n are accepted, n² is not");
+    Object.assign(EXPECT, { [`${P}-q2.a`]: "n^2", [`${P}-q2.b`]: "2^n", [`${P}-q2.c`]: "n", [`${P}-q2.d`]: "n log^2 n" });
+    ok(right(`${P}-q2.c`, "n") && right(`${P}-q2.c`, "O(n)") && ["sqrt(n)", "sqrt(n) log n", "n log n", "n^1.5"].every((w) => !right(`${P}-q2.c`, w)), "m13 Q2c: n is accepted; √n, √n log n, n log n and n^1.5 are not");
+    ok(!/spread\(n \/ 4\)/.test(html.replace(html.match(/<section class="page" id="m13-q2".*?<\/section>/s)[0], "")) && !/for \(int k = 0; k &lt; 8; k\+\+\)/.test(html.match(/<section class="page" id="m13-q2".*?<\/section>/s)[0]), "m13 Q2c: the 4-call √n-loop spread appears only in mock 13, and the old 8-call version is gone");
   }
 
   /* Q3: each identity numerically, then the classes */
@@ -3055,11 +3061,12 @@ const P = "cse332-mt-mock";
     ok(flat((n) => mixA(n).steps, (n) => n ** 1.5, nsA, 2) && !flat((n) => mixA(n).steps, (n) => n * Math.log2(n), nsA, 2), "m16 Q2a: mixA is Θ(n^1.5), not n log n");
     ok(mixA(2 ** 20).inner > 10 * mixA(2 ** 20).helper, "m16 Q2a: the j loop is over 10 times bits' work at n = 2^20, so it dominates");
     let loops = 0;
-    const mixB = (n) => { if (n <= 1) { loops++; return 1; } for (let i = 0; i * i < n; i++) loops++; return mixB(Math.trunc(n / 4)) + mixB(Math.trunc(n / 4)); };
+    const mixB = (n) => { if (n <= 1) { loops++; return 1; } for (let i = 0; i * i < n; i++) loops++; return mixB(Math.trunc(n / 8)) + mixB(Math.trunc(n / 8)); };
     const runB = (n) => { loops = 0; mixB(n); return loops; };
-    const nsB = [4 ** 6, 4 ** 10, 4 ** 14];
-    ok(flat(runB, (n) => Math.sqrt(n) * Math.log2(n), nsB, 1.3) && !flat(runB, (n) => Math.sqrt(n), nsB, 1.3) && !flat(runB, (n) => n, nsB, 1.3), "m16 Q2b: mixB is Θ(√n log n), not √n or n");
-    ok([4, 8, 12].every((k) => runB(4 ** k) === 2 ** k * (k + 1)), "m16 Q2b: at n = 4^k every one of the k levels loops √n times, plus √n base cases");
+    const nsB = [8 ** 6, 8 ** 8, 8 ** 10, 8 ** 12];
+    ok(flat(runB, (n) => Math.sqrt(n), nsB, 1.1) && !flat(runB, (n) => Math.sqrt(n) * Math.log2(n), nsB, 1.3) && !flat(runB, (n) => n, nsB, 1.3) && !flat(runB, Math.log2, nsB, 1.3), "m16 Q2b: mixB is Θ(√n), not √n log n, n or log n");
+    ok(nsB.every((n) => runB(n) >= Math.sqrt(n) && runB(n) < Math.sqrt(n) / (1 - Math.SQRT1_2) + 2 * Math.cbrt(n)), "m16 Q2b: the root's √n loop is a floor, and the shrinking levels add less than √n/(1 − 1/√2) plus the n^(1/3) base cases");
+    ok(!/mixB\(n \/ 4\)/.test(html) && /mixB\(n \/ 8\) \+ mixB\(n \/ 8\)/.test(html.match(/<section class="page" id="m16-q2".*?<\/section>/s)[0]), "m16 Q2b: the n/8 version replaced the n/4 one that matched mock 4's prune");
     const depth = (m) => (m <= 1 ? 1 : 1 + depth(Math.trunc(m / 2)));
     const mixC = (n) => { let j = 0, d = 0; for (let i = 1; i < n; i *= 2) { for (let x = 0; x < i; x++) j++; d += depth(n); } return { j, d, all: j + d }; };
     const nsC = [2 ** 10, 2 ** 15, 2 ** 20];
@@ -3069,7 +3076,8 @@ const P = "cse332-mt-mock";
     const runD = (n) => { dl = dc = 0; mixD(n); return dl + dc; };
     const nsD = [2 ** 8, 2 ** 10, 2 ** 13];
     ok(flat(runD, (n) => n * Math.log2(n), nsD, 1.3) && !flat(runD, (n) => n, nsD, 1.3) && !flat(runD, (n) => n * n, nsD, 1.3), "m16 Q2d: mixD is Θ(n log n), not n or n²");
-    Object.assign(EXPECT, { [`${P}-q2.a`]: "n^1.5", [`${P}-q2.b`]: "sqrt(n) log n", [`${P}-q2.c`]: "n", [`${P}-q2.d`]: "n log n" });
+    Object.assign(EXPECT, { [`${P}-q2.a`]: "n^1.5", [`${P}-q2.b`]: "sqrt(n)", [`${P}-q2.c`]: "n", [`${P}-q2.d`]: "n log n" });
+    ok(right(`${P}-q2.b`, "sqrt n") && right(`${P}-q2.b`, "n^0.5") && ["sqrt(n) log n", "log n", "n", "n^(1/3)"].every((w) => !right(`${P}-q2.b`, w)), "m16 Q2b: √n accepted in either form; √n log n, log n, n and n^(1/3) are not");
   }
 
   /* Q3: on a sample of large even and odd n, a ratio that stays put is bounded; one that grows 10× is not */
