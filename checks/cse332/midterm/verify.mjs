@@ -2233,50 +2233,75 @@ const P = "cse332-mt-mock";
     ok(allBST, "m11 Q1e: AVL trees built from random inserts are all BSTs");
     Object.assign(EXPECT, { [`${P}-q1.e1`]: "yes", [`${P}-q1.e2`]: "no" });
   }
-  { const T = (n) => (n === 1 ? 1 : 2 * T(n / 2) + 1); ok([1, 2, 16, 1024, 2 ** 20].every((N) => T(N) === 2 * N - 1), "m11 Q1g: T(N) = 2T(N/2) + 1 is 2N − 1"); }
+  { // g) T(N) = T(N/2) + log N: one call per level, log N − i at level i
+    const T = (n) => (n === 1 ? 1 : T(n / 2) + Math.log2(n));
+    ok(Array.from({ length: 41 }, (_, L) => L).every((L) => T(2 ** L) === 1 + (L * (L + 1)) / 2), "m11 Q1g: T(2^L) = 1 + L(L + 1)/2");
+    ok(flat((N) => T(N), (N) => Math.log2(N) ** 2, [2 ** 125, 2 ** 250, 2 ** 500, 2 ** 1000], 1.1) && !flat((N) => T(N), (N) => Math.log2(N), [2 ** 125, 2 ** 250, 2 ** 500, 2 ** 1000], 1.1), "m11 Q1g: T(N) is Θ(log² N), not log N");
+  }
   { // h) the smallest c with n0 = 2
     const need = (n) => (4 * n * n + 6 * n + 8) / (n * n);
     const c = Math.max(...Array.from({ length: 10000 }, (_, i) => need(i + 2)));
     ok(c === 9 && need(1) === 18 && need(2) === 9, "m11 Q1h: 4n² + 6n + 8 ≤ c n² from n = 2 needs c = 9 (n0 = 1 would need 18)");
     EXPECT[`${P}-q1.h`] = String(c);
   }
-  { let t = null; for (let k = 1; k <= 50; k++) t = bstIns(t, k);
-    ok(hgt(t) === 49, "m11 Q1i: 50 sorted BST inserts make a chain of height 49"); EXPECT[`${P}-q1.i`] = String(hgt(t)); }
-  { // j) a circular array of capacity 10, front 7, size 5
-    const cap = 10, front = 7, size = 5, used = Array.from({ length: size }, (_, k) => (front + k) % cap);
-    ok(used.join(" ") === "7 8 9 0 1" && (front + size) % cap === 2, "m11 Q1j: the 5 elements fill 7, 8, 9, 0, 1; the next enqueue goes at 2");
-    ok(html.includes("<th>holds</th><td>4th</td><td>5th</td><td>new</td>"), "m11 Q1j: the table puts the new element at index 2");
-    EXPECT[`${P}-q1.j`] = String((front + size) % cap);
+  { // i) balances in the drawn BST
+    const t = parse("30(20(10,),40(,60(50,70(,80))))"), n40 = t[2];
+    ok(isBST(t) && shapeIn(t) && n40[0] === 40 && bal(n40) === -3 && bal(t) === -2, "m11 Q1i: the drawn tree is a BST; 40 has balance −3 and the root −2");
+    const balZero = (x) => (x[1] ? hgt(x[1]) : 0) - (x[2] ? hgt(x[2]) : 0);
+    ok(balZero(n40) === -2 && balZero(t) === -2, "m11 Q1i: taking an empty subtree as height 0 gives −2 for 40 (the empty-height-zero miscon)");
+    EXPECT[`${P}-q1.i1`] = String(bal(n40)); EXPECT[`${P}-q1.i2`] = String(bal(t));
+    ok(right(`${P}-q1.i1`, "−3") && right(`${P}-q1.i2`, "−2"), "m11 Q1i: a typed minus sign is accepted");
   }
-  Object.assign(EXPECT, { [`${P}-q1.a`]: "N", [`${P}-q1.b`]: "N", [`${P}-q1.d`]: "N^1.5", [`${P}-q1.f`]: "1", [`${P}-q1.g`]: "N" });
+  { // j) a queue and a stack
+    const Q = [1, 2, 3, 4, 5], S = [];
+    for (let k = 0; k < 3; k++) S.push(Q.shift());
+    for (let k = 0; k < 2; k++) Q.push(S.pop());
+    ok(Q.join(" ") === "4 5 3 2" && S.join(" ") === "1", "m11 Q1j: Q ends 4 5 3 2 with 1 left on S");
+    { const Q2 = [1, 2, 3, 4, 5], S2 = []; for (let k = 0; k < 3; k++) S2.push(Q2.shift()); for (let k = 0; k < 2; k++) Q2.push(S2.shift());
+      const Q3 = [1, 2, 3, 4, 5], S3 = []; for (let k = 0; k < 3; k++) S3.push(Q3.shift()); for (let k = 0; k < 2; k++) Q3.unshift(S3.pop());
+      ok(Q2.join(" ") === "4 5 1 2" && Q3.join(" ") === "2 3 4 5", "m11 Q1j: popping the oldest gives 4 5 1 2; enqueueing at the front gives 2 3 4 5"); }
+    ok(html.includes("<tr><td>3 × dequeue, push</td><td>4 5</td><td>3 2 1</td></tr><tr><td>pop, enqueue</td><td>4 5 3</td><td>2 1</td></tr><tr><td>pop, enqueue</td><td>4 5 3 2</td><td>1</td></tr>"), "m11 Q1j: the table matches the simulation");
+    EXPECT[`${P}-q1.j`] = Q.join(", ");
+  }
+  Object.assign(EXPECT, { [`${P}-q1.a`]: "N", [`${P}-q1.b`]: "N", [`${P}-q1.d`]: "N^1.5", [`${P}-q1.f`]: "1", [`${P}-q1.g`]: "log^2 N" });
 
   /* Q2: the code with a step counter */
   {
-    const sift = (n) => { let c = 0; for (let i = n; i >= 1; i = Math.trunc(i / 2)) for (let j = 0; j < i; j++) c++; return c; };
+    const pace = (n) => { let count = 0, i = 0, step = 1; while (i < n) { i += step; step++; count++; } return count; };
+    ok([1, 3, 6, 10].every((n, k) => pace(n) === k + 1) && pace(11) === 5, "m11 Q2a: i is 1, 3, 6, 10 after passes 1 to 4");
+    ok([10, 1000, 10 ** 6, 10 ** 10].every((n) => Math.abs(pace(n) - Math.sqrt(2 * n)) <= 1), "m11 Q2a: pace runs about √(2n) passes: Θ(√n)");
     const ns = [2 ** 10, 2 ** 14, 2 ** 18, 2 ** 20];
-    ok(flat(sift, (n) => n, ns, 1.2) && !flat(sift, (n) => n * Math.log2(n), ns, 1.2) && ns.every((n) => sift(n) < 2 * n), "m11 Q2a: sift runs under 2n steps: Θ(n), not n log n");
     const tally = (n) => { let c = 0; for (let i = 0; i < n * n; i++) for (let j = 0; j < 10; j++) c++; return c; };
     ok([1, 7, 100, 300].every((n) => tally(n) === 10 * n * n), "m11 Q2b: tally runs 10n² steps");
     let loops = 0;
     const fold = (n) => { if (n <= 1) return 1; let s = 0; for (let i = 0; i < n; i++) { s += i; loops++; } return s + fold(Math.trunc(n / 2)); };
     const fl = (n) => { loops = 0; fold(n); return loops + 1; };
     ok(flat(fl, (n) => n, ns, 1.2) && !flat(fl, (n) => n * Math.log2(n), ns, 1.2) && ns.every((n) => fl(n) < 2 * n), "m11 Q2c: fold's loops total under 2n: Θ(n), not n log n");
-    { // d) n, n − 1, …, 1 into a min heap: every insert climbs to the root
-      const pile = (n) => { let h = [], swaps = 0, allTop = true; for (let i = n; i > 0; i--) { const st = []; h = heapInsert(h, i, minCmp, st); swaps += st.length - 1; if (h[0] !== i) allTop = false; } return { h, swaps, allTop }; };
-      ok([10, 100, 1000].every((n) => { const r = pile(n); let d = 0; for (let k = 0; k < n; k++) d += Math.floor(Math.log2(k + 1)); return r.allTop && r.swaps === d; }), "m11 Q2d: each insert climbs to the root: the swaps are Σ ⌊log₂(k + 1)⌋");
-      ok(flat((n) => pile(n).swaps + n, (n) => n * Math.log2(n), [2 ** 8, 2 ** 10, 2 ** 12], 1.3) && !flat((n) => pile(n).swaps + n, (n) => n, [2 ** 8, 2 ** 10, 2 ** 12], 1.3), "m11 Q2d: that total is Θ(n log n), not n");
-      const seven = pile(7).h;
-      ok(seven.join(" ") === "1 4 2 7 5 6 3" && heapIn(seven), "m11 Q2d: the n = 7 heap is drawn");
+    { // d) insert 1..n into a min heap, then n deleteMins
+      const drain = (n) => {
+        const h = []; let ins = 0, del = 0;
+        for (let v = 1; v <= n; v++) { h.push(v); let i = h.length - 1; while (i > 0 && h[(i - 1) >> 1] > h[i]) { const q = (i - 1) >> 1; [h[i], h[q]] = [h[q], h[i]]; i = q; ins++; } }
+        const built = [...h];
+        while (h.length) { const last = h.pop(); if (!h.length) break; h[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; if (l >= h.length) break; const c = r < h.length && h[r] < h[l] ? r : l; if (h[c] >= h[i]) break; [h[i], h[c]] = [h[c], h[i]]; i = c; del++; } }
+        return { built, ins, del, left: h.length };
+      };
+      ok([7, 100, 1000].every((n) => { const r = drain(n); return r.ins === 0 && r.left === 0 && r.built.every((v, i) => v === i + 1); }), "m11 Q2d: increasing inserts never swap and leave the array 1..n; n deleteMins empty it");
+      const ns2 = [2 ** 10, 2 ** 13, 2 ** 16];
+      ok(flat((n) => drain(n).del + n, (n) => n * Math.log2(n), ns2, 1.3) && !flat((n) => drain(n).del + n, (n) => n, ns2, 1.3), "m11 Q2d: the deleteMins total Θ(n log n), not n");
+      ok(Math.round(drain(2 ** 16).del / 2 ** 16) === 13, "m11 Q2d: at n = 65,536 the deleteMins average about 13 swaps each");
+      const sd = [], d7 = heapDelete([1, 2, 3, 4, 5, 6, 7], minCmp, sd);
+      ok(d7.join(" ") === "2 4 3 7 5 6" && sd.length === 3 && heapIn([1, 2, 3, 4, 5, 6, 7]) && heapIn(d7), "m11 Q2d: for n = 7 the first deleteMin sinks 7 twice; both heaps drawn");
     }
-    Object.assign(EXPECT, { [`${P}-q2.a`]: "n", [`${P}-q2.b`]: "n^2", [`${P}-q2.c`]: "n", [`${P}-q2.d`]: "n log n" });
+    Object.assign(EXPECT, { [`${P}-q2.a`]: "sqrt n", [`${P}-q2.b`]: "n^2", [`${P}-q2.c`]: "n", [`${P}-q2.d`]: "n log n" });
   }
 
   /* Q3 */
-  ok(G.relate("n log n", "n^2").o, "m11 Q3a: Θ(n log n) is always O(n²)");
+  { const pairs = Array.from({ length: 500 }, () => [1 + Math.floor(Math.random() * 1e6), 1 + Math.floor(Math.random() * 1e6)]);
+    ok(pairs.every(([f, g]) => (f + g) / 2 <= Math.max(f, g) && Math.max(f, g) <= f + g), "m11 Q3a: (f + g)/2 ≤ max(f, g) ≤ f + g, so max is always Θ(f + g)"); }
   ok(G.relate("log n", "n").o && G.relate("log n", "log n").theta && G.relate("n", "n").o && !G.relate("n", "log n").theta, "m11 Q3b: log n is both; n is O(n) but not Θ(log n): sometimes");
-  ok(flat((n) => n / Math.log2(n) / Math.sqrt(n), (n) => Math.sqrt(n) / Math.log2(n), [2 ** 10, 2 ** 20, 2 ** 40], 1.01) && [2 ** 20, 2 ** 40, 2 ** 60].map((n) => Math.sqrt(n) / Math.log2(n)).every((r, i, a) => i === 0 || r > 10 * a[i - 1]), "m11 Q3c: (n / log n) / √n = √n / log n grows without bound: always");
+  ok(G.relate("n log n", "n").omega && G.relate("n^2", "n log n").omega && G.relate("n^2", "n").omega && G.relate("n log n", "n log n").omega, "m11 Q3c: Ω(g) with g = Θ(n log n) chains to Ω(n): always");
   ok(G.relate("n^2", "n").omega && G.relate("n^2", "n log n").omega && G.relate("n", "n").omega && !G.relate("n", "n log n").omega, "m11 Q3d: n² is both; n is Ω(n) but not Ω(n log n): sometimes");
-  ok(2 ** 10 / 2 ** 5 === 32 && 2 ** 40 / 2 ** 20 > 1e6 && [10, 20, 40, 80].every((n) => 2 ** n / 2 ** (n / 2) === 2 ** (n / 2)), "m11 Q3e: 2ⁿ / 2^(n/2) = 2^(n/2) grows: never Θ");
+  ok(!G.relate("n log n", "n").o && !G.relate("n^2", "n").o && [2 ** 10, 2 ** 20, 2 ** 40].every((n) => Math.max(1, n * Math.log2(n)) / n === Math.log2(n)), "m11 Q3e: max(f, g) ≥ g ≥ c n log n, and n log n is not O(n): never");
   ok(!G.relate("log n", "n").omega, "m11 Q3f: O(log n) is never Ω(n)");
   ok(G.relate("n", "n").theta && G.relate("n", "n^2").o && G.relate("n", "n^2").o, "m11 Q3g: Θ then O chains to O: always");
   ok(G.relate("n + n", "n").theta && G.relate("n^2", "n").omega && !G.relate("n^2 + n", "n").theta, "m11 Q3h: f = g gives Θ(g); f = n², g = n does not: sometimes");
@@ -2340,11 +2365,13 @@ const P = "cse332-mt-mock";
       const grow = (a, left) => { if (!left.length) { heaps.push(a); return; } for (const v of left) if (!a.length || a[(a.length - 1) >> 1] < v) grow([...a, v], left.filter((x) => x !== v)); };
       grow([], [1, 2, 3, 4, 5, 6, 7]);
       const leafMax = heaps.every((a) => 2 * a.indexOf(7) + 1 >= a.length);
-      const sortedOK = [1, 2, 3, 5, 10, 31].every((n) => heapOK(Array.from({ length: n }, (_, i) => i), minCmp));
-      const oneLess = heaps.every((a) => a[1] < a[2]);
-      ok(heaps.length === 80 && leafMax && sortedOK && !oneLess && heaps.some((a) => a[1] > a[2]), "m11 Q6c: over all 80 min heaps of 1..7, 7 is always at a leaf, sorted arrays are heaps, and index 1 is not always below index 2");
-      ok(heapIn([1, 3, 2]) && heapIn([1, 2, 3]) && heapOK([1, 3, 2], minCmp), "m11 Q6c: the two sibling orders are drawn");
-      Object.assign(EXPECT, { [`${P}-q6.c1`]: "true", [`${P}-q6.c2`]: "true", [`${P}-q6.c3`]: "false" });
+      const levelsOrdered = heaps.every((a) => Math.min(...a.slice(3, 7)) > Math.max(a[1], a[2]));
+      const ex = [1, 2, 10, 3, 4, 11, 12];
+      ok(heaps.length === 80 && leafMax && !levelsOrdered && heapOK(ex, minCmp) && Math.min(...ex.slice(3)) < ex[2] && heapIn(ex), "m11 Q6c: over all 80 min heaps of 1..7, 7 is always at a leaf and depth 2 is not always above depth 1; the example is a heap, drawn");
+      const subOK = (a, r) => { const loc = []; const walk = (g, j) => { if (g >= a.length) return; loc.push([j, a[g]]); walk(2 * g + 1, 2 * j + 1); walk(2 * g + 2, 2 * j + 2); }; walk(r, 0); const sub = []; for (const [j, v] of loc) sub[j] = v; return sub.length === loc.length && heapOK(sub, minCmp); };
+      let subs = true; for (let n = 1; n <= 40; n++) { const a = []; for (let k = 0; k < n; k++) a.push(1 + Math.floor(Math.random() * 1000)); let h = []; for (const v of a) h = heapInsert(h, v, minCmp, []); for (let r = 0; r < n; r++) if (!subOK(h, r)) subs = false; }
+      ok(subs && heaps.every((a) => a.every((_, r) => subOK(a, r))), "m11 Q6c: every subtree of every heap tried (sizes 1 to 40, and all 80 on 1..7) is complete and ordered");
+      Object.assign(EXPECT, { [`${P}-q6.c1`]: "true", [`${P}-q6.c2`]: "false", [`${P}-q6.c3`]: "true" });
     }
     Object.assign(EXPECT, { [`${P}-q6.a`]: h.join(", "), [`${P}-q6.b`]: D.join(" ") });
   }
@@ -2399,12 +2426,15 @@ const P = "cse332-mt-mock";
     ok(allSorted && heapOK([1, 3, 2], minCmp) && heapPre([1, 3, 2]).join() === "1,3,2" && heapIn([1, 3, 2]), "m12 Q1c: every BST on 1..6 lists in order; the min heap 1 3 2 pre-orders as 1, 3, 2 (drawn)");
     EXPECT[`${P}-q1.c1`] = "yes"; EXPECT[`${P}-q1.c2`] = "no";
   }
-  { // d) the most nodes in an AVL tree of height h, by DP over subtree heights
-    const most = [1]; most[-1] = 0;
-    for (let h = 1; h <= 10; h++) most[h] = 1 + 2 * most[h - 1];
-    ok(most.every((m, h) => m === 2 ** (h + 1) - 1) && most[2] === 7, "m12 Q1d: the most nodes at height h is 2^(h+1) − 1 (7 at height 2)");
-    EXPECT[`${P}-q1.d`] = "2*2^h - 1";
-    ok(right(`${P}-q1.d`, "2^(h+1)-1") && right(`${P}-q1.d`, "2^(h+1) - 1") && !right(`${P}-q1.d`, "2^h-1") && !right(`${P}-q1.d`, "2^(h+1)"), "m12 Q1d: forms accepted; off-by-one forms not");
+  { // d) 1..6 into an empty AVL tree
+    let t = null; const log = [], snaps = [];
+    for (let k = 1; k <= 6; k++) { const l = []; t = avl(t, k, l); log.push(l.join()); snaps.push(t); }
+    ok(log.join("|") === "||single||single|single" && str(t) === "4(2(1,3),5(,6))" && hgt(t) === 2 && isAVL(t), "m12 Q1d: single rotations after 3, 5 and 6 give 4(2(1,3),5(,6)), height 2");
+    ok([snaps[2], snaps[4], snaps[5]].every(shapeIn), "m12 Q1d: the trees after each rotation are drawn");
+    { let b = null; for (let k = 1; k <= 6; k++) b = bstIns(b, k); const miss = bstIns(snaps[4], 6); ok(hgt(b) === 5 && hgt(miss) === 3 && !isAVL(miss), "m12 Q1d: no rotations gives height 5; skipping the root rotation gives 3"); }
+    const few = [1, 2]; for (let h = 2; h <= 3; h++) few[h] = 1 + few[h - 1] + few[h - 2];
+    ok(few[3] === 7 && 2 ** 2 - 1 === 3, "m12 Q1d: an AVL tree of height 3 needs 7 nodes; height 1 holds at most 3");
+    EXPECT[`${P}-q1.d`] = String(hgt(t));
   }
   { // e) findMin: heap root; leftmost walk in a BST built largest first
     let t = null; for (let k = 50; k >= 1; k--) t = bstIns(t, k);
@@ -2416,17 +2446,18 @@ const P = "cse332-mt-mock";
     const n0 = Array.from({ length: 100 }, (_, i) => i + 1).find((n) => Array.from({ length: 1000 }, (_, k) => n + k).every(holds));
     ok(n0 === 8 && !holds(7) && 3 * 49 + 42 + 8 === 197, "m12 Q1f: with c = 4 the smallest n₀ is 8; n = 7 fails by 1 (197 > 196)");
     EXPECT[`${P}-q1.f`] = String(n0); }
-  { // g) a circular queue of capacity 10: start at front 0, run until front is 7 with 6 elements, then enqueue
-    const cap = 10, arr = new Array(cap).fill(null); let front = 0, size = 0;
-    const enq = (x) => { const b = (front + size) % cap; arr[b] = x; size++; return b; };
-    const deq = () => { const x = arr[front]; arr[front] = null; front = (front + 1) % cap; size--; return x; };
-    for (let k = 0; k < 7; k++) enq(k); for (let k = 0; k < 7; k++) deq(); for (let k = 0; k < 6; k++) enq(100 + k);
-    const at = enq(999);
-    ok(front === 7 && size === 7 && at === 3 && arr[2] === 105, "m12 Q1g: with front 7 and 6 elements the next enqueue goes to index 3 (the back was at 2)");
-    EXPECT[`${P}-q1.g`] = String(at); }
+  { // g) a stack sequence; the same sequence on a queue gives the FIFO miscon
+    const ops = ["push 1", "push 2", "push 3", "pop", "push 4", "pop", "pop", "push 5", "pop", "pop"];
+    const run = (take) => { const a = [], out = []; for (const op of ops) { if (op === "pop") out.push(take(a)); else a.push(Number(op.split(" ")[1])); } return out; };
+    const st = run((a) => a.pop()), qu = run((a) => a.shift());
+    ok(st.join(" ") === "3 4 2 5 1" && qu[2] === 3, "m12 Q1g: the pops return 3 4 2 5 1; a queue's third would be 3");
+    ok(html.includes("<tr><td>pop</td><td>3</td><td>1 2</td></tr><tr><td>push 4</td><td></td><td>1 2 4</td></tr><tr><td>pop</td><td>4</td><td>1 2</td></tr><tr><td>pop</td><td>2</td><td>1</td></tr><tr><td>push 5</td><td></td><td>1 5</td></tr><tr><td>pop</td><td>5</td><td>1</td></tr><tr><td>pop</td><td>1</td><td>empty</td></tr>"), "m12 Q1g: the table matches the simulation");
+    EXPECT[`${P}-q1.g`] = String(st[2]); }
   ok([2 ** 10, 2 ** 20, 2 ** 30].every((N) => Math.abs(Math.log2(N * N) + N - (2 * Math.log2(N) + N)) < 1e-6) && sameCls("2 log n + n + sqrt(n)", "n"), "m12 Q1h: log(N² · 2ᴺ) = 2 log N + N; with √N it is Θ(N)");
   EXPECT[`${P}-q1.h`] = "N";
-  { const T = (n) => (n === 1 ? 1 : 2 * T(n / 2) + 1); ok(Array.from({ length: 20 }, (_, k) => 2 ** k).every((N) => T(N) === 2 * N - 1), "m12 Q1i: T(N) = 2T(N/2) + 1 is 2N − 1"); EXPECT[`${P}-q1.i`] = "N"; }
+  { const T = (N) => { let t = 1; for (let k = 2; k <= N; k++) t += k * k; return t; };
+    ok([1, 2, 10, 100, 5000].every((N) => T(N) === (N * (N + 1) * (2 * N + 1)) / 6) && [10, 100, 5000].every((N) => T(N) >= N ** 3 / 8 && T(N) <= N ** 3), "m12 Q1i: T(N) = T(N − 1) + N² is N(N + 1)(2N + 1)/6, between N³/8 and N³");
+    ok(flat(T, (N) => N ** 3, [1000, 4000, 16000], 1.1), "m12 Q1i: Θ(N³)"); EXPECT[`${P}-q1.i`] = "N^3"; }
   { const leaves = Array.from({ length: 100 }, (_, i) => i).filter((i) => 2 * i + 1 >= 100), last = Array.from({ length: 100 }, (_, i) => i).filter((i) => depth(i) === depth(99));
     ok(leaves.length === 50 && leaves[0] === 50 && last.length === 37 && leaves.filter((i) => depth(i) < depth(99)).length === 13, "m12 Q1j: 100 elements have 50 leaves, 37 on the last level and 13 above it");
     EXPECT[`${P}-q1.j`] = String(leaves.length); }
