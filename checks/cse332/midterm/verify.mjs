@@ -2110,18 +2110,18 @@ const P = "cse332-mt-mock";
     const layers = (n) => { let c = 0; for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) for (let k = 0; k < n; k++) c++; return c; };
     ok([1, 5, 40, 200].every((n) => layers(n) === n * n * (n - 1) / 2), "m10 Q2a: layers runs n · n(n − 1)/2 steps");
     ok(flat(layers, (n) => n ** 3, [50, 100, 200, 300], 1.1), "m10 Q2a: layers is Θ(n³)");
-    let calls = 0;
-    const fork = (n) => { calls++; if (n <= 1) return 1; return fork(trunc(n / 2)) + fork(trunc(n / 2)) + 1; };
-    const fk = (n) => { calls = 0; fork(n); return calls; };
-    ok([1, 2, 16, 1024, 2 ** 16].every((n) => fk(n) === 2 * n - 1) && [3, 100, 1000, 54321].every((n) => fk(n) < 2 * n), "m10 Q2b: fork makes 2n − 1 calls at powers of 2 and fewer than 2n always");
-    ok(flat(fk, (n) => n, [2 ** 10, 2 ** 13, 2 ** 16, 2 ** 18], 1.1) && !flat(fk, (n) => n * Math.log2(n), [2 ** 10, 2 ** 13, 2 ** 16, 2 ** 18], 1.1), "m10 Q2b: fork is Θ(n), not n log n");
+    let calls = 0, branch = 0;
+    const fork = (n) => { calls++; if (n <= 1) return 1; const a = fork(trunc(n / 2)); if (a < 1) { branch++; return a + fork(trunc(n / 2)) + fork(trunc(n / 2)); } return a + 1; };
+    const fk = (n) => { calls = branch = 0; fork(n); return calls; };
+    ok([1, 2, 3, 16, 100, 1024, 54321, 2 ** 30].every((n) => fk(n) === Math.floor(Math.log2(n)) + 1 && branch === 0), "m10 Q2b: fork never takes the a < 1 branch and makes ⌊log₂ n⌋ + 1 calls");
+    ok(flat(fk, (n) => Math.log2(n), [2 ** 10, 2 ** 13, 2 ** 16, 2 ** 18], 1.1) && !flat(fk, (n) => n, [2 ** 10, 2 ** 13, 2 ** 16, 2 ** 18], 1.1), "m10 Q2b: fork is Θ(log n), not n");
     const grow = (n) => { let c = 0; for (let i = 1; i <= n; i *= 2) for (let j = 0; j < i; j++) c++; return c; };
     ok([1, 5, 64, 1000, 12345].every((n) => grow(n) === 2 ** (Math.floor(Math.log2(n)) + 1) - 1 && grow(n) < 2 * n), "m10 Q2c: grow runs 1 + 2 + 4 + … < 2n steps");
     ok(flat(grow, (n) => n, [1000, 4096, 50000, 2 ** 20], 2.1) && !flat(grow, (n) => n * Math.log2(n), [2 ** 10, 2 ** 20, 2 ** 30], 2.1), "m10 Q2c: grow is Θ(n), not n log n");
     const parity = (n) => { let c = 0; if (n % 2 === 0) { for (let i = 1; i < n * n; i *= 2) c++; } else { for (let i = 0; i < n; i++) for (let j = 0; j < i; j += 2) c++; } return c; };
     ok([10, 100, 1000, 10000].every((n) => parity(n) === Math.ceil(Math.log2(n * n)) && parity(n) <= 2 * Math.log2(n) + 1), "m10 Q2d: even n runs the doubling loop about 2 log₂ n times");
     ok(flat(parity, (n) => n * n, [101, 301, 1001, 3001], 1.1) && [11, 101, 1001].every((n) => parity(n) > n * n / 5), "m10 Q2d: odd n runs about n²/4 steps: the worst case is Θ(n²)");
-    Object.assign(EXPECT, { [`${P}-q2.a`]: "n^3", [`${P}-q2.b`]: "n", [`${P}-q2.c`]: "n", [`${P}-q2.d`]: "n^2" });
+    Object.assign(EXPECT, { [`${P}-q2.a`]: "n^3", [`${P}-q2.b`]: "log n", [`${P}-q2.c`]: "n", [`${P}-q2.d`]: "n^2" });
   }
 
   /* Q3 */
@@ -2138,38 +2138,44 @@ const P = "cse332-mt-mock";
     ok(pairs.every(([f, g]) => G.relate(`${f} + ${g}`, g).theta), "m10 Q3i: f + g is Θ(g) whenever f is O(g)"); }
   Object.assign(EXPECT, Object.fromEntries([["a", "never"], ["b", "never"], ["c", "sometimes"], ["d", "never"], ["e", "always"], ["f", "sometimes"], ["g", "always"], ["h", "sometimes"], ["i", "always"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
 
-  /* Q4: trio makes three calls on n/2, loops n times, and its j loop runs 6 times */
+  /* Q4: trio makes one call on n/2 and three on n/4; its nested loop runs n + n/2 + … + 2 < 2n times */
   {
-    let calls = 0, nLoop = 0, jLoop = 0;
-    const trio = (n) => {
+    let calls = 0, inner = 0, half = 0, quarter = 0;
+    const trio = (n, top = true) => {
       calls++;
       if (n <= 4) return n + 1;
-      let total = trio(trunc(n / 2));
-      for (let i = 0; i < n; i++) { total += i % 5; nLoop++; }
-      for (let j = n; j > n - 6; j--) { total--; jLoop++; }
-      total += trio(trunc(n / 2));
-      return total + trio(trunc(n / 2));
+      const sub = (m) => { if (top) { if (m === trunc(n / 2)) half++; else if (m === trunc(n / 4)) quarter++; } return trio(m, false); };
+      let total = sub(trunc(n / 2));
+      for (let i = n; i > 1; i = trunc(i / 2)) for (let k = 0; k < i; k++) { total += k % 5; if (top) inner++; }
+      for (let j = 0; j < 3; j++) total += sub(trunc(n / 4));
+      return total;
     };
-    const run = (n) => { calls = nLoop = jLoop = 0; trio(n); return { calls, nLoop, jLoop }; };
+    const run = (n) => { calls = inner = half = quarter = 0; trio(n); return { calls, inner, half, quarter }; };
+    const C = (m) => (m <= 4 ? 1 : 1 + C(trunc(m / 2)) + 3 * C(trunc(m / 4)));
     for (const n of [5, 9, 100, 1000, 54321]) {
-      const all = run(n), sub = run(trunc(n / 2));
-      ok(all.calls === 1 + 3 * sub.calls && all.nLoop - 3 * sub.nLoop === n && all.jLoop - 3 * sub.jLoop === 6, `m10 Q4: trio(${n}) makes 3 calls on n/2, loops n times, and its j loop runs 6 times`);
+      const r = run(n);
+      ok(r.half === 1 && r.quarter === 3 && r.calls === C(n), `m10 Q4: trio(${n}) calls itself once on n/2 and three times on n/4`);
+      ok(r.inner >= n && r.inner < 2 * n, `m10 Q4: trio(${n})'s nested loop runs ${r.inner} times, between n and 2n`);
     }
-    ok([0, 1, 4].every((n) => run(n).calls === 1 && run(n).nLoop === 0), "m10 Q4: n ≤ 4 makes no call and no loop");
+    ok(run(1024).inner === 2046, "m10 Q4: at n = 1024 the nested loop runs 1024 + 512 + … + 2 = 2046 times");
+    ok([0, 1, 4].every((n) => run(n).calls === 1 && run(n).inner === 0), "m10 Q4: n ≤ 4 makes no call and no loop");
   }
 
-  /* Q5: T(1) = 1, T(N) = 2T(N/2) + N² */
-  for (let k = 0; k <= 20; k++) {
-    const N = 2 ** k, T = (n) => (n === 1 ? 1 : 2 * T(n / 2) + n * n);
-    let levels = 0; for (let i = 0; i <= k; i++) levels += 2 ** i * (N / 2 ** i) ** 2;
-    ok(T(N) === levels && T(N) === 2 * N * N - N && N * N <= T(N) && T(N) < 2 * N * N, `m10 Q5: T(2^${k}) is the level sum, 2N² − N`);
-    ok((N * N) / 2 ** k === N, `m10 Q5: at level log₂ N the formula N²/2^i gives the N base cases at N = 2^${k}`);
+  /* Q5: T(1) = 1, T(N) = 8T(N/4) + N */
+  for (let k = 0; k <= 10; k++) {
+    const N = 4 ** k, T = (n) => (n === 1 ? 1 : 8 * T(n / 4) + n);
+    let levels = 0; for (let i = 0; i <= k; i++) levels += 8 ** i * (N / 4 ** i);
+    ok(T(N) === levels && T(N) === 2 * N * Math.sqrt(N) - N && N ** 1.5 <= T(N) && T(N) < 2 * N ** 1.5, `m10 Q5: T(4^${k}) is the level sum, 2N^1.5 − N`);
+    ok(2 ** k * N === N ** 1.5 && 8 ** k === N ** 1.5 && 2 ** k === Math.sqrt(N) && 8 ** (2 * k) === N ** 3, `m10 Q5: at level log₄ N the formula 2^i N gives the N^1.5 base cases at N = 4^${k}; 8^(log₂ N) would be N³`);
   }
-  ok(flat((N) => { const T = (n) => (n === 1 ? 1 : 2 * T(n / 2) + n * n); return T(N); }, (N) => N * N, [2 ** 6, 2 ** 10, 2 ** 14, 2 ** 18], 1.1), "m10 Q5d: T(N) is Θ(N²)");
-  ok((html.match(/data-tree="2T\(N\/2\)\+N\^2"/g) || []).length === 2 && (html.match(/data-levels="N\|N\/2\|N\/4" data-branch="2" data-work="N²\|N²\/4\|N²\/16"/g) || []).length === 2, "m10 Q5a: the level table and the drawn tree are shown in the answer and the solution");
-  Object.assign(EXPECT, { [`${P}-q5.b`]: "2^i*(n/2^i)^2", [`${P}-q5.c`]: "log_2(n)", [`${P}-q5.d`]: "N^2" });
-  ok(right(`${P}-q5.b`, "n^2/2^i") && right(`${P}-q5.b`, "n^2*(1/2)^i") && !right(`${P}-q5.b`, "n^2/4^i") && !right(`${P}-q5.b`, "n^2"), "m10 Q5b: the level work is accepted in either form; the per-call work and N² per level are not");
-  ok(right(`${P}-q5.c`, "log n") && right(`${P}-q5.c`, "log2 n") && !right(`${P}-q5.c`, "n"), "m10 Q5c: log n and log₂ n accepted");
+  ok(flat((N) => { const T = (n) => (n === 1 ? 1 : 8 * T(n / 4) + n); return T(N); }, (N) => N ** 1.5, [4 ** 5, 4 ** 7, 4 ** 9, 4 ** 11], 1.1), "m10 Q5d: T(N) is Θ(N^1.5)");
+  ok(!flat((N) => { const T = (n) => (n === 1 ? 1 : 8 * T(n / 4) + n); return T(N); }, (N) => N * Math.log2(N), [4 ** 5, 4 ** 7, 4 ** 9, 4 ** 11], 1.5), "m10 Q5d: T(N) is not Θ(N log N)");
+  const m10q5 = html.match(/<section class="page" id="m10-q5".*?<\/section>/s)[0];
+  ok((m10q5.match(/data-tree="8T\(N\/4\)\+N"/g) || []).length === 2 && (m10q5.match(/class="rtree" data-levels="N\|N\/4" data-branch="8"/g) || []).length === 2, "m10 Q5a: the level table and the drawn tree are shown in the answer and the solution");
+  Object.assign(EXPECT, { [`${P}-q5.b`]: "8^i*(n/4^i)", [`${P}-q5.c`]: "log_4(n)", [`${P}-q5.d`]: "N^1.5" });
+  ok(right(`${P}-q5.b`, "2^i*n") && right(`${P}-q5.b`, "n*2^i") && !right(`${P}-q5.b`, "n/4^i") && !right(`${P}-q5.b`, "8^i*n") && !right(`${P}-q5.b`, "n"), "m10 Q5b: the level work is accepted in either form; per-call work, unshrunk input and N per level are not");
+  ok(right(`${P}-q5.c`, "log4 n") && right(`${P}-q5.c`, "log(n)/2") && !right(`${P}-q5.c`, "log n") && !right(`${P}-q5.c`, "log_8 n"), "m10 Q5c: log base 4 accepted, plain log and base 8 not");
+  ok(right(`${P}-q5.d`, "n^(3/2)") && right(`${P}-q5.d`, "n sqrt(n)") && ["n log n", "n", "n^3", "n^2"].every((w) => !right(`${P}-q5.d`, w)), "m10 Q5d: N^(3/2) and N√N accepted; the misconceptions are not");
 
   /* Q6: the max heap 95 88 70 60 80 65 40 30 55 75 50 */
   {
@@ -2231,9 +2237,10 @@ const P = "cse332-mt-mock";
   const isAVL = (t) => !t || (Math.abs(bal(t)) <= 1 && isAVL(t[1]) && isAVL(t[2]));
 
   /* Q1 */
-  { // a) an array queue that keeps its front at index 0 shifts the rest on every dequeue
-    const moves = (N) => { const a = Array.from({ length: N }, (_, i) => i); let m = 0; for (let i = 1; i < a.length; i++) { a[i - 1] = a[i]; m++; } a.pop(); return m; };
-    ok([1, 10, 1000].every((N) => moves(N) === N - 1), "m11 Q1a: a dequeue from an array kept at index 0 moves N − 1 elements");
+  { // a) log₂(8^N) + √N log₂(N⁴) = 3N + 4√N log₂ N
+    const f = (N) => N * Math.log2(8) + Math.sqrt(N) * 4 * Math.log2(N), ns = [2 ** 40, 2 ** 50, 2 ** 60, 2 ** 70];
+    ok([16, 64, 256].every((N) => Math.abs(f(N) - (Math.log2(8 ** N) + Math.sqrt(N) * Math.log2(N ** 4))) < 1e-6), "m11 Q1a: the log rules give 3N + 4√N log₂ N");
+    ok(flat(f, (N) => N, ns, 1.2) && !flat(f, (N) => Math.sqrt(N) * Math.log2(N), ns, 1.2) && !flat(f, (N) => N * Math.log2(N), ns, 1.2), "m11 Q1a: f(N) is Θ(N), not √N log N or N log N");
   }
   { const f = (N) => { let s = 0; for (let t = N; t >= 1; t /= 2) s += t; return s; };
     ok([1, 2, 64, 2 ** 20].every((N) => f(N) === 2 * N - 1), "m11 Q1b: N + N/2 + … + 1 is 2N − 1"); }
@@ -2245,11 +2252,16 @@ const P = "cse332-mt-mock";
   }
   { const f = (N) => Math.sqrt(N) * (N + Math.log2(N)) + N * Math.log2(N) ** 2, ns = [2 ** 40, 2 ** 50, 2 ** 60, 2 ** 70];
     ok(flat(f, (N) => N ** 1.5, ns, 1.2) && !flat(f, (N) => N * Math.log2(N) ** 2, ns, 1.2), "m11 Q1d: √N(N + log N) + N log² N is Θ(N^1.5), not N log² N"); }
-  { // e) every AVL tree is a BST; the chain 1, 2, 3 is a BST that isn't AVL
-    const chain = bstIns(bstIns(bstIns(null, 1), 2), 3);
-    ok(isBST(chain) && !isAVL(chain) && shapeIn(chain), "m11 Q1e: the chain 1 → 2 → 3 is a BST but not an AVL tree; drawn");
-    let allBST = true; for (let r = 0; r < 200; r++) { let t = null; for (let k = 0; k < 15; k++) t = avl(t, Math.floor(Math.random() * 1000), []); if (!isBST(t) || !isAVL(t)) allBST = false; }
-    ok(allBST, "m11 Q1e: AVL trees built from random inserts are all BSTs");
+  { // e) a complete tree in BST order is AVL; a heap-ordered BST with 3+ nodes is not
+    const label = (t, lo = { v: 1 }) => { if (!t) return null; const L = label(t[1], lo); const v = lo.v++; return [v, L, label(t[2], lo)]; };
+    const complete = (n) => { const shape = (j) => (j > n ? null : [0, shape(2 * j), shape(2 * j + 1)]); return shape(1); };
+    ok(Array.from({ length: 64 }, (_, n) => label(complete(n + 1))).every((t) => isBST(t) && isAVL(t)), "m11 Q1e: every complete tree of 1 to 64 nodes in BST order is AVL");
+    const shapes = (n) => (n === 0 ? [null] : Array.from({ length: n }, (_, l) => shapes(l).flatMap((L) => shapes(n - 1 - l).map((R) => [0, L, R]))).flat());
+    const heapOrd = (t) => !t || ((!t[1] || t[1][0] > t[0]) && (!t[2] || t[2][0] > t[0]) && heapOrd(t[1]) && heapOrd(t[2]));
+    ok([3, 4, 5, 6, 7, 8, 9].every((n) => shapes(n).map((s) => label(s)).filter(isAVL).every((t) => !heapOrd(t))), "m11 Q1e: no AVL tree of 3 to 9 nodes in BST order is heap-ordered");
+    ok(shapes(2).map((s) => label(s)).some((t) => isAVL(t) && heapOrd(t)), "m11 Q1e: with 2 nodes (root and right child) it works, so the question says 3 or more");
+    const drawn = parse("4(2(1,3),6(5,))"), chain = bstIns(bstIns(bstIns(null, 1), 2), 3);
+    ok(isBST(drawn) && isAVL(drawn) && shapeIn(drawn) && heapOrd(chain) && isBST(chain) && !isAVL(chain) && shapeIn(chain), "m11 Q1e: the drawn complete BST is AVL; the drawn heap-ordered chain 1 → 2 → 3 is a BST but not AVL");
     Object.assign(EXPECT, { [`${P}-q1.e1`]: "yes", [`${P}-q1.e2`]: "no" });
   }
   { // g) T(N) = T(N/2) + √N: one call per level, √N · (1/√2)^i at level i
@@ -2328,23 +2340,24 @@ const P = "cse332-mt-mock";
   ok(G.relate("n * n", "n^2").theta && !G.relate("n^2", "n").o, "m11 Q3i: n · Θ(n) is Θ(n²), never O(n)");
   Object.assign(EXPECT, Object.fromEntries([["a", "always"], ["b", "sometimes"], ["c", "always"], ["d", "sometimes"], ["e", "never"], ["f", "never"], ["g", "always"], ["h", "sometimes"], ["i", "never"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
 
-  /* Q4: weave makes two calls on n/2 and one on n/4; its loop is a constant 100 */
+  /* Q4: weave makes two calls on n/2 and one on n/4; its i loop runs n times (steps of n up to n²) and its j loop ⌈√n⌉ */
   {
-    let calls = 0, half = 0, quarter = 0, loop = 0;
+    let calls = 0, half = 0, quarter = 0, iLoop = 0, jLoop = 0;
     const weave = (n, top = true) => {
       calls++;
       if (n < 4) return n * n;
       const sub = (m) => { if (top) { if (m === Math.trunc(n / 2)) half++; else quarter++; } return weave(m, false); };
       const left = sub(Math.trunc(n / 2));
       let mid = sub(Math.trunc(n / 4));
-      for (let i = 0; i < 100; i++) { mid += i; if (top) loop++; }
+      for (let i = 0; i < n * n; i += n) { mid += i; if (top) iLoop++; }
+      for (let j = 0; j * j < n; j++) { mid--; if (top) jLoop++; }
       const r = sub(Math.trunc(n / 2));
       return left + mid + r;
     };
-    const run = (n) => { calls = half = quarter = loop = 0; weave(n); return { calls, half, quarter, loop }; };
-    for (const n of [4, 17, 100, 1000, 54321]) {
+    const run = (n) => { calls = half = quarter = iLoop = jLoop = 0; weave(n); return { calls, half, quarter, iLoop, jLoop }; };
+    for (const n of [4, 17, 100, 1000, 40000]) {
       const r = run(n);
-      ok(r.half === 2 && r.quarter === 1 && r.loop === 100, `m11 Q4: weave(${n}) calls itself twice on n/2 and once on n/4, and loops 100 times`);
+      ok(r.half === 2 && r.quarter === 1 && r.iLoop === n && r.jLoop === Math.ceil(Math.sqrt(n)), `m11 Q4: weave(${n}) calls itself twice on n/2 and once on n/4; its i loop runs n times and its j loop ⌈√n⌉`);
       const C = (m) => (m < 4 ? 1 : 1 + 2 * C(Math.trunc(m / 2)) + C(Math.trunc(m / 4)));
       ok(r.calls === C(n), `m11 Q4: weave(${n}) makes C(n) = 1 + 2C(n/2) + C(n/4) calls`);
     }
@@ -2396,25 +2409,34 @@ const P = "cse332-mt-mock";
     Object.assign(EXPECT, { [`${P}-q6.a`]: h.join(", "), [`${P}-q6.b`]: D.join(" ") });
   }
 
-  /* Q7: 20, 10, 30, 50, 80, 40, 70 into an empty AVL tree */
+  /* Q7: 85, 60, 55, 35, 40, 45, 10 into an empty AVL tree */
   {
-    const keys = [20, 10, 30, 50, 80, 40, 70];
+    const keys = [85, 60, 55, 35, 40, 45, 10];
     let t = null; const per = [], snaps = [];
     for (const k of keys) { const l = []; const raw = bstIns(t, k); t = avl(t, k, l); per.push(l); snaps.push({ k, raw, t }); }
     const all = per.flat(), singles = all.filter((x) => x === "single").length, doubles = all.length - singles;
-    ok(singles === 1 && doubles === 1 && per[4].join() === "single" && per[5].join() === "double" && per.filter((l) => l.length).length === 2, "m11 Q7: the single rotation comes with 80, the double with 40; no other insert rotates");
+    ok(singles === 1 && doubles === 2 && per[2].join() === "single" && per[4].join() === "double" && per[5].join() === "double" && per.filter((l) => l.length).length === 3, "m11 Q7: the single rotation comes with 55, the doubles with 40 and 45; no other insert rotates");
+    const r4 = snaps[4].raw;
+    ok(Math.abs(bal(r4[1])) === 2 && Math.abs(bal(r4)) === 2 && r4[1][0] === 55 && snaps[4].t[0] === 60, "m11 Q7: after 40 both 55 and the root are off by 2; fixing 55, one level below the root, leaves 60 at the root");
     ok(isAVL(t) && isBST(t) && hgt(t) === 3 && size(t) === 7 && shapeIn(t), "m11 Q7: the final tree is a valid AVL tree of height 3 with 7 nodes, drawn");
-    ok(snaps.slice(2).every((s) => shapeIn(s.raw) || shapeIn(s.t)) && shapeIn(snaps[4].raw) && shapeIn(snaps[4].t) && shapeIn(snaps[5].raw), "m11 Q7: the tree after each insert is drawn, before and after each rotation");
-    const r5 = snaps[5].raw, half = [r5[0], r5[1], rotR(r5[2])];
-    ok(shapeIn(half) && str(rotL(half)) === str(snaps[5].t), "m11 Q7: the double rotation's middle step (right at 50) is drawn, and a left rotation at 20 finishes it");
-    { let b = null; for (const k of keys) b = bstIns(b, k); ok(pre(b).join(" ") === "20 10 30 50 40 80 70", "m11 Q7a: the plain BST is the no-rotation miscon"); }
-    { const skip = bstIns(snaps[4].t, 40), f = bstIns(skip, 70); ok(pre(f).join(" ") === "20 10 50 30 40 80 70" && !isAVL(f), "m11 Q7a: missing the rotation at the root gives the missed-root miscon"); }
-    { const s = rotL(snaps[5].raw), f = avl(s, 70, []); ok(pre(f).join(" ") === "50 20 10 30 40 80 70" && !isAVL(s), "m11 Q7a: a single rotation at the root instead of the double gives the single-not-double miscon"); }
+    ok(snaps.slice(2).every((s) => shapeIn(s.raw) || shapeIn(s.t)) && [2, 4, 5].every((i) => shapeIn(snaps[i].raw) && shapeIn(snaps[i].t)), "m11 Q7: the tree after each insert is drawn, before and after each rotation");
+    const half4 = [r4[0], [r4[1][0], rotL(r4[1][1]), r4[1][2]], r4[2]];
+    ok(shapeIn(half4) && str([r4[0], rotR(half4[1]), r4[2]]) === str(snaps[4].t), "m11 Q7: the double at 55 is drawn halfway (left at 35), and a right rotation at 55 finishes it");
+    const r5 = snaps[5].raw, half5 = [r5[0], rotL(r5[1]), r5[2]];
+    ok(shapeIn(half5) && str(rotR(half5)) === str(snaps[5].t), "m11 Q7: the double at the root is drawn halfway (left at 40), and a right rotation at 60 finishes it");
+    { let b = null; for (const k of keys) b = bstIns(b, k); ok(pre(b).join(" ") === "85 60 55 35 10 40 45", "m11 Q7a: the plain BST is the no-rotation miscon"); }
+    { const f = bstIns(bstIns(snaps[4].t, 45), 10); ok(pre(f).join(" ") === "60 40 35 10 55 45 85" && !isAVL(f), "m11 Q7a: skipping the rotation at the root for 45 gives the missed-root miscon"); }
+    { const s1 = rotR(snaps[5].raw), f = avl(s1, 10, []); ok(pre(f).join(" ") === "40 35 10 60 55 45 85" && !isAVL(s1), "m11 Q7a: a single right rotation at the root for 45 gives the single-not-double miscon"); }
+    { // rotating at the root for 40 (not the lowest unbalanced node) reaches the same tree with 3 singles and no double
+      const wrong = rotR(r4); ok(isAVL(wrong), "m11 Q7: a single rotation at the root after 40 happens to balance the tree");
+      const l = []; let w = wrong; for (const k of [45, 10]) w = avl(w, k, l);
+      ok(str(w) === str(t) && l.join() === "single", "m11 Q7b,c: that path ends at the same tree with 3 single rotations and no double");
+    }
     let M = [1, 2]; while (M.length < 5) M.push(M.at(-1) + M.at(-2) + 1);
     ok(M[3] === 7 && 2 ** 3 - 1 === 7, "m11 Q7d: 7 nodes fit in height 2 only when perfect, and the smallest AVL tree of height 3 has 7 nodes");
     EXPECT[`${P}-q7.a`] = pre(t).join(", ");
     Object.assign(EXPECT, { [`${P}-q7.b`]: String(singles), [`${P}-q7.c`]: String(doubles), [`${P}-q7.d`]: String(hgt(t)) });
-    ok(right(`${P}-q7.a`, "30 20 10 50 40 80 70") && !right(`${P}-q7.a`, "30 20 10 50 40 70 80"), "m11 Q7a: the pre-order is accepted, the in-order of the right side is not");
+    ok(right(`${P}-q7.a`, "55 40 35 10 45 60 85") && !right(`${P}-q7.a`, "10 35 40 45 55 60 85"), "m11 Q7a: the pre-order is accepted, the in-order is not");
   }
 }
 

@@ -328,8 +328,8 @@
     <a href="#m7-q1"><span class="when">New · 7 questions</span><strong>Mock midterm 7</strong><span>81 points, 60 minutes, in the same layout. Another new set: the copies a growing array stack makes, logs of powers, two calls on n − 1, a recursion tree whose bottom level dominates, index formulas in a 0-indexed min heap, and six AVL inserts with one rotation of each kind. Every answer is checked against code.</span></a>
     <a href="#m8-q1"><span class="when">New · 7 questions</span><strong>Mock midterm 8</strong><span>81 points, 60 minutes, in the same layout. Another new set: a circular queue that wraps, a loop that steps by i, a helper called in a loop condition, a recurrence whose base cases do most of the work, Floyd's buildHeap on a max heap, and an AVL insert that needs a left-right double rotation. Every answer is checked against code.</span></a>
     <a href="#m9-q1"><span class="when">New · 7 questions</span><strong>Mock midterm 9</strong><span>81 points, 60 minutes, in the same layout. Another new set: the leaves of a perfect tree, a loop variable that doubles itself, a queue that takes some values back once, a recursion that peels off one at a time, a recursion tree whose bottom level does most of the work, which arrays are min heaps, and AVL inserts from empty with two double rotations. Every answer is checked against code.</span></a>
-    <a href="#m10-q1"><span class="when">New · 7 questions</span><strong>Mock midterm 10</strong><span>81 points, 60 minutes, in the same layout. Another new set: the tail of a doubly linked list, a function whose cost depends on whether n is odd, three recursive calls on n/2, a recursion tree whose top level dominates, insert, deleteMax and increaseKey on a max heap, and a single AVL rotation below the root. Every answer is checked against code.</span></a>
-    <a href="#m11-q1"><span class="when">New · 7 questions</span><strong>Mock midterm 11</strong><span>81 points, 60 minutes, in the same layout. Another new set: a queue that shifts on every dequeue, children in a 1-indexed heap, a loop and a recursion that halve, a recurrence whose base cases dominate, six inserts into an empty min heap, and AVL inserts with a double rotation at the root. Every answer is checked against code.</span></a>
+    <a href="#m10-q1"><span class="when">New · 7 questions</span><strong>Mock midterm 10</strong><span>81 points, 60 minutes, in the same layout. Another new set: the tail of a doubly linked list, a function whose cost depends on whether n is odd, a recursion with a branch that never runs, calls on n/2 and n/4 with three of them in a loop, a recursion tree whose bottom level dominates, insert, deleteMax and increaseKey on a max heap, and a single AVL rotation below the root. Every answer is checked against code.</span></a>
+    <a href="#m11-q1"><span class="when">New · 7 questions</span><strong>Mock midterm 11</strong><span>81 points, 60 minutes, in the same layout. Another new set: log rules on an exponential, children in a 1-indexed heap, a loop and a recursion that halve, a recurrence with loops that step by n and stop at √n, a recurrence whose base cases dominate, six inserts into an empty min heap, and AVL inserts with two double rotations, one below the root. Every answer is checked against code.</span></a>
     <a href="#m12-q1"><span class="when">New · 7 questions</span><strong>Mock midterm 12</strong><span>81 points, 60 minutes, in the same layout. Another new set: contains on an unsorted and a sorted array, a tight Ω, an exponential recursion with a capped argument, a recursion tree with constant work per call, insert and deleteMin on a 0-indexed min heap, and an AVL double rotation below the root. Every answer is checked against code.</span></a>
     <a href="#m13-q1"><span class="when">New · Q1–Q3 only</span><strong>Mock midterm 13</strong><span>45 points and 30 minutes, harder than the real exam: logs of powers and powers of 2, the fewest and most nodes a BST or heap of a given height holds, branching recursions with a loop in every call, and log and exponent identities.</span></a>
     <a href="#m14-q1"><span class="when">New · Q1–Q3 only</span><strong>Mock midterm 14</strong><span>45 points in 30 minutes, harder than the real exam: counting nodes in heaps and AVL trees, loops that multiply or square their variable, and bounds on sums, products, maxes and compositions of functions.</span></a>
@@ -5146,10 +5146,14 @@ void scan(int n) {
     if (n &lt;= 1) {
         return 1;
     }
-    return fork(n / 2) + fork(n / 2) + 1;
+    int a = fork(n / 2);
+    if (a &lt; 1) {
+        return a + fork(n / 2) + fork(n / 2);
+    }
+    return a + 1;
 }</pre>
-    <div class="answer-spec" data-part="b" data-grader="bigo" data-answer="n" data-miscon='{"log n":"m10-one-path","n log n":"m10-constant-per-call"}' data-label="O( … )"></div>
-    <div class="part-ans" data-part="b"><p><span class="off">\(O(n)\)</span> Each call does constant work, so count the calls: 1, 2, 4, …, \(n\) per level, \(2n - 1\) in all.</p></div>
+    <div class="answer-spec" data-part="b" data-grader="bigo" data-answer="log n" data-miscon='{"n":"m10-h-branch-never-runs","n^2":"m10-h-branch-never-runs","n log n":"m10-h-branch-never-runs"}' data-label="O( … )"></div>
+    <div class="part-ans" data-part="b"><p><span class="off">\(O(\log n)\)</span> fork never returns less than 1 (the base case returns 1, and every other call returns \(a + 1\)), so the <code>a &lt; 1</code> branch never runs. Each call makes one call on \(n/2\): \(\log n\) calls in a chain.</p></div>
 
     <p class="q"><span class="pl">c)</span></p>
 <pre class="code">void grow(int n) {
@@ -5184,7 +5188,7 @@ void scan(int n) {
 
     <div class="solution"><div class="steps"><ol>
       <li data-ask="a) Count from the inside out.">The k loop always runs \(n\) times. The j loop runs \(i\) times, so pass \(i\) of the outer loop costs \(i \cdot n\). Add over \(i = 0, \ldots, n - 1\): \(n \sum_{i=0}^{n-1} i = n \cdot \dfrac{n(n - 1)}{2}\). That's \(O(n^3)\).</li>
-      <li data-ask="b) Draw the call tree.">Each call on \(m\) makes 2 calls on \(m/2\) and does a constant amount itself: \(T(n) = 2T(n/2) + c\). Level \(i\) has \(2^i\) calls; the input reaches 1 at level \(\log n\), which has \(n\) calls. Total calls: \(1 + 2 + 4 + \cdots + n = 2n - 1\). \(O(n)\).<div class="table-wrap"><table class="vals"><tr><th>level</th><td>0</td><td>1</td><td>2</td><td>\(i\)</td><td>\(\log n\)</td></tr><tr><th>calls</th><td>1</td><td>2</td><td>4</td><td>\(2^i\)</td><td>\(n\)</td></tr><tr><th>work</th><td>\(c\)</td><td>\(2c\)</td><td>\(4c\)</td><td>\(2^i c\)</td><td>\(nc\)</td></tr></table></div></li>
+      <li data-ask="b) Which branch runs?">Ask what fork can return. The base case returns 1. Any other call returns either \(a + 1\) or a sum of fork results, and by induction each of those is at least 1. So \(a \ge 1\) every time, the test <code>a &lt; 1</code> is always false, and the two extra calls never happen. Each call makes exactly one call on \(n/2\) and does constant work: \(T(n) = T(n/2) + c\), about \(\log_2 n\) calls. \(O(\log n)\). (Reading the if branch as the worst case would give \(3T(n/2) + c\), but the worst case is over inputs \(n\), and no \(n\) takes that branch.)</li>
       <li data-ask="c) Add up the inner loop over the outer passes.">i takes the values \(1, 2, 4, \ldots, 2^k\) with \(2^k \le n\), about \(\log n\) passes. The inner loop runs \(i\) times, so the total is \(1 + 2 + 4 + \cdots + 2^k = 2^{k+1} - 1 &lt; 2n\). Most of the work is in the last pass. \(O(n)\), not \(O(n \log n)\).</li>
       <li data-ask="d) What does each branch cost?">Even n: i doubles from 1 until it reaches \(n^2\), so about \(\log(n^2) = 2 \log n\) passes. Odd n: the j loop counts by 2 up to i, so about \(i/2\) steps, and \(\sum_{i&lt;n} i/2 \approx n^2/4\).</li>
       <li data-ask="Which one is the worst case?">Half of all inputs are odd, so however large n gets, some n of that size runs the odd branch. The worst case is the larger branch: \(O(n^2)\). The even branch only looks bigger, with its \(n \cdot n\).</li>
@@ -5272,22 +5276,23 @@ void scan(int n) {
         return n + 1;
     }
     int total = trio(n / 2);
-    for (int i = 0; i &lt; n; i++) {
-        total += i % 5;
+    for (int i = n; i &gt; 1; i /= 2) {
+        for (int k = 0; k &lt; i; k++) {
+            total += k % 5;
+        }
     }
-    for (int j = n; j &gt; n - 6; j--) {
-        total--;
+    for (int j = 0; j &lt; 3; j++) {
+        total += trio(n / 4);
     }
-    total += trio(n / 2);
-    return total + trio(n / 2);
+    return total;
 }</pre>
     <div class="answer-spec" data-part="rec" data-grader="self" data-long data-template="T(n) = __   for n ≤ 4&#10;T(n) = __   for n &gt; 4" data-label="Your recurrence"></div>
-    <div class="part-ans" data-part="rec"><p><span class="off">\(T(n) = c_0\) for \(n \le 4\)<br>\(T(n) = 3T(n/2) + c_1 n + c_2\) for \(n &gt; 4\)</span></p></div>
+    <div class="part-ans" data-part="rec"><p><span class="off">\(T(n) = c_0\) for \(n \le 4\)<br>\(T(n) = T(n/2) + 3T(n/4) + c_1 n + c_2\) for \(n &gt; 4\)</span></p></div>
     <div class="solution"><div class="steps"><ol>
       <li data-ask="What does a call with n ≤ 4 cost?">It returns at once, with no loop and no call: \(T(n) = c_0\).</li>
-      <li data-ask="Which recursive calls run when n > 4?">Three, all on \(n/2\): one at the top, one added to total, one in the return. \(3T(n/2)\).</li>
-      <li data-ask="What do the loops cost?">The i loop runs \(n\) times: \(c_1 n\). The j loop starts at \(n\) and stops once j reaches \(n - 6\): it runs 6 times, whatever \(n\) is, so it is a constant. With the setup and the return it is \(c_2\).</li>
-      <li class="answer">\(T(n) = c_0\) for \(n \le 4\); \(T(n) = 3T(n/2) + c_1 n + c_2\) for \(n &gt; 4\).</li>
+      <li data-ask="Which recursive calls run when n > 4?">One on \(n/2\) at the top. Then the j loop runs 3 times, whatever \(n\) is, and each pass calls <code>trio(n / 4)</code>: \(T(n/2) + 3T(n/4)\).</li>
+      <li data-ask="What does the nested loop cost?">The inner loop runs \(i\) times, and \(i\) halves each outer pass: \(n + n/2 + n/4 + \cdots + 2 &lt; 2n\). The outer loop's \(\log_2 n\) passes are not multiplied by \(n\). That is \(c_1 n\). The j loop's own bookkeeping, the setup and the return are \(c_2\).</li>
+      <li class="answer">\(T(n) = c_0\) for \(n \le 4\); \(T(n) = T(n/2) + 3T(n/4) + c_1 n + c_2\) for \(n &gt; 4\).</li>
     </ol></div></div>
   </article>
   <nav class="pager"></nav>
@@ -5304,36 +5309,36 @@ void scan(int n) {
     <h2>Parts a–d</h2>
     <p class="q">Suppose that the running time of an algorithm is expressed by the recurrence relation:</p>
     \[T(1) = 1\]
-    \[T(N) = 2T\left(\frac{N}{2}\right) + N^2\]
+    \[T(N) = 8T\left(\frac{N}{4}\right) + N\]
     <p class="q sub">for integers N &gt; 1</p>
-    <p class="q sub">For the following questions, use the tree method to solve the recurrence relation. We have broken up the process into subquestions to guide you through your answer. You may assume that N is always a power of 2. <strong>Be sure to include bases in logs in your answers if any.</strong></p>
+    <p class="q sub">For the following questions, use the tree method to solve the recurrence relation. We have broken up the process into subquestions to guide you through your answer. You may assume that N is always a power of 4. <strong>Be sure to include bases in logs in your answers if any.</strong></p>
 
     <p class="q"><span class="pl">a)</span> Sketch the tree in the space below. Include at least the first 3 levels of the tree (i.e. the root, its children, and its grandchildren), <strong>make clear what the input size is for each recursive call as well as the work per call.</strong></p>
     <div class="answer-spec" data-part="a" data-grader="self" data-long data-template="Level 0: 1 call, input N, work __ per call&#10;Level 1: __ calls, input __, work __ per call&#10;Level 2: __ calls, input __, work __ per call" data-label="Your tree, level by level"></div>
     <div class="part-ans" data-part="a">
-      <p><span class="off">The root on N; 2 children on N/2; 4 grandchildren on N/4.</span> Each call's work is its input squared: \(N^2\), \(N^2/4\), \(N^2/16\). The level totals halve: \(N^2\), \(N^2/2\), \(N^2/4\).</p>
-      <svg class="rtree" data-levels="N|N/2|N/4" data-branch="2" data-work="N²|N²/4|N²/16"></svg>
-      <div class="table-wrap"><table class="vals" data-tree="2T(N/2)+N^2"><tr><th>level</th><td>0</td><td>1</td><td>2</td><td>\(i\)</td></tr><tr><th>calls</th><td>1</td><td>2</td><td>4</td><td>\(2^i\)</td></tr><tr><th>input</th><td>\(N\)</td><td>\(N/2\)</td><td>\(N/4\)</td><td>\(N/2^i\)</td></tr><tr><th>work/call</th><td>\(N^2\)</td><td>\(N^2/4\)</td><td>\(N^2/16\)</td><td>\(N^2/4^i\)</td></tr><tr><th>total</th><td>\(N^2\)</td><td>\(N^2/2\)</td><td>\(N^2/4\)</td><td>\(N^2/2^i\)</td></tr></table></div>
+      <p><span class="off">The root on N; 8 children on N/4; 64 grandchildren on N/16.</span> Each call's work is its input: \(N\), \(N/4\), \(N/16\). The level totals double: \(N\), \(2N\), \(4N\).</p>
+      <svg class="rtree" data-levels="N|N/4" data-branch="8"></svg>
+      <div class="table-wrap"><table class="vals" data-tree="8T(N/4)+N"><tr><th>level</th><td>0</td><td>1</td><td>2</td><td>\(i\)</td></tr><tr><th>calls</th><td>1</td><td>8</td><td>64</td><td>\(8^i\)</td></tr><tr><th>input</th><td>\(N\)</td><td>\(N/4\)</td><td>\(N/16\)</td><td>\(N/4^i\)</td></tr><tr><th>work/call</th><td>\(N\)</td><td>\(N/4\)</td><td>\(N/16\)</td><td>\(N/4^i\)</td></tr><tr><th>total</th><td>\(N\)</td><td>\(2N\)</td><td>\(4N\)</td><td>\(2^i N\)</td></tr></table></div>
     </div>
 
     <p class="q"><span class="pl">b)</span> Indicate exactly the total amount of work done at level i of the tree (define the root to be level 0). Include all constants and non-dominant terms.</p>
-    <div class="answer-spec" data-part="b" data-grader="formula" data-answer="n^2/2^i" data-points='{"i":["0","1","2","5"],"n":["2","8","64","1024"]}' data-miscon='{"n^2/4^i":"m10-per-call-not-level","n^2":"m10-levels-all-top","2^i*n^2":"m10-input-not-halved"}' data-placeholder="in i and n, e.g. 3^i*n" data-label="work at level \(i\) (write \(n\) for \(N\))"></div>
-    <div class="part-ans" data-part="b"><p><span class="off">\(N^2/2^i\)</span> Level \(i\) has \(2^i\) calls, each on input \(N/2^i\) and doing \((N/2^i)^2 = N^2/4^i\) work: \(2^i \cdot N^2/4^i = N^2/2^i\).</p></div>
+    <div class="answer-spec" data-part="b" data-grader="formula" data-answer="2^i*n" data-points='{"i":["0","1","2","5"],"n":["4","16","256","4096"]}' data-miscon='{"n/4^i":"m10-h-per-call","8^i*n":"m10-h-input-not-quartered","n":"m10-h-levels-equal"}' data-placeholder="in i and n, e.g. 3^i*n" data-label="work at level \(i\) (write \(n\) for \(N\))"></div>
+    <div class="part-ans" data-part="b"><p><span class="off">\(2^i N\)</span> Level \(i\) has \(8^i\) calls, each on input \(N/4^i\) and doing that much work: \(8^i \cdot N/4^i = 2^i N\).</p></div>
 
     <p class="q"><span class="pl">c)</span> Indicate the level of the tree in which the base cases occur.</p>
     <div class="answer-spec" data-part="c" data-grader="text" data-placeholder="e.g. log_3 n" data-label="level of the base cases (type log base b as log_b n)"></div>
-    <div class="part-ans" data-part="c"><p><span class="off">\(\log_2 N\)</span> The input is 1 when \(N/2^i = 1\), at \(i = \log_2 N\).</p></div>
+    <div class="part-ans" data-part="c"><p><span class="off">\(\log_4 N\)</span> The input is 1 when \(N/4^i = 1\), at \(i = \log_4 N\).</p></div>
 
     <p class="q"><span class="pl">d)</span> Give a simplified Θ bound on the solution. When simplified, n should not appear in any exponents.</p>
-    <div class="answer-spec" data-part="d" data-grader="bigo" data-answer="n^2" data-miscon='{"n^2 log n":"m10-every-level-n2","n log n":"m10-work-not-squared"}' data-label="Θ( … )"></div>
-    <div class="part-ans" data-part="d"><p><span class="off">\(\Theta(N^2)\)</span> Each level does half the work of the level above, so the sum is a shrinking geometric series: at least the root's \(N^2\), and less than \(2N^2\).</p></div>
+    <div class="answer-spec" data-part="d" data-grader="bigo" data-answer="n^1.5" data-miscon='{"n log n":"m10-h-levels-double","n":"m10-h-top-not-bottom","n^3":"m10-h-leaves-wrong-base","n^2":"m10-h-sqrt-not-square"}' data-label="Θ( … )"></div>
+    <div class="part-ans" data-part="d"><p><span class="off">\(\Theta(N^{1.5})\)</span> Each level does twice the work of the level above, so the bottom level dominates: \(2^{\log_4 N} \cdot N = \sqrt{N} \cdot N = N^{1.5}\).</p></div>
 
     <div class="solution"><div class="steps"><ol>
-      <li data-ask="What does each level look like?">Each call on input \(m\) makes 2 calls on \(m/2\) and does \(m^2\) work itself. Level \(i\) has \(2^i\) calls, each on \(N/2^i\), each doing \((N/2^i)^2 = N^2/4^i\).<svg class="rtree" data-levels="N|N/2|N/4" data-branch="2" data-work="N²|N²/4|N²/16"></svg><div class="table-wrap"><table class="vals" data-tree="2T(N/2)+N^2"><tr><th>level</th><td>0</td><td>1</td><td>2</td><td>\(i\)</td></tr><tr><th>calls</th><td>1</td><td>2</td><td>4</td><td>\(2^i\)</td></tr><tr><th>input</th><td>\(N\)</td><td>\(N/2\)</td><td>\(N/4\)</td><td>\(N/2^i\)</td></tr><tr><th>work/call</th><td>\(N^2\)</td><td>\(N^2/4\)</td><td>\(N^2/16\)</td><td>\(N^2/4^i\)</td></tr><tr><th>total</th><td>\(N^2\)</td><td>\(N^2/2\)</td><td>\(N^2/4\)</td><td>\(N^2/2^i\)</td></tr></table></div></li>
-      <li data-ask="How much work is level i in total?">\(2^i \cdot \dfrac{N^2}{4^i} = N^2 \cdot \dfrac{2^i}{4^i} = \dfrac{N^2}{2^i}\). The calls double per level, but squaring makes each call's work shrink by 4, so each level does half the work of the one above.</li>
-      <li data-ask="Where are the base cases, and what do they cost?">At level \(\log_2 N\), where \(N/2^i = 1\). There are \(2^{\log_2 N} = N\) of them, each costing \(T(1) = 1\). The formula agrees: \(N^2 / 2^{\log_2 N} = N^2 / N = N\).</li>
-      <li data-ask="Add up the levels.">\(\displaystyle\sum_{i=0}^{\log_2 N} \frac{N^2}{2^i} \le N^2 \sum_{i=0}^{\infty} \left(\frac{1}{2}\right)^i = 2N^2\). The root alone is \(N^2\), so the total is between \(N^2\) and \(2N^2\): \(\Theta(N^2)\). (Exactly, \(T(N) = 2N^2 - N\).) The top level does most of the work.</li>
-      <li class="answer">a) the tree above; b) \(N^2/2^i\); c) \(\log_2 N\); d) \(\Theta(N^2)\).</li>
+      <li data-ask="What does each level look like?">Each call on input \(m\) makes 8 calls on \(m/4\) and does \(m\) work itself. Level \(i\) has \(8^i\) calls, each on \(N/4^i\). (Only the first two levels are drawn: the grandchildren are 64 calls on \(N/16\).)<svg class="rtree" data-levels="N|N/4" data-branch="8"></svg><div class="table-wrap"><table class="vals" data-tree="8T(N/4)+N"><tr><th>level</th><td>0</td><td>1</td><td>2</td><td>\(i\)</td></tr><tr><th>calls</th><td>1</td><td>8</td><td>64</td><td>\(8^i\)</td></tr><tr><th>input</th><td>\(N\)</td><td>\(N/4\)</td><td>\(N/16\)</td><td>\(N/4^i\)</td></tr><tr><th>work/call</th><td>\(N\)</td><td>\(N/4\)</td><td>\(N/16\)</td><td>\(N/4^i\)</td></tr><tr><th>total</th><td>\(N\)</td><td>\(2N\)</td><td>\(4N\)</td><td>\(2^i N\)</td></tr></table></div></li>
+      <li data-ask="How much work is level i in total?">\(8^i \cdot \dfrac{N}{4^i} = N \cdot \dfrac{8^i}{4^i} = 2^i N\). The calls multiply by 8 per level, but each call's work shrinks only by 4, so each level does twice the work of the one above.</li>
+      <li data-ask="Where are the base cases, and what do they cost?">At level \(\log_4 N\), where \(N/4^i = 1\). There are \(8^{\log_4 N}\) of them. Since \(8 = 4^{1.5}\), that is \((4^{\log_4 N})^{1.5} = N^{1.5}\), each costing \(T(1) = 1\). The formula agrees: \(2^{\log_4 N} = \sqrt{N}\), so \(2^{\log_4 N} \cdot N = N^{1.5}\).</li>
+      <li data-ask="Add up the levels.">\(\displaystyle\sum_{i=0}^{\log_4 N} 2^i N = N \cdot \left(2^{\log_4 N + 1} - 1\right) = N(2\sqrt{N} - 1) = 2N^{1.5} - N\). That is less than twice the last level, \(N^{1.5}\), and at least the last level. \(\Theta(N^{1.5})\). The bottom level does most of the work.</li>
+      <li class="answer">a) the tree above; b) \(2^i N\); c) \(\log_4 N\); d) \(\Theta(N^{1.5})\).</li>
     </ol></div></div>
   </article>
   <nav class="pager"></nav>
@@ -5440,9 +5445,9 @@ void scan(int n) {
       </ul>
     </div>
 
-    <p class="q"><span class="pl">a.</span> Give the worst-case runtime for a dequeue from a queue of \(N\) elements implemented as an array (not circular) that always keeps the front element at index 0.</p>
-    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n" data-miscon='{"1":"m11-shift-left"}' data-label="O( … )"></div>
-    <div class="part-ans" data-part="a"><p><span class="off">\(O(N)\)</span> Taking the front out of index 0 leaves a hole there. To keep the new front at index 0, the other \(N - 1\) elements each move one place left.</p></div>
+    <p class="q"><span class="pl">a.</span> Give a simplified, tight big-O bound for \(f(N) = \log_2\!\left(8^N\right) + \sqrt{N} \cdot \log_2\!\left(N^4\right)\)</p>
+    <div class="answer-spec" data-part="a" data-grader="bigo" data-answer="n" data-miscon='{"log n":"m11-h-log-of-power","sqrt(n) log n":"m11-h-root-log-vs-n","n log n":"m11-h-log-of-power"}' data-label="O( … )"></div>
+    <div class="part-ans" data-part="a"><p><span class="off">\(O(N)\)</span> \(\log_2(8^N) = N \log_2 8 = 3N\), and \(\log_2(N^4) = 4\log_2 N\), so \(f(N) = 3N + 4\sqrt{N}\log_2 N\). Divide both terms by \(\sqrt{N}\): \(\sqrt{N}\) against \(\log N\), and \(\sqrt{N}\) wins.</p></div>
 
     <p class="q"><span class="pl">b.</span> Give a simplified, tight big-O bound for \(f(N) = N + \dfrac{N}{2} + \dfrac{N}{4} + \dfrac{N}{8} + \cdots + 1\) (\(N\) is a power of 2)</p>
     <div class="answer-spec" data-part="b" data-grader="bigo" data-answer="n" data-miscon='{"n log n":"m11-terms-shrink","log n":"m11-count-not-sum"}' data-label="O( … )"></div>
@@ -5457,11 +5462,11 @@ void scan(int n) {
     <div class="part-ans" data-part="d"><p><span class="off">\(O(N^{1.5})\)</span> Multiplied out, \(f(N) = N^{1.5} + \sqrt{N} \log N + N \log^2 N\). Divide the big terms by \(N\): \(\sqrt{N}\) against \(\log^2 N\), and a power of \(N\) beats any power of a log.</p></div>
 
     <p class="q"><span class="pl">e.</span> Answer each with yes or no.</p>
-    <p class="q sub">i) Is every AVL tree a binary search tree?</p>
+    <p class="q sub">i) A <strong>complete</strong> binary tree (every level full except possibly the last, which fills from the left) holds distinct keys in BST order. Must it be an AVL tree?</p>
     <div class="answer-spec" data-part="e1" data-grader="choice" data-answer="yes" data-options="yes:Yes|no:No" data-label="i)"></div>
-    <p class="q sub">ii) Is every binary search tree an AVL tree?</p>
+    <p class="q sub">ii) Can an AVL tree with 3 or more distinct keys also satisfy the min-heap order property (every node smaller than its children)?</p>
     <div class="answer-spec" data-part="e2" data-grader="choice" data-answer="no" data-options="yes:Yes|no:No" data-label="ii)"></div>
-    <div class="part-ans" data-part="e"><p><span class="off">i) Yes; ii) No.</span> An AVL tree is a BST that also keeps every node's two subtree heights within 1. A BST doesn't have to: the chain 1 → 2 → 3 is a BST, and its root is off by 2.</p><svg class="htree" data-shape="1(,2(,3))"></svg></div>
+    <div class="part-ans" data-part="e"><p><span class="off">i) Yes; ii) No.</span> i) In a complete tree every node's two subtrees differ in height by at most 1, and BST order is the rest of the AVL definition. ii) With 3 or more nodes, an AVL root must have a left child (a root with only a right child is off by at least 2), and BST order makes that left child smaller than the root, which heap order forbids. The tree drawn is complete and in BST order, and it is AVL.</p><svg class="htree" data-shape="4(2(1,3),6(5,))"></svg></div>
 
     <p class="q"><span class="pl">f.</span> Give the worst-case runtime for a push onto a stack of \(N\) elements implemented as a singly linked list whose top is the first node (the head).</p>
     <div class="answer-spec" data-part="f" data-grader="bigo" data-answer="1" data-miscon='{"n":"m11-head-push"}' data-label="O( … )"></div>
@@ -5488,11 +5493,11 @@ void scan(int n) {
     <div class="part-ans" data-part="j"><p><span class="off">4, 5, 3, 2</span> The three dequeues take 1, 2 and 3 off the front of Q and push them in that order, so 3 is on top of S and Q holds 4, 5. The two pops give 3, then 2, and each joins the back of Q.</p></div>
 
     <div class="solution"><div class="steps"><ol>
-      <li data-ask="a) What does a dequeue have to do here?">It returns the element at index 0. The queue's rule says the front must always be at index 0, so the element that was at index 1 has to move there, the one at 2 to 1, and so on: \(N - 1\) moves. That is \(O(N)\). (A circular array avoids this by moving its front index instead.)</li>
+      <li data-ask="a) Apply the log rules, then compare.">\(\log_2(a^b) = b \log_2 a\). So \(\log_2(8^N) = 3N\): a log of an exponential is linear, not logarithmic. And \(\log_2(N^4) = 4\log_2 N\), so the second term is \(4\sqrt{N}\log_2 N\). Divide both terms by \(\sqrt{N}\): \(3\sqrt{N}\) against \(4\log_2 N\). A power of \(N\) beats a log, so \(3N\) wins: \(O(N)\).</li>
       <li data-ask="b) Add up the halving terms.">There are \(\log_2 N + 1\) terms, but they halve, so the count of terms doesn't matter. \(N(1 + \tfrac{1}{2} + \tfrac{1}{4} + \cdots) &lt; N \cdot \dfrac{1}{1 - 1/2} = 2N\), and the first term alone is \(N\). \(O(N)\).</li>
       <li data-ask="c) Where are a node's children in a 1-indexed array?">Index 1 has children 2 and 3; index 2 has 4 and 5; in general index \(i\) has \(2i\) and \(2i + 1\), and its parent is \(\lfloor i/2 \rfloor\). For 13: 26 and 27.</li>
       <li data-ask="d) Multiply out, then compare.">\(\sqrt{N} \cdot N = N^{1.5}\) and \(\sqrt{N} \cdot \log N\) is smaller. Against \(N \log^2 N\): divide both by \(N\) to get \(\sqrt{N}\) against \(\log^2 N\). \(\sqrt{N}\) wins for large \(N\), so \(O(N^{1.5})\).</li>
-      <li data-ask="e) Compare the two definitions.">A BST needs every key on the left of a node to be smaller and every key on the right larger. An AVL tree needs that and, at every node, subtree heights within 1. So every AVL tree is a BST (yes), but a BST like 1 → 2 → 3 is not an AVL tree (no).<svg class="htree" data-shape="1(,2(,3))" data-bad="1"></svg></li>
+      <li data-ask="e) Check each definition against the shape.">An AVL tree is a BST in which every node's two subtree heights differ by at most 1. i) In a complete tree, the two subtrees of any node are complete trees whose sizes differ by at most one level's worth, so their heights differ by at most 1. With keys in BST order, it is an AVL tree: yes. ii) Heap order puts the smallest key at the root. BST order puts every key in the root's left subtree below the root, so a heap-ordered BST has no left child at the root, and its whole tree is the root's right subtree. With 3 or more nodes that right subtree has height at least 1 against −1 on the left: off by 2 or more, so not AVL. No. (With 2 nodes, a root and its right child, it works.)<svg class="htree" data-shape="1(,2(,3))" data-bad="1"></svg></li>
       <li data-ask="f) What does a push change?">Make a node holding the value, set its next to the current head, and make it the head. Three steps whatever \(N\) is: \(O(1)\). (The slow end of a singly linked list is the far end, not the head.)</li>
       <li data-ask="g) Add up the levels.">Each call makes one call on half its input, so level \(i\) is a single call on \(N/2^i\), doing \(\sqrt{N/2^i} = \sqrt{N} \cdot (1/\sqrt{2})^i\). The levels add up to \(\sqrt{N}\,(1 + 0.71 + 0.5 + 0.35 + \cdots) \le \sqrt{N} / (1 - 1/\sqrt{2}) \approx 3.4\sqrt{N}\), plus \(T(1) = 1\). \(O(\sqrt{N})\). The levels shrink by a constant factor, so they don\'t all count the same.</li>
       <li data-ask="h) Which n is the hardest to cover?">Divide by \(n^2\): we need \(c \ge 4 + 6/n + 8/n^2\) for every \(n \ge 2\). Each fraction shrinks as \(n\) grows, so \(n = 2\) needs the largest \(c\): \(4 + 3 + 2 = 9\). Check: \(4 \cdot 4 + 12 + 8 = 36 = 9 \cdot 4\).</li>
@@ -5661,19 +5666,22 @@ void scan(int n) {
     }
     int left = weave(n / 2);
     int mid = weave(n / 4);
-    for (int i = 0; i &lt; 100; i++) {
+    for (int i = 0; i &lt; n * n; i += n) {
         mid += i;
+    }
+    for (int j = 0; j * j &lt; n; j++) {
+        mid--;
     }
     int right = weave(n / 2);
     return left + mid + right;
 }</pre>
     <div class="answer-spec" data-part="rec" data-grader="self" data-long data-template="T(n) = __   for n &lt; 4&#10;T(n) = __   for n ≥ 4" data-label="Your recurrence"></div>
-    <div class="part-ans" data-part="rec"><p><span class="off">\(T(n) = c_0\) for \(n &lt; 4\)<br>\(T(n) = 2T(n/2) + T(n/4) + c_1\) for \(n \ge 4\)</span></p></div>
+    <div class="part-ans" data-part="rec"><p><span class="off">\(T(n) = c_0\) for \(n &lt; 4\)<br>\(T(n) = 2T(n/2) + T(n/4) + c_1 n + c_2 \sqrt{n} + c_3\) for \(n \ge 4\)</span></p></div>
     <div class="solution"><div class="steps"><ol>
       <li data-ask="What does a call with n < 4 cost?">It returns \(n \cdot n\) with no loop and no call: \(T(n) = c_0\).</li>
       <li data-ask="Which recursive calls run when n ≥ 4?"><code>weave(n / 2)</code> for left, <code>weave(n / 4)</code> for mid, and <code>weave(n / 2)</code> again for right. Every one of them runs on every call: \(2T(n/2) + T(n/4)\).</li>
-      <li data-ask="What does the loop cost?">It runs 100 times, whatever \(n\) is, so it is a constant. With the test, the additions and the return, the work outside the calls is \(c_1\). There is no \(n\) term.</li>
-      <li class="answer">\(T(n) = c_0\) for \(n &lt; 4\); \(T(n) = 2T(n/2) + T(n/4) + c_1\) for \(n \ge 4\).</li>
+      <li data-ask="What do the loops cost?">The i loop goes up to \(n^2\), but in steps of \(n\): \(i = 0, n, 2n, \ldots, (n-1)n\), so it runs \(n\) times, not \(n^2\): \(c_1 n\). The j loop stops once \(j^2 \ge n\), after \(\lceil\sqrt{n}\,\rceil\) passes: \(c_2 \sqrt{n}\). The test, the additions and the return are \(c_3\).</li>
+      <li class="answer">\(T(n) = c_0\) for \(n &lt; 4\); \(T(n) = 2T(n/2) + T(n/4) + c_1 n + c_2 \sqrt{n} + c_3\) for \(n \ge 4\).</li>
     </ol></div></div>
   </article>
   <nav class="pager"></nav>
@@ -5775,33 +5783,34 @@ void scan(int n) {
 
   <article class="task exam" data-id="cse332-mt-mock11-q7">
     <h2>Parts a–d</h2>
-    <p class="q">Insert 20, 10, 30, 50, 80, 40, 70, in that order, into an initially <strong>empty</strong> AVL tree.</p>
+    <p class="q">Insert 85, 60, 55, 35, 40, 45, 10, in that order, into an initially <strong>empty</strong> AVL tree.</p>
 
     <p class="q"><span class="pl">a)</span> (6 pts) Draw the final tree.</p>
-    <div class="answer-spec" data-part="a" data-grader="text" data-answer="30 20 10 50 40 80 70|30, 20, 10, 50, 40, 80, 70" data-miscon='{"20 10 30 50 40 80 70":"no-rotation","20, 10, 30, 50, 40, 80, 70":"no-rotation","20 10 50 30 40 80 70":"m11-missed-root","20, 10, 50, 30, 40, 80, 70":"m11-missed-root","50 20 10 30 40 80 70":"m11-single-not-double-40","50, 20, 10, 30, 40, 80, 70":"m11-single-not-double-40"}' data-placeholder="e.g. 50 30 20 10" data-label="the final tree in pre-order (root, left subtree, right subtree)"></div>
-    <div class="part-ans" data-part="a"><p><span class="off">Final tree:</span> pre-order 30, 20, 10, 50, 40, 80, 70.</p><svg class="htree" data-shape="30(20(10,),50(40,80(70,)))"></svg></div>
+    <div class="answer-spec" data-part="a" data-grader="text" data-answer="55 40 35 10 45 60 85|55, 40, 35, 10, 45, 60, 85" data-miscon='{"85 60 55 35 10 40 45":"no-rotation","85, 60, 55, 35, 10, 40, 45":"no-rotation","60 40 35 10 55 45 85":"m11-h-missed-root-45","60, 40, 35, 10, 55, 45, 85":"m11-h-missed-root-45","40 35 10 60 55 45 85":"m11-h-single-not-double-45","40, 35, 10, 60, 55, 45, 85":"m11-h-single-not-double-45"}' data-placeholder="e.g. 50 30 20 10" data-label="the final tree in pre-order (root, left subtree, right subtree)"></div>
+    <div class="part-ans" data-part="a"><p><span class="off">Final tree:</span> pre-order 55, 40, 35, 10, 45, 60, 85.</p><svg class="htree" data-shape="55(40(35(10,),45),60(,85))"></svg></div>
 
     <p class="q"><span class="pl">b)</span> (2 pts) How many <strong>single</strong> rotations did these inserts take in all?</p>
-    <div class="answer-spec" data-part="b" data-grader="exact" data-answer="1" data-miscon='{"3":"double-not-singles","2":"m11-single-not-double-40"}' data-label="single rotations"></div>
-    <div class="part-ans" data-part="b"><p><span class="off">1</span> At 30 when 80 went in: from 30 it went right, then right.</p></div>
+    <div class="answer-spec" data-part="b" data-grader="exact" data-answer="1" data-miscon='{"5":"double-not-singles","3":"m11-h-rotate-root-40","2":"m11-h-single-not-double-45"}' data-label="single rotations"></div>
+    <div class="part-ans" data-part="b"><p><span class="off">1</span> At the root, 85, when 55 went in: from 85 it went left, then left.</p></div>
 
     <p class="q"><span class="pl">c)</span> (2 pts) How many <strong>double</strong> rotations did these inserts take in all?</p>
-    <div class="answer-spec" data-part="c" data-grader="exact" data-answer="1" data-miscon='{"0":"m11-single-not-double-40"}' data-label="double rotations"></div>
-    <div class="part-ans" data-part="c"><p><span class="off">1</span> At the root, 20, when 40 went in: from 20 it went right (to 50), then left (to 30).</p></div>
+    <div class="answer-spec" data-part="c" data-grader="exact" data-answer="2" data-miscon='{"0":"m11-h-rotate-root-40","1":"m11-h-two-zigzags"}' data-label="double rotations"></div>
+    <div class="part-ans" data-part="c"><p><span class="off">2</span> At 55 when 40 went in (55 is the lowest unbalanced node, one level below the root), and at the root, 60, when 45 went in.</p></div>
 
     <p class="q"><span class="pl">d)</span> (2 pts) What is the height of the final tree? (Remember: a single node is a tree of height 0.)</p>
-    <div class="answer-spec" data-part="d" data-grader="exact" data-answer="3" data-miscon='{"2":"m11-seven-not-perfect","4":"height-off-by-one"}' data-label="height"></div>
-    <div class="part-ans" data-part="d"><p><span class="off">3</span> The longest path is 30 → 50 → 80 → 70: three edges. Seven nodes fit in height 2 only as a perfect tree, and the inserts didn't build one.</p></div>
+    <div class="answer-spec" data-part="d" data-grader="exact" data-answer="3" data-miscon='{"2":"m11-h-seven-not-perfect","4":"height-off-by-one"}' data-label="height"></div>
+    <div class="part-ans" data-part="d"><p><span class="off">3</span> The longest path is 55 → 40 → 35 → 10: three edges. Seven nodes fit in height 2 only as a perfect tree, and the inserts didn't build one.</p></div>
 
     <div class="solution"><div class="steps"><ol>
-      <li data-ask="Insert 20, 10, 30.">20 is the root; 10 goes left, 30 goes right. Every node is balanced.<svg class="htree" data-shape="20(10,30)"></svg></li>
-      <li data-ask="Insert 50.">\(50 &gt; 20\), \(50 &gt; 30\): 50 becomes 30's right child. 30 is −1 against 0, and the root is 0 against 1: no rotation.<svg class="htree" data-shape="20(10,30(,50))" data-new="50"></svg></li>
-      <li data-ask="Insert 80. Who is unbalanced?">80 becomes 50's right child. 50 is fine; 30 has an empty left (height −1) and a right of height 1: off by 2. From 30, 80 went right, then right: a straight line, one single rotation. Rotate left at 30: 50 takes its place.<svg class="htree" data-shape="20(10,30(,50(,80)))" data-new="80" data-bad="30"></svg><svg class="htree" data-shape="20(10,50(30,80))" data-cmp="50"></svg></li>
-      <li data-ask="Insert 40. Who is unbalanced?">\(40 &gt; 20\), \(40 &lt; 50\), \(40 &gt; 30\): 40 becomes 30's right child. 30 and 50 are fine. The root, 20, has a left of height 0 and a right of height 2: off by 2. From 20 the new key went right (to 50), then left (to 30): right-left, a double rotation.<svg class="htree" data-shape="20(10,50(30(,40),80))" data-new="40" data-bad="20"></svg></li>
-      <li data-ask="Do the double rotation.">Rotate right at 50, which lifts 30 above 50 (40 moves across to be 50's left child). Then rotate left at 20, which lifts 30 to the root. 20 keeps 10 on its left.<svg class="htree" data-shape="20(10,30(,50(40,80)))" data-cmp="30" data-bad="20"></svg><svg class="htree" data-shape="30(20(10,),50(40,80))" data-cmp="30"></svg></li>
-      <li data-ask="Insert 70.">\(70 &gt; 30\), \(70 &gt; 50\), \(70 &lt; 80\): 70 becomes 80's left child. 80 is 0 against −1, 50 is 0 against 1, and the root is 1 against 2: no rotation. The tree is now height 3.<svg class="htree" data-shape="30(20(10,),50(40,80(70,)))" data-new="70"></svg>Pre-order: 30, 20, 10, 50, 40, 80, 70.</li>
-      <li data-ask="b, c, d) Count the rotations and the height.">Single rotations: at 30 (insert 80), so 1. Double rotations: at 20 (insert 40), so 1; a double counts once, as a double. The deepest node is 70, three edges below the root: height 3. (An AVL tree of height 3 can have as few as 7 nodes, and this is one.)</li>
-      <li class="answer">a) pre-order 30 20 10 50 40 80 70; b) 1; c) 1; d) 3.</li>
+      <li data-ask="Insert 85, 60, 55. Who is unbalanced?">60 goes left of 85, and 55 left of 60. The root, 85, has a left of height 1 and an empty right (height −1): off by 2. From 85, 55 went left, then left: a straight line, one single rotation. Rotate right at 85: 60 takes its place.<svg class="htree" data-shape="85(60(55,),)" data-new="55" data-bad="85"></svg><svg class="htree" data-shape="60(55,85)" data-cmp="60"></svg></li>
+      <li data-ask="Insert 35.">\(35 &lt; 60\), \(35 &lt; 55\): 35 becomes 55's left child. 55 is 0 against −1, and the root is 1 against 0: no rotation.<svg class="htree" data-shape="60(55(35,),85)" data-new="35"></svg></li>
+      <li data-ask="Insert 40. Who is unbalanced?">\(40 &lt; 60\), \(40 &lt; 55\), \(40 &gt; 35\): 40 becomes 35's right child. Walk back up: 35 is −1 against 0, fine. 55 has a left of height 1 and an empty right: off by 2. (The root is off by 2 too, but fix the <strong>lowest</strong> unbalanced node first.) From 55 the new key went left (to 35), then right (to 40): left-right, a double rotation.<svg class="htree" data-shape="60(55(35(,40),),85)" data-new="40" data-bad="55,60"></svg></li>
+      <li data-ask="Do the double rotation at 55.">Rotate left at 35, which lifts 40 above 35. Then rotate right at 55, which lifts 40 into 55's place, with 35 on its left and 55 on its right. The root is now 1 against 0: balanced, with no rotation of its own.<svg class="htree" data-shape="60(55(40(35,),),85)" data-cmp="40" data-bad="55"></svg><svg class="htree" data-shape="60(40(35,55),85)" data-cmp="40"></svg></li>
+      <li data-ask="Insert 45. Who is unbalanced?">\(45 &lt; 60\), \(45 &gt; 40\), \(45 &lt; 55\): 45 becomes 55's left child. 55 and 40 are fine. The root, 60, has a left of height 2 and a right of height 0: off by 2. From 60 the new key went left (to 40), then right (to 55): left-right again, a double rotation.<svg class="htree" data-shape="60(40(35,55(45,)),85)" data-new="45" data-bad="60"></svg></li>
+      <li data-ask="Do the double rotation at the root.">Rotate left at 40, which lifts 55 above 40 (45 moves across to be 40's right child). Then rotate right at 60, which lifts 55 to the root. 60 keeps 85 on its right.<svg class="htree" data-shape="60(55(40(35,45),),85)" data-cmp="55" data-bad="60"></svg><svg class="htree" data-shape="55(40(35,45),60(,85))" data-cmp="55"></svg></li>
+      <li data-ask="Insert 10.">\(10 &lt; 55\), \(10 &lt; 40\), \(10 &lt; 35\): 10 becomes 35's left child. 35 is 0 against −1, 40 is 1 against 0, and the root is 2 against 1: no rotation. The tree is now height 3.<svg class="htree" data-shape="55(40(35(10,),45),60(,85))" data-new="10"></svg>Pre-order: 55, 40, 35, 10, 45, 60, 85.</li>
+      <li data-ask="b, c, d) Count the rotations and the height.">Single rotations: at 85 (insert 55), so 1. Double rotations: at 55 (insert 40) and at 60 (insert 45), so 2; a double counts once, as a double. (Rotating at the root for 40 would also have balanced the tree, but that skips the lowest unbalanced node and changes the counts.) The deepest node is 10, three edges below the root: height 3.</li>
+      <li class="answer">a) pre-order 55 40 35 10 45 60 85; b) 1; c) 2; d) 3.</li>
     </ol></div></div>
   </article>
   <nav class="pager"></nav>
