@@ -2898,13 +2898,14 @@ const P = "cse332-mt-mock";
     const N = 500, L1 = build(N), d = deq(L1), L2 = build(N), p = pop(L2);
     ok(d.v === 0 && L1.next.v === 1 && p.v === N - 1 && p.newLast.v === N - 2 && p.hops === N - 2, "m15 Q1g: dequeue unlinks last.next in no hops; pop walks N − 2 hops to the node before last");
     EXPECT[`${P}-q1.g1`] = "1"; EXPECT[`${P}-q1.g2`] = "N"; }
-  { const t = (N) => (N <= 1 ? 1 : 2 * t(N - 1) + N);
-    ok(flat(t, (N) => 2 ** N, [20, 30, 40, 50], 1.01) && !flat(t, (N) => N * 2 ** N, [20, 30, 40, 50], 1.5), "m15 Q1h: 2T(N − 1) + N is Θ(2^N), not N 2^N");
-    EXPECT[`${P}-q1.h`] = "2^N"; }
-  { const T = new Map(); const t = (N) => { if (N <= 1) return 1; if (T.has(N)) return T.get(N); const v = 4 * t(fl(N / 2)) + N * N * Math.log2(N); T.set(N, v); return v; };
+  { const T = new Map(); const t = (N) => { if (N <= 1) return 1; if (T.has(N)) return T.get(N); const v = 4 * t(fl(N / 2)) + N ** 3; T.set(N, v); return v; };
     const ns = [2 ** 10, 2 ** 16, 2 ** 22, 2 ** 28];
-    ok(flat(t, (N) => N * N * Math.log2(N) ** 2, ns, 1.3) && !flat(t, (N) => N * N * Math.log2(N), ns, 1.5), "m15 Q1i: 4T(N/2) + N² log N is Θ(N² log² N), not N² log N");
-    EXPECT[`${P}-q1.i`] = "N^2 log^2 N"; }
+    ok(flat(t, (N) => N ** 3, ns, 1.1) && !flat(t, (N) => N ** 3 * Math.log2(N), ns, 1.5) && ns.every((N) => t(N) <= 2 * N ** 3), "m15 Q1h: 4T(N/2) + N³ stays under 2N³ and is Θ(N³), not N³ log N");
+    EXPECT[`${P}-q1.h`] = "N^3"; }
+  { const T = new Map(); const t = (N) => { if (N <= 1) return 1; if (T.has(N)) return T.get(N); const v = 16 * t(fl(N / 2)) + N ** 3; T.set(N, v); return v; };
+    const ns = [2 ** 10, 2 ** 16, 2 ** 22, 2 ** 28];
+    ok(flat(t, (N) => N ** 4, ns, 1.1) && !flat(t, (N) => N ** 3 * Math.log2(N), ns, 1.5) && !flat(t, (N) => N ** 3, ns, 1.5), "m15 Q1i: 16T(N/2) + N³ is Θ(N⁴), not N³ or N³ log N");
+    EXPECT[`${P}-q1.i`] = "N^4"; }
   { let calls = 0; const fib = (n) => { calls++; return n <= 1 ? 1 : fib(n - 1) + fib(n - 2); };
     const v = fib(6); const c6 = calls; calls = 0; fib(5);
     ok(c6 === 25 && v === 13 && calls === 15, "m15 Q1j: fib(6) makes 25 calls and returns 13; fib(5) makes 15");
@@ -2915,10 +2916,12 @@ const P = "cse332-mt-mock";
       insert(x) { a.push(x); steps++; let i = a.length - 1; while (i > 0 && a[i] < a[(i - 1) >> 1]) { const p = (i - 1) >> 1; [a[i], a[p]] = [a[p], a[i]]; i = p; steps++; } },
       removeMin() { const m = a[0], last = a.pop(); steps++; if (a.length) { a[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; if (l >= a.length) break; const c = r < a.length && a[r] < a[l] ? r : l; if (a[c] >= a[i]) break; [a[i], a[c]] = [a[c], a[i]]; i = c; steps++; } } return m; },
       size: () => a.length, steps: () => steps }; };
-    const climb = (n) => { const h = mk(); let total = 0; for (let i = n; i > 0; i--) { h.insert(2 * i); h.insert(2 * i - 1); total += h.removeMin(); } return { steps: h.steps(), size: h.size(), total }; };
+    const combine = (arr) => { const h = mk(); for (const x of arr) h.insert(x); let cost = 0, passes = 0; while (h.size() > 1) { const x = h.removeMin(), y = h.removeMin(); cost += x + y; h.insert(x + y); passes++; } return { steps: h.steps(), passes, cost }; };
+    let sd = 11; const rand = (n) => Array.from({ length: n }, () => (sd = (sd * 48271) % 2147483647) % 1000000);
+    const down = (n) => Array.from({ length: n }, (_, i) => n - i);
     const ns = [2 ** 10, 2 ** 13, 2 ** 16, 2 ** 19];
-    ok(climb(100).size === 100 && climb(100).total === 100 * 100, "m15 Q2a: the heap ends with n values, and every removeMin takes the 2i − 1 just inserted");
-    ok(flat((n) => climb(n).steps, (n) => n * Math.log2(n), ns, 1.3) && !flat((n) => climb(n).steps, (n) => n, ns, 1.5), "m15 Q2a: climb's swaps grow as n log n, not n");
+    ok(combine(down(100)).passes === 99 && combine([1, 2, 3, 4]).cost === 19, "m15 Q2a: the while loop runs n − 1 passes (and [1, 2, 3, 4] costs 3 + 6 + 10 = 19)");
+    ok(flat((n) => combine(rand(n)).steps, (n) => n * Math.log2(n), ns, 1.3) && !flat((n) => combine(rand(n)).steps, (n) => n, ns, 1.5) && flat((n) => combine(down(n)).steps, (n) => n * Math.log2(n), ns, 1.3), "m15 Q2a: combine's heap steps grow as n log n on random and decreasing arrays, not n");
 
     const stackUp = (arr) => { const s = []; let steps = 0; for (const x of arr) { steps++; while (s.length && s[s.length - 1] < x) { s.pop(); steps++; } s.push(x); } return steps; };
     const inc = (n) => Array.from({ length: n }, (_, i) => i), dec = (n) => inc(n).reverse(), zig = (n) => Array.from({ length: n }, (_, i) => (i % 2 ? n + i : n - i));
@@ -2932,9 +2935,9 @@ const P = "cse332-mt-mock";
     ok([10, 500, 3000].every((n) => rotate(pos(n)) === n + n * (n - 1) / 2), "m15 Q2c: with no negatives, rotate does n + n(n − 1)/2 steps");
     ok(flat((n) => rotate(pos(n)), (n) => n * n, [500, 1000, 3000], 1.1) && rotate(mixed(3000)) < rotate(pos(3000)) / 50, "m15 Q2c: Θ(n²) worst case; negatives only make it cheaper");
 
-    const pile = (n) => { let size = 0, steps = 0; for (let i = 0; i < n; i++) { for (let j = 0; j < i; j++) { size++; steps++; } steps++; if (size >= n) return { i, steps }; } return { i: -1, steps }; };
-    ok([100, 1e4, 1e6, 1e8].every((n) => { const r = pile(n); return r.i * (r.i + 1) / 2 >= n && (r.i - 1) * r.i / 2 < n && r.steps <= n + 2 * Math.sqrt(2 * n) + 2 && Math.abs(r.i - Math.sqrt(2 * n)) < 2; }), "m15 Q2d: pile returns at i ≈ √(2n) after at most n + O(√n) steps");
-    ok(flat((n) => pile(n).steps, (n) => n, [1e4, 1e6, 1e8], 1.1), "m15 Q2d: Θ(n)");
+    const split = (n) => { const q = [n]; let head = 0, count = 0; while (head < q.length) { const x = q[head++]; count++; if (x > 1) q.push(Math.trunc(x / 2), Math.trunc(x / 2)); } return count; };
+    ok([1, 2, 7, 100, 1000, 4096, 100000].every((n) => split(n) < 2 * n) && [4, 10, 16].every((k) => split(2 ** k) === 2 ** (k + 1) - 1), "m15 Q2d: split(n) dequeues fewer than 2n values, exactly 2n − 1 at powers of 2");
+    ok(flat(split, (n) => n, [1e4, 1e5, 1e6], 2.1) && !flat(split, (n) => n * Math.log2(n), [2 ** 10, 2 ** 16, 2 ** 22], 1.5) && !flat(split, (n) => Math.log2(n), [2 ** 10, 2 ** 16, 2 ** 22], 1.5), "m15 Q2d: Θ(n), not n log n or log n");
     Object.assign(EXPECT, { [`${P}-q2.a`]: "n log n", [`${P}-q2.b`]: "n", [`${P}-q2.c`]: "n^2", [`${P}-q2.d`]: "n" });
   }
 
@@ -2942,14 +2945,14 @@ const P = "cse332-mt-mock";
   { const L = Math.log2, ns = [2 ** 10, 2 ** 20, 2 ** 40];
     ok(ns.every((n) => L(7) + 100 * L(n) <= 101 * L(n)) && [2, 10, 50].every((n) => Math.abs(L(7 * n ** 100) - (L(7) + 100 * L(n))) < 1e-6), "m15 Q3a: log(7n^100) = log 7 + 100 log n ≤ 101 log n: always");
     ok(G.relate("n^2", "n").o === false && G.relate("n", "n").o && ns.every((n) => L(n * n) === 2 * L(n)), "m15 Q3b: f = n², g = n meets the log bound but n² is not O(n); f = g = n works: sometimes");
-    ok([1, 2, 5, 100].every((g) => [0, 3, 10].every((lc) => g + lc <= (1 + lc) * g)), "m15 Q3c: f ≤ g + log c ≤ (1 + log c) g whenever g ≥ 1: always");
+    ok([10, 1e3, 1e6].every((n) => [n, 2 * n, n * n].every((f) => [1, Math.sqrt(n), n].every((g) => f + g >= f && f + g >= n))), "m15 Q3c: g ≥ 1, so f + g ≥ f ≥ n on samples: always");
     ok(!G.relate("4^n", "2^n").o && G.relate("2^n", "2^n").theta, "m15 Q3d: f = 2n, g = n gives 4ⁿ, not Θ(2ⁿ); f = g works: sometimes");
     ok([0.01, 1, 5].every((c) => { const e = (n) => c * n * n - n; return e(1e4) > e(1e3) && e(1e4) > 50; }) && !G.relate("2^(n^2)", "2^n").o, "m15 Q3e: c n² − n grows without bound for every c > 0: never");
     { const ceil2 = (n) => Math.ceil(n / 2); ok([1, 2, 3, 10, 101].every((n) => n * n <= 4 * ceil2(n) ** 2) && [20, 40, 60].every((n) => 2 ** n / 2 ** ceil2(n) === 2 ** Math.floor(n / 2)), "m15 Q3f: n² ≤ 4⌈n/2⌉² holds; 2ⁿ / 2^⌈n/2⌉ = 2^⌊n/2⌋ is unbounded: sometimes"); }
-    ok([2, 3, 10, 1e3, 1e6].every((n) => 2 * n * L(2 * n) <= 4 * n * L(n) && 2 * n * L(2 * n) >= 2 * n * L(n)), "m15 Q3g: 2n log 2n is between 2n log n and 4n log n for n ≥ 2: always");
-    ok([0.1, 1, 10].every((r) => r * 2 ** fl(60 / 2) > r * 2 ** fl(20 / 2) * 1000), "m15 Q3h: (c₁/c₂) 2^⌊n/2⌋ is unbounded for any constants: never");
-    ok([0.01, 0.5, 1, 9].every((c) => { const m = 2 ** 20; return L(c) + L(m) >= 0.5 * L(m); }), "m15 Q3i: log c + log log n ≥ ½ log log n once log log n ≥ −2 log c (checked at log n = 2^20): always");
-    Object.assign(EXPECT, Object.fromEntries([["a", "always"], ["b", "sometimes"], ["c", "always"], ["d", "sometimes"], ["e", "never"], ["f", "sometimes"], ["g", "always"], ["h", "never"], ["i", "always"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
+    ok([10, 1e3, 1e6].every((n) => [n, 3 * n, n * n].every((f) => [n, n * L(n)].every((g) => f * g >= n * n))) && G.relate("n^2", "n^2").theta, "m15 Q3g: Ω(n) times Ω(n) is at least n² on samples: always");
+    { let lr = 0; const logRatio = []; for (let n = 1; n <= 64; n++) { lr += L(n) - 1; logRatio.push(lr); } ok(logRatio.every((v, i) => i < 3 || v >= L(0.75) + (i + 1 - 3) - 1e-9) && logRatio[63] > 100, "m15 Q3h: log₂(n!/2ⁿ) ≥ log(3/4) + (n − 3) for n ≥ 4, unbounded: never"); }
+    ok(G.relate("n", "n").theta && G.relate("n", "n log n").o && G.relate("n log n", "n log n").o && !G.relate("n log n", "n").o, "m15 Q3i: n is Θ(n); n log n is Ω(n) and O(n log n) but not O(n): sometimes");
+    Object.assign(EXPECT, Object.fromEntries([["a", "always"], ["b", "sometimes"], ["c", "always"], ["d", "sometimes"], ["e", "never"], ["f", "sometimes"], ["g", "always"], ["h", "never"], ["i", "sometimes"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
   }
 }
 
@@ -2975,20 +2978,20 @@ const P = "cse332-mt-mock";
     Object.assign(EXPECT, { [`${P}-q1.a1`]: String(succ(t, 45)), [`${P}-q1.a2`]: String(succ(t, 50)) });
   }
   { // b) which sequences are pre-orders
-    const seqs = { A: [40, 20, 10, 30, 60, 50, 70], B: [40, 20, 30, 10, 60, 50], C: [40, 50, 45, 60, 30], D: [10, 20, 30, 40, 50] };
+    const seqs = { A: [40, 20, 10, 30, 60, 50, 70], B: [40, 20, 30, 10, 60, 50], C: [10, 20, 30, 40, 50] };
     const good = Object.keys(seqs).filter((k) => isPre(seqs[k])).join(",");
-    ok(good === "A,D", `m16 Q1b: the pre-orders are ${good}`);
+    ok(good === "A,C", `m16 Q1b: the pre-orders are ${good}`);
     EXPECT[`${P}-q1.b`] = good;
-    for (const s of ["A,B,D", "A", "A,B,C,D", "D"]) ok(!right(`${P}-q1.b`, s), `m16 Q1b: ${s} is not accepted`);
-    ok(right(`${P}-q1.b`, "d, a"), "m16 Q1b: order doesn't matter");
+    for (const s of ["A,B,C", "A", "C", "B"]) ok(!right(`${P}-q1.b`, s), `m16 Q1b: ${s} is not accepted`);
+    ok(right(`${P}-q1.b`, "c, a"), "m16 Q1b: order doesn't matter");
   }
   { // c) which BSTs are AVL trees
-    const trees = { A: "50(30(20,40),70(,80))", B: "50(30(20(10,),40),70)", C: "50(30(20,),70(60,80(,90)))", D: "50(30(,40(35,)),70(60,80))" };
-    ok(Object.values(trees).every((s) => isBST(parse(s)) && shapeIn(s)), "m16 Q1c: all four trees are BSTs, drawn");
+    const trees = { A: "50(30(20,40),70(,80))", B: "50(30(20,),70(60,80(,90)))", C: "50(30(,40(35,)),70(60,80))" };
+    ok(Object.values(trees).every((s) => isBST(parse(s)) && shapeIn(s)), "m16 Q1c: all three trees are BSTs, drawn");
     const good = Object.keys(trees).filter((k) => isAVL(parse(trees[k]))).join(",");
-    ok(good === "A,C" && bal(parse(trees.B)) === 2 && Math.abs(bal(parse(trees.D))) <= 1 && bal(parse(trees.D)[1]) === -2, "m16 Q1c: A and C are AVL; B's root is off by 2; D's root is fine but 30 is off by 2");
+    ok(good === "A,B" && Math.abs(bal(parse(trees.C))) <= 1 && bal(parse(trees.C)[1]) === -2, "m16 Q1c: A and B are AVL; C's root is fine but 30 is off by 2");
     EXPECT[`${P}-q1.c`] = good;
-    for (const s of ["A,C,D", "A", "A,B,C,D"]) ok(!right(`${P}-q1.c`, s), `m16 Q1c: ${s} is not accepted`);
+    for (const s of ["A,B,C", "A", "B"]) ok(!right(`${P}-q1.c`, s), `m16 Q1c: ${s} is not accepted`);
   }
   { // d) the successor of a two-child node never has a left child, and can have a right one
     let leftSeen = false, rightSeen = false;
@@ -2999,18 +3002,14 @@ const P = "cse332-mt-mock";
     ok(!leftSeen && rightSeen, "m16 Q1d: over every BST on 1..7, a two-child node's successor never has a left child and sometimes has a right child");
     Object.assign(EXPECT, { [`${P}-q1.d1`]: "no", [`${P}-q1.d2`]: "yes" });
   }
-  { // e) the shallowest leaf over all AVL shapes of height 4
-    const S = new Map([[-1, new Set([Infinity])], [0, new Set([0])]]);
-    for (let h = 1; h <= 4; h++) {
-      const out = new Set();
-      for (const [a, b] of [[h - 1, h - 1], [h - 1, h - 2], [h - 2, h - 1]]) for (const x of S.get(a)) for (const y of S.get(b)) out.add(1 + Math.min(x, y));
-      S.set(h, out);
-    }
-    const best = Math.min(...S.get(4));
-    const drawn = parse("8(5(3(2(1,),4),7(6,)),10(9,12(11,)))");
-    const leafDepths = (t, d = 0) => (!t ? [] : !t[1] && !t[2] ? [d] : [...leafDepths(t[1], d + 1), ...leafDepths(t[2], d + 1)]);
-    ok(best === 2 && isAVL(drawn) && isBST(drawn) && hgt(drawn) === 4 && Math.min(...leafDepths(drawn)) === 2 && shapeIn(drawn), "m16 Q1e: the shallowest leaf of an AVL tree of height 4 is at depth 2; the drawn tree is one");
-    EXPECT[`${P}-q1.e`] = String(best);
+  { // e) the tallest AVL tree whose root's left subtree has height 2
+    const leftTwo = (n) => allBSTs(1, n).filter((t) => t[1] && hgt(t[1]) === 2 && isAVL(t)).map(hgt);
+    const seen = [11, 12].map((n) => Math.max(...leftTwo(n)));
+    const byRule = Math.max(...[0, 1, 2, 3, 4, 5].filter((r) => Math.abs(r - 2) <= 1).map((r) => 1 + Math.max(2, r)));
+    const drawn = parse("5(3(2(1,),4),9(7(6,),11(10,12(,13))))");
+    ok(seen.join() === "3,4" && byRule === 4, "m16 Q1e: over every AVL tree on 11 and 12 keys with a left subtree of height 2, the tallest has height 3 and then 4; balance allows a right subtree of height at most 3");
+    ok(isAVL(drawn) && isBST(drawn) && hgt(drawn[1]) === 2 && hgt(drawn[2]) === 3 && hgt(drawn) === 4 && shapeIn(drawn), "m16 Q1e: the drawn tree is an AVL tree of height 4 with a left subtree of height 2");
+    EXPECT[`${P}-q1.e`] = String(byRule);
   }
   { // f) post-order decreasing forces a right chain
     const fits = allBSTs(1, 7).filter((t) => post(t).join() === [7, 6, 5, 4, 3, 2, 1].join());
@@ -3088,17 +3087,17 @@ const P = "cse332-mt-mock";
     const p = (n) => (n % 2 === 0 ? n : n * n);
     const jump = (n) => (n % 2 === 0 ? 1 : n * n);
     const n1 = (n) => n, n2 = (n) => n * n, n15 = (n) => n ** 1.5;
-    ok(grows(n2, n1, odds) && isO(n1, n2) && grows(jump, n1, odds) && grows(n1, jump, evens), "m16 Q3a: n² is not O(n) and is Ω(n); 1/n² by parity is neither O(n) nor Ω(n): sometimes");
+    ok([[(n) => 3 * n + 5, n1], [n1, () => 1], [(n) => 2 * n, (n) => Math.sqrt(n)], [n1, (n) => n / 4 + 7]].every(([f, g]) => isO(g, f)), "m16 Q3a: with f = Θ(n) and g = O(n), g/f stays bounded on samples, so f is Ω(g): always");
     ok(!G.relate("n^2", "n").theta && !G.relate("n^2", "n").o, "m16 Q3b: not O(n) rules out Θ(n): never");
     ok(G.relate("n", "n^2").o && !G.relate("n", "n^2").theta && G.relate("n", "n").o && G.relate("n log n", "n^2").o && !G.relate("n log n", "n^2").theta && !G.relate("n log n", "n").o, "m16 Q3c: n and n log n are both O(n²) but not Θ(n²); only n is O(n): sometimes");
     ok(all.every((n) => p(n) <= n2(n)), "m16 Q3d: p(n) ≤ n² for every n: always");
     ok(grows(n2, p, evens), "m16 Q3e: n²/p(n) = n on even n grows without bound, so p is not Ω(n²): never");
     ok(all.every((n) => n2(n) <= p(n) + n2(n) && p(n) + n2(n) <= 2 * n2(n)), "m16 Q3f: n² ≤ p(n) + n² ≤ 2n²: always");
     ok(G.relate("n", "n^2").o && !G.relate("n^2", "n").o, "m16 Q3g: f = n, g = n² fits the premise and g is not O(f): never (O both ways would be Θ)");
-    ok(grows(n2, n1, all) && G.relate("n", "n^2").o && grows(p, n15, odds) && grows(n15, p, evens), "m16 Q3h: f = n², g = n makes it true; f = p, g = n^1.5 bound neither way: sometimes");
+    ok(isO((n) => 2 * n, (n) => Math.min(n, n)) && grows((n) => n + 1, (n) => Math.min(1, n), all), "m16 Q3h: f = g = n gives min n against 2n, Θ; f = 1, g = n gives 1 against n + 1: sometimes");
     const fI = (n) => n, gI = (n) => n * n - n + 3;
     ok(all.every((n) => fI(n) + gI(n) === n * n + 3) && all.every((n) => gI(n) >= n * n / 2 && gI(n) <= n * n), "m16 Q3i: with f + g = n² + 3 and f = n, g stays between n²/2 and n²: always");
-    Object.assign(EXPECT, Object.fromEntries([["a", "sometimes"], ["b", "never"], ["c", "sometimes"], ["d", "always"], ["e", "never"], ["f", "always"], ["g", "never"], ["h", "sometimes"], ["i", "always"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
+    Object.assign(EXPECT, Object.fromEntries([["a", "always"], ["b", "never"], ["c", "sometimes"], ["d", "always"], ["e", "never"], ["f", "always"], ["g", "never"], ["h", "sometimes"], ["i", "always"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
   }
 }
 
