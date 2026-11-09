@@ -72,6 +72,24 @@ window.WEEK.keys = {
     { when: "4,5,6,7", kind: "seven-perfect", message: "Check 3 and 8: one side gets 2 keys, the other 7. How short can a tree of 7 nodes be?" },
     { when: "5,6", kind: "only-even-split", message: "The two sides don't need the same number of keys, only heights within 1 of each other." },
   ] },
+  "cse332-mt-mock5-q5.c": logBase(4),
+  // mock 5 Q6d: the indices that can hold 9 in a min heap of 1..10
+  "cse332-mt-mock5-q6.d": { type: "set", tokens: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"], answer: "4,5,6,7,8,9", misconceptions: [
+    { when: "5,6,7,8,9", kind: "one-child-node", message: "Look at index 4: in a heap of 10 it has only one child. Could 9 sit there?" },
+    { when: "9", kind: "nine-not-last", message: "9 doesn't have to be last. It only needs every child it has to hold a larger value." },
+    { when: "1,2,3,4,5,6,7,8,9|2,3,4,5,6,7,8,9|3,4,5,6,7,8,9", kind: "two-larger-children-9", message: "Indices 1, 2 and 3 each have two children, and both would have to hold values larger than 9." },
+  ] },
+  // mock 5 Q7d: on the final tree, any integer key from 86 to 89 or above 90 causes a single rotation
+  "cse332-mt-mock5-q7.d": { type: "range", integer: true, answer: "95|86|87|88|89|>90", miscon: {
+    ...Object.fromEntries([71, 72, 73, 74, 75, 76, 77, 78, 79, 81, 82, 83, 84].map((k) => [k, "zigzag-key"])),
+    ...Object.fromEntries([10, 20, 25, 30, 50, 70, 80, 85, 90].map((k) => [k, "key-present"])),
+  } },
+  // mock 5 Q7e: the heights an AVL tree of 20 nodes can have
+  "cse332-mt-mock5-q7.e": { type: "set", tokens: Array.from({ length: 21 }, (_, i) => String(i)), answer: "4,5", misconceptions: [
+    { when: "4", kind: "min-only-20", message: "4 is possible, but it's the shortest. How tall can the sparsest AVL tree with 20 nodes be?" },
+    { when: "5", kind: "max-only-20", message: "5 is possible, but it's the tallest. How short can a tree of 20 nodes be?" },
+    { when: "4,5,6", kind: "six-too-tall", message: "Height 6 needs at least 33 nodes in an AVL tree." },
+  ] },
 };
 function maxHeapOrders(values) {
   const out = [];
@@ -231,6 +249,37 @@ window.WEEK.messages = {
   "first-two-steps": "The case comes from the first two steps down from the lowest unbalanced node. Which way did the new key go at each?",
   "pivot-not-unbalanced": "That node moves in the rotation, but it wasn't out of balance. Which is the lowest node whose subtrees differ in height by 2?",
   "lowest-unbalanced": "That node is out of balance too, but the fix starts at the lowest unbalanced node on the way back up.",
+  "tail-no-prev-q": "The last node is easy to reach, but after the dequeue the node before it becomes the last. How do you find that node?",
+  "root-log-under-n": "√N times a power of log N still grows slower than N. Divide both by √N and compare.",
+  "log-each-level": "The levels don't each do constant work: the call on N/2ⁱ does log(N/2ⁱ) = log N − i. Add that up over the log N levels.",
+  "path-nodes": "That's the height, which counts edges. A path that long from the root passes through one more node.",
+  "min-path-100": "That's for the shortest 100-node tree. In the worst case the AVL tree is as tall as its balance rule allows.",
+  "avl-not-chain": "An AVL tree can't be a chain: every node's subtrees differ in height by at most 1.",
+  "c-from-one": "That c makes the bound hold from n = 1. Here it only has to hold from n = 4 on.",
+  "back-end-free": "The front stays at index 0, but an enqueue adds at the back, at index N. Does anything have to move?",
+  "inorder-not-pre": "That's the in-order traversal, the keys in sorted order. Pre-order visits each root before its subtrees.",
+  "reverse-post": "Reversing a post-order gives the root, then the right subtree, then the left. Pre-order visits the left subtree first.",
+  "given-post": "That's the post-order you were given. Rebuild the tree, then read it root first.",
+  "depth-adds-up": "Each insert walks down to the new node's spot. Even in a balanced tree, most nodes are about log N deep.",
+  "chose-worst-order": "That's the worst order, sorted. You choose the order: which one keeps the tree short?",
+  "sqrt-count": "There are √N inserts, not N.",
+  "tail-push-free": "A push adds after the last node, and the list keeps a reference to it. Does a push ever walk the list?",
+  "inner-grows-to-n": "The inner loop runs i² times, and i² climbs to almost n. Add up i² over the outer passes.",
+  "outer-alone": "That's the outer loop alone. Each pass also runs the inner loop i² times.",
+  "count-calls-3": "Each call does constant work, so count the calls. Each level has three times as many as the one above.",
+  "nine-not-three": "The input shrinks by 9 at each level, not by 3: there are only log₉ n levels.",
+  "each-comes-back": "A value larger than 1 goes back in the queue, halved. How many times does each value come out before it reaches 1?",
+  "one-value-trips": "That's how many times one value comes out. The queue starts with n of them.",
+  "return-early": "Look at the return: once count passes n, the function ends. How far does i get by then?",
+  "passes-not-steps": "That counts the outer passes. Each pass also runs the inner loop i times; add those up.",
+  "input-not-quartered": "That counts the calls but gives each one the full work N². Each level divides the input by 4.",
+  "square-the-input-4": "Each call's work is its input squared: (N/4ⁱ)², not N²/4ⁱ.",
+  "keep-sinking": "Keep going: the value still has a child smaller than it.",
+  "use-result-min": "This deleteMin runs on the heap after part a's insert, not on the original heap.",
+  "use-result-c": "This insert goes into the heap from part b), after its deleteMin, not into the original heap.",
+  "single-not-double-85": "That's a single rotation at 80. From 80, 85 went right and then left: a zig-zag needs a double rotation.",
+  "count-both-doubles": "Check every insert that unbalances a node and the first two steps from that node: more than one of them bends.",
+  "zigzag-key": "That key goes right at 70 and then left, toward 80: a zig-zag, which takes a double rotation.",
 };
 
 window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
