@@ -96,6 +96,23 @@ window.WEEK.keys = {
     { when: "45,77,85", kind: "leaf-below-ok", message: "Going below a leaf doesn't always unbalance anything. Check 10: after it lands under 20, is any node on its path off by 2?" },
     { when: "10,33,45,73,77,85,99", kind: "only-child-below", message: "Check the keys that land under a node's only child, like 33 under 35: what are 40's two subtree heights then?" },
   ] },
+  // mock 12 Q5c: the input halves, so the base cases are at log₂ N; a bare log is base 2
+  "cse332-mt-mock12-q5.c": { type: "text", answer: LOG2, misconceptions: [{ when: "log_4 n|log4 n|log_4(n)|log4(n)", kind: "base-is-shrink", message: "The base cases sit where the input reaches 1. The input halves at each level." }] },
+  // mock 12 Q6a: where the second- and third-smallest of 11 distinct values can sit in a 0-indexed min heap
+  "cse332-mt-mock12-q6.a1": { type: "set", tokens: Array.from({ length: 11 }, (_, i) => String(i)), answer: "1,2", misconceptions: [
+    { when: "1", kind: "m12-second-either-child", message: "1 works, but the root has two children. Could the second-smallest be the right one?" },
+    { when: "1,2,3,4,5,6", kind: "m12-second-one-ancestor", message: "Every ancestor of a node holds a smaller value. How many values are smaller than the second-smallest?" },
+  ] },
+  "cse332-mt-mock12-q6.a2": { type: "set", tokens: Array.from({ length: 11 }, (_, i) => String(i)), answer: "1,2,3,4,5,6", misconceptions: [
+    { when: "3,4,5,6", kind: "m12-third-at-depth-one", message: "Depth 2 works, but the third-smallest can also be a child of the root: put the second-smallest at the root's other child." },
+    { when: "1,2", kind: "m12-third-under-second", message: "Those work, but the third-smallest can also sit one level lower, as a child of the second-smallest." },
+  ] },
+  // mock 12 Q7a: the drawn trees that are valid AVL trees
+  "cse332-mt-mock12-q7.a": { type: "set", tokens: ["A", "B", "C", "D"], answer: "A,D", misconceptions: [
+    { when: "A,C,D", kind: "m12-avl-needs-bst", message: "An AVL tree is a BST first. In C, check every key in 40's right subtree against 40." },
+    { when: "A,B,D", kind: "m12-check-every-node", message: "B's root is balanced, but check every node: what are 60's two subtree heights?" },
+    { when: "D", kind: "m12-lopsided-can-be-valid", message: "A looks lopsided, but check each node's two subtree heights: is any pair off by more than 1?" },
+  ] },
   "cse332-mt-mock9-q5.c": logBase(4),
   // mock 9 Q6a: the arrays that are valid 0-indexed min heaps
   "cse332-mt-mock9-q6.a": { type: "set", tokens: ["A", "B", "C", "D"], answer: "A,C", misconceptions: [
@@ -573,6 +590,44 @@ window.WEEK.messages = {
   "m11-missed-root": "Check the root after 40 goes in: its left side has height 0 and its right side height 2.",
   "m11-single-not-double-40": "From the root, 40 went right and then left: a zig-zag, which takes a double rotation, not a single one.",
   "m11-seven-not-perfect": "Seven nodes fit in height 2 only as a perfect tree. Is the final tree perfect? Follow the path down to 70.",
+  "m12-unsorted-no-halving": "Binary search needs a sorted array. In an unsorted one, how many elements might a missing x be compared with?",
+  "m12-binary-search-halves": "That's a scan of the whole array. Binary search throws away half of what's left with each comparison.",
+  "m12-omega-smallest-term": "That's a true lower bound, but not a tight one. A tight bound names the term that sets the growth rate.",
+  "m12-omega-drops-logs": "That's true, but not tight: the N log² N term grows faster than N.",
+  "m12-levels-off-by-one": "Height h means levels 0 through h, which is h + 1 levels. Add up the nodes on all of them.",
+  "m12-last-level-only": "That's the last level alone. Add up every level from 0 to h.",
+  "m12-findmin-is-root": "findMin doesn't remove anything, so nothing percolates. Where is the minimum in a min heap?",
+  "m12-bst-not-balanced": "That holds for a balanced tree. A plain BST can be a chain: how long can the path to the leftmost node be?",
+  "m12-bst-min-not-root": "In a BST the root isn't the minimum. The minimum is the leftmost node.",
+  "m12-n0-check-the-integer": "Check that n₀ really works: plug it into 3n² + 6n + 8 ≤ 4n² and compare the two sides.",
+  "m12-queue-no-wrap": "The array has only indices 0 to 9. The back wraps around: take the index mod 10.",
+  "m12-queue-last-not-next": "That's where the last element already is. The next enqueue goes in the slot after it.",
+  "m12-log-of-product": "The log of a product is the sum of the logs: log(N²) + log(2ᴺ). What is log(2ᴺ)?",
+  "m12-calls-double": "That counts the levels. Each level has twice as many calls as the one above: how many calls are there in all?",
+  "m12-constant-per-call": "Each call does only constant work, not N. Count the calls: 1 + 2 + 4 + … down to the bottom level.",
+  "m12-leaves-one-level": "The leaves sit on two levels: the last one and part of the level above it. Which indices have no child?",
+  "m12-doubling-inner": "The inner loop doubles j, so it runs only about log₂ n times per pass.",
+  "m12-outer-linear": "That's one pass of the inner loop. The outer loop runs it n times.",
+  "m12-square-bound": "The loop stops once i · i passes n, not once i passes n. How large does i get?",
+  "m12-square-not-log": "i goes up by 1 each pass, not doubling. It stops once i · i passes n.",
+  "m12-cap-ignored": "split is exponential in its argument, but look at the argument: can it ever be more than 20?",
+  "m12-best-not-worst": "That's the best case, when arr[0] is even. The worst case is the input that makes the most work.",
+  "m12-triangle-sum": "The inner loop runs n − i times, so the passes add up to n + (n − 1) + … + 1.",
+  "m12-per-call-not-level": "That's one call's work. Level i has 4ⁱ calls: multiply.",
+  "m12-input-not-halved": "That gives every call the full work N². Each call's input is N/2ⁱ, and its work is that squared.",
+  "m12-square-the-half": "Each call's work is its input squared: (N/2ⁱ)² = N²/4ⁱ, not N²/2ⁱ.",
+  "m12-equal-levels-add-up": "Every level does N². How many levels are there? Add them up.",
+  "m12-insert-percolate": "That's the array right after 5 is placed. Compare it with its parent and percolate up.",
+  "m12-insert-keep-climbing": "Keep going: compare 5 with its new parent too.",
+  "m12-one-indexed-parent": "That uses the 1-indexed parent, ⌊i/2⌋. In this 0-indexed array the parent of i is ⌊(i − 1)/2⌋.",
+  "m12-delete-sink": "That's the array right after the last element moves to the root. Now percolate it down.",
+  "m12-delete-keep-sinking": "Keep going: index 4 still has one child, at index 9. Is it smaller?",
+  "m12-delete-larger-child": "In a min heap the sinking value swaps with the smaller child, so the new parent is smaller than both.",
+  "m12-no-rotation": "That's the plain BST insert. Check each node's subtree heights on the way back up.",
+  "m12-single-not-double": "That's a single rotation at 30. From 30, 33 went right and then left: a zig-zag needs a double rotation.",
+  "m12-half-a-double": "That's only the first rotation of the double rotation. 30 is still unbalanced: rotate again.",
+  "m12-count-the-new-node": "33 wasn't in the tree before the insert, so it doesn't count.",
+  "m12-moved-node-parent": "Count the node that moved up too: what was its parent before, and what is it now?",
 };
 
 window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
