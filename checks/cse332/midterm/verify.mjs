@@ -1530,16 +1530,28 @@ const P = "cse332-mt-mock";
     ok(isBST(T) && shapeIn(T) && (sect("m7-q1").match(/data-shape="40\(20\(10,30\(25,35\)\),60\(50\(,55\),70\)\)"/g) || []).length === 2, "m7 Q1d: the drawn tree is a BST, drawn in the question and the solution");
     ok(pre(T).join(" ") === "40 20 10 30 25 35 60 50 55 70" && post(T).join(" ") === "10 25 35 30 20 55 50 70 60 40", "m7 Q1d: the pre-order and post-order miscons are that tree's");
     EXPECT[`${P}-q1.d`] = keysOf(T).join(", "); }
-  { // e) the most nodes of a binary tree of height h, by building the fullest one
+  { // e) the edges of the perfect tree with 32 leaves, by building it
     const full = (h) => (h < 0 ? null : [0, full(h - 1), full(h - 1)]);
-    ok([0, 1, 2, 3, 5, 8].every((h) => hgt(full(h)) === h && size(full(h)) === 2 ** (h + 1) - 1), "m7 Q1e: the full tree of height h has 2^(h+1) − 1 nodes");
-    EXPECT[`${P}-q1.e`] = "2*2^h - 1";
-    ok(right(`${P}-q1.e`, "2^(h+1) - 1") && !right(`${P}-q1.e`, "2^h - 1") && !right(`${P}-q1.e`, "2^(h+1)"), "m7 Q1e: equivalent forms accepted, off-by-one forms not");
+    const leaves = (t) => (!t ? 0 : !t[1] && !t[2] ? 1 : leaves(t[1]) + leaves(t[2]));
+    const edges = (t) => (!t ? 0 : (t[1] ? 1 + edges(t[1]) : 0) + (t[2] ? 1 + edges(t[2]) : 0));
+    const h = [0, 1, 2, 3, 4, 5, 6, 7].find((k) => leaves(full(k)) === 32), T = full(h);
+    ok(h === 5 && size(T) === 63 && edges(T) === 62 && size(T) - leaves(T) === 31, "m7 Q1e: the perfect tree with 32 leaves has height 5, 63 nodes, 62 edges; 31 nodes aren't leaves (the miscons are 63 and 31)");
+    EXPECT[`${P}-q1.e`] = String(edges(T));
   }
   ok(depth(1023) === 10 && depth(1022) === 9 && Math.floor(Math.log2(1024)) === 10, "m7 Q1f: in a heap of 1024 the last element (index 1023) is alone on level 10; 1023 elements stop at height 9");
   EXPECT[`${P}-q1.f`] = String(depth(1023));
-  EXPECT[`${P}-q1.g`] = "A, C, E";
-  ok(right(`${P}-q1.g`, "ECA") && right(`${P}-q1.g`, "a c e") && !right(`${P}-q1.g`, "A, C") && !right(`${P}-q1.g`, "ACDEF"), "m7 Q1g: any order of A, C, E accepted; a subset or extra letters not");
+  { // g) rebuild the BST from its pre-order by splitting at the root, and list its leaves
+    const seq = [8, 3, 1, 6, 4, 7, 10, 14, 13];
+    const build = (a) => (!a.length ? null : [a[0], build(a.slice(1).filter((k) => k < a[0])), build(a.slice(1).filter((k) => k > a[0]))]);
+    const leafKeys = (t) => (!t ? [] : !t[1] && !t[2] ? [t[0]] : [...leafKeys(t[1]), ...leafKeys(t[2])]);
+    const T = build(seq);
+    ok(isBST(T) && pre(T).join(" ") === seq.join(" ") && str(T) === str(seq.reduce((x, k) => bstIns(x, k), null)), "m7 Q1g: the rebuilt tree is a BST with the given pre-order (and inserting in that order gives the same tree)");
+    ok(str(T) === "8(3(1,6(4,7)),10(,14(13,)))" && (sect("m7-q1").match(/data-shape="8\(3\(1,6\(4,7\)\),10\(,14\(13,\)\)\)"/g) || []).length === 2, "m7 Q1g: that tree is drawn in the answer and the solution");
+    const moved = [8, [3, [1, null, null], [6, [4, null, [7, null, null]], null]], T[2]];
+    ok(leafKeys(moved).join() === "1,7,13" && !isBST(moved), "m7 Q1g: putting 7 under 4 gives the seven-under-four miscon, and that tree isn't a BST");
+    EXPECT[`${P}-q1.g`] = leafKeys(T).join(", ");
+    ok(right(`${P}-q1.g`, "13, 7, 4, 1") && right(`${P}-q1.g`, "1 4 7 13") && !right(`${P}-q1.g`, "1, 4, 7") && !right(`${P}-q1.g`, "1, 4, 7, 10, 13"), "m7 Q1g: any order of 1, 4, 7, 13 accepted; a subset or an extra key not");
+  }
   { // h) the tallest AVL tree of M nodes is about 1.44 log₂ M, so with M = N² it is Θ(log N)
     const most = (h) => { let a = 1, b = 2; for (let k = 0; k < h; k++) [a, b] = [b, a + b + 1]; return a; };
     const maxH = (M) => { let h = 0; while (most(h + 1) <= M) h++; return h; };
@@ -1557,8 +1569,10 @@ const P = "cse332-mt-mock";
 
   /* Q2: the code with a step counter */
   {
-    const tally = (n) => { let c = 0; for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) c++; return c; };
-    ok([1, 2, 10, 1000].every((n) => tally(n) === n * (n - 1) / 2), "m7 Q2a: tally counts n(n − 1)/2");
+    const ramp = (n) => { let c = 0; for (let i = 0; i * i < n; i++) for (let j = 0; j < i; j++) c++; return c; };
+    ok([1, 2, 10, 99, 100, 1000, 12345].every((n) => { const m = Math.ceil(Math.sqrt(n)); return ramp(n) === m * (m - 1) / 2; }), "m7 Q2a: ramp counts m(m − 1)/2 with m = ⌈√n⌉");
+    const rs = [1e4, 1e6, 1e8, 1e10];
+    ok(flat(ramp, (n) => n, rs, 1.1) && !flat(ramp, (n) => Math.sqrt(n), rs, 1.1) && !flat(ramp, (n) => n ** 1.5, rs, 1.1), "m7 Q2a: ramp is Θ(n), not √n or n^1.5");
     const shrink = (n) => { let s = 0; for (let i = n * n; i > 1; i = Math.trunc(i / 2)) s++; return s; };
     ok([2, 10, 1000, 2 ** 15].every((n) => shrink(n) === Math.floor(Math.log2(n * n))) && shrink(2 ** 15) === 30, "m7 Q2b: shrink makes ⌊log₂ n²⌋ ≈ 2 log₂ n passes");
     let calls = 0;
@@ -1566,7 +1580,7 @@ const P = "cse332-mt-mock";
     ok([0, 1, 5, 12, 18].every((n) => { calls = 0; echo(n); return calls === 2 ** (n + 1) - 1; }), "m7 Q2c: echo(n) makes 2^(n+1) − 1 calls");
     const halt = (n) => { let c = 0; for (let i = 0; i < n; i++) { for (let j = 0; j < n; j++) c++; if (n % 2 === 0) return c; } return c; };
     ok([2, 10, 1000].every((n) => halt(n) === n) && [3, 11, 1001].every((n) => halt(n) === n * n), "m7 Q2d: halt runs n steps for even n and n² for odd n, so the worst case is n²");
-    Object.assign(EXPECT, { [`${P}-q2.a`]: "n^2", [`${P}-q2.b`]: "log n", [`${P}-q2.c`]: "2^n", [`${P}-q2.d`]: "n^2" });
+    Object.assign(EXPECT, { [`${P}-q2.a`]: "n", [`${P}-q2.b`]: "log n", [`${P}-q2.c`]: "2^n", [`${P}-q2.d`]: "n^2" });
   }
 
   /* Q3 */
@@ -1740,7 +1754,7 @@ const P = "cse332-mt-mock";
   }
 
   /* Q3 */
-  ok(G.relate("n log n", "n^2").o, "m8 Q3a: Θ(n log n) is always O(n²)");
+  ok(G.relate("n^2/log n", "n log n").omega && !G.relate("n^2/log n", "n log n").o && [2 ** 4, 2 ** 10, 2 ** 20, 2 ** 40].every((n) => n / Math.log2(n) ** 2 >= 1), "m8 Q3a: Θ(n²/log n) is always Ω(n log n); the ratio n/log² n is at least 1 from n = 16 on");
   ok(!G.relate("n/log n", "n").omega && G.relate("n/log n", "n").o, "m8 Q3b: Θ(n/log n) is never Ω(n)");
   ok(G.relate("n log n", "n").omega && G.relate("n log n", "n log n").theta && G.relate("n", "n").omega && !G.relate("n", "n log n").theta, "m8 Q3c: n log n is both; n is Ω(n) but not Θ(n log n): sometimes");
   ok([2, 16, 1024].every((n) => 8 ** Math.log2(n) === n ** 3) && G.relate("n^3", "n^3").omega, "m8 Q3d: 8^(log₂ n) = n³: always Ω(n³)");
@@ -1751,23 +1765,28 @@ const P = "cse332-mt-mock";
   ok(!G.relate("n", "log n").o, "m8 Q3i: Ω(n) is never O(log n)");
   Object.assign(EXPECT, Object.fromEntries([["a", "always"], ["b", "never"], ["c", "sometimes"], ["d", "always"], ["e", "never"], ["f", "sometimes"], ["g", "always"], ["h", "sometimes"], ["i", "never"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
 
-  /* Q4: ripple makes two calls on n/3 when n is odd, one when n is even; its loop always runs 5 times */
+  /* Q4: ripple(a, n) makes two calls on n/3 when a[n − 1] > 0, one otherwise; its loop always runs 5 times */
   {
     let calls = 0, loop = 0;
-    const ripple = (n) => {
+    const ripple = (a, n) => {
       calls++;
       if (n < 4) return n;
-      let r = ripple(Math.trunc(n / 3));
-      if (n % 2 === 1) r += ripple(Math.trunc(n / 3)); else r -= 2;
+      let r = ripple(a, Math.trunc(n / 3));
+      if (a[n - 1] > 0) r += ripple(a, Math.trunc(n / 3)); else r -= 2;
       for (let i = n; i > n - 5; i--) { r++; loop++; }
       return r;
     };
-    const run = (n) => { calls = loop = 0; ripple(n); return { calls, loop }; };
+    const run = (a, n) => { calls = loop = 0; ripple(a, n); return { calls, loop }; };
+    let seed = 11; const rnd = () => (seed = (seed * 1103515245 + 12345) % 2 ** 31);
     for (const n of [4, 9, 31, 100, 1001, 54321]) {
-      const all = run(n), sub = run(Math.trunc(n / 3));
-      ok(all.calls === 1 + (n % 2 ? 2 : 1) * sub.calls && all.loop === 5 + (n % 2 ? 2 : 1) * sub.loop, `m8 Q4: ripple(${n}) makes ${n % 2 ? 2 : 1} call(s) on n/3 and loops 5 times itself`);
+      const pos = new Array(n).fill(1), neg = new Array(n).fill(0), all = run(pos, n), sub = run(pos, Math.trunc(n / 3));
+      ok(all.calls === 1 + 2 * sub.calls && all.loop === 5 + 2 * sub.loop, `m8 Q4: with every entry positive, ripple(a, ${n}) makes two calls on n/3 and loops 5 times itself`);
+      const one = run(neg, n), oneSub = run(neg, Math.trunc(n / 3));
+      ok(one.calls === 1 + oneSub.calls && one.loop === 5 + oneSub.loop, `m8 Q4: with no entry positive, ripple(a, ${n}) makes one call on n/3`);
+      const most = run(pos, n).calls;
+      ok(Array.from({ length: 20 }, () => Array.from({ length: n }, () => (rnd() % 3) - 1)).every((a) => run(a, n).calls <= most), `m8 Q4: no random array makes more calls than the all-positive one at n = ${n}`);
     }
-    ok([0, 1, 2, 3].every((n) => run(n).calls === 1 && run(n).loop === 0), "m8 Q4: n < 4 makes no call and no loop");
+    ok([0, 1, 2, 3].every((n) => run([], n).calls === 1 && run([], n).loop === 0), "m8 Q4: n < 4 makes no call and no loop");
   }
 
   /* Q5: T(1) = 1, T(N) = 3T(N/2) + N */

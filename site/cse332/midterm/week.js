@@ -148,8 +148,11 @@ window.WEEK.keys = {
     { when: "8", kind: "m8-last-index-only", message: "The smallest value doesn't have to be last. It only needs to have no children." },
     { when: "3,4,5,6,7,8", kind: "m8-index3-has-children", message: "Index 3 has children at 7 and 8, and both would have to be smaller than it." },
   ] },
-  // mock 7 Q1g: the ADTs among the six; the other three are data structures
-  "cse332-mt-mock7-q1.g": { type: "letters", allowed: "ABCDEF", answer: "ACE", miscon: { ACDE: "m7-heap-is-structure", ACEF: "m7-avl-is-structure" } },
+  // mock 7 Q1g: the leaves of the BST whose pre-order is 8 3 1 6 4 7 10 14 13
+  "cse332-mt-mock7-q1.g": { type: "set", tokens: ["8", "3", "1", "6", "4", "7", "10", "14", "13"], answer: "1,4,7,13", misconceptions: [
+    { when: "1,7,13", kind: "m7-seven-under-four", message: "Check where 7 goes. It is larger than 6, so it is in 6's right subtree, not under 4." },
+    { when: "13", kind: "m7-last-key-only", message: "The last key in pre-order is a leaf, but it isn't the only one. Rebuild the tree: after each node come its smaller keys, then its larger ones." },
+  ] },
   // mock 7 Q5c: the input halves, so the base cases are at log₂ N; a bare log is base 2
   "cse332-mt-mock7-q5.c": { type: "text", answer: LOG2 },
   // mock 10 Q5c: the input halves, so the base cases are at log₂ N; a bare log is base 2
@@ -403,17 +406,17 @@ window.WEEK.messages = {
   "m7-n0-equal-counts": "Check the integer just below yours. The definition needs f(n) ≤ c · g(n), so equality is enough.",
   "m7-pre-not-in": "That's pre-order (the node first). In-order visits the left subtree, then the node, then the right subtree.",
   "m7-post-not-in": "That's post-order (the node last). In-order visits the left subtree, then the node, then the right subtree.",
-  "m7-levels-zero-to-h": "Count the levels: a tree of height h has h + 1 of them, numbered 0 to h. How many nodes fit on all of them?",
-  "m7-fewest-nodes": "That's the fewest nodes, a chain. The question asks for the most.",
+  "m7-edges-not-nodes": "That counts the nodes. How many edges does a tree have, if every node but the root has one edge up to its parent?",
+  "m7-internal-not-edges": "That's the number of nodes that aren't leaves. The leaves have edges too: one each, up to the parent.",
   "m7-heap-1024": "Height 9 holds at most 2¹⁰ − 1 = 1023 elements. Where does the 1024th one go?",
-  "m7-heap-is-structure": "A binary heap says how the data is laid out (a complete tree in an array). Is that an ADT or a data structure?",
-  "m7-avl-is-structure": "An AVL tree says how the data is laid out and kept balanced. Is that an ADT or a data structure?",
   "m7-log-of-square": "log(n²) = 2 log n: squaring the input only doubles the log, and the constant drops.",
   "m7-avl-is-balanced": "That's a plain BST's worst case. An AVL tree stays balanced: how tall can a tree of N² elements be?",
   "m7-bigger-base": "Compare N · 2^N with 3^N: what happens to their ratio, N · (2/3)^N, as N grows?",
   "m7-heap-not-sorted": "A heap isn't sorted. Each next value in order needs a deleteMin: what does each one cost?",
   "m7-one-delete": "That's one deleteMin. Printing every value takes N of them.",
-  "m7-inner-grows": "The inner loop runs i times, and i grows up to n − 1. Add up 0 + 1 + ⋯ + (n − 1).",
+  "m7-ramp-outer-only": "That counts the outer passes. The inner loop runs i times on pass i: add those up.",
+  "m7-ramp-inner-not-n": "The inner loop doesn't run n times. It runs i times, and i stays below √n.",
+  "m7-ramp-outer-not-n": "The outer loop doesn't run n times. It stops once i · i reaches n.",
   "m7-halving-not-linear": "i is halved each pass, not decreased by 1. How many halvings take n² down to 1?",
   "m7-two-calls-linear": "Each call makes two calls on n − 1, not one. How many calls are there at each level?",
   "m7-early-return-best": "That's when the return fires, for even n. The worst case is an n where it never does.",
