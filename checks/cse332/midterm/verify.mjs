@@ -2898,14 +2898,14 @@ const P = "cse332-mt-mock";
     const N = 500, L1 = build(N), d = deq(L1), L2 = build(N), p = pop(L2);
     ok(d.v === 0 && L1.next.v === 1 && p.v === N - 1 && p.newLast.v === N - 2 && p.hops === N - 2, "m15 Q1g: dequeue unlinks last.next in no hops; pop walks N − 2 hops to the node before last");
     EXPECT[`${P}-q1.g1`] = "1"; EXPECT[`${P}-q1.g2`] = "N"; }
-  { const T = new Map(); const t = (N) => { if (N <= 1) return 1; if (T.has(N)) return T.get(N); const v = 4 * t(fl(N / 2)) + N ** 3; T.set(N, v); return v; };
+  { const T = new Map(); const t = (N) => { if (N <= 1) return 1; if (T.has(N)) return T.get(N); const v = 3 * t(fl(N / 2)) + N ** 2; T.set(N, v); return v; };
     const ns = [2 ** 10, 2 ** 16, 2 ** 22, 2 ** 28];
-    ok(flat(t, (N) => N ** 3, ns, 1.1) && !flat(t, (N) => N ** 3 * Math.log2(N), ns, 1.5) && ns.every((N) => t(N) <= 2 * N ** 3), "m15 Q1h: 4T(N/2) + N³ stays under 2N³ and is Θ(N³), not N³ log N");
-    EXPECT[`${P}-q1.h`] = "N^3"; }
-  { const T = new Map(); const t = (N) => { if (N <= 1) return 1; if (T.has(N)) return T.get(N); const v = 16 * t(fl(N / 2)) + N ** 3; T.set(N, v); return v; };
-    const ns = [2 ** 10, 2 ** 16, 2 ** 22, 2 ** 28];
-    ok(flat(t, (N) => N ** 4, ns, 1.1) && !flat(t, (N) => N ** 3 * Math.log2(N), ns, 1.5) && !flat(t, (N) => N ** 3, ns, 1.5), "m15 Q1i: 16T(N/2) + N³ is Θ(N⁴), not N³ or N³ log N");
-    EXPECT[`${P}-q1.i`] = "N^4"; }
+    ok(flat(t, (N) => N ** 2, ns, 1.1) && !flat(t, (N) => N ** 2 * Math.log2(N), ns, 1.5) && ns.every((N) => t(N) <= 4 * N ** 2), "m15 Q1h: 3T(N/2) + N² stays under 4N² and is Θ(N²), not N² log N");
+    EXPECT[`${P}-q1.h`] = "N^2"; }
+  { const T = new Map(); const t = (N) => { if (N <= 1) return 1; if (T.has(N)) return T.get(N); const v = 16 * t(fl(N / 4)) + N; T.set(N, v); return v; };
+    const ns = [4 ** 5, 4 ** 8, 4 ** 11, 4 ** 14];
+    ok(flat(t, (N) => N ** 2, ns, 1.1) && !flat(t, (N) => N * Math.log2(N), ns, 1.5) && !flat(t, (N) => N ** 4, ns, 1.5), "m15 Q1i: 16T(N/4) + N is Θ(N²), not N log N or N⁴");
+    EXPECT[`${P}-q1.i`] = "N^2"; }
   { let calls = 0; const fib = (n) => { calls++; return n <= 1 ? 1 : fib(n - 1) + fib(n - 2); };
     const v = fib(6); const c6 = calls; calls = 0; fib(5);
     ok(c6 === 25 && v === 13 && calls === 15, "m15 Q1j: fib(6) makes 25 calls and returns 13; fib(5) makes 15");
@@ -2935,9 +2935,9 @@ const P = "cse332-mt-mock";
     ok([10, 500, 3000].every((n) => rotate(pos(n)) === n + n * (n - 1) / 2), "m15 Q2c: with no negatives, rotate does n + n(n − 1)/2 steps");
     ok(flat((n) => rotate(pos(n)), (n) => n * n, [500, 1000, 3000], 1.1) && rotate(mixed(3000)) < rotate(pos(3000)) / 50, "m15 Q2c: Θ(n²) worst case; negatives only make it cheaper");
 
-    const split = (n) => { const q = [n]; let head = 0, count = 0; while (head < q.length) { const x = q[head++]; count++; if (x > 1) q.push(Math.trunc(x / 2), Math.trunc(x / 2)); } return count; };
-    ok([1, 2, 7, 100, 1000, 4096, 100000].every((n) => split(n) < 2 * n) && [4, 10, 16].every((k) => split(2 ** k) === 2 ** (k + 1) - 1), "m15 Q2d: split(n) dequeues fewer than 2n values, exactly 2n − 1 at powers of 2");
-    ok(flat(split, (n) => n, [1e4, 1e5, 1e6], 2.1) && !flat(split, (n) => n * Math.log2(n), [2 ** 10, 2 ** 16, 2 ** 22], 1.5) && !flat(split, (n) => Math.log2(n), [2 ** 10, 2 ** 16, 2 ** 22], 1.5), "m15 Q2d: Θ(n), not n log n or log n");
+    const rounds = (n) => { let size = 0, steps = 0; for (let i = 1; i <= n; i *= 2) { size += i; steps += i; steps += size; } return steps; };
+    ok([1, 2, 7, 100, 1000, 4096, 100000].every((n) => rounds(n) < 6 * n) && [4, 10, 16].every((k) => rounds(2 ** k) >= 3 * 2 ** k), "m15 Q2d: rounds(n) takes under 6n steps, at least 3n at powers of 2");
+    ok(flat(rounds, (n) => n, [2 ** 10, 2 ** 16, 2 ** 22], 1.1) && !flat(rounds, (n) => n * Math.log2(n), [2 ** 10, 2 ** 16, 2 ** 22], 1.5) && !flat(rounds, (n) => Math.log2(n), [2 ** 10, 2 ** 16, 2 ** 22], 1.5), "m15 Q2d: Θ(n), not n log n or log n");
     Object.assign(EXPECT, { [`${P}-q2.a`]: "n log n", [`${P}-q2.b`]: "n", [`${P}-q2.c`]: "n^2", [`${P}-q2.d`]: "n" });
   }
 
