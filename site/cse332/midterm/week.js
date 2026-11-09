@@ -48,7 +48,21 @@ window.WEEK.keys = {
   // 25wi Q6c: ii) any number below 55 moves up past 55; iv) any number from 64 up stays under 64
   "cse332-mt-25wi-q6.c2": { type: "range", answer: "54|<55", miscon: { 55: "equal-no-swap" } },
   "cse332-mt-25wi-q6.c4": { type: "range", answer: "64|>64" },
+  // 23sp Q7b: an order makes no percolateUp exactly when each value arrives under a parent at least as big, that is,
+  // when the order read as an array is a max heap
+  "cse332-mt-23sp-q7.b": { type: "text", answer: maxHeapOrders([99, 37, 11, 10, 9, 3, 2, 1]).flatMap((a) => [a.join(" "), a.join(", ")]).join("|"), misconceptions: [
+    { when: "1 2 3 9 10 11 37 99|1, 2, 3, 9, 10, 11, 37, 99", kind: "ascending-order", message: "Smallest first makes every new value climb all the way up. Which order lets each value stay where it lands?" },
+  ] },
 };
+function maxHeapOrders(values) {
+  const out = [];
+  const grow = (a, left) => {
+    if (!left.length) { out.push(a); return; }
+    for (const v of new Set(left)) if (!a.length || a[(a.length - 1) >> 1] >= v) grow([...a, v], left.filter((_, i) => i !== left.indexOf(v)));
+  };
+  grow([], values);
+  return out;
+}
 
 // Each part checks on its own (a choice, Enter, its Check button), and Show solution opens one step per click even
 // where a part has a scaffold to type into.
@@ -110,6 +124,15 @@ window.WEEK.messages = {
   "full-tree": "That's the most nodes a tree of that height can hold. The question asks for the fewest.",
   "height-off-by-one": "Count heights from 0: a single node has height 0.",
   "min-not-max": "That's the shortest a 12-node tree can be. The question asks for the tallest AVL tree.",
+  "no-shift": "A circular array doesn't shift the other items. Removing just moves the front index forward.",
+  "log-of-size": "deleteMin costs the log of the heap's size. What is log₂ of 2^N?",
+  "sqrt-outer": "The outer loop stops once i·i reaches n. How many values of i is that?",
+  "mod-branch": "n % 3 == 0 is only one case. The worst case can take the other branch.",
+  "first-loop": "That's the second loop. The first one also runs: it doubles i all the way up to n.",
+  "heap-avl-log": "Each deleteMin and each AVL insert costs log n, and there are n of each.",
+  "k-loop-n": "Count all three loops: the k loop runs n times for every (i, j) pair.",
+  "levels-equal": "Every level does the same N work. How many levels are there?",
+  "straight-line": "From 3, 7 went right and then right again: a straight line needs one single rotation, not a double.",
 };
 
 window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {

@@ -310,6 +310,92 @@ const EXPECT = {};
   ok(minH(21) === 4 && rm === 6 && addMin === 11 && addMax === 12 && maxH(21) === 5, "25wi Q7c-f: 4, 6, 11, 12 (and the maximum height is 5)");
 }
 
+/* ================================================================ 23sp (Q1h, Q1i, Q3c and Q8 are left off the page) */
+{
+  const P = "cse332-mt-23sp";
+  ok(!SPECS.has(`${P}-q1.h`) && !SPECS.has(`${P}-q1.i`) && !SPECS.has(`${P}-q3.c`) && !html.includes('id="sp-q8"'), "23sp: the d-ary heap, B-tree and heap-merge parts are not on the page");
+  // Q1
+  { let t = null; for (let k = 1; k <= 60; k++) t = bstIns(t, k); ok(hgt(t) === 59, "23sp Q1a: sorted inserts make a 60-node chain, so one insert can walk N nodes"); }
+  { const T = (n) => (n === 1 ? 1 : T(n / 2) + 16); ok([2 ** 10, 2 ** 20, 2 ** 30].every((n) => T(n) === 16 * Math.log2(n) + 1), "23sp Q1b: T(N) = 16 log N + 1"); }
+  ok(sameCls("log^2 n + 20 log(n^2)", "log^2 n"), "23sp Q1c: f(N) is in O(log² N)");
+  { let t = null; for (let k = 100; k <= 1123; k++) t = avl(t, k); const log = []; avl(t, 1, log); ok(hgt(t) <= 1.45 * Math.log2(1024) && log.length <= 1, "23sp Q1d: a new smallest key walks one root-to-leaf path of an AVL tree, O(log N)"); }
+  ok([2, 16, 100].every((n) => Math.abs(Math.log2(Math.log2(8 ** n)) - Math.log2(3 * n)) < 1e-9) && sameCls("n log(3n) + n log^2 n", "n log^2 n"), "23sp Q1e: log log(8^N) = log(3N), so f(N) is in O(N log² N)");
+  { const N = 20, h = Math.floor(Math.log2(2 ** N)); ok(h === N, "23sp Q1g: a heap of 2^N items has height N, so deleteMin is O(N)"); }
+  { const need = Math.max(...Array.from({ length: 1000 }, (_, i) => (3 * (i + 1) ** 2 + 5) / (i + 1) ** 2)); ok(need === 8, "23sp Q1j: with n0 = 1 the smallest c is 8"); EXPECT[`${P}-q1.j`] = String(need); }
+  Object.assign(EXPECT, { [`${P}-q1.a`]: "N", [`${P}-q1.b`]: "log N", [`${P}-q1.c`]: "log^2 N", [`${P}-q1.d`]: "log N", [`${P}-q1.e`]: "N log^2 N", [`${P}-q1.f`]: "1", [`${P}-q1.g`]: "N" });
+
+  // Q2: the exam's code with a step counter
+  const summer = (n) => { let c = 0; for (let i = 0; i * i < n; i++) for (let j = n; j >= 1; j = Math.floor(j / 3)) c++; return c; };
+  const happy = (n) => { let c = 0; if (n % 3 === 0) { for (let i = 456; i >= 0; i -= 5) for (let j = i; j >= 0; j -= 2) c++; } else { let p = 0; for (let i = 1; i < n; i *= 2) { p++; c++; } for (let j = 1; j < p; j *= 2) c++; } return c; };
+  const funny = (n) => { let c = 0; for (let i = 0; i < n; i++) for (let j = i; j >= 0; j--) { const z = 3 * n; for (let k = 0; k < z; k += 3) c++; } return c; };
+  ok(flat(summer, (n) => Math.sqrt(n) * Math.log2(n), [3 ** 10, 3 ** 14, 3 ** 18, 3 ** 22], 1.3) && !flat(summer, (n) => n * Math.log2(n), [3 ** 10, 3 ** 14, 3 ** 18, 3 ** 22], 1.3), "23sp Q2a: summer is Θ(√n log n)");
+  ok([2 ** 20, 2 ** 30, 2 ** 40, 2 ** 50].every((n) => n % 3 !== 0) && flat(happy, (n) => Math.log2(n), [2 ** 20, 2 ** 30, 2 ** 40, 2 ** 50], 1.3) && happy(3 * 2 ** 20) === happy(3), "23sp Q2b: happy's worst case (n not a multiple of 3) is Θ(log n); a multiple of 3 costs the same at every n");
+  ok(flat(funny, (n) => n ** 3, [50, 100, 200, 400], 1.2), "23sp Q2d: funny is Θ(n³)");
+  ok(flat((n) => { let s = 0; for (let k = n; k >= 1; k--) s += 2 * Math.log2(k + 1); return s; }, (n) => n * Math.log2(n), [2 ** 10, 2 ** 14, 2 ** 18], 1.5), "23sp Q2c: n deleteMins and n AVL inserts at log n each sum to Θ(n log n)");
+  Object.assign(EXPECT, { [`${P}-q2.a`]: "sqrt(n) log n", [`${P}-q2.b`]: "log n", [`${P}-q2.c`]: "n log n", [`${P}-q2.d`]: "n^3" });
+  ok(right(`${P}-q2.a`, "√n log n") && right(`${P}-q2.a`, "n^(1/2) log(n)") && !right(`${P}-q2.a`, "n log n"), "23sp Q2a: the square root typed several ways");
+
+  // Q3
+  ok(G.relate("n", "log n").omega, "23sp Q3a: Θ(n) BST insert is always Ω(Θ(log n)) AVL insert");
+  ok([2, 4].every((c) => c <= 4 * Math.log2(c * c)) && !flat((n) => n, (n) => Math.log2(n * n), [2 ** 10, 2 ** 20, 2 ** 30]), "23sp Q3b: f = 2 is O(log f²), f = n is not");
+  Object.assign(EXPECT, { [`${P}-q3.a`]: "always", [`${P}-q3.b`]: "sometimes" });
+
+  // Q4: n % 1 is always 0, so MI6(n + 1) never runs; the loops cost n and log3 n
+  { let plusOne = 0, whiles = 0, fors = 0; const memo = new Set();
+    const MI6 = (n) => { if (n <= 7) return n + 1; if (n % 1 === 1) { plusOne++; return MI6(n + 1); } if (!memo.has(n)) { memo.add(n); let x = n; while (x !== 0) { whiles++; x -= 1; } for (let i = 1; i < n; i *= 3) fors++; } return MI6(Math.trunc(n / 2)) + MI6(n - 3) + n * n; };
+    for (let n = 0; n <= 40; n++) MI6(n);
+    ok(plusOne === 0, "23sp Q4: the n % 1 == 1 branch never runs");
+    let w = 0, f = 0; { let x = 729; while (x !== 0) { w++; x--; } for (let i = 1; i < 729; i *= 3) f++; }
+    ok(w === 729 && f === 6 && whiles > 0 && fors > 0, "23sp Q4: for n = 729 the while loop runs n times and the for loop log3 n = 6 times"); }
+
+  // Q5: T(1) = 5, T(N) = 3T(N/3) + N, N = 3^k
+  for (let k = 0; k <= 12; k++) {
+    const N = 3 ** k, T = (n) => (n === 1 ? 5 : 3 * T(n / 3) + n);
+    ok(T(N) === 5 * N + N * k, `23sp Q5: T(3^${k}) = 5N + N log3 N`);
+  }
+  ok(flat((N) => 5 * N + N * Math.log(N) / Math.log(3), (N) => N * Math.log2(N), [3 ** 8, 3 ** 12, 3 ** 16, 3 ** 20], 2), "23sp Q5: 5N + N log3 N is Θ(N log N)");
+  ok(html.includes('data-levels="N|N/3|N/9" data-branch="3"'), "23sp Q5: the recursion tree is drawn with branching 3");
+  EXPECT[`${P}-q5.cf`] = "N log N";
+
+  // Q6
+  const start = parse("3(2,6(4,9))"), done = avlFrom(start, [7]);
+  const pre = (t) => (!t ? [] : [t[0], ...pre(t[1]), ...pre(t[2])]);
+  ok(done.log.join() === "single" && str(done.t) === "6(3(2,4),9(7,))", "23sp Q6a: inserting 7 takes one single rotation, giving 6(3(2,4),9(7,))");
+  ok(shapeIn(start) && shapeIn(bstIns(start, 7)) && shapeIn(done.t), "23sp Q6a: the start, the plain insert and the final tree are drawn");
+  ok(str(rotL(bstIns(start, 7))) === str(done.t), "23sp Q6a: one left rotation at 3 gives the final tree");
+  ok(!right(`${P}-q6.a`, pre(bstIns(start, 7)).join(" ")), "23sp Q6a: the unrotated tree is graded wrong");
+  Object.assign(EXPECT, { [`${P}-q6.a`]: pre(done.t).join(", "), [`${P}-q6.a2`]: String(done.log.filter((x) => x === "single").length), [`${P}-q6.a3`]: String(done.log.filter((x) => x === "double").length) });
+  { const M = (h) => (h < 0 ? 0 : h === 0 ? 1 : M(h - 1) + M(h - 2) + 1), full = (h) => 2 ** (h + 1) - 1;
+    const minH = (n) => { let h = 0; while (full(h) < n) h++; return h; };
+    const maxH = (n) => { let h = 0; while (M(h + 1) <= n) h++; return h; };
+    let addMin = 0; while (minH(13 + addMin) === minH(13)) addMin++;
+    let addMax = 0; while (maxH(13 + addMax) === maxH(13)) addMax++;
+    ok(minH(13) === 3 && maxH(13) === 4 && addMin === 3 && addMax === 7, "23sp Q6b: 3, 4, 3 more, 7 more");
+    Object.assign(EXPECT, { [`${P}-q6.b1`]: String(minH(13)), [`${P}-q6.b2`]: String(maxH(13)), [`${P}-q6.b3`]: String(addMin), [`${P}-q6.b4`]: String(addMax) }); }
+
+  // Q7
+  const H = [10, 9, 8, 7, 6, 5, 4, 2, 1], steps = [];
+  ok(heapOK(H, maxCmp) && arrIn(H) && heapIn(H), "23sp Q7a: the given array is a max heap, drawn as array and tree");
+  const after = heapInsert(heapInsert(H, 11, maxCmp, steps), 33, maxCmp, steps);
+  ok(after.join(" ") === "33 11 8 7 10 5 4 2 1 6 9", "23sp Q7a: the official array");
+  for (const s of ["10 9 8 7 6 5 4 2 1 11", "11 10 8 7 9 5 4 2 1 6", "11 10 8 7 9 5 4 2 1 6 33", "33 11 8 7 10 5 4 2 1 6 9"]) ok(steps.some((x) => x.join(" ") === s) && arrIn(s.split(" ")) && heapIn(s.split(" ")), `23sp Q7a: the step ${s} happens and is drawn`);
+  EXPECT[`${P}-q7.a`] = after.join(", ");
+  const V = [10, 2, 9, 11, 3, 99, 37, 1];
+  const perms = (a) => (a.length <= 1 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map((p) => [x, ...p])));
+  let zero = 0;
+  const misgraded = [];
+  for (const order of perms(V)) {
+    let h = [], swaps = 0;
+    for (const x of order) { const st = []; h = heapInsert(h, x, maxCmp, st); swaps += st.length - 1; }
+    if (swaps === 0) zero++;
+    if (right(`${P}-q7.b`, order.join(", ")) !== (swaps === 0)) misgraded.push(order.join(" "));
+  }
+  ok(!misgraded.length, `23sp Q7b: every order is accepted exactly when it makes no swap (misgraded: ${misgraded.slice(0, 3).join("; ")})`);
+  ok(zero === 210 && right(`${P}-q7.b`, "99, 37, 11, 10, 9, 3, 2, 1") && right(`${P}-q7.b`, "99 11 37 10 9 3 2 1") && !right(`${P}-q7.b`, "1 2 3 9 10 11 37 99"), "23sp Q7b: 210 of the 40320 orders make no swap, and exactly those are accepted");
+  ok(heapIn([99, 37, 11, 10, 9, 3, 2, 1]), "23sp Q7b: the largest-first heap is drawn");
+  EXPECT[`${P}-q7.b`] = "99 37 11 10 9 3 2 1";
+}
+
 /* ================================================================ mock midterm */
 {
 /* ---------------------------------------------------------------- models */
