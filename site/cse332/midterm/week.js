@@ -29,7 +29,17 @@ function logBase(b) {
   };
 }
 const PRESENT_AU = { 2: "key-present", 3: "key-present", 5: "key-present", 7: "key-present", 10: "key-present" };
+const LOG2 = ["log_2 n", "log2 n", "log n", "log(n)", "logn", "lg n", "lg(n)", "log_2(n)", "log2(n)", "log₂ n", "log₂(n)", "log base 2 of n"].join("|");
 window.WEEK.keys = {
+  // mock Q5c: in this course a bare log is base 2, so log n is accepted
+  "cse332-mt-mock-q5.c": { type: "text", answer: LOG2, misconceptions: [{ when: "log_4 n|log4 n|log_4(n)|log4(n)", kind: "base-is-shrink", message: "The base cases sit where the input reaches 1. The input halves at each level." }] },
+  // mock Q6d: any number 9 or more lands under 9 and stays
+  "cse332-mt-mock-q6.d": { type: "range", answer: "9|>9", miscon: { 8: "smaller-moves-up" } },
+  // mock Q7e: the keys that can be the root of an AVL tree holding 1..7
+  "cse332-mt-mock-q7.e": { type: "set", tokens: ["1", "2", "3", "4", "5", "6", "7"], answer: "3,4,5", misconceptions: [
+    { when: "4", kind: "only-perfect", message: "4 works, but it isn't the only one. AVL subtrees may differ in height by 1." },
+    { when: "2,3,4,5,6", kind: "too-lopsided", message: "Check the extremes: with 2 at the root, the left side has 1 node and the right side 5. Can 5 nodes fit in height 1?" },
+  ] },
   // 25au Q6: any integer key at most 1 causes a single rotation; 8, 9 and any integer from 11 up cause none.
   "cse332-mt-25au-q6.b": { type: "range", integer: true, answer: "1|<1", miscon: PRESENT_AU },
   "cse332-mt-25au-q6.c": { type: "range", integer: true, answer: "11|8|9|>11", miscon: PRESENT_AU },
@@ -78,6 +88,29 @@ window.WEEK.messages = {
   "first-rotation-only": "That's the tree after the first rotation. The insert needs one more.",
   "no-rotation": "That's the plain BST insert. Check every node on the way back up: is each one still balanced?",
   "max-not-min": "That's the tallest an AVL tree with 21 nodes can be. The question asks for the shortest.",
+  "root-child": "No search needed. Where in the heap can the second smallest value be?",
+  "pow-log": "4^(log₂ N) isn't a constant. Rewrite 4 as 2².",
+  "resize-worst": "When the array is full, that enqueue first copies all N items into a bigger array.",
+  "best-heap-insert": "That's the worst case. In the best case, how far does the new item move?",
+  "has-index": "You're given where the item is, so there is no search. How far can it move?",
+  "c-at-n0": "With n₀ = 1 the bound has to hold at n = 1 too. Plug n = 1 into both sides.",
+  "ancestors": "Every ancestor of 3 is smaller than 3. How many values are smaller than 3?",
+  "traversal-linear": "A traversal visits each node once. It doesn't search for each one.",
+  "geometric-sum": "The inner loop runs i times, and i doubles: 1 + 2 + 4 + … up to n². That sum is about twice its last term.",
+  "levels-even": "Each level here does twice the work of the one above, so the bottom level dominates.",
+  "one-per-pass": "Each pass removes two items and adds one back. How much does the queue shrink per pass?",
+  "base-is-shrink": "The base cases sit where the input reaches 1. The input halves at each level.",
+  "per-call-not-level": "That's the work of one call at level i. How many calls are on that level?",
+  "input-not-halved": "That counts the calls but gives each one the full input N. Each level halves the input.",
+  "drop-terms": "That's the leading term only. The question asks for the exact closed form.",
+  "one-at-a-time": "That's inserting the values one at a time. buildHeap percolates each parent down instead, from the last parent back to the root.",
+  "smaller-child": "When percolating down, swap with the smaller of the two children.",
+  "left-to-right": "buildHeap works from the last parent back to the root, percolating each one down.",
+  "smaller-moves-up": "That number is smaller than its parent, so it percolates up.",
+  "single-not-double": "That's a single rotation at 30. From 30, 27 went left and then right: a zig-zag needs a double rotation.",
+  "full-tree": "That's the most nodes a tree of that height can hold. The question asks for the fewest.",
+  "height-off-by-one": "Count heights from 0: a single node has height 0.",
+  "min-not-max": "That's the shortest a 12-node tree can be. The question asks for the tallest AVL tree.",
 };
 
 window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
