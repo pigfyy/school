@@ -2138,27 +2138,26 @@ const P = "cse332-mt-mock";
     ok(pairs.every(([f, g]) => G.relate(`${f} + ${g}`, g).theta), "m10 Q3i: f + g is Θ(g) whenever f is O(g)"); }
   Object.assign(EXPECT, Object.fromEntries([["a", "never"], ["b", "never"], ["c", "sometimes"], ["d", "never"], ["e", "always"], ["f", "sometimes"], ["g", "always"], ["h", "sometimes"], ["i", "always"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
 
-  /* Q4: trio makes one call on n/2 and three on n/4; its nested loop runs n + n/2 + … + 2 < 2n times */
+  /* Q4: tiers calls itself on n/3, n/9 and n/27 (m shrinks each pass); its i loop runs (n/27)² times */
   {
-    let calls = 0, inner = 0, half = 0, quarter = 0;
-    const trio = (n, top = true) => {
+    let calls = 0, inner = 0, args = [];
+    const tiers = (n, top = true) => {
       calls++;
-      if (n <= 4) return n + 1;
-      const sub = (m) => { if (top) { if (m === trunc(n / 2)) half++; else if (m === trunc(n / 4)) quarter++; } return trio(m, false); };
-      let total = sub(trunc(n / 2));
-      for (let i = n; i > 1; i = trunc(i / 2)) for (let k = 0; k < i; k++) { total += k % 5; if (top) inner++; }
-      for (let j = 0; j < 3; j++) total += sub(trunc(n / 4));
+      if (n < 27) return n;
+      let total = 0, m = n;
+      for (let k = 0; k < 3; k++) { m = trunc(m / 3); if (top) args.push(m); total += tiers(m, false); }
+      for (let i = 0; i < m * m; i++) { total += i % 7; if (top) inner++; }
       return total;
     };
-    const run = (n) => { calls = inner = half = quarter = 0; trio(n); return { calls, inner, half, quarter }; };
-    const C = (m) => (m <= 4 ? 1 : 1 + C(trunc(m / 2)) + 3 * C(trunc(m / 4)));
-    for (const n of [5, 9, 100, 1000, 54321]) {
+    const run = (n) => { calls = inner = 0; args = []; tiers(n); return { calls, inner, args }; };
+    const C = (m) => (m < 27 ? 1 : 1 + C(trunc(m / 3)) + C(trunc(m / 9)) + C(trunc(m / 27)));
+    for (const n of [27, 80, 100, 1000, 54321]) {
       const r = run(n);
-      ok(r.half === 1 && r.quarter === 3 && r.calls === C(n), `m10 Q4: trio(${n}) calls itself once on n/2 and three times on n/4`);
-      ok(r.inner >= n && r.inner < 2 * n, `m10 Q4: trio(${n})'s nested loop runs ${r.inner} times, between n and 2n`);
+      ok(r.args.join() === [trunc(n / 3), trunc(n / 9), trunc(n / 27)].join() && r.calls === C(n), `m10 Q4: tiers(${n}) calls itself on n/3, n/9 and n/27 (${r.args.join(", ")})`);
+      ok(r.inner === trunc(n / 27) ** 2 && r.inner <= (n * n) / 729 && r.inner > ((n - 27) * (n - 27)) / 729, `m10 Q4: tiers(${n})'s i loop runs (n/27)² = ${r.inner} times`);
     }
-    ok(run(1024).inner === 2046, "m10 Q4: at n = 1024 the nested loop runs 1024 + 512 + … + 2 = 2046 times");
-    ok([0, 1, 4].every((n) => run(n).calls === 1 && run(n).inner === 0), "m10 Q4: n ≤ 4 makes no call and no loop");
+    ok(run(2187).args.join() === "729,243,81" && run(2187).inner === 81 * 81, "m10 Q4: at n = 2187 the calls are on 729, 243, 81 and the i loop runs 81² times");
+    ok([0, 1, 26].every((n) => run(n).calls === 1 && run(n).inner === 0), "m10 Q4: n < 27 makes no call and no loop");
   }
 
   /* Q5: T(1) = 1, T(N) = 8T(N/4) + N */
