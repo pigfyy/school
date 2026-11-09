@@ -158,6 +158,7 @@ window.WEEK.keys = {
       ...Object.fromEntries(fresh(91, 120).map((k) => [k, "m10-under-95"])),
     } };
   })(),
+  "cse332-mt-mock11-q5.c": logBase(3),
 };
 function maxHeapOrders(values) {
   const out = [];
@@ -541,6 +542,37 @@ window.WEEK.messages = {
   "m10-under-ten": "That key lands under 10, which gets taller. Compare 25's two sides then.",
   "m10-under-65": "That key lands under 65, and 60 has no left child. Compare 60's two sides then.",
   "m10-under-95": "That key lands under 95, and 90 has no left child. Compare 90's two sides then.",
+  "m11-shift-left": "The front has to stay at index 0. After it is removed, what happens to every other element?",
+  "m11-terms-shrink": "There are about log N terms, but they halve. Is the sum anywhere near N for each of them?",
+  "m11-count-not-sum": "That's how many terms there are. Add up their values: the first term alone is N.",
+  "m11-zero-indexed-children": "That's the 0-indexed formula, 2i + 1 and 2i + 2. With the root at index 1, the children of i are 2i and 2i + 1.",
+  "m11-parent-not-children": "That's the parent of index 13. The question asks for its children.",
+  "m11-power-beats-log2": "Multiply out first: √N · N = N^1.5. Then compare N^1.5 with N log² N by dividing both by N.",
+  "m11-multiply-out": "√N · (N + log N) has an N^1.5 term in it. Multiply it out.",
+  "m11-head-push": "The top is the head: a push makes a new node point at the old head. Does that walk the list?",
+  "m11-levels-not-calls": "That's the number of levels. Each call does constant work, so count every call: the calls double at each level.",
+  "m11-constant-per-call": "Each call does only constant work, not N. Count the calls instead.",
+  "m11-c-at-one": "That's the c for n0 = 1. Here the proof only has to work from n = 2 up.",
+  "m11-leading-only": "c = 4 covers only the n² term. At n = 2, 6n + 8 adds 20 more.",
+  "m11-bst-not-balanced": "That's the height of a balanced tree. A plain BST doesn't rebalance: what does a sorted run of inserts build?",
+  "m11-no-wrap": "The array has only indices 0 to 9. A circular array wraps around past the end.",
+  "m11-back-not-next": "That's where the current back element is. The new element goes one past it.",
+  "m11-halving-inner": "The inner loop runs i times, and i halves each pass: n + n/2 + n/4 + … Add those up.",
+  "m11-outer-only-log": "That's the outer loop alone. Each pass also runs the inner loop i times.",
+  "m11-inner-ten": "The inner loop always runs 10 times, whatever n is.",
+  "m11-outer-n-squared": "The outer loop runs while i < n · n: that is n² passes, not n.",
+  "m11-one-call-halves": "There is one call per level, not two. The loops add up to n + n/2 + n/4 + …, not n per level.",
+  "m11-loop-per-call": "That counts the calls. Each call also runs a loop as long as its input.",
+  "m11-each-climbs": "That's what buildHeap costs. Here insert runs n times, and each new value is smaller than everything already there. How far does it climb?",
+  "m11-n-inserts": "That's one insert. The loop does n of them.",
+  "m11-input-not-thirded": "That counts the calls but gives each one the full input N. Each level divides the input by 3.",
+  "m11-levels-not-equal-9": "The calls multiply by 9 per level, but each call's input shrinks only by 3. The levels don't all do N.",
+  "m11-levels-grow-3": "That treats every level as N. Here each level does 3 times the work of the one above, so the bottom level dominates.",
+  "m11-top-not-bottom": "That's the root's work. The levels grow going down, so which level does the most?",
+  "m11-heap-not-sorted": "A heap doesn't keep the whole array sorted, only each parent below its children. Insert the values one at a time, in the order given.",
+  "m11-missed-root": "Check the root after 40 goes in: its left side has height 0 and its right side height 2.",
+  "m11-single-not-double-40": "From the root, 40 went right and then left: a zig-zag, which takes a double rotation, not a single one.",
+  "m11-seven-not-perfect": "Seven nodes fit in height 2 only as a perfect tree. Is the final tree perfect? Follow the path down to 70.",
 };
 
 window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
