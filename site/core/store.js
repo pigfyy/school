@@ -13,6 +13,7 @@
 })(typeof self !== "undefined" ? self : this, function () {
   "use strict";
 
+  const SIGNED_OUT = "study-signed-out"; // set on sign-out; other tabs of this site hear it as a storage event
   const now = () => new Date().toISOString();
   const uid = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`);
 
@@ -44,18 +45,24 @@
 
     let timer = null, failing = false, loaded = !useApi;
     function writeLocal() { try { localStorage.setItem(key, JSON.stringify(state)); } catch { /* private mode */ } }
+    // Resolves true once the server has everything (or there is no server to save to).
     async function push() {
       timer = null;
-      if (!useApi || !loaded) return;
+      if (!useApi) return true;
+      if (!loaded) return false;
       try {
         const res = await fetch(url, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify({ data: state }) });
         if (!res.ok) throw new Error(`save ${res.status}`);
         if (failing) { failing = false; onError("recovered"); }
+        return true;
       } catch {
         if (!failing) { failing = true; onError("save-failed"); }
         timer = setTimeout(push, 15000);
+        return false;
       }
     }
+    // Signing out in another tab: this tab's answers belong to that account, so drop them and show the signed-out page.
+    if (useApi && typeof addEventListener === "function") addEventListener("storage", (e) => { if (e.key === SIGNED_OUT) location.reload(); });
     function changed() {
       writeLocal();
       if (useApi && !timer) timer = setTimeout(push, 800);
@@ -106,7 +113,7 @@
         changed();
       },
       load,
-      flush: () => { if (timer) { clearTimeout(timer); return push(); } },
+      flush: () => { if (timer) { clearTimeout(timer); return push(); } return Promise.resolve(!useApi || (loaded && !failing)); },
       data: () => state,
     };
     return store;
@@ -114,7 +121,9 @@
 
   // The last line of the rail: "Signed in as <name> · Sign out", or a link to sign in. Nothing when the site has no API.
   // Signing out empties this browser's study:* answers, so the next person here doesn't start with them.
-  async function account({ rail, root, beforeSignOut = async () => {} }) {
+  // Signing out first saves this tab's answers (beforeSignOut resolves false if it couldn't), ends the session, then
+  // empties this browser's study:* answers so the next person here doesn't start with them.
+  async function account({ rail, root, beforeSignOut = async () => true }) {
     if (!rail || !/^https?:$/.test(location.protocol)) return;
     let user;
     try {
@@ -126,16 +135,23 @@
     line.className = "account";
     if (user) {
       const out = document.createElement("button");
+      const problem = document.createElement("span");
       out.type = "button";
       out.textContent = "Sign out";
+      const fail = (message) => { problem.textContent = ` ${message}`; out.disabled = false; };
       out.addEventListener("click", async () => {
         out.disabled = true;
-        await beforeSignOut();
-        await fetch("/api/logout", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => {});
-        try { Object.keys(localStorage).filter((k) => k.startsWith("study:")).forEach((k) => localStorage.removeItem(k)); } catch { /* no localStorage */ }
+        problem.textContent = "";
+        if (!(await beforeSignOut())) return fail("Your latest answers aren't saved yet, so you're still signed in. Try again in a minute.");
+        const res = await fetch("/api/logout", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).catch(() => null);
+        if (!res?.ok) return fail("Couldn't sign out. Check your connection and try again.");
+        try {
+          Object.keys(localStorage).filter((k) => k.startsWith("study:")).forEach((k) => localStorage.removeItem(k));
+          localStorage.setItem(SIGNED_OUT, now());
+        } catch { /* no localStorage */ }
         location.reload();
       });
-      line.append(`Signed in as ${user} · `, out);
+      line.append(`Signed in as ${user} · `, out, problem);
     } else {
       const a = document.createElement("a");
       const toHere = () => { a.href = `${root}login.html?next=${encodeURIComponent(location.pathname + location.hash)}`; };
