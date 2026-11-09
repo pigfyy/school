@@ -179,6 +179,14 @@ window.WEEK.keys = {
     } };
   })(),
   "cse332-mt-mock11-q5.c": logBase(3),
+  "cse332-mt-mock16-q1.b": { type: "set", tokens: ["A", "B", "C", "D"], answer: "A,D", misconceptions: [
+    { when: "A,B,D", kind: "m16-preorder-left-before-right", message: "In B, 30 is larger than 20, so it starts 20's right subtree. Where must 10 go, and can it still come after that?" },
+    { when: "A", kind: "m16-chain-is-preorder", message: "A chain is a binary search tree too. What pre-order does a tree of only right children give?" },
+  ] },
+  "cse332-mt-mock16-q1.c": { type: "set", tokens: ["A", "B", "C", "D"], answer: "A,C", misconceptions: [
+    { when: "A,C,D", kind: "m16-avl-every-node", message: "D's root is balanced, but check every node: what are 30's two subtree heights?" },
+    { when: "A", kind: "m16-avl-leaf-depths", message: "Leaves at different depths are fine. Balance compares the two subtree heights of each node." },
+  ] },
 };
 function maxHeapOrders(values) {
   const out = [];
@@ -766,6 +774,25 @@ window.WEEK.messages = {
   "m15-worst-input-no-shrink": "A negative value only makes later passes cheaper. What does the worst input look like, and how big does the queue get?",
   "m15-exit-ignored": "Check the return: how big is the stack after pass i, and when does it reach n?",
   "m15-passes-not-pushes": "That counts the passes, but each pass pushes i values. Count the pushes before the return.",
+  "m16-succ-not-right-child": "The right child is larger, but is it the next larger key? Look below it, and above.",
+  "m16-succ-is-larger": "The successor is the next larger key, not the one before it.",
+  "m16-leaves-within-one": "AVL balance limits each node's two subtree heights, not the depths of the leaves. Follow the shorter child at every step.",
+  "m16-leaf-under-root": "If a child of the root were a leaf, what height would the other child need, and is that allowed?",
+  "m16-postorder-not-balanced": "Nothing says the tree is balanced. Which key does post-order list last, and what does that say about its left subtree?",
+  "m16-rotation-restores-height": "Compare the height before the insert, not just before the rotation. What does the rotation give back?",
+  "m16-log-factorial": "log(N!) isn't N. It is the sum log 1 + log 2 + … + log N.",
+  "m16-four-to-the-log": "Rewrite 4 as 2²: what is (2^(log₂ N))²?",
+  "m16-polylog-loses": "Any power of n beats any power of log n. Divide each term by log² N and compare.",
+  "m16-log-of-power": "A power inside a log comes out as a factor: log(N^√N) = √N log N.",
+  "m16-power-beats-polylog": "Rewrite each term as a power of N, and remember that a power beats any power of log.",
+  "m16-helper-not-dominant": "That part is there, but it is the smaller one. Price the other loop too and see which one wins.",
+  "m16-root-bound": "The inner loop stops once j² passes i. How many values of j is that?",
+  "m16-top-not-dominant": "That is the top call alone. How much work does each level below it do?",
+  "m16-leaves-not-dominant": "Count the base cases: 2 calls per level for log₄ n levels.",
+  "m16-root-loop-not-n": "The loop runs while i² < n. That's √n times, not n.",
+  "m16-doubling-sum": "The inner loop runs i times, and i doubles: 1 + 2 + 4 + … up to n. What does a doubling sum add up to?",
+  "m16-calls-not-loops": "There are about n calls, and each one also loops. How many times does the call on k loop?",
+  "m16-log-loop-per-call": "The loop doubles i, so the call on k loops about log k times, not k.",
 };
 
 window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
