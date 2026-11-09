@@ -1,7 +1,7 @@
 # school: one study site for every course week
 
 Dot (the user's ChatGPT agent) sends course materials and asks for weeks to be added or changed. You build the
-pages here, check them, commit, and hand deployment to a Codex subagent. Dot never touches this code or the deploy.
+pages here, check them, commit and deploy. Dot never touches this code or the deploy.
 Saved answers go to the site's database on purpose: Dot reads them to make review material. Don't hide or encrypt them.
 
 ## Layout
@@ -9,11 +9,12 @@ Saved answers go to the site's database on purpose: Dot reads them to make revie
 ```
 site/                       the website, served as-is (no build step; also works from file://)
   index.html                landing page, built from courses.js
+  login.html                sign in (name and password)
   courses.js                courses and weeks; the rail's course/week switcher and the landing page read it
   core/                     shared by every week; don't copy any of it into a week
     app.js                  engine: routing, rail, switcher, quick checks, quiz, problems, hints, solutions, saving
     grader.js               every answer type (exact math, Big-O, output, yes/no, …); see the header for types
-    store.js                saved answers: localStorage + PUT/GET /api/state/<course>/<week>
+    store.js                saved answers: localStorage + PUT/GET /api/state/<course>/<week>; the rail's sign-in line
     base.css fonts/ katex/  house style (CSE 332 week 2 purple), Fraunces/Public Sans/JetBrains Mono, KaTeX
   <course>/<week>/          one folder per week, e.g. cse332/w03/
     index.html              the content
@@ -22,9 +23,12 @@ site/                       the website, served as-is (no build step; also works
     keys.js / sim.js / …    optional: answer keys kept out of the markup, simulators
 materials/<course>/<week>/  raw course files + text/ (made by tools/ingest.sh)
 checks/<course>/<week>/     verify.mjs: answers checked against real code (javac, brute force)
+server/app.mjs              the API: sign-in, sign-out, saved answers (merge + compare-and-swap); tests/save.test.mjs
+server/db.mjs, schema.sql   the database: Neon in production, PGlite on this machine
+api/index.mjs, vercel.json  Vercel's entry for /api/* and its routing
 tools/serve.mjs             the site on this machine, saving included (`bun dev`)
+tools/db.mjs                users and the schema: setup, add-user, list-users, import
 tests/check.mjs             one browser check for the whole site
-deploy/                     Worker + deploy steps. Codex runs these; read deploy/README.md
 ```
 
 ## Adding or updating a week
@@ -56,19 +60,20 @@ widgets. Don't add per-week stores, graders, test harnesses, export bundles or i
 ## Running it locally
 
 `bun dev` serves `site/` at http://localhost:8400/ straight from disk, so an edit shows on the next reload with no
-deploy. Saving works the same as live: it runs `deploy/worker.mjs` with a local SQLite file
-(`.scratch/local.sqlite`) as the database. Those answers stay on this machine; Dot only sees the live Site's.
+deploy. `/api/*` runs the same `server/app.mjs` as live, on the same Neon database (`DATABASE_URL`, which Bun loads
+from `.env.local`). So answers saved locally land in the real database, the one the live site and Dot use, under the
+account you sign in with. The startup line says which database it uses.
+
+`bun dev --local` uses a scratch PGlite database in `.scratch/pglite` instead (also the fallback when `DATABASE_URL`
+is unset); its first run adds the user dev / dev. `bun test` and `bun check` never touch Neon.
+
+Users: `bun tools/db.mjs add-user <name>` adds one, or resets their password (it asks for it). `list-users` lists
+them. Add `--local` for the PGlite database (stop `bun dev --local` first).
 
 ## Deploying
 
-Send a Codex subagent (gpt-6.1-sol, low) with this task:
+`bun check` first: it is what checks the pages. Then, from the repo root, `vercel deploy --prod`. There is no build
+step. Vercel serves `site/` as-is and sends `/api/*` to `api/index.mjs`. After changing `server/schema.sql`, run
+`bun tools/db.mjs setup` before the deploy.
 
-> Deploy the latest `site/` of /home/pigfy/.t3/projects/school to its ChatGPT Site by following steps 1-7 of
-> /home/pigfy/.t3/projects/school/deploy/README.md exactly. Reuse the existing project; never create a Site. Do no
-> live checks. Report the deployment id and its final status.
-
-A deploy should take about a minute (the build, push and deploy call take about 50 s). `bun check` before the deploy
-is what checks the pages. Only after changing `deploy/worker.mjs` or `site/core/store.js`, add "Then run Live
-verification from the README" to the task.
-
-Live site (owner-only): https://cse-study.familyopenai10916.chatgpt.site
+Live site: TODO(parent): production URL
