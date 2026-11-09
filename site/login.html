@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · CSE study</title>
+<link rel="stylesheet" href="core/fonts.css">
+<link rel="stylesheet" href="core/base.css">
+<style>
+  .signin { max-width: 26rem; }
+  .signin label { display: block; font-weight: 600; margin: 1rem 0 0.35rem; }
+  .signin input { display: block; width: 100%; font: inherit; padding: 0.5rem 0.65rem; border: 1.5px solid var(--line); border-radius: var(--r-sm); background: var(--surface); color: var(--ink); }
+  .signin input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-tint); }
+  .signin button.btn { margin-top: 1.25rem; padding: 0.5rem 1.4rem; font-size: 1rem; }
+  .signin .feedback { margin: 0.9rem 0 0; min-height: 1.5em; font-weight: 600; color: var(--wrong); }
+  .signin .note { color: var(--ink-soft); font-size: 0.95rem; }
+</style>
+</head>
+<body>
+<div class="shell">
+<nav class="rail" aria-label="Site">
+  <div class="rail-top">
+    <a class="brand" href="./"><span class="brand-kicker">Courses</span>CSE study</a>
+  </div>
+</nav>
+<main id="main">
+  <form class="signin" id="signin">
+    <h1>Sign in</h1>
+    <p class="note">Your answers are saved to your account, so they follow you to any browser. Answers you made in this browser while signed out are added to your account when you sign in.</p>
+    <label for="name">Name</label>
+    <input id="name" name="name" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+    <label for="password">Password</label>
+    <input id="password" name="password" type="password" autocomplete="current-password" required>
+    <button class="btn primary" type="submit">Sign in</button>
+    <p class="feedback" id="error" role="alert"></p>
+  </form>
+</main>
+</div>
+<script>
+  "use strict";
+  // Only a path on this site: anything else (another origin, //host, odd characters) goes to the landing page.
+  const next = (() => {
+    const raw = new URLSearchParams(location.search).get("next") || "";
+    try {
+      const u = new URL(raw, location.origin);
+      if (raw.startsWith("/") && u.origin === location.origin) return u.pathname + u.search + u.hash;
+    } catch { /* not a URL */ }
+    return "./";
+  })();
+  const $ = (id) => document.getElementById(id);
+  const form = $("signin"), error = $("error"), button = form.querySelector("button");
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    button.disabled = true;
+    error.textContent = "";
+    try {
+      const res = await fetch("/api/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: $("name").value, password: $("password").value }) });
+      if (res.ok) { location.replace(next); return; }
+      error.textContent = res.status === 401 ? (await res.json()).error : "Signing in isn't working right now. Try again in a minute.";
+    } catch {
+      error.textContent = "Couldn't reach the site. Check your connection and try again.";
+    }
+    button.disabled = false;
+    $("password").select();
+  });
+</script>
+</body>
+</html>

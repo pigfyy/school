@@ -42,9 +42,10 @@ if (import.meta.main) {
   const local = args.includes("--local") || !process.env.DATABASE_URL;
   if (local && !args.includes("--local")) console.log("DATABASE_URL is not set (it lives in .env.local), so this uses the local PGlite database.");
   const db = local ? await pgliteDb(LOCAL_DIR) : neonDb(process.env.DATABASE_URL);
-  if (local && !(await db.query("SELECT 1 FROM users", [])).length) await addUser(db, "dev", "dev");
+  const seeded = local && !(await db.query("SELECT 1 FROM users", [])).length;
+  if (seeded) await addUser(db, "dev", "dev");
   const server = serve({ port, db });
   console.log(local
-    ? `http://localhost:${server.port}/   answers in local PGlite (${LOCAL_DIR}); sign in as dev / dev, or stop this and run bun tools/db.mjs --local add-user <name>`
+    ? `http://localhost:${server.port}/   answers in local PGlite (${LOCAL_DIR})${seeded ? "; sign in as dev / dev" : ""}; to add a user, stop this and run bun tools/db.mjs --local add-user <name>`
     : `http://localhost:${server.port}/   answers in the REAL Neon database (${new URL(process.env.DATABASE_URL).host}), the one the live site and Dot use; bun dev --local for a scratch one`);
 }
