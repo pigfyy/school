@@ -90,6 +90,12 @@ window.WEEK.keys = {
     { when: "5", kind: "max-only-20", message: "5 is possible, but it's the tallest. How short can a tree of 20 nodes be?" },
     { when: "4,5,6", kind: "six-too-tall", message: "Height 6 needs at least 33 nodes in an AVL tree." },
   ] },
+  "cse332-mt-mock6-q5.c": logBase(4),
+  // mock 6 Q7c: the listed keys that, inserted into the original tree, cause no rotation
+  "cse332-mt-mock6-q7.c": { type: "set", tokens: ["10", "33", "45", "52", "68", "73", "77", "85", "99"], answer: "10,45,77,85", misconceptions: [
+    { when: "45,77,85", kind: "leaf-below-ok", message: "Going below a leaf doesn't always unbalance anything. Check 10: after it lands under 20, is any node on its path off by 2?" },
+    { when: "10,33,45,73,77,85,99", kind: "only-child-below", message: "Check the keys that land under a node's only child, like 33 under 35: what are 40's two subtree heights then?" },
+  ] },
 };
 function maxHeapOrders(values) {
   const out = [];
@@ -280,6 +286,37 @@ window.WEEK.messages = {
   "single-not-double-85": "That's a single rotation at 80. From 80, 85 went right and then left: a zig-zag needs a double rotation.",
   "count-both-doubles": "Check every insert that unbalances a node and the first two steps from that node: more than one of them bends.",
   "zigzag-key": "That key goes right at 70 and then left, toward 80: a zig-zag, which takes a double rotation.",
+  "start-past-end": "The heap already fills indices 0 to 39. Where does a new element go first?",
+  "depth-one-indexed": "That's where index 31 would sit if the root were index 1. Here the root is index 0: which indices are at depth 4?",
+  "one-term": "That's the largest term alone. The sum adds N terms, and most of them are close to it.",
+  "log-terms-grow": "The terms aren't constant: each is a log, and the top half of them are all at least log N − 1.",
+  "calls-triple": "Each call makes three calls on N − 1. How many calls are there at each level?",
+  "delete-best": "That's the worst case. After the last element moves to the root, how soon can it stop sinking?",
+  "fewest-not-most": "That's the fewest elements a heap of that height can hold. The question asks for the most.",
+  "root-vs-log": "Compare N with √N log N: divide both by √N. Which is bigger, √N or log N?",
+  "log-of-power": "log(N^√N) is √N · log N, not N log N: the exponent comes down in front.",
+  "max-climbs": "In a max heap, a value larger than everything already there doesn't stay put. How far does each new value climb?",
+  "four-to-the-log": "The sum is within a constant of its last term. What is 4^(log₂ N)?",
+  "log-in-exponent": "The sum stops at i = log₂ N, not at N. What is its last term?",
+  "avl-no-short-path": "In a plain BST the root could have an empty side. Can an AVL tree with many nodes have an empty child near the root?",
+  "inner-shrinks": "The inner loop runs n − i times, not i times. How many outer passes run it at least n/2 times?",
+  "outer-log": "The outer loop doubles i, so it makes only about log₂ n passes.",
+  "log-per-level": "Each call's loop runs the log of its own input, and most calls are near the bottom, where that is small. Add up the levels.",
+  "count-inserts": "That's the deleteMax loop alone. The insert loop runs first, n times.",
+  "sqrt-not-log": "The j loop stops once j·j passes n. How many values of j is that?",
+  "constant-inner": "The k loop is a constant 1000, but the j loop grows with n.",
+  "input-not-quartered-n": "That counts the calls but gives each one the full input N. Each level divides the input by 4.",
+  "levels-not-equal-4": "The calls double per level, but each call's input shrinks by 4. The levels don't all do N.",
+  "halving-levels": "That treats every level as N. Here each level does half the work of the level above: a shrinking geometric series.",
+  "bottom-not-top": "That's the bottom level's work. The levels shrink going down, so which level does the most?",
+  "increase-up": "That's the array right after the change. In a max heap a larger value can move up: compare it with its parent.",
+  "keep-sinking-max": "Keep going: compare the value with its new children too.",
+  "remove-check-parent": "That's the array right after moving the last element in. Check it against its new parent too, not only its children.",
+  "swaps-not-levels": "Count swaps, not levels: how many ancestors does index 9 have?",
+  "whole-height": "That's the height of the whole heap. How far below index 2 does the tree go?",
+  "post-of-plain": "That's the post-order of the tree before the rotation. Use the tree after the insert is finished.",
+  "plain-bst-chain": "That's what a plain BST would give: a chain. An AVL tree rotates to stay balanced.",
+  "max-avl-height": "That's the tallest an AVL tree of 12 nodes can be. Which shape do ascending inserts actually build?",
 };
 
 window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
