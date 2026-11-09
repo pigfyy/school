@@ -1974,7 +1974,8 @@ const P = "cse332-mt-mock";
     }
     const ns = [4 ** 5, 4 ** 8, 4 ** 11, 4 ** 14];
     ok(flat(T, (N) => N ** 1.5, ns, 1.2) && !flat(T, (N) => N, ns, 1.2) && !flat(T, (N) => N * Math.log2(N), ns, 1.2) && !flat(T, (N) => N * N, ns, 1.2), "m9 Q5d: T(N) is Θ(N^1.5), not N, N log N or N²"); }
-  ok((html.match(/data-tree="8T\(N\/4\)\+N"/g) || []).length === 2 && (html.match(/data-levels="N\|N\/4" data-branch="8" data-work="N\|N\/4" style/g) || []).length === 2, "m9 Q5a: the level table and the drawn top of the tree are shown in the answer and the solution");
+  const m9q5 = html.match(/<section class="page" id="m9-q5".*?<\/section>/s)[0];
+  ok((m9q5.match(/data-tree="8T\(N\/4\)\+N"/g) || []).length === 2 && (m9q5.match(/data-levels="N\|N\/4" data-branch="8" data-work="N\|N\/4" style/g) || []).length === 2, "m9 Q5a: the level table and the drawn top of the tree are shown in the answer and the solution");
   Object.assign(EXPECT, { [`${P}-q5.b`]: "8^i*(n/4^i)", [`${P}-q5.c`]: "log_4(n)", [`${P}-q5.d`]: "N^1.5" });
   ok(right(`${P}-q5.b`, "2^i*n") && right(`${P}-q5.b`, "n*(8/4)^i") && !right(`${P}-q5.b`, "n/4^i") && !right(`${P}-q5.b`, "n"), "m9 Q5b: the level work is accepted in either form, the per-call and root work are not");
   ok(right(`${P}-q5.c`, "log4 n") && right(`${P}-q5.c`, "(log n)/2") && !right(`${P}-q5.c`, "log n"), "m9 Q5c: log base 4 accepted, plain log not");
