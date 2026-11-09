@@ -4,7 +4,11 @@
    - svg.htree[data-shape="7(3(2,5),10)"] or [data-heap="23 16 20"] draws a binary tree; .arr[data-arr] an array;
      svg.rtree[data-levels="N|N/4|N/16"][data-branch="3"] the first levels of a recursion tree, with an optional
      data-work="N²|N²/9|…" written under each call.
-   - .exam-timer[data-exam]: a 60-minute countdown per exam that survives a reload. */
+   - .exam-timer[data-exam]: a 60-minute countdown per exam that survives a reload.
+   - Exam mode (a switch by each timer and on the home page; off by default, remembered in this browser): no Check,
+     Show answer, hints or solution while answering; one Submit per question grades every part, shows every official
+     answer and opens the solution. The submit is saved in the problem's record (examSubmitted, an exam-submit
+     event); Try again clears it like the engine's Clear. body.exam-on and .task.exam-done drive week.css. */
 "use strict";
 window.WEEK = window.WEEK || {};
 
@@ -42,12 +46,13 @@ document.querySelectorAll(".task[data-id]").forEach((task) => { task.dataset.par
 
 // The engine builds each problem's answer boxes in one place; a slot marks where each box sat in the exam.
 // These pages have no hints, so a plain wrong answer points to Show answer instead.
+const WRONG = "Not quite. Try again, or press Show answer.";
 document.querySelectorAll(".task .answer-spec").forEach((spec) => {
   const slot = document.createElement("span");
   slot.className = "spec-slot";
   spec.before(slot);
   const pid = `${spec.closest(".task").dataset.id}.${spec.dataset.part}`;
-  window.WEEK.keys[pid] = { wrongMessage: "Not quite. Try again, or press Show answer.", ...window.WEEK.keys[pid] };
+  window.WEEK.keys[pid] = { wrongMessage: WRONG, ...window.WEEK.keys[pid] };
 });
 
 window.WEEK.messages = {
@@ -75,7 +80,7 @@ window.WEEK.messages = {
   "max-not-min": "That's the tallest an AVL tree with 21 nodes can be. The question asks for the shortest.",
 };
 
-window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW }) {
+window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
   /* ---------------------------------------------------------------- parts in place, one Show answer each */
   $$(".task[data-id]").forEach((task) => {
     const id = task.dataset.id;
@@ -230,6 +235,139 @@ window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW }) {
   paintAll();
   let wasNarrow = narrow();
   REDRAW.add(() => { if (narrow() !== wasNarrow) { wasNarrow = !wasNarrow; paintAll(); } });
+
+  /* ---------------------------------------------------------------- exam mode: nothing checked until Submit */
+  // A per-browser preference (not an answer, so not in the store). Off by default.
+  const MODE_KEY = "cse332-midterm-exam-mode";
+  let examOn = false;
+  try { examOn = localStorage.getItem(MODE_KEY) === "on"; } catch { /* private mode */ }
+  const switches = [];
+  const makeSwitch = () => {
+    const btn = el("button", { class: "exam-switch", type: "button", role: "switch", "aria-checked": "false" },
+      el("span", { class: "sw-track", "aria-hidden": "true" }, el("span", { class: "sw-knob" })),
+      el("span", { class: "sw-text" }, el("b", { text: "Exam mode" }), ": check everything when you submit"));
+    btn.addEventListener("click", () => {
+      examOn = !examOn;
+      try { localStorage.setItem(MODE_KEY, examOn ? "on" : "off"); } catch { /* private mode */ }
+      applyMode();
+    });
+    switches.push(btn);
+    return btn;
+  };
+  $$(".exam-timer[data-exam]").forEach((timer) => {
+    const head = el("div", { class: "exam-head" });
+    timer.before(head);
+    head.append(timer, makeSwitch());
+  });
+  const cards = $("#home .exam-cards");
+  if (cards) cards.before(el("div", { class: "exam-head" }, makeSwitch()));
+
+  const blank = (v) => !String(v ?? "").trim();
+  const exams = $$(".task.exam[data-id]").map((task) => {
+    const id = task.dataset.id, page = task.closest(".page");
+    const qn = (page.id.match(/q(\d+)$/) || [])[1];
+    const specs = $$(".answer-spec", task).map((spec) => ({ spec, part: spec.dataset.part, input: $("input, textarea", spec), self: specFor(`${id}.${spec.dataset.part}`, spec).type === "self" }));
+    const auto = specs.filter((p) => !p.self), self = specs.filter((p) => p.self);
+    const submitted = () => Boolean((store.get(id) || {}).examSubmitted);
+
+    const top = el("p", { class: "exam-score", role: "status" });
+    ($(":scope > .exam-rules", task) || $(":scope > h2", task)).after(top);
+    const submit = el("button", { class: "btn primary", type: "button", text: `Submit Q${qn}` });
+    const again = el("button", { class: "btn", type: "button", text: "Try again" });
+    const line = el("p", { class: "exam-score", role: "status" });
+    const bar = el("div", { class: "exam-bar" }, el("div", { class: "row" }, submit, again), line);
+    $(".my-work", task).after(bar);
+
+    // Before Submit, a choice only records the pick and Enter does nothing: the engine's own handlers grade.
+    task.addEventListener("click", (e) => {
+      const b = examOn && e.target.closest(".answer-spec .choice-btns button");
+      if (!b) return;
+      e.stopPropagation();
+      const input = $("input[type=hidden]", b.closest(".answer-spec"));
+      input.value = b.dataset.value;
+      input.dispatchEvent(new Event("input"));
+    }, true);
+    task.addEventListener("keydown", (e) => {
+      if (examOn && e.key === "Enter" && e.target.matches(".answer-spec input[type=text]")) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    // Changing an answer after a submit (possible only with exam mode off) makes that submit stale.
+    specs.forEach(({ spec, input }) => input.addEventListener("input", () => {
+      spec.classList.remove("exam-unread");
+      const s = store.get(id);
+      if (s && s.examSubmitted) store.put(id, "problem", { ...s, examSubmitted: null });
+    }));
+
+    submit.addEventListener("click", () => {
+      const tries = () => ((store.get(id) || {}).attempts || []).length;
+      const before = tries();
+      if (auto.some((p) => !blank(p.input.value))) {
+        ITEMS.get(id).check();
+        if (tries() === before) { // the engine couldn't read a box: it marked it, so show just that note
+          auto.forEach((p) => { if ($(".part-fb", p.spec).textContent) p.spec.classList.add("exam-unread"); });
+          line.textContent = "Some answers couldn't be read. Fix the boxes with a note under them, then submit again.";
+          ($(".exam-unread", task) || task).scrollIntoView({ block: "center" });
+          return;
+        }
+      }
+      const s = store.get(id) || { parts: {}, work: "", hintsRevealed: 0 };
+      const right = auto.filter((p) => s.parts?.[p.part]?.correct === true).length;
+      store.event(id, "problem", "exam-submit", { right, graded: auto.length, written: self.length });
+      store.put(id, "problem", { ...s, title: s.title || page.dataset.title, examSubmitted: new Date().toISOString() });
+      ITEMS.get(id).restore();
+    });
+    again.addEventListener("click", () => {
+      if (!confirm(`Start Q${qn} over? Your answers on this page are cleared; past attempts stay in your history.`)) return;
+      closeSolution(task);
+      store.clear(id);
+      ITEMS.get(id).restore();
+      task.scrollIntoView({ block: "start" });
+    });
+
+    function paintExam() {
+      const done = examOn && submitted();
+      task.classList.toggle("exam-done", done);
+      submit.hidden = done;
+      again.hidden = !done;
+      specs.forEach(({ spec, input }) => {
+        input.readOnly = done;
+        $$(".choice-btns button", spec).forEach((b) => { b.disabled = done; });
+      });
+      if (!done) {
+        top.textContent = "";
+        if (!$(".exam-unread", task)) line.textContent = examOn ? "Nothing is checked until you submit." : "";
+        return;
+      }
+      const s = store.get(id) || {};
+      const res = (p) => s.parts?.[p.part] || {};
+      auto.forEach((p) => {
+        const fb = $(".part-fb", p.spec), r = res(p);
+        if (r.correct === true) return;
+        fb.className = "part-fb bad";
+        if (blank(r.raw)) fb.textContent = "No answer.";
+        else if ([WRONG, "Not right yet.", ""].includes(fb.textContent)) fb.textContent = "Not right. The official answer is below.";
+      });
+      const right = auto.filter((p) => res(p).correct === true).length;
+      const written = self.length ? `${self.length} written answer${self.length > 1 ? "s" : ""} to compare with the official answer` : "";
+      top.textContent = line.textContent = auto.length
+        ? `Submitted: ${right} of ${auto.length} part${auto.length > 1 ? "s" : ""} right${written ? ` · ${written}` : ""}.`
+        : `Submitted: ${written}.`;
+    }
+    const item = ITEMS.get(id);
+    const restore = item.restore;
+    item.restore = () => { restore(); paintExam(); };
+    return { task, submitted, paint: item.restore };
+  });
+  // The engine keeps "solution open" to itself; its button closes it.
+  function closeSolution(task) {
+    const sol = $(".solution", task);
+    if (sol && !sol.hidden) $(".task-actions .sol-btn", task).click();
+  }
+  function applyMode() {
+    document.body.classList.toggle("exam-on", examOn);
+    switches.forEach((s) => s.setAttribute("aria-checked", String(examOn)));
+    exams.forEach((x) => { if (examOn && !x.submitted()) closeSolution(x.task); x.paint(); });
+  }
+  applyMode();
 
   /* ---------------------------------------------------------------- 60-minute timer, one per exam */
   const LIMIT = 60 * 60 * 1000;
