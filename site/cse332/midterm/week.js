@@ -102,7 +102,6 @@ window.WEEK.messages = {
   "base-is-shrink": "The base cases sit where the input reaches 1. The input halves at each level.",
   "per-call-not-level": "That's the work of one call at level i. How many calls are on that level?",
   "input-not-halved": "That counts the calls but gives each one the full input N. Each level halves the input.",
-  "drop-terms": "That's the leading term only. The question asks for the exact closed form.",
   "one-at-a-time": "That's inserting the values one at a time. buildHeap percolates each parent down instead, from the last parent back to the root.",
   "smaller-child": "When percolating down, swap with the smaller of the two children.",
   "left-to-right": "buildHeap works from the last parent back to the root, percolating each one down.",

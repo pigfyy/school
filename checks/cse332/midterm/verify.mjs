@@ -438,7 +438,7 @@ const P = "cse332-mt-mock";
   }
   ok((html.match(/data-tree="4T\(N\/2\)\+N"/g) || []).length === 2, "Q5a: the level table is shown in the answer and the solution");
   ok([0, 1, 2].every((i) => 4 ** i * (1 / 2 ** i) === 2 ** i), "Q5a: level totals N, 2N, 4N: 4^i calls of N/2^i each");
-  Object.assign(EXPECT, { [`${P}-q5.b`]: "2^i*n", [`${P}-q5.c`]: "log_2 n", [`${P}-q5.d`]: "N^2", [`${P}-q5.e`]: "2n^2 - n" });
+  Object.assign(EXPECT, { [`${P}-q5.b`]: "2^i*n", [`${P}-q5.c`]: "log_2 n", [`${P}-q5.d`]: "N^2" });
   for (const s of ["log n", "log2 n", "lg n", "log₂ n", "log_2(n)"]) ok(right(`${P}-q5.c`, s), `Q5c: ${s} is accepted`);
   for (const s of ["log_4 n", "n", "log_3 n"]) ok(!right(`${P}-q5.c`, s), `Q5c: ${s} is not accepted`);
 }
