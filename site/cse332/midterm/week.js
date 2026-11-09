@@ -62,6 +62,16 @@ window.WEEK.keys = {
     { when: "3,4,5", kind: "two-at-index2", message: "2 can be at index 2 too: it only has to be larger than the root." },
     { when: "2,3,4,5,6|2,3,4,5,6,7|3,4,5,6,7", kind: "two-larger-children", message: "Index 2 has two children, and both must hold larger values. Which values still leave two larger ones?" },
   ] },
+  "cse332-mt-mock4-q5.c": logBase(3),
+  // mock 4 Q6e: the one swap that makes 90 72 85 70 74 60 81 65 30 73 a max heap
+  "cse332-mt-mock4-q6.e": { type: "set", tokens: ["90", "72", "85", "70", "74", "60", "81", "65", "30", "73"], answer: "72,81", misconceptions: [
+    { when: "72,74", kind: "parent-child-swap", message: "That fixes index 1, but 72 then sits above 73. Which value could take index 1 and leave a spot where 72 fits?" },
+  ] },
+  // mock 4 Q7d: the keys that can be the root of an AVL tree holding 1..10
+  "cse332-mt-mock4-q7.d": { type: "set", tokens: ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"], answer: "3,4,5,6,7,8", misconceptions: [
+    { when: "4,5,6,7", kind: "seven-perfect", message: "Check 3 and 8: one side gets 2 keys, the other 7. How short can a tree of 7 nodes be?" },
+    { when: "5,6", kind: "only-even-split", message: "The two sides don't need the same number of keys, only heights within 1 of each other." },
+  ] },
 };
 function maxHeapOrders(values) {
   const out = [];
@@ -196,6 +206,31 @@ window.WEEK.messages = {
   "min-not-max-40": "That's the shortest a 40-node tree can be. The question asks for the tallest AVL tree.",
   "taller-side": "That's the left subtree, the taller one. How tall is the right one, and how small can it be?",
   "whole-tree": "That's the whole tree. How many nodes are in the root's right subtree alone?",
+  "top-at-zero": "With the top at index 0, where do the other elements have to go to make room?",
+  "count-calls": "Each call does constant work, so count the calls. Each level has four times as many as the one above.",
+  "heap-not-bst": "A heap isn't a search tree: nothing tells you whether the value is under the left child or the right one.",
+  "omega-n0-all": "The bound has to hold at n₀ and at every n after it. Check 2ⁿ ≥ n³ just above your n₀.",
+  "square-of-log": "log²(√N) is (log √N)², and log √N is ½ log N. Square that.",
+  "inorder-not-post": "That's the in-order traversal, the keys in sorted order. Post-order visits both subtrees before their root.",
+  "count-removals": "That's the cost of emptying the whole heap. There are only N deleteMins.",
+  "removals-cost-log": "Each deleteMin percolates down the heap. How tall is a heap of N² elements?",
+  "square-not-double": "i doesn't double: it squares. How many squarings take 2 past n?",
+  "inner-n": "That's the outer loop alone. The inner loop runs n times on every pass.",
+  "pop-work": "That counts the pushes and pops. After each pop, the inner loop runs x times.",
+  "doubling-sum": "The popped values are 1, 2, 4, … up to n. Their sum is less than twice the largest one.",
+  "levels-equal-root": "That's one level. Each level of calls does √n work in total. How many levels are there?",
+  "branch-rare": "The inner loop runs only while i·i < n. For how many values of i is that?",
+  "buildheap-linear": "Most nodes sit near the bottom and percolate down only a level or two. Add up how far each one can move.",
+  "leaves-by-index": "In the array, index i has a child only if 2i + 1 is a real index. Which indices fail that?",
+  "square-the-input-3": "Each call's work is its input squared: (N/3ⁱ)², not N²/3ⁱ.",
+  "levels-not-equal": "The calls multiply by 5 per level, but the work per call shrinks by 9. The levels don't all do N².",
+  "top-dominates": "That treats every level as N². Here each level does 5/9 of the level above: a shrinking geometric series.",
+  "preorder-not-level": "That reads the tree root, left subtree, right subtree. The array lists it level by level, left to right.",
+  "use-result": "This deleteMax runs on the heap after part b's insert, not on the original heap.",
+  "missed-single": "That has the first rotation but not the second. Check every node on the way back up after each insert.",
+  "first-two-steps": "The case comes from the first two steps down from the lowest unbalanced node. Which way did the new key go at each?",
+  "pivot-not-unbalanced": "That node moves in the rotation, but it wasn't out of balance. Which is the lowest node whose subtrees differ in height by 2?",
+  "lowest-unbalanced": "That node is out of balance too, but the fix starts at the lowest unbalanced node on the way back up.",
 };
 
 window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
