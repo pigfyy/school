@@ -2784,6 +2784,101 @@ const P = "cse332-mt-mock";
   }
 }
 
+/* ================================================================ Mock 15 (Q1–Q3 only) */
+{
+  const P = "cse332-mt-mock15";
+  const fl = Math.floor;
+
+  /* Q1 */
+  { const T = new Map(); const t = (N) => { if (N <= 1) return 1; if (T.has(N)) return T.get(N); const v = t(fl(N / 2)) + t(fl(N / 4)) + N; T.set(N, v); return v; };
+    const ns = [2 ** 12, 2 ** 18, 2 ** 24, 2 ** 30];
+    ok(flat(t, (N) => N, ns, 1.1) && !flat(t, (N) => N * Math.log2(N), ns, 1.5) && ns.every((N) => t(N) <= 4 * N + 2), "m15 Q1a: T(N/2) + T(N/4) + N stays under 4N + 2 and is Θ(N)");
+    EXPECT[`${P}-q1.a`] = "N"; }
+  { // b) a queue made of two stacks, counted in stack operations
+    const make = () => { const In = [], Out = []; let ops = 0; return { enq: (x) => { In.push(x); ops++; return 1; }, deq: () => { const before = ops; if (!Out.length) while (In.length) { Out.push(In.pop()); ops += 2; } ops++; const v = Out.pop(); return { v, cost: ops - before }; } }; };
+    const worst = (N) => { const q = make(); let enq = 0; for (let i = 0; i < N; i++) enq = Math.max(enq, q.enq(i)); const first = q.deq(); let rest = 0; for (let i = 1; i < N; i++) rest = Math.max(rest, q.deq().cost); return { enq, first: first.cost, firstV: first.v, rest }; };
+    ok([10, 1000, 100000].every((N) => { const w = worst(N); return w.enq === 1 && w.first === 2 * N + 1 && w.firstV === 0 && w.rest === 1; }), "m15 Q1b: with all N in In, one dequeue costs 2N + 1 stack operations (FIFO order kept); enqueue is always 1");
+    EXPECT[`${P}-q1.b1`] = "N"; EXPECT[`${P}-q1.b2`] = "1"; }
+  { const T = new Map(); const t = (N) => { if (N <= 1) return 1; if (T.has(N)) return T.get(N); const v = 2 * t(fl(N / 2)) + Math.sqrt(N); T.set(N, v); return v; };
+    const ns = [2 ** 12, 2 ** 18, 2 ** 24, 2 ** 30];
+    ok(flat(t, (N) => N, ns, 1.1) && !flat(t, (N) => Math.sqrt(N) * Math.log2(N), ns, 1.5) && !flat(t, (N) => N * Math.log2(N), ns, 1.5), "m15 Q1c: 2T(N/2) + √N is Θ(N), not √N log N or N log N");
+    EXPECT[`${P}-q1.c`] = "N"; }
+  { let calls = 0; const count = (n) => { calls++; if (n <= 1) return; count(fl(n / 2)); count(fl(n / 2)); count(fl(n / 2)); };
+    count(20); const base = 81;
+    ok(calls === 121 && calls - base === 40, "m15 Q1d: count(20) makes 121 calls, 81 of them base cases");
+    EXPECT[`${P}-q1.d`] = String(calls); }
+  { // e) k below the top: one index in an array, k hops in a list
+    const N = 1000, arr = Array.from({ length: N }, (_, i) => i);
+    let head = null; for (const v of arr) head = { v, next: head };
+    const listAt = (k) => { let x = head, hops = 0; while (hops < k) { x = x.next; hops++; } return { v: x.v, hops }; };
+    ok(Array.from({ length: N }, (_, k) => k).every((k) => arr[N - 1 - k] === listAt(k).v) && listAt(N - 1).hops === N - 1, "m15 Q1e: index N − 1 − k holds the element k below the top; the list needs k hops, N − 1 at worst");
+    EXPECT[`${P}-q1.e1`] = "1"; EXPECT[`${P}-q1.e2`] = "N"; }
+  { const t = (N) => (N <= 2 ? 1 : 1 + t(Math.round(Math.sqrt(N))));
+    ok([1, 2, 3, 4, 5].every((k) => t(2 ** (2 ** k)) === k + 1) && t(2 ** 16) === 5, "m15 Q1f: T(2^(2^k)) = k + 1 = log log N + 1 (five calls at N = 2^16)");
+    ok(sameCls("log log n", "log log n") && !sameCls("log log n", "log n"), "m15 Q1f: log log N is its own class");
+    EXPECT[`${P}-q1.f`] = "log log N"; }
+  { // g) circular singly linked list with only `last`
+    const build = (N) => { const nodes = Array.from({ length: N }, (_, i) => ({ v: i })); nodes.forEach((x, i) => { x.next = nodes[(i + 1) % N]; }); return nodes[N - 1]; };
+    const deq = (last) => { const first = last.next; last.next = first.next; return { v: first.v, hops: 0 }; };
+    const pop = (last) => { let x = last.next, hops = 0; while (x.next !== last) { x = x.next; hops++; } x.next = last.next; return { v: last.v, newLast: x, hops }; };
+    const N = 500, L1 = build(N), d = deq(L1), L2 = build(N), p = pop(L2);
+    ok(d.v === 0 && L1.next.v === 1 && p.v === N - 1 && p.newLast.v === N - 2 && p.hops === N - 2, "m15 Q1g: dequeue unlinks last.next in no hops; pop walks N − 2 hops to the node before last");
+    EXPECT[`${P}-q1.g1`] = "1"; EXPECT[`${P}-q1.g2`] = "N"; }
+  { const t = (N) => (N <= 1 ? 1 : 2 * t(N - 1) + N);
+    ok(flat(t, (N) => 2 ** N, [20, 30, 40, 50], 1.01) && !flat(t, (N) => N * 2 ** N, [20, 30, 40, 50], 1.5), "m15 Q1h: 2T(N − 1) + N is Θ(2^N), not N 2^N");
+    EXPECT[`${P}-q1.h`] = "2^N"; }
+  { const T = new Map(); const t = (N) => { if (N <= 1) return 1; if (T.has(N)) return T.get(N); const v = 4 * t(fl(N / 2)) + N * N * Math.log2(N); T.set(N, v); return v; };
+    const ns = [2 ** 10, 2 ** 16, 2 ** 22, 2 ** 28];
+    ok(flat(t, (N) => N * N * Math.log2(N) ** 2, ns, 1.3) && !flat(t, (N) => N * N * Math.log2(N), ns, 1.5), "m15 Q1i: 4T(N/2) + N² log N is Θ(N² log² N), not N² log N");
+    EXPECT[`${P}-q1.i`] = "N^2 log^2 N"; }
+  { let calls = 0; const fib = (n) => { calls++; return n <= 1 ? 1 : fib(n - 1) + fib(n - 2); };
+    const v = fib(6); const c6 = calls; calls = 0; fib(5);
+    ok(c6 === 25 && v === 13 && calls === 15, "m15 Q1j: fib(6) makes 25 calls and returns 13; fib(5) makes 15");
+    EXPECT[`${P}-q1.j`] = String(c6); }
+
+  /* Q2: the code with a step counter */
+  { const mk = () => { const a = []; let steps = 0; return {
+      insert(x) { a.push(x); steps++; let i = a.length - 1; while (i > 0 && a[i] < a[(i - 1) >> 1]) { const p = (i - 1) >> 1; [a[i], a[p]] = [a[p], a[i]]; i = p; steps++; } },
+      removeMin() { const m = a[0], last = a.pop(); steps++; if (a.length) { a[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; if (l >= a.length) break; const c = r < a.length && a[r] < a[l] ? r : l; if (a[c] >= a[i]) break; [a[i], a[c]] = [a[c], a[i]]; i = c; steps++; } } return m; },
+      size: () => a.length, steps: () => steps }; };
+    const climb = (n) => { const h = mk(); let total = 0; for (let i = n; i > 0; i--) { h.insert(2 * i); h.insert(2 * i - 1); total += h.removeMin(); } return { steps: h.steps(), size: h.size(), total }; };
+    const ns = [2 ** 10, 2 ** 13, 2 ** 16, 2 ** 19];
+    ok(climb(100).size === 100 && climb(100).total === 100 * 100, "m15 Q2a: the heap ends with n values, and every removeMin takes the 2i − 1 just inserted");
+    ok(flat((n) => climb(n).steps, (n) => n * Math.log2(n), ns, 1.3) && !flat((n) => climb(n).steps, (n) => n, ns, 1.5), "m15 Q2a: climb's swaps grow as n log n, not n");
+
+    const stackUp = (arr) => { const s = []; let steps = 0; for (const x of arr) { steps++; while (s.length && s[s.length - 1] < x) { s.pop(); steps++; } s.push(x); } return steps; };
+    const inc = (n) => Array.from({ length: n }, (_, i) => i), dec = (n) => inc(n).reverse(), zig = (n) => Array.from({ length: n }, (_, i) => (i % 2 ? n + i : n - i));
+    let seed = 7; const rnd = (n) => Array.from({ length: n }, () => (seed = (seed * 48271) % 2147483647) % 1000);
+    ok([10, 1000, 100000].every((n) => [inc(n), dec(n), zig(n), rnd(n)].every((a) => stackUp(a) <= 2 * n)) && stackUp(inc(1000)) === 2 * 1000 - 1, "m15 Q2b: on increasing, decreasing, zigzag and random arrays stackUp never passes 2n steps");
+    ok(flat((n) => stackUp(inc(n)), (n) => n, [1e3, 1e4, 1e5], 1.1), "m15 Q2b: Θ(n) on its worst input");
+
+    const rotate = (arr) => { const q = []; let head = 0, steps = 0; const size = () => q.length - head;
+      for (const x of arr) { steps++; if (x < 0) { while (size() > 1) { head++; steps++; } } else { const k = size(); for (let j = 0; j < k; j++) { q.push(q[head++]); steps++; } q.push(x); } } return steps; };
+    const pos = (n) => Array.from({ length: n }, (_, i) => i + 1), mixed = (n) => Array.from({ length: n }, (_, i) => (i % 10 === 9 ? -1 : 1));
+    ok([10, 500, 3000].every((n) => rotate(pos(n)) === n + n * (n - 1) / 2), "m15 Q2c: with no negatives, rotate does n + n(n − 1)/2 steps");
+    ok(flat((n) => rotate(pos(n)), (n) => n * n, [500, 1000, 3000], 1.1) && rotate(mixed(3000)) < rotate(pos(3000)) / 50, "m15 Q2c: Θ(n²) worst case; negatives only make it cheaper");
+
+    const pile = (n) => { let size = 0, steps = 0; for (let i = 0; i < n; i++) { for (let j = 0; j < i; j++) { size++; steps++; } steps++; if (size >= n) return { i, steps }; } return { i: -1, steps }; };
+    ok([100, 1e4, 1e6, 1e8].every((n) => { const r = pile(n); return r.i * (r.i + 1) / 2 >= n && (r.i - 1) * r.i / 2 < n && r.steps <= n + 2 * Math.sqrt(2 * n) + 2 && Math.abs(r.i - Math.sqrt(2 * n)) < 2; }), "m15 Q2d: pile returns at i ≈ √(2n) after at most n + O(√n) steps");
+    ok(flat((n) => pile(n).steps, (n) => n, [1e4, 1e6, 1e8], 1.1), "m15 Q2d: Θ(n)");
+    Object.assign(EXPECT, { [`${P}-q2.a`]: "n log n", [`${P}-q2.b`]: "n", [`${P}-q2.c`]: "n^2", [`${P}-q2.d`]: "n" });
+  }
+
+  /* Q3: witnesses for every sometimes, the bound for every always and never */
+  { const L = Math.log2, ns = [2 ** 10, 2 ** 20, 2 ** 40];
+    ok(ns.every((n) => L(7) + 100 * L(n) <= 101 * L(n)) && [2, 10, 50].every((n) => Math.abs(L(7 * n ** 100) - (L(7) + 100 * L(n))) < 1e-6), "m15 Q3a: log(7n^100) = log 7 + 100 log n ≤ 101 log n: always");
+    ok(G.relate("n^2", "n").o === false && G.relate("n", "n").o && ns.every((n) => L(n * n) === 2 * L(n)), "m15 Q3b: f = n², g = n meets the log bound but n² is not O(n); f = g = n works: sometimes");
+    ok([1, 2, 5, 100].every((g) => [0, 3, 10].every((lc) => g + lc <= (1 + lc) * g)), "m15 Q3c: f ≤ g + log c ≤ (1 + log c) g whenever g ≥ 1: always");
+    ok(!G.relate("4^n", "2^n").o && G.relate("2^n", "2^n").theta, "m15 Q3d: f = 2n, g = n gives 4ⁿ, not Θ(2ⁿ); f = g works: sometimes");
+    ok([0.01, 1, 5].every((c) => { const e = (n) => c * n * n - n; return e(1e4) > e(1e3) && e(1e4) > 50; }) && !G.relate("2^(n^2)", "2^n").o, "m15 Q3e: c n² − n grows without bound for every c > 0: never");
+    { const ceil2 = (n) => Math.ceil(n / 2); ok([1, 2, 3, 10, 101].every((n) => n * n <= 4 * ceil2(n) ** 2) && [20, 40, 60].every((n) => 2 ** n / 2 ** ceil2(n) === 2 ** Math.floor(n / 2)), "m15 Q3f: n² ≤ 4⌈n/2⌉² holds; 2ⁿ / 2^⌈n/2⌉ = 2^⌊n/2⌋ is unbounded: sometimes"); }
+    ok([2, 3, 10, 1e3, 1e6].every((n) => 2 * n * L(2 * n) <= 4 * n * L(n) && 2 * n * L(2 * n) >= 2 * n * L(n)), "m15 Q3g: 2n log 2n is between 2n log n and 4n log n for n ≥ 2: always");
+    ok([0.1, 1, 10].every((r) => r * 2 ** fl(60 / 2) > r * 2 ** fl(20 / 2) * 1000), "m15 Q3h: (c₁/c₂) 2^⌊n/2⌋ is unbounded for any constants: never");
+    ok([0.01, 0.5, 1, 9].every((c) => { const m = 2 ** 20; return L(c) + L(m) >= 0.5 * L(m); }), "m15 Q3i: log c + log log n ≥ ½ log log n once log log n ≥ −2 log c (checked at log n = 2^20): always");
+    Object.assign(EXPECT, Object.fromEntries([["a", "always"], ["b", "sometimes"], ["c", "always"], ["d", "sometimes"], ["e", "never"], ["f", "sometimes"], ["g", "always"], ["h", "never"], ["i", "always"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
+  }
+}
+
 /* ================================================================ Q2 drill: code analysis */
 {
   const P = "cse332-mt-d2";
