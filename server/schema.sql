@@ -18,3 +18,9 @@ CREATE TABLE IF NOT EXISTS state (
   updated_at text NOT NULL,
   PRIMARY KEY (user_name, course, week)
 );
+
+CREATE TABLE IF NOT EXISTS invites (
+  token_hash text PRIMARY KEY,
+  user_name text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);

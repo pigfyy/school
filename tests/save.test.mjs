@@ -1,7 +1,7 @@
 // The API signs people in and merges each PUT into their stored week, so two clients can't erase each other's answers.
 // bun test
 import { afterAll, beforeEach, expect, test } from "bun:test";
-import { addUser, createApp } from "../server/app.mjs";
+import { addUser, createApp, createInvite } from "../server/app.mjs";
 import { pgliteDb } from "../server/db.mjs";
 import { importWeeks } from "../tools/db.mjs";
 import CourseStore from "../site/core/store.js";
@@ -23,7 +23,7 @@ const app = createApp(racingDb);
 
 beforeEach(async () => {
   race(0);
-  await db.query("TRUNCATE users CASCADE", []);
+  await db.query("TRUNCATE users, invites CASCADE", []);
   await addUser(db, "u1", "pw1");
   await addUser(db, "u2", "pw2");
 });
@@ -178,6 +178,33 @@ test("resetting a password signs out that user's sessions", async () => {
   await addUser(db, "u1", "new password");
   expect((await send("/api/state/cse332/w02", { cookie: u1 })).status).toBe(401);
   await login("u1", "new password");
+});
+
+test("an invite link lets that person choose a password once, and signs them in", async () => {
+  const token = await createInvite(db, "friend");
+  expect(await (await send(`/api/invite/${token}`)).json()).toEqual({ name: "friend" });
+  expect((await send(`/api/invite/${token}`, { method: "POST", body: JSON.stringify({ password: "short" }) })).status).toBe(400);
+  const res = await send(`/api/invite/${token}`, { method: "POST", body: JSON.stringify({ password: "long enough" }) });
+  expect(await res.json()).toEqual({ user: "friend" });
+  const sid = res.headers.get("set-cookie").split(";")[0];
+  expect(await (await send("/api/me", { cookie: sid })).json()).toEqual({ user: "friend" });
+  expect((await send(`/api/invite/${token}`, { method: "POST", body: JSON.stringify({ password: "another one" }) })).status).toBe(404);
+  expect((await send(`/api/invite/${token}`)).status).toBe(404);
+  await login("friend", "long enough");
+});
+
+test("an invite for an existing user resets their password and signs out their sessions", async () => {
+  const token = await createInvite(db, "u1");
+  expect((await send(`/api/invite/${token}`, { method: "POST", body: JSON.stringify({ password: "brand new pw" }) })).status).toBe(200);
+  expect((await send("/api/state/cse332/w02", { cookie: u1 })).status).toBe(401);
+  await login("u1", "brand new pw");
+});
+
+test("an invite older than a week no longer works", async () => {
+  const token = await createInvite(db, "late");
+  await db.query("UPDATE invites SET created_at = now() - interval '8 days'", []);
+  expect((await send(`/api/invite/${token}`)).status).toBe(404);
+  expect((await send(`/api/invite/${token}`, { method: "POST", body: JSON.stringify({ password: "long enough" }) })).status).toBe(404);
 });
 
 test("POST and PUT without a JSON content type get 415", async () => {

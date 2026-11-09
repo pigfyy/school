@@ -67,8 +67,9 @@ account you sign in with. The startup line says which database it uses.
 `bun dev --local` uses a scratch PGlite database in `.scratch/pglite` instead (also the fallback when `DATABASE_URL`
 is unset); its first run adds the user dev / dev. `bun test` and `bun check` never touch Neon.
 
-Users: `bun tools/db.mjs add-user <name>` adds one, or resets their password (it asks for it). `list-users` lists
-them. Add `--local` for the PGlite database (stop `bun dev --local` first).
+Users: `bun tools/db.mjs invite <name>` prints a one-time link, good for a week, where that person chooses their own
+password (a new account, or a password reset); send it to them. `add-user <name>` sets a password directly (it asks
+for it). `list-users` lists them. Add `--local` for the PGlite database (stop `bun dev --local` first).
 
 ## Deploying
 

@@ -1,5 +1,6 @@
 // The study site's API: sign-in and saved answers. db is { query(text, params) → Promise<row[]> } (server/db.mjs).
 //   POST /api/login {name, password}   POST /api/logout   GET /api/me   GET|PUT /api/state/<course>/<week>
+//   GET /api/invite/<token> → {name}   POST /api/invite/<token> {password}: the link from `bun tools/db.mjs invite`
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 
@@ -67,6 +68,14 @@ export async function addUser(db, name, password) {
   await db.query("DELETE FROM sessions WHERE user_name = $1", [name]);
 }
 
+// A one-time link, good for a week, that lets <name> choose their own password: a new user, or a reset.
+export async function createInvite(db, name) {
+  if (!NAME.test(name)) throw new Error("A name is 1-32 of a-z, 0-9, _ and -");
+  const token = randomBytes(32).toString("hex");
+  await db.query("INSERT INTO invites (token_hash, user_name) VALUES ($1, $2)", [sha256(token), name]);
+  return token;
+}
+
 async function readJson(request) {
   if (!/^application\/json\s*(;|$)/i.test(request.headers.get("content-type") || "")) throw json({ error: "Expected application/json" }, 415);
   const tooLarge = () => json({ error: "Body too large" }, 413);
@@ -98,9 +107,25 @@ export function createApp(db) {
     const [row] = NAME.test(name) ? await db.query("SELECT pass_hash FROM users WHERE name = $1", [name]) : [];
     const ok = await passwordMatches(String(body?.password ?? ""), row?.pass_hash ?? (await NO_USER));
     if (!row || !ok) return json({ error: "Wrong name or password" }, 401);
+    return startSession(url, name);
+  }
+
+  async function startSession(url, name) {
     const token = randomBytes(32).toString("hex");
     await db.query("INSERT INTO sessions (token_hash, user_name) VALUES ($1, $2)", [sha256(token), name]);
     return json({ user: name }, 200, { "Set-Cookie": sidCookie(url, token, YEAR) });
+  }
+
+  async function invite(request, url, token) {
+    const gone = () => json({ error: "This link has expired or was already used. Ask for a new one." }, 404);
+    const [row] = await db.query("SELECT user_name FROM invites WHERE token_hash = $1 AND created_at > now() - interval '7 days'", [sha256(token)]);
+    if (!row) return gone();
+    if (request.method === "GET") return json({ name: row.user_name });
+    const password = String((await readJson(request))?.password ?? "");
+    if (password.length < 8) return json({ error: "Use at least 8 characters." }, 400);
+    if (!(await db.query("DELETE FROM invites WHERE token_hash = $1 RETURNING 1", [sha256(token)])).length) return gone();
+    await addUser(db, row.user_name, password);
+    return startSession(url, row.user_name);
   }
 
   async function logout(request, url) {
@@ -130,6 +155,8 @@ export function createApp(db) {
     if (url.pathname === "/api/login") { allow("POST"); return login(request, url); }
     if (url.pathname === "/api/logout") { allow("POST"); return logout(request, url); }
     if (url.pathname === "/api/me") { allow("GET"); return json({ user: await userOf(request) }); }
+    const invited = /^\/api\/invite\/([0-9a-f]{64})$/.exec(url.pathname);
+    if (invited) { allow("GET", "POST"); return invite(request, url, invited[1]); }
     const match = /^\/api\/state\/([^/]+)\/([^/]+)$/.exec(url.pathname);
     if (match && SLUG.test(match[1]) && SLUG.test(match[2])) { allow("GET", "PUT"); return state(request, match[1], match[2]); }
     return json({ error: "Not found" }, 404);
