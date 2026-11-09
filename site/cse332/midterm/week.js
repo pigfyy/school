@@ -135,6 +135,29 @@ window.WEEK.keys = {
   "cse332-mt-mock7-q1.g": { type: "letters", allowed: "ABCDEF", answer: "ACE", miscon: { ACDE: "m7-heap-is-structure", ACEF: "m7-avl-is-structure" } },
   // mock 7 Q5c: the input halves, so the base cases are at log₂ N; a bare log is base 2
   "cse332-mt-mock7-q5.c": { type: "text", answer: LOG2 },
+  // mock 10 Q5c: the input halves, so the base cases are at log₂ N; a bare log is base 2
+  "cse332-mt-mock10-q5.c": { type: "text", answer: LOG2, misconceptions: [{ when: "log_4 n|log4 n|log_4(n)|log4(n)", kind: "base-is-shrink", message: "The base cases sit where the input reaches 1. The input halves at each level." }] },
+  // mock 10 Q6d: a new integer inserted into 95 88 70 60 80 65 40 30 55 75 50 ends at index 2 when it is 71 to 94
+  "cse332-mt-mock10-q6.d": (() => {
+    const heap = [95, 88, 70, 60, 80, 65, 40, 30, 55, 75, 50];
+    const fresh = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i).filter((v) => !heap.includes(v));
+    return { type: "range", integer: true, answer: ["90", ...fresh(71, 94)].join("|"), miscon: {
+      ...Object.fromEntries(heap.map((v) => [v, "m10-already-in"])),
+      ...Object.fromEntries(fresh(66, 70).map((v) => [v, "m10-stops-below"])),
+      ...Object.fromEntries(fresh(96, 200).map((v) => [v, "m10-past-root"])),
+    } };
+  })(),
+  // mock 10 Q7d: on the original tree, the new integer keys 26–49, 51–59 and 76–89 cause no rotation
+  "cse332-mt-mock10-q7.d": (() => {
+    const tree = [5, 10, 15, 25, 30, 50, 60, 65, 75, 90, 95];
+    const fresh = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i).filter((v) => !tree.includes(v));
+    return { type: "range", integer: true, answer: ["40", ...fresh(26, 49), ...fresh(51, 59), ...fresh(76, 89)].join("|"), miscon: {
+      ...Object.fromEntries(tree.map((k) => [k, "key-present"])),
+      ...Object.fromEntries(fresh(0, 24).map((k) => [k, "m10-under-ten"])),
+      ...Object.fromEntries(fresh(61, 74).map((k) => [k, "m10-under-65"])),
+      ...Object.fromEntries(fresh(91, 120).map((k) => [k, "m10-under-95"])),
+    } };
+  })(),
 };
 function maxHeapOrders(values) {
   const out = [];
@@ -472,6 +495,52 @@ window.WEEK.messages = {
   "m9-heap-fewest": "That's the fewest for a complete tree (a heap) of height 3. An AVL tree may leave a whole side shorter.",
   "m9-shortest-not-tallest": "That's the shortest a 12-node tree can be. How tall can the sparsest AVL tree with 12 nodes be?",
   "m9-height5-needs": "Build up the fewest nodes per height: 1, 2, 4, 7, 12, … How many does height 5 need?",
+  "m10-doubly-prev": "That's the singly linked case, where you walk from the head to find the node before the tail. Here every node has a prev reference.",
+  "m10-insert-order": "That's the order the keys were inserted. Build the tree first, then read it root, left subtree, right subtree.",
+  "m10-in-not-pre": "That's in-order, which for a BST is sorted order. Pre-order visits each node before its subtrees.",
+  "m10-level-not-pre": "That's level order, top row first. Pre-order finishes a node's whole left subtree before going right.",
+  "m10-post-not-pre": "That's post-order (the node last). Pre-order puts each node before its subtrees.",
+  "m10-square-in-exponent": "2^(2 log N) is (2^(log N))², not 2 · 2^(log N). Simplify it again.",
+  "m10-log-two-is-one": "In this course logs are base 2. What is log₂ 2?",
+  "m10-insert-scan": "Insert doesn't look at every element. It only climbs from the new leaf toward the root. How tall is a heap of N² elements?",
+  "m10-insert-best": "That's the best case, when the new value stays where it lands. In the worst case it climbs all the way up.",
+  "m10-find-first": "Percolating is O(log N) once you know the index. With only the value, how do you find where it is in a heap?",
+  "m10-not-tight-n2": "N² is an upper bound, but the second term is N² divided by a growing log. Keep that factor.",
+  "m10-compare-ratio": "Divide N²/log N by N log N. Does the ratio grow or shrink?",
+  "m10-no-wrap": "The array has only indices 0 to 7. After index 7 a circular array wraps around to 0.",
+  "m10-third-slot": "Count the 3 elements from the front at 6: which three indices do they fill?",
+  "m10-each-level-n": "Each level does N work, but there is more than one level. How many levels are there?",
+  "m10-calls-times-n": "Not every call does N work. A call on N/2ⁱ does N/2ⁱ. Add each level's total.",
+  "m10-alternating-balanced": "Alternating ends doesn't balance a BST. Draw the first five inserts: where does each new key land?",
+  "m10-middle-not-constant": "The innermost loop runs n times, not a constant. Count the j loop's passes too.",
+  "m10-one-path": "That follows one call down. Each call makes two calls: count every call in the tree.",
+  "m10-constant-per-call": "Each call does only constant work, not work proportional to its input. Count the calls.",
+  "m10-inner-not-n": "The inner loop runs i times, not n. Add 1 + 2 + 4 + … up to n.",
+  "m10-outer-only": "That counts the outer passes only. Each pass also runs the inner loop i times.",
+  "m10-even-branch": "That's the even branch. The worst case includes odd n: what does the else branch cost?",
+  "m10-per-call-not-level": "That's the work of one call at level i. The level has 2ⁱ calls.",
+  "m10-levels-all-top": "Not every level does N². Each level has twice the calls, each on half the input, squared.",
+  "m10-input-not-halved": "That counts the calls but gives each one the full work N². Each level halves the input.",
+  "m10-every-level-n2": "That treats every level as N². Here each level does half the work of the level above: a shrinking geometric series.",
+  "m10-work-not-squared": "Each call does its input squared, not its input. The root alone does N².",
+  "m10-insert-no-climb": "That's the array right after 85 is placed. Compare it with its parent.",
+  "m10-climb-again": "Keep going: compare 85 with its new parent too.",
+  "m10-lone-child": "At index 4, 50 still has one child, at index 9. A single child counts: compare with it.",
+  "m10-smaller-child-max": "In a max heap the sinking value swaps with the larger child, so the larger one can move up above its sibling.",
+  "m10-delete-no-sink": "That's the array right after the last element moves to the root. Now percolate it down.",
+  "m10-increase-stays": "That's the array right after the change. In a max heap a larger value can move up: compare it with its parent.",
+  "m10-increase-once": "Keep going: compare 90 with its new parent too.",
+  "m10-already-in": "That value is already in the heap. Pick one that isn't.",
+  "m10-stops-below": "That one passes 65 but not 70, so it stops at index 5. What does it need to pass 70 as well?",
+  "m10-past-root": "That one is larger than 95, so it keeps climbing to the root. It has to stop below 95.",
+  "m10-no-rotation": "That's the plain BST insert. Walk back up from 1 and check each node's balance.",
+  "m10-double-not-single": "From the unbalanced node, the new key went left and then left again. A straight line takes one single rotation.",
+  "m10-rotate-root": "The root isn't the node that is off by 2. Fix the lowest unbalanced node.",
+  "m10-child-not-unbalanced": "That node's two sides differ by at most 1. Keep walking up from the new leaf.",
+  "m10-root-balanced": "Check the root's two sides after the insert: they differ by only 1. Which node below it is off by 2?",
+  "m10-under-ten": "That key lands under 10, which gets taller. Compare 25's two sides then.",
+  "m10-under-65": "That key lands under 65, and 60 has no left child. Compare 60's two sides then.",
+  "m10-under-95": "That key lands under 95, and 90 has no left child. Compare 90's two sides then.",
 };
 
 window.WEEK.widgets = function ({ $, $$, el, store, ITEMS, REDRAW, specFor }) {
