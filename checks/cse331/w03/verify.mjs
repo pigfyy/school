@@ -257,64 +257,54 @@ const HDOM = {
   absForward: { n0: range(-6, 6), n: range(-6, 6) },
   minForward: { a: range(-4, 4), b: range(-4, 4), r: range(-4, 4) },
   absBackward: { n: range(-6, 6) },
-  sumLoop: { a: ARR, i: range(-1, 4), i0: range(-1, 4), s: range(-8, 8) },
-  sumToLoop: { n: range(-1, 6), i: range(-1, 7), i0: range(-1, 7), s: range(-2, 28) },
 };
 let hoareClaims = 0;
-for (const [name, H] of Object.entries(W.HOARE)) {
-  const dom = HDOM[name], src = W.SRC[H.src].split("\n");
-  H.steps.forEach((st, k) => {
-    const at = `${name} step ${k + 1} {{ ${st.claim} }}`;
-    hoareClaims++;
-    ok("hoare", findState(dom, fn(st.claim)), `${at} is true in some state of the range`);
-    const from = Array.isArray(st.from) ? st.from.map((i) => H.steps[i].claim) : H.steps[st.from]?.claim;
-    let bad;
-    switch (st.rule) {
-      case "pre": ok("hoare", st.claim === (H.pre || "true"), `${at} is the precondition`); break;
-      case "post": ok("hoare", st.claim === H.post, `${at} is the postcondition`); break;
-      case "ghost": ok("hoare", /^(\w+) = \1(0)$/.test(st.claim), `${at} names the start value`); break;
-      case "assign":
-        ok("hoare", src[st.after - 1].includes(st.stmt.replace(/^(\w+) = /, "$1 = ")), `${at}: line ${st.after} is ${st.stmt}`);
-        bad = valid(dom, from, st.stmt, st.claim); ok("hoare", !bad, `${at} holds after ${st.stmt} wherever the claim before held; fails from ${show(bad)}`);
-        bad = strongestDiff(dom, from, st.stmt, st.claim); ok("hoare", !bad, `${at} is the strongest claim after ${st.stmt}; differs at ${show(bad)}`);
-        break;
-      case "wp":
-        ok("hoare", src[st.after].includes(st.stmt), `${at}: line ${st.after + 1} is ${st.stmt}`);
-        bad = wpDiff(dom, st.claim, st.stmt, from); ok("hoare", !bad, `${at} is exactly the weakest precondition of ${st.stmt}; differs at ${show(bad)}`);
-        break;
-      case "enter":
-        ok("hoare", src[st.after - 1].includes(`if (${st.cond})`), `${at}: line ${st.after} is if (${st.cond})`);
-        bad = equiv(dom, st.claim, (S) => fn(from)(S) && fn(st.cond)(S)); ok("hoare", !bad, `${at} is the claim before the if and ${st.cond}; differs at ${show(bad)}`);
-        break;
-      case "join":
-        bad = equiv(dom, st.claim, (S) => fn(from[0])(S) || (fn(from[1])(S) && !fn(st.cond)(S))); ok("hoare", !bad, `${at} joins the true branch with the empty false branch; differs at ${show(bad)}`);
-        break;
-      case "ifwp":
-        ok("hoare", src[st.after].includes(`if (${st.cond})`) && src[st.after + 1].includes(st.then), `${at}: line ${st.after + 1} is if (${st.cond}) and its true branch is ${st.then}`);
-        bad = equiv(dom, st.claim, (S) => (fn(st.cond)(S) && fn(from[0])(S)) || (!fn(st.cond)(S) && fn(from[1])(S))); ok("hoare", !bad, `${at} is (b and A) or (not b and B); differs at ${show(bad)}`);
-        bad = findState(dom, (S) => Boolean(fn(st.claim)(S)) !== Boolean(fn(from[1])(fn(st.cond)(S) ? W.exec(st.then, S) : S))); ok("hoare", !bad, `${at} is exactly the weakest precondition of the if for ${from[1]}; differs at ${show(bad)}`);
-        break;
-      case "assign0": {
-        const x = st.stmt.split(" = ")[0];
-        ok("hoare", src[st.after - 1].includes(st.stmt) && st.ghost === `${x}0` && !new RegExp(`\\b${st.ghost}\\b`).test(from), `${at}: line ${st.after} is ${st.stmt}, and ${st.ghost} is new`);
-        // P[x ↦ x0] and x = e[x ↦ x0]: the state before the line is this one with the ghost's value back in x
-        bad = equiv(dom, st.claim, (T) => { const S = { ...T, [x]: T[st.ghost] }; return fn(from)(S) && T[x] === W.exec(st.stmt, S)[x]; });
-        ok("hoare", !bad, `${at} is the forward rule with ${st.ghost} for the old ${x}; differs at ${show(bad)}`);
-        break;
-      }
-      case "loopin":
-        ok("hoare", src[st.after - 1].includes(`while (${st.cond})`) && H.steps[st.from].inv, `${at}: line ${st.after} is while (${st.cond}), from the invariant`);
-        bad = equiv(dom, st.claim, (S) => fn(from)(S) && fn(st.cond)(S)); ok("hoare", !bad, `${at} is the invariant and ${st.cond}; differs at ${show(bad)}`);
-        break;
-      case "loopout":
-        ok("hoare", /^\s*}$/.test(src[st.after - 1]) && src.some((l) => l.includes(`while (${st.cond})`)) && H.steps[st.from].inv, `${at}: line ${st.after} closes while (${st.cond}), from the invariant`);
-        bad = equiv(dom, st.claim, (S) => fn(from)(S) && !fn(st.cond)(S)); ok("hoare", !bad, `${at} is the invariant and not (${st.cond}); differs at ${show(bad)}`);
-        break;
-      case "implies": bad = implies(dom, from, st.claim); ok("hoare", !bad, `${at} follows from the claim above it; not at ${show(bad)}`); break;
-      case "above": bad = implies(dom, st.claim, from); ok("hoare", !bad, `${at} implies the claim below it; not at ${show(bad)}`); break;
-      default: ok("hoare", false, `${at}: unknown rule ${st.rule}`);
+// One claim, checked by the rule that made it from the claim(s) before it.
+function checkStep(at, dom, src, H, st, from) {
+  hoareClaims++;
+  ok("hoare", findState(dom, fn(st.claim)), `${at} is true in some state of the range`);
+  let bad;
+  switch (st.rule) {
+    case "pre": ok("hoare", st.claim === (H.pre || "true"), `${at} is the precondition`); break;
+    case "post": ok("hoare", st.claim === H.post, `${at} is the postcondition`); break;
+    case "ghost": ok("hoare", /^(\w+) = \1(0)$/.test(st.claim), `${at} names the start value`); break;
+    case "assign":
+      ok("hoare", src[st.after - 1].includes(st.stmt.replace(/^(\w+) = /, "$1 = ")), `${at}: line ${st.after} is ${st.stmt}`);
+      bad = valid(dom, from, st.stmt, st.claim); ok("hoare", !bad, `${at} holds after ${st.stmt} wherever the claim before held; fails from ${show(bad)}`);
+      bad = strongestDiff(dom, from, st.stmt, st.claim); ok("hoare", !bad, `${at} is the strongest claim after ${st.stmt}; differs at ${show(bad)}`);
+      break;
+    case "wp":
+      ok("hoare", src[st.after].includes(st.stmt), `${at}: line ${st.after + 1} is ${st.stmt}`);
+      bad = wpDiff(dom, st.claim, st.stmt, from); ok("hoare", !bad, `${at} is exactly the weakest precondition of ${st.stmt}; differs at ${show(bad)}`);
+      break;
+    case "enter":
+      ok("hoare", src[st.after - 1].includes(`if (${st.cond})`), `${at}: line ${st.after} is if (${st.cond})`);
+      bad = equiv(dom, st.claim, (S) => fn(from)(S) && fn(st.cond)(S)); ok("hoare", !bad, `${at} is the claim before the if and ${st.cond}; differs at ${show(bad)}`);
+      break;
+    case "join":
+      bad = equiv(dom, st.claim, (S) => fn(from[0])(S) || (fn(from[1])(S) && !fn(st.cond)(S))); ok("hoare", !bad, `${at} joins the true branch with the empty false branch; differs at ${show(bad)}`);
+      break;
+    case "ifwp":
+      ok("hoare", src[st.after].includes(`if (${st.cond})`) && src[st.after + 1].includes(st.then), `${at}: line ${st.after + 1} is if (${st.cond}) and its true branch is ${st.then}`);
+      bad = equiv(dom, st.claim, (S) => (fn(st.cond)(S) && fn(from[0])(S)) || (!fn(st.cond)(S) && fn(from[1])(S))); ok("hoare", !bad, `${at} is (b and A) or (not b and B); differs at ${show(bad)}`);
+      bad = findState(dom, (S) => Boolean(fn(st.claim)(S)) !== Boolean(fn(from[1])(fn(st.cond)(S) ? W.exec(st.then, S) : S))); ok("hoare", !bad, `${at} is exactly the weakest precondition of the if for ${from[1]}; differs at ${show(bad)}`);
+      break;
+    case "assign0": {
+      const x = st.stmt.split(" = ")[0];
+      ok("hoare", src[st.after - 1].includes(st.stmt) && st.ghost === `${x}0` && !new RegExp(`\\b${st.ghost}\\b`).test(from), `${at}: line ${st.after} is ${st.stmt}, and ${st.ghost} is new`);
+      // P[x ↦ x0] and x = e[x ↦ x0]: the state before the line is this one with the ghost's value back in x
+      bad = equiv(dom, st.claim, (T) => { const S = { ...T, [x]: T[st.ghost] }; return fn(from)(S) && T[x] === W.exec(st.stmt, S)[x]; });
+      ok("hoare", !bad, `${at} is the forward rule with ${st.ghost} for the old ${x}; differs at ${show(bad)}`);
+      break;
     }
-  });
+    case "implies": bad = implies(dom, from, st.claim); ok("hoare", !bad, `${at} follows from the claim above it; not at ${show(bad)}`); break;
+    case "above": bad = implies(dom, st.claim, from); ok("hoare", !bad, `${at} implies the claim below it; not at ${show(bad)}`); break;
+    default: ok("hoare", false, `${at}: unknown rule ${st.rule}`);
+  }
+}
+for (const [name, H] of Object.entries(W.HOARE)) {
+  const src = W.SRC[H.src].split("\n");
+  H.steps.forEach((st, k) => checkStep(`${name} step ${k + 1} {{ ${st.claim} }}`, HDOM[name], src, H, st, Array.isArray(st.from) ? st.from.map((i) => H.steps[i].claim) : H.steps[st.from]?.claim));
 }
 {
   const H = W.HOARE, last = (n) => H[n].steps.at(-1).claim;
@@ -326,15 +316,46 @@ for (const [name, H] of Object.entries(W.HOARE)) {
   ok("hoare", java1("min 2 1") === "2", "min(2, 1) returns 2");
   const minNote = H.minForward.steps.at(-1).note;
   ok("hoare", /min\(2, 1\)/.test(minNote) && /when b < a/.test(minNote), "min's last note names the failing inputs");
-  for (const name of ["sumLoop", "sumToLoop"]) { // the three loop checks, each at its tagged claim
-    const dom = HDOM[name], steps = H[name].steps, inv = steps.find((s) => s.inv), at = (m) => steps.find((s) => s.mark === m);
-    ok("hoare", steps.filter((s) => s.inv).length === 1 && steps.filter((s) => s.mark).map((s) => s.mark).join() === "entry check,body check,exit check", `${name}: one invariant and the three checks tagged in order`);
-    ok("hoare", at("entry check") === inv, `${name}: the entry check is at the invariant above the while`);
-    ok("hoare", !implies(dom, at("body check").claim, inv.claim), `${name}: the claim at the end of the body implies the invariant`);
-    ok("hoare", at("body check").after === W.SRC[H[name].src].split("\n").findIndex((l) => /^\s*}$/.test(l)), `${name}: the body check is at the end of the body`);
-    ok("hoare", at("exit check") === steps.at(-1) && !implies(dom, last(name), H[name].post), `${name}: the last claim implies the postcondition`);
-  }
   ok("hoare", last("absBackward") === "true" && range(-6, 6).every((n) => Number(java1(`abs ${n}`)) >= 0), "abs backward: the claim at the top is true, and abs never returns a negative number on the range");
+}
+
+// The loop rule's worked examples: each step is the check it says it is, on every state of the range, whatever value
+// an element past the end of the array is taken to have.
+const LDOM = {
+  sum: { dom: { a: ARR, i: range(-1, 4), i0: range(-1, 4), s: range(-8, 8) }, inputs: ARR.map((a) => ({ a })) },
+  sumTo: { dom: { n: range(-1, 6), i: range(-1, 7), i0: range(-1, 7), s: range(-2, 28) }, inputs: range(0, 6).map((n) => ({ n })) },
+};
+const anyBeyond = (f) => [NaN, 1, -1].every((g) => { W.setBeyond(g); try { return f(); } finally { W.setBeyond(NaN); } });
+for (const [name, L] of Object.entries(W.LOOP)) {
+  const { dom, inputs } = LDOM[name], src = W.SRC[L.src].split("\n"), never = (f) => anyBeyond(() => !findState(dom, f));
+  const w = src.findIndex((l) => l.trim() === `while (${L.cond}) {`), end = src.findIndex((l, i) => i > w && /^\s*}$/.test(l));
+  ok("loop", w > 0 && end > w, `${name}: line ${w + 1} is while (${L.cond}) and line ${end + 1} closes it`);
+  const init = src.slice(1, w).join(" "), body = src.slice(w + 1, end).join(" ");
+  const I = L.inv, top = `(${I}) and ${L.cond}`, out = `(${I}) and not (${L.cond})`;
+  for (const c of [L.before, I, top, out, L.post]) { hoareClaims++; ok("loop", findState(dom, fn(c)), `${name}: {{ ${c} }} is true in some state of the range`); }
+
+  const atChecks = (S0) => { let S = W.exec(init, S0); const seen = [S]; while (fn(L.cond)(S)) { S = W.exec(body, S); seen.push(S); } return seen; };
+  ok("loop", inputs.every((S0) => atChecks(S0).every((S) => fn(I)(S)) && atChecks(S0).at(-1).s === W.M[L.src](...Object.values(S0))), `${name}: on every input of the range, I holds at every condition check and the loop ends with the method's result`);
+  const run = atChecks(L.run), runText = `i = ${run.map((S) => S.i).join(", ")} with s = ${run.map((S) => S.s).join(", ")}`;
+  ok("loop", L.notes.inv.join(" ").replaceAll("`", "").includes(runText), `${name}: the invariant's note gives the run ${runText}`);
+
+  let bad = strongestDiff(dom, L.pre, init, L.before);
+  ok("loop", !bad, `${name}: {{ ${L.before} }} is exactly what ${init} gives from {{ ${L.pre} }}; differs at ${show(bad)}`);
+  ok("loop", never((S) => fn(L.before)(S) && !fn(I)(S)), `${name} entry check: {{ ${L.before} }} implies I`);
+
+  const bound = L.cond.replace(" < ", " <= "), step = src.findIndex((l) => l.trim() === "i = i + 1;") + 1;
+  ok("loop", never((S) => fn(top)(S) && !fn(I)(W.exec(body, S))), `${name} body check: {{ I and ${L.cond} }} ${body} {{ I }}`);
+  bad = findState(dom, (S) => fn(I)(S) && !fn(L.cond)(S) && !fn(bound)(W.exec(body, S)));
+  ok("loop", bad && L.notes.body.join(" ").replaceAll("`", "").includes(`${L.cond} before line ${step} means ${bound} after it`), `${name}: the body note says ${L.cond} keeps ${bound} after line ${step}; without it, a pass from ${show(bad)} breaks ${bound}`);
+  L.lines.forEach((st, k) => {
+    ok("loop", st.after >= w + 1 && st.after <= end && (k === 0 || st.after >= L.lines[k - 1].after), `${name} line claim ${k + 1} sits in the body, in order`);
+    checkStep(`${name} line claim ${k + 1} {{ ${st.claim} }}`, dom, src, L, st, st.from === "top" ? top : L.lines[st.from].claim);
+  });
+  ok("loop", !equiv(dom, L.lines[0].claim, top), `${name}: the first line claim is I and ${L.cond}, written out`);
+  ok("loop", never((S) => fn(L.lines.at(-1).claim)(S) && !fn(I)(S)), `${name}: the last line claim implies I`);
+
+  ok("loop", never((S) => fn(out)(S) && !fn(L.post)(S)), `${name} exit check: {{ I and not (${L.cond}) }} implies {{ ${L.post} }}`);
+  ok("loop", never((S) => fn(I)(S) && !fn(L.post)(S)) === false, `${name}: I alone doesn't give the postcondition; the exit check needs not (${L.cond})`);
 }
 console.log(`hoare: ${hoareClaims} stepper claims checked by brute force`);
 
@@ -826,6 +847,7 @@ console.log(`keys: ${counts.keys || 0} checks`);
   };
   const narration = (h) => [
     ...[...h.matchAll(/data-hoare="([^"]+)"/g)].flatMap((m) => W.HOARE[m[1]].steps.map((s) => s.note)),
+    ...[...h.matchAll(/data-loop="([^"]+)"/g)].flatMap((m) => [...Object.values(W.LOOP[m[1]].notes).flat(), ...W.LOOP[m[1]].lines.map((l) => l.note)].map((t) => t.replaceAll("`", ""))),
     ...[...h.matchAll(/data-trace="([^"]+)"/g)].flatMap((m) => { const [name, ...a] = m[1].split(" "); const nums = (s) => s.split(",").map(Number); return (name === "sum" ? W.trace.sum(nums(a[0]), a[1]) : name === "removeValue" ? W.trace.removeValue(nums(a[0]), Number(a[1]), Number(a[2])) : W.trace[name]()).steps.map((s) => `${s.lab}\n${s.note}`); }),
   ].join("\n");
   const feedback = (id) => Object.entries(keys).filter(([k]) => k === id || k.startsWith(id + ".")).flatMap(([, k]) => [...(k.misconceptions || []).map((mc) => mc.message), ...Object.values(k.messages || {})]).join("\n");

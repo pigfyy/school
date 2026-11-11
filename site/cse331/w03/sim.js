@@ -6,6 +6,7 @@
                 Java under the debugger and matches every step. sumJobs is not a run: each step marks one job's lines.
      HOARE      the reasoning steppers: one claim per step, placed after (or before) a line. rule says how the claim was
                 made, so verify.mjs can recheck it by brute force over a range of states.
+     LOOP       the loop rule's worked examples: an invariant and its entry, body and exit checks.
      claimFn    a claim in the lectures' notation ("0 <= i and s = a[0] + ... + a[i - 1]") as a function of a state.
      exec       runs one or more of the methods' assignment lines on a state. */
 (function (root, factory) {
@@ -286,10 +287,7 @@ public void divide() {
   // assign (forward rule from `from`), wp (backward rule from `from`), enter (from and cond), join (an if with no
   // else: from[0] or (from[1] and not cond)), ifwp (an if backward, `then` its true branch: (cond and from[0]) or
   // (not cond and from[1])), implies (from implies this claim), above (this claim implies `from`), assign0 (forward
-  // rule keeping the old value as `ghost`: from with ghost for x, and x = e with ghost for x), loopin (from, the
-  // invariant, and the while's cond), loopout (from and not cond, after the loop).
-  // inv: the claim is the loop invariant, written "Inv: …". lab replaces the rule's name on the board; mark tags the
-  // claim's row in the listing (where a loop check happens).
+  // rule keeping the old value as `ghost`: from with ghost for x, and x = e with ghost for x).
   const HOARE = {
     secondsForward: {
       src: "seconds", pre: "0 <= h and 0 <= m and 0 <= s", post: "t = 3600 * h + 60 * m + s",
@@ -341,34 +339,48 @@ public void divide() {
         { after: 5, order: 2, claim: "r = a", rule: "implies", from: 4, note: "Both cases say r = a. On every run, min returns a. The spec promises b when b < a, so the check against the postcondition fails exactly when b < a, for example min(2, 1)." },
       ],
     },
-    sumLoop: {
-      src: "sum", post: "s = a[0] + ... + a[a.length - 1]",
-      steps: [
-        { after: 1, order: 1, claim: "true", rule: "pre", note: "sum has no precondition: any array. Start from true." },
-        { after: 2, order: 1, claim: "s = 0", rule: "assign", from: 0, stmt: "s = 0", note: "Line 2 sets s to 0." },
-        { after: 3, order: 1, claim: "s = 0 and i = 0", rule: "assign", from: 1, stmt: "i = 0", note: "Line 3 sets i to 0. s didn't change, so s = 0 stays." },
-        { after: 3, order: 2, claim: "0 <= i and i <= a.length and s = a[0] + ... + a[i - 1]", inv: true, rule: "implies", from: 2, lab: "entry check", mark: "entry check", note: "Write the invariant above the while. Entry check: the claim above it implies it. 0 <= 0; 0 <= a.length, since no array has a negative length; the sum of no terms is 0, which is s." },
-        { after: 4, order: 1, claim: "0 <= i and i < a.length and s = a[0] + ... + a[i - 1]", rule: "loopin", from: 3, cond: "i < a.length", lab: "body check starts", note: "A pass starts with I and b: the invariant, and the condition i < a.length, just found true. i < a.length says more than i <= a.length, so it takes its place." },
-        { after: 5, order: 1, claim: "0 <= i and i < a.length and s = a[0] + ... + a[i]", rule: "assign", from: 4, stmt: "s = s + a[i]", note: "Forward rule, with s0 for the old s: s0 = a[0] + ... + a[i - 1] and s = s0 + a[i]. Put in what s0 is: s = a[0] + ... + a[i]. The facts about i don't mention s, so they stay." },
-        { after: 6, order: 1, claim: "0 <= i0 and i0 < a.length and s = a[0] + ... + a[i0] and i = i0 + 1", rule: "assign0", from: 5, stmt: "i = i + 1", ghost: "i0", note: "Forward rule: i0 names the old i. Every fact above was about the old i, so put i0 for i in each, and add the new i = i0 + 1." },
-        { after: 6, order: 2, claim: "1 <= i and i <= a.length and s = a[0] + ... + a[i - 1]", rule: "implies", from: 6, lab: "body check", mark: "body check", note: "i0 is i - 1: put that in. 0 <= i - 1 is 1 <= i. i - 1 < a.length is i <= a.length: here the condition i < a.length is what keeps i in bounds. Body check: this implies I, since 1 <= i gives 0 <= i. The pass ends with the invariant true." },
-        { after: 7, order: 1, claim: "0 <= i and i <= a.length and s = a[0] + ... + a[i - 1] and not (i < a.length)", rule: "loopout", from: 3, cond: "i < a.length", note: "The loop ends at a condition check that finds b false, with the invariant true: I and not b. not (i < a.length) is a.length <= i." },
-        { after: 7, order: 2, claim: "i = a.length and s = a[0] + ... + a[a.length - 1]", rule: "implies", from: 8, lab: "exit check", mark: "exit check", note: "a.length <= i and i <= a.length give i = a.length. Put that in the sum. Exit check: this implies Q, the postcondition s = a[0] + ... + a[a.length - 1]. Line 8 returns s, the whole sum." },
+  };
+
+  // The loop rule on one loop, in four steps: the invariant, then the entry, body and exit checks. The listing shows
+  // the two claims each check compares: before (just before the loop) and the invariant; I and cond at the top of the
+  // body and I at its end; I and not cond after the loop and post. lines: the body's forward reasoning, line by line
+  // (shown on request), in HOARE's step form; `from: "top"` is I and cond. notes: paragraphs per step, `code` in
+  // backticks. run: the input whose condition checks the invariant's note lists.
+  const LOOP = {
+    sum: {
+      src: "sum", pre: "true", cond: "i < a.length", post: "s = a[0] + ... + a[a.length - 1]",
+      inv: "0 <= i and i <= a.length and s = a[0] + ... + a[i - 1]",
+      before: "s = 0 and i = 0",
+      run: { a: [3, 4, 5] },
+      notes: {
+        inv: ["In words: `s` is the sum of the first `i` elements, and `i` hasn't passed the end.", "It must hold every time line 4 checks the condition. On `{3, 4, 5}` the checks see `i` = 0, 1, 2, 3 with `s` = 0, 3, 7, 12: each time, `s` is the first `i` elements added up."],
+        entry: ["Does the claim just before the loop imply I?", "Put `i = 0` and `s = 0` into I. `0 <= 0` is true. `0 <= a.length` is true: no array has a negative length. The sum of the first 0 elements is 0, which is `s`. Yes."],
+        body: ["Start a pass with I and the condition `i < a.length`. Line 5 adds `a[i]`, so `s` is the sum of the first `i + 1` elements. Line 6 adds 1 to `i`, so `s` is again the sum of the first `i`.", "The condition is used here: `i < a.length` before line 6 means `i <= a.length` after it. So the pass ends with I."],
+        exit: ["The loop stops at a check that finds `i < a.length` false, with I still true.", "`not (i < a.length)` is `a.length <= i`. With `i <= a.length` from I, that gives `i = a.length`. Put it into the sum: `s = a[0] + ... + a[a.length - 1]`, the postcondition."],
+      },
+      lines: [
+        { after: 4, claim: "0 <= i and i < a.length and s = a[0] + ... + a[i - 1]", rule: "implies", from: "top", note: "Written out: `i < a.length` says more than `i <= a.length`, so it takes its place." },
+        { after: 5, claim: "0 <= i and i < a.length and s = a[0] + ... + a[i]", rule: "assign", from: 0, stmt: "s = s + a[i]", note: "`s` gets `a[i]` added: now the sum through `a[i]`. The facts about `i` stay." },
+        { after: 6, claim: "0 <= i0 and i0 < a.length and s = a[0] + ... + a[i0] and i = i0 + 1", rule: "assign0", from: 1, stmt: "i = i + 1", ghost: "i0", note: "`i0` names the old `i`. Every fact above was about it, and the new `i = i0 + 1`." },
+        { after: 6, claim: "1 <= i and i <= a.length and s = a[0] + ... + a[i - 1]", rule: "implies", from: 2, note: "Put `i - 1` for `i0`. `0 <= i - 1` is `1 <= i`; `i - 1 < a.length` is `i <= a.length`. This implies I." },
       ],
     },
-    sumToLoop: {
-      src: "sumTo", pre: "0 <= n", post: "s = 1 + ... + n",
-      steps: [
-        { after: 1, order: 1, claim: "0 <= n", rule: "pre", note: "Start from the precondition." },
-        { after: 2, order: 1, claim: "0 <= n and s = 0", rule: "assign", from: 0, stmt: "s = 0", note: "Line 2 sets s to 0." },
-        { after: 3, order: 1, claim: "0 <= n and s = 0 and i = 0", rule: "assign", from: 1, stmt: "i = 0", note: "Line 3 sets i to 0." },
-        { after: 3, order: 2, claim: "0 <= i and i <= n and s = 1 + ... + i", inv: true, rule: "implies", from: 2, lab: "entry check", mark: "entry check", note: "Write the invariant above the while. Entry check: the claim above it implies it. 0 <= 0; 0 <= n gives i <= n; the sum of no numbers is 0, which is s." },
-        { after: 4, order: 1, claim: "0 <= i and i < n and s = 1 + ... + i", rule: "loopin", from: 3, cond: "i < n", lab: "body check starts", note: "A pass starts with the invariant and the condition i < n, just found true. i < n says more than i <= n, so it takes its place." },
-        { after: 5, order: 1, claim: "0 <= i0 and i0 < n and s = 1 + ... + i0 and i = i0 + 1", rule: "assign0", from: 4, stmt: "i = i + 1", ghost: "i0", note: "Line 5 changes i first. i0 names the old i: put i0 for i in each fact above, and add the new i = i0 + 1." },
-        { after: 5, order: 2, claim: "1 <= i and i <= n and s = 1 + ... + (i - 1)", rule: "implies", from: 5, note: "i0 is i - 1: put that in. 0 <= i - 1 is 1 <= i. i - 1 < n is i <= n: here the condition i < n is what keeps i within n." },
-        { after: 6, order: 1, claim: "1 <= i and i <= n and s = 1 + ... + i", rule: "assign", from: 6, stmt: "s = s + i", lab: "body check", mark: "body check", note: "Forward rule, with s0 for the old s: s0 = 1 + ... + (i - 1) and s = s0 + i, so s = 1 + ... + i. Body check: this implies the invariant, since 1 <= i gives 0 <= i." },
-        { after: 7, order: 1, claim: "0 <= i and i <= n and s = 1 + ... + i and not (i < n)", rule: "loopout", from: 3, cond: "i < n", note: "The loop ends at a condition check that finds i < n false, with the invariant true. not (i < n) is n <= i." },
-        { after: 7, order: 2, claim: "i = n and s = 1 + ... + n", rule: "implies", from: 8, lab: "exit check", mark: "exit check", note: "n <= i and i <= n give i = n, so s = 1 + ... + n. Exit check: this implies the postcondition. Line 8 returns s." },
+    sumTo: {
+      src: "sumTo", pre: "0 <= n", cond: "i < n", post: "s = 1 + ... + n",
+      inv: "0 <= i and i <= n and s = 1 + ... + i",
+      before: "0 <= n and s = 0 and i = 0",
+      run: { n: 3 },
+      notes: {
+        inv: ["The invariant read off the postcondition above, written over the while. In words: `s` is 1 through `i` added up, and `i` is between 0 and `n`.", "On `n = 3` the checks see `i` = 0, 1, 2, 3 with `s` = 0, 1, 3, 6."],
+        entry: ["Does the claim just before the loop imply I? The precondition gives `0 <= n`; lines 2 and 3 give `s = 0` and `i = 0`.", "Put `i = 0` into I. `0 <= 0` is true. `0 <= n` is the precondition. Adding no numbers gives 0, which is `s`. Yes."],
+        body: ["Start a pass with I and the condition `i < n`. Line 5 adds 1 to `i`. Now `s = 1 + ... + (i - 1)`, one number short. Line 6 adds the new `i`, so `s = 1 + ... + i` again.", "The condition is used here: `i < n` before line 5 means `i <= n` after it. So the pass ends with I."],
+        exit: ["The loop stops at a check that finds `i < n` false, with I still true.", "`not (i < n)` is `n <= i`. With `i <= n` from I, that gives `i = n`, so `s = 1 + ... + n`, the postcondition."],
+      },
+      lines: [
+        { after: 4, claim: "0 <= i and i < n and s = 1 + ... + i", rule: "implies", from: "top", note: "Written out: `i < n` says more than `i <= n`, so it takes its place." },
+        { after: 5, claim: "0 <= i0 and i0 < n and s = 1 + ... + i0 and i = i0 + 1", rule: "assign0", from: 0, stmt: "i = i + 1", ghost: "i0", note: "`i0` names the old `i`. Every fact above was about it, and the new `i = i0 + 1`." },
+        { after: 5, claim: "1 <= i and i <= n and s = 1 + ... + (i - 1)", rule: "implies", from: 1, note: "Put `i - 1` for `i0`. `0 <= i - 1` is `1 <= i`; `i - 1 < n` is `i <= n`." },
+        { after: 6, claim: "1 <= i and i <= n and s = 1 + ... + i", rule: "assign", from: 2, stmt: "s = s + i", note: "`s` gets the new `i` added: `1 + ... + i`. This implies I." },
       ],
     },
   };
@@ -464,5 +476,5 @@ public void divide() {
     },
   };
 
-  return { SRC, SLASH_LINES, M, HOARE, trace, claimFn, exec, setBeyond };
+  return { SRC, SLASH_LINES, M, HOARE, LOOP, trace, claimFn, exec, setBeyond };
 });
