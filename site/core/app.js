@@ -524,6 +524,93 @@ function mathPreview(area) {
   area.addEventListener("input", update);
   return { box, update };
 }
+/* =========================================================== the work box: Markdown source, styled as you type
+   The textarea's text is transparent; a copy of it, styled line by line, sits behind it in the same font and wrap.
+   The copy sets the height, so the box grows with what you write. */
+const MD_INLINE = /(`[^`\n]+`)|(\{\{.*?\}\})|(\\\(.*?\\\)|\$[^$\n]+\$)|(\*\*[^*\n]+\*\*)|((?<![\w*])\*[^*\s][^*\n]*\*(?!\w))/g;
+function mdInline(text) {
+  let out = "", last = 0;
+  for (const m of text.matchAll(MD_INLINE)) {
+    out += escapeHtml(text.slice(last, m.index));
+    const cls = m[1] ? "md-ic" : m[2] ? "md-as" : m[3] ? "md-math" : m[4] ? "md-b" : "md-i";
+    out += `<span class="${cls}">${escapeHtml(m[0])}</span>`;
+    last = m.index + m[0].length;
+  }
+  return out + escapeHtml(text.slice(last));
+}
+const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+function mdLines(src) {
+  let fenced = false;
+  return src.split("\n").map((line) => {
+    let cls = "", html;
+    if (/^\s*(```|~~~)/.test(line)) { cls = "md-code md-fence"; html = escapeHtml(line); fenced = !fenced; }
+    else if (fenced) {
+      cls = "md-code";
+      const c = line.indexOf("//");
+      const code = c < 0 ? line : line.slice(0, c), com = c < 0 ? "" : line.slice(c);
+      html = escapeHtml(code).replace(/\{\{.*?\}\}/g, (a) => `<span class="md-as">${a}</span>`) + (com ? `<span class="md-com">${escapeHtml(com)}</span>` : "");
+    } else {
+      const h = /^(#{1,6} )(.*)$/.exec(line), li = /^(\s*)([-*+]|\d+[.)])( .*)?$/.exec(line), q = /^(>\s?)(.*)$/.exec(line);
+      if (h) { cls = "md-h"; html = `<span class="md-mk">${h[1]}</span>${mdInline(h[2])}`; }
+      else if (li) html = `${li[1]}<span class="md-li">${escapeHtml(li[2])}</span>${mdInline(li[3] || "")}`;
+      else if (q) { cls = "md-q"; html = `<span class="md-mk">${escapeHtml(q[1])}</span>${mdInline(q[2])}`; }
+      else html = mdInline(line);
+    }
+    return `<div class="md-l ${cls}">${html || "​"}</div>`;
+  }).join("");
+}
+// Typed edits go through insertText so the browser's undo still works.
+function typeInto(area, text, from = area.selectionStart, to = area.selectionEnd) {
+  area.focus();
+  area.setSelectionRange(from, to);
+  const done = text ? document.execCommand?.("insertText", false, text) : from === to || document.execCommand?.("delete");
+  if (!done) {
+    area.setRangeText(text, from, to, "end");
+    area.dispatchEvent(new Event("input", { bubbles: true }));
+  }
+}
+function mdEditor(area) {
+  const layer = el("div", { class: "md-layer", "aria-hidden": "true" });
+  const box = el("div", { class: "md-editor" }, layer);
+  area.classList.add("md-area");
+  area.spellcheck = false;
+  const paint = () => { layer.innerHTML = mdLines(area.value); };
+  area.addEventListener("input", paint);
+  area.addEventListener("keydown", (e) => {
+    const v = area.value, s = area.selectionStart, end = area.selectionEnd;
+    const lineStart = v.lastIndexOf("\n", s - 1) + 1;
+    if (e.key === "Escape") { area.blur(); return; }
+    if (e.key === "Tab") {
+      e.preventDefault();
+      const blockEnd = v.indexOf("\n", end) < 0 ? v.length : v.indexOf("\n", end);
+      const block = v.slice(lineStart, blockEnd);
+      if (e.shiftKey) typeInto(area, block.replace(/^ {1,2}/gm, ""), lineStart, blockEnd);
+      else if (s === end) typeInto(area, "  ");
+      else typeInto(area, block.replace(/^/gm, "  "), lineStart, blockEnd);
+      return;
+    }
+    if (e.key !== "Enter" || e.shiftKey || e.isComposing || s !== end) return;
+    const line = v.slice(lineStart, s);
+    const inFence = (v.slice(0, lineStart).match(/^\s*(```|~~~)/gm) || []).length % 2 === 1;
+    const li = inFence ? null : /^(\s*)([-*+]|(\d+)([.)]))( +)(.*)$/.exec(line);
+    e.preventDefault();
+    if (li && !li[6]) { typeInto(area, li[1], lineStart, s); return; } // Enter on an empty item ends the list
+    const marker = li ? (li[3] ? `${Number(li[3]) + 1}${li[4]}` : li[2]) + li[5] : "";
+    typeInto(area, `\n${(li ? li[1] : /^\s*/.exec(line)[0])}${marker}`);
+  });
+  box.append(area);
+  paint();
+  return { box, paint };
+}
+// The problem's own code, as plain text: numbered listings keep only their source column.
+function taskCode(task) {
+  const own = $$("pre.code", task).filter((p) => !p.closest(".solution, .hints, details"));
+  const blocks = own.length ? own : $$("details.setup pre.code", task);
+  return blocks.map((pre) => {
+    const ln = $$(".ln .src", pre);
+    return (ln.length ? ln.map((s) => s.textContent).join("\n") : pre.textContent).replace(/\s+$/, "");
+  }).filter(Boolean).join("\n\n");
+}
 function buildTask(task) {
   const id = task.dataset.id;
   const title = $("h2", task).textContent.trim();
@@ -599,11 +686,21 @@ function buildTask(task) {
   const workId = `${id}--work`;
   const work = el("textarea", { id: workId, rows: "4", placeholder: task.dataset.workPlaceholder || (window.katex ? "Explain how you got your answer. Math works too, e.g. \\( 10n+100 \\le 10n^2 \\)" : "Your reasoning: the lines you followed, the runs you predicted, what you'd change.") });
   const preview = mathPreview(work);
+  const editor = mdEditor(work);
+  const code = taskCode(task);
+  const codeBtn = code ? el("button", { class: "btn quiet code-in", type: "button", text: "Put the code in my work" }) : null;
+  if (codeBtn) codeBtn.addEventListener("click", () => {
+    const v = work.value, at = work.dataset.touched ? work.selectionStart : v.length;
+    const before = v.slice(0, at), lead = !before || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
+    typeInto(work, `${lead}\`\`\`\n${code}\n\`\`\`\n`, at, at);
+  });
+  work.addEventListener("focus", () => { work.dataset.touched = "1"; });
+  const hint = el("p", { class: "md-help", text: "Markdown: **bold**, `code`, - lists, ``` for a code block. Tab indents, Esc leaves the box." });
   // With a proof box, the proof is the answer: the work box folds away as scratch paper below the buttons.
   const proof = parts.some((p) => p.template);
-  const scratch = proof ? el("details", { class: "scratch" }, el("summary", { text: "Scratch paper" }), work, preview.box) : null;
+  const scratch = proof ? el("details", { class: "scratch" }, el("summary", { text: "Scratch paper" }), codeBtn, editor.box, hint, preview.box) : null;
   if (proof) work.setAttribute("aria-label", "Scratch paper");
-  else myWork.append(el("label", { class: "work-label", for: workId, text: "Your work" }), work, preview.box);
+  else myWork.append(el("div", { class: "work-head" }, el("label", { class: "work-label", for: workId, text: "Your work" }), codeBtn), editor.box, hint, preview.box);
   work.addEventListener("input", () => { store.put(id, "problem", { ...get(), title, work: work.value }); render(); });
   // What the student wrote in a part: an untouched proof skeleton counts as nothing.
   const written = (p) => { const v = inputs[parts.indexOf(p)].value; return v === p.template ? "" : v; };
@@ -759,7 +856,7 @@ function buildTask(task) {
         p.fb.textContent = r.note || (r.correct ? "" : "Not right yet.");
       } else if (r.correct == null && r.note && s?.result) { p.fb.textContent = r.note; }
     });
-    if (document.activeElement !== work) work.value = s?.work || "";
+    if (document.activeElement !== work) { work.value = s?.work || ""; editor.paint(); }
     fb.className = "feedback"; fb.textContent = "";
     const n = auto.filter((p) => s?.parts?.[p.part]?.correct === true).length;
     if (s?.result) {

@@ -86,10 +86,12 @@ for (const wk of weeks) {
       // typed work survives a reload
       const id = await page.$eval(".task[data-id]", (t) => t.dataset.id).catch(() => null);
       if (id) {
-        await page.evaluate((tid) => { const t = document.querySelector(`[data-id="${tid}"] .my-work > textarea`); t.value = "kept after reload"; t.dispatchEvent(new Event("input")); }, id);
+        await page.evaluate((tid) => { const t = document.querySelector(`[data-id="${tid}"] .my-work textarea.md-area`); t.value = "kept after reload"; t.dispatchEvent(new Event("input")); }, id);
         await page.reload(); await page.waitForSelector("html[data-ready]");
-        const kept = await page.$eval(`[data-id="${id}"] .my-work > textarea`, (t) => t.value);
+        const kept = await page.$eval(`[data-id="${id}"] .my-work textarea.md-area`, (t) => t.value);
         if (kept !== "kept after reload") fail(`${wk}: work box not restored after reload`);
+        const shown = await page.$eval(`[data-id="${id}"] .md-layer`, (l) => l.textContent);
+        if (shown !== "kept after reload") fail(`${wk}: the work box's styled layer shows "${shown}", not the restored text`);
       }
       console.log(`  ${right.length} items answered right and wrong; ${ids.length} pages`);
     }
