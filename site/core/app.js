@@ -578,6 +578,7 @@ function typeInto(area, text, from = area.selectionStart, to = area.selectionEnd
     area.dispatchEvent(new Event("input", { bubbles: true }));
   }
 }
+const TAB = 4; // spaces per indent step in the work box
 function mdEditor(area) {
   const layer = el("div", { class: "md-layer", "aria-hidden": "true" });
   const box = el("div", { class: "md-editor" }, layer);
@@ -593,9 +594,16 @@ function mdEditor(area) {
       e.preventDefault();
       const blockEnd = v.indexOf("\n", end) < 0 ? v.length : v.indexOf("\n", end);
       const block = v.slice(lineStart, blockEnd);
-      if (e.shiftKey) typeInto(area, block.replace(/^ {1,2}/gm, ""), lineStart, blockEnd);
-      else if (s === end) typeInto(area, "  ");
-      else typeInto(area, block.replace(/^/gm, "  "), lineStart, blockEnd);
+      if (!e.shiftKey && s === end) { typeInto(area, " ".repeat(TAB - ((s - lineStart) % TAB))); return; }
+      const moved = e.shiftKey ? block.replace(/^ {1,4}/gm, "") : block.replace(/^/gm, " ".repeat(TAB));
+      typeInto(area, moved, lineStart, blockEnd);
+      if (s !== end) area.setSelectionRange(lineStart, lineStart + moved.length); // keep the block selected for the next Tab
+      return;
+    }
+    // Backspace in a line's leading spaces goes back one whole indent step.
+    if (e.key === "Backspace" && s === end && s > lineStart && /^ +$/.test(v.slice(lineStart, s))) {
+      e.preventDefault();
+      typeInto(area, "", s - ((s - lineStart) % TAB || TAB), s);
       return;
     }
     if (e.key !== "Enter" || e.shiftKey || e.isComposing || s !== end) return;
