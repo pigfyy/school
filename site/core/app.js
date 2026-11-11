@@ -543,9 +543,17 @@ const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace
 const fenceLexer = (lang) => ({ html: LEXERS.html, xml: LEXERS.html, http: LEXERS.http, text: LEXERS.text, txt: LEXERS.text, plain: LEXERS.text, md: LEXERS.text, markdown: LEXERS.text })[lang.toLowerCase()] || LEXERS.c;
 const tokenHtml = (kind, text) => !kind ? escapeHtml(text)
   : `<span class="tk-${kind}">${kind === "com" ? escapeHtml(text).replace(/@\w+/g, (t) => `<span class="tk-tag">${t}</span>`) : escapeHtml(text)}</span>`;
+// A claim runs on past its line only if its }} comes, inside the code block, before the next {{.
+function claimCloses(lines, from) {
+  const rest = [];
+  for (const l of lines.slice(from)) { if (/^\s*(?:```|~~~)/.test(l)) break; rest.push(l); }
+  const text = rest.join("\n"), close = text.indexOf("}}"), open = text.indexOf("{{");
+  return close >= 0 && (open < 0 || close < open);
+}
 function mdLines(src) {
   let lex = null, state = null;
-  return src.split("\n").map((line) => {
+  const lines = src.split("\n");
+  return lines.map((line, n) => {
     let cls = "", html;
     const fence = /^(\s*(?:```|~~~))(.*)$/.exec(line);
     if (fence) {
@@ -555,7 +563,8 @@ function mdLines(src) {
       state = null;
     } else if (lex) {
       cls = "md-code";
-      const [toks, next] = lex(line, state);
+      let [toks, next] = lex(line, state);
+      if (next === "assert" && lex === LEXERS.c && !claimCloses(lines, n + 1)) [toks, next] = lexCOneLineClaims(line, state);
       state = next;
       html = toks.map(([kind, text]) => tokenHtml(kind, text)).join("");
     } else {
@@ -983,18 +992,22 @@ const lexHttpHead = lexer([
   [/[\w-]+(?=:)/y, "type", null, true],
   [/\d+/y, "num"],
 ]);
+// Java, JavaScript and the lectures' pseudocode. A claim left open ({{ with no }} on its line) runs on to later lines.
+const cRules = (claimRunsOn) => [
+  [/\s*\*(?:[\s/].*)?$/y, "com", null, true], // the middle or end of a /** comment
+  [/\/\*.*?\*\//y, "com"], [/\/\*.*/y, "com", "com"],
+  [/\/\/.*/y, "com"],
+  [/\{\{.*?\}\}/y, "assert"], [/\{\{.*/y, "assert", claimRunsOn ? "assert" : null],
+  [/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`/y, "str"],
+  [/@\w+/y, "tag"],
+  [/[A-Za-z_$][\w$]*/y, wordKind],
+  [/\d+(?:\.\d+)?/y, "num"],
+];
+const C_CLOSERS = { com: /.*?\*\//y, assert: /.*?\}\}/y };
+// The work box's half-typed claims: an open {{ colors only the rest of its own line.
+const lexCOneLineClaims = lexer(cRules(false), C_CLOSERS);
 const LEXERS = {
-  // Java, JavaScript and the lectures' pseudocode
-  c: lexer([
-    [/\s*\*(?:[\s/].*)?$/y, "com", null, true], // the middle or end of a /** comment
-    [/\/\*.*?\*\//y, "com"], [/\/\*.*/y, "com", "com"],
-    [/\/\/.*/y, "com"],
-    [/\{\{.*?\}\}/y, "assert"], [/\{\{.*/y, "assert", "assert"],
-    [/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`/y, "str"],
-    [/@\w+/y, "tag"],
-    [/[A-Za-z_$][\w$]*/y, wordKind],
-    [/\d+(?:\.\d+)?/y, "num"],
-  ], { com: /.*?\*\//y, assert: /.*?\}\}/y }),
+  c: lexer(cRules(true), C_CLOSERS),
   html: lexHtml,
   // the request or status line, headers, then an HTML body after the blank line
   http: (line, state) => {
