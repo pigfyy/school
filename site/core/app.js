@@ -695,12 +695,11 @@ function buildTask(task) {
     typeInto(work, `${lead}\`\`\`\n${code}\n\`\`\`\n`, at, at);
   });
   work.addEventListener("focus", () => { work.dataset.touched = "1"; });
-  const hint = el("p", { class: "md-help", text: "Markdown: **bold**, `code`, - lists, ``` for a code block. Tab indents, Esc leaves the box." });
   // With a proof box, the proof is the answer: the work box folds away as scratch paper below the buttons.
   const proof = parts.some((p) => p.template);
-  const scratch = proof ? el("details", { class: "scratch" }, el("summary", { text: "Scratch paper" }), codeBtn, editor.box, hint, preview.box) : null;
+  const scratch = proof ? el("details", { class: "scratch" }, el("summary", { text: "Scratch paper" }), codeBtn, editor.box, preview.box) : null;
   if (proof) work.setAttribute("aria-label", "Scratch paper");
-  else myWork.append(el("div", { class: "work-head" }, el("label", { class: "work-label", for: workId, text: "Your work" }), codeBtn), editor.box, hint, preview.box);
+  else myWork.append(el("div", { class: "work-head" }, el("label", { class: "work-label", for: workId, text: "Your work" }), codeBtn), editor.box, preview.box);
   work.addEventListener("input", () => { store.put(id, "problem", { ...get(), title, work: work.value }); render(); });
   // What the student wrote in a part: an untouched proof skeleton counts as nothing.
   const written = (p) => { const v = inputs[parts.indexOf(p)].value; return v === p.template ? "" : v; };
