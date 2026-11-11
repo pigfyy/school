@@ -539,16 +539,25 @@ function mdInline(text) {
   return out + escapeHtml(text.slice(last));
 }
 const escapeHtml = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+// A fence's language picks the listings' lexer; Java, JavaScript, C and unlabeled fences share the C-family one.
+const fenceLexer = (lang) => ({ html: LEXERS.html, xml: LEXERS.html, http: LEXERS.http, text: LEXERS.text, txt: LEXERS.text, plain: LEXERS.text, md: LEXERS.text, markdown: LEXERS.text })[lang.toLowerCase()] || LEXERS.c;
+const tokenHtml = (kind, text) => !kind ? escapeHtml(text)
+  : `<span class="tk-${kind}">${kind === "com" ? escapeHtml(text).replace(/@\w+/g, (t) => `<span class="tk-tag">${t}</span>`) : escapeHtml(text)}</span>`;
 function mdLines(src) {
-  let fenced = false;
+  let lex = null, state = null;
   return src.split("\n").map((line) => {
     let cls = "", html;
-    if (/^\s*(```|~~~)/.test(line)) { cls = "md-code md-fence"; html = escapeHtml(line); fenced = !fenced; }
-    else if (fenced) {
+    const fence = /^(\s*(?:```|~~~))(.*)$/.exec(line);
+    if (fence) {
+      cls = "md-code md-fence";
+      html = `${escapeHtml(fence[1])}<span class="md-lang">${escapeHtml(fence[2])}</span>`;
+      lex = lex ? null : fenceLexer(fence[2].trim());
+      state = null;
+    } else if (lex) {
       cls = "md-code";
-      const c = line.indexOf("//");
-      const code = c < 0 ? line : line.slice(0, c), com = c < 0 ? "" : line.slice(c);
-      html = escapeHtml(code).replace(/\{\{.*?\}\}/g, (a) => `<span class="md-as">${a}</span>`) + (com ? `<span class="md-com">${escapeHtml(com)}</span>` : "");
+      const [toks, next] = lex(line, state);
+      state = next;
+      html = toks.map(([kind, text]) => tokenHtml(kind, text)).join("");
     } else {
       const h = /^(#{1,6} )(.*)$/.exec(line), li = /^(\s*)([-*+]|\d+[.)])( .*)?$/.exec(line), q = /^(>\s?)(.*)$/.exec(line);
       if (h) { cls = "md-h"; html = `<span class="md-mk">${h[1]}</span>${mdInline(h[2])}`; }
@@ -692,7 +701,7 @@ function buildTask(task) {
   if (codeBtn) codeBtn.addEventListener("click", () => {
     const v = work.value, at = work.dataset.touched ? work.selectionStart : v.length;
     const before = v.slice(0, at), lead = !before || before.endsWith("\n\n") ? "" : before.endsWith("\n") ? "\n" : "\n\n";
-    typeInto(work, `${lead}\`\`\`\n${code}\n\`\`\`\n`, at, at);
+    typeInto(work, `${lead}\`\`\`java\n${code}\n\`\`\`\n`, at, at);
   });
   work.addEventListener("focus", () => { work.dataset.touched = "1"; });
   // With a proof box, the proof is the answer: the work box folds away as scratch paper below the buttons.
