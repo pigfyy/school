@@ -257,6 +257,8 @@ const HDOM = {
   absForward: { n0: range(-6, 6), n: range(-6, 6) },
   minForward: { a: range(-4, 4), b: range(-4, 4), r: range(-4, 4) },
   absBackward: { n: range(-6, 6) },
+  sumLoop: { a: ARR, i: range(-1, 4), i0: range(-1, 4), s: range(-8, 8) },
+  sumToLoop: { n: range(-1, 6), i: range(-1, 7), i0: range(-1, 7), s: range(-2, 28) },
 };
 let hoareClaims = 0;
 for (const [name, H] of Object.entries(W.HOARE)) {
@@ -292,6 +294,22 @@ for (const [name, H] of Object.entries(W.HOARE)) {
         bad = equiv(dom, st.claim, (S) => (fn(st.cond)(S) && fn(from[0])(S)) || (!fn(st.cond)(S) && fn(from[1])(S))); ok("hoare", !bad, `${at} is (b and A) or (not b and B); differs at ${show(bad)}`);
         bad = findState(dom, (S) => Boolean(fn(st.claim)(S)) !== Boolean(fn(from[1])(fn(st.cond)(S) ? W.exec(st.then, S) : S))); ok("hoare", !bad, `${at} is exactly the weakest precondition of the if for ${from[1]}; differs at ${show(bad)}`);
         break;
+      case "assign0": {
+        const x = st.stmt.split(" = ")[0];
+        ok("hoare", src[st.after - 1].includes(st.stmt) && st.ghost === `${x}0` && !new RegExp(`\\b${st.ghost}\\b`).test(from), `${at}: line ${st.after} is ${st.stmt}, and ${st.ghost} is new`);
+        // P[x ↦ x0] and x = e[x ↦ x0]: the state before the line is this one with the ghost's value back in x
+        bad = equiv(dom, st.claim, (T) => { const S = { ...T, [x]: T[st.ghost] }; return fn(from)(S) && T[x] === W.exec(st.stmt, S)[x]; });
+        ok("hoare", !bad, `${at} is the forward rule with ${st.ghost} for the old ${x}; differs at ${show(bad)}`);
+        break;
+      }
+      case "loopin":
+        ok("hoare", src[st.after - 1].includes(`while (${st.cond})`) && H.steps[st.from].inv, `${at}: line ${st.after} is while (${st.cond}), from the invariant`);
+        bad = equiv(dom, st.claim, (S) => fn(from)(S) && fn(st.cond)(S)); ok("hoare", !bad, `${at} is the invariant and ${st.cond}; differs at ${show(bad)}`);
+        break;
+      case "loopout":
+        ok("hoare", /^\s*}$/.test(src[st.after - 1]) && src.some((l) => l.includes(`while (${st.cond})`)) && H.steps[st.from].inv, `${at}: line ${st.after} closes while (${st.cond}), from the invariant`);
+        bad = equiv(dom, st.claim, (S) => fn(from)(S) && !fn(st.cond)(S)); ok("hoare", !bad, `${at} is the invariant and not (${st.cond}); differs at ${show(bad)}`);
+        break;
       case "implies": bad = implies(dom, from, st.claim); ok("hoare", !bad, `${at} follows from the claim above it; not at ${show(bad)}`); break;
       case "above": bad = implies(dom, st.claim, from); ok("hoare", !bad, `${at} implies the claim below it; not at ${show(bad)}`); break;
       default: ok("hoare", false, `${at}: unknown rule ${st.rule}`);
@@ -308,6 +326,14 @@ for (const [name, H] of Object.entries(W.HOARE)) {
   ok("hoare", java1("min 2 1") === "2", "min(2, 1) returns 2");
   const minNote = H.minForward.steps.at(-1).note;
   ok("hoare", /min\(2, 1\)/.test(minNote) && /when b < a/.test(minNote), "min's last note names the failing inputs");
+  for (const name of ["sumLoop", "sumToLoop"]) { // the three loop checks, each at its tagged claim
+    const dom = HDOM[name], steps = H[name].steps, inv = steps.find((s) => s.inv), at = (m) => steps.find((s) => s.mark === m);
+    ok("hoare", steps.filter((s) => s.inv).length === 1 && steps.filter((s) => s.mark).map((s) => s.mark).join() === "entry check,body check,exit check", `${name}: one invariant and the three checks tagged in order`);
+    ok("hoare", at("entry check") === inv, `${name}: the entry check is at the invariant above the while`);
+    ok("hoare", !implies(dom, at("body check").claim, inv.claim), `${name}: the claim at the end of the body implies the invariant`);
+    ok("hoare", at("body check").after === W.SRC[H[name].src].split("\n").findIndex((l) => /^\s*}$/.test(l)), `${name}: the body check is at the end of the body`);
+    ok("hoare", at("exit check") === steps.at(-1) && !implies(dom, last(name), H[name].post), `${name}: the last claim implies the postcondition`);
+  }
   ok("hoare", last("absBackward") === "true" && range(-6, 6).every((n) => Number(java1(`abs ${n}`)) >= 0), "abs backward: the claim at the top is true, and abs never returns a negative number on the range");
 }
 console.log(`hoare: ${hoareClaims} stepper claims checked by brute force`);
