@@ -99,16 +99,19 @@ window.WEEK.widgets = function ({ $$, el, REDRAW }) {
   });
 
   /* =========================================================== reasoning stepper: claims written into the listing */
-  const RULE = { pre: "precondition", ghost: "name the start", post: "postcondition", assign: "assignment, forward", wp: "assignment, backward", enter: "if: enter a branch", join: "if: after it", implies: "consequence", above: "consequence", ifwp: "if, backward" };
+  const RULE = { pre: "precondition", ghost: "name the start", post: "postcondition", assign: "assignment, forward", assign0: "assignment, forward", wp: "assignment, backward", enter: "if: enter a branch", join: "if: after it", implies: "consequence", above: "consequence", ifwp: "if, backward", loopin: "while: start a pass", loopout: "while: after the loop" };
   $$(".hoare-step[data-hoare]").forEach((box) => {
     const H = W.HOARE[box.dataset.hoare], src = SOURCES[H.src];
+    const whileLine = src.findIndex((t) => /^\s*while \(/.test(t)) + 1;
     const indent = (after) => {
       const nextLine = src[after] ?? "";
       const ind = nextLine.match(/^ */)[0];
       return /^\s*}/.test(nextLine) ? ind + "    " : ind;
     };
     const claimRows = H.steps.map((s) => {
-      const r = el("div", { class: "ln claim" }, el("span", { class: "no" }), el("span", { class: "src", text: `${indent(s.after)}{{ ${s.claim} }}` }));
+      const text = el("span", { class: "src", text: `${indent(s.after)}{{ ${s.inv ? "Inv: " : ""}${s.claim} }}` });
+      if (s.mark) text.append(el("span", { class: "mark", text: s.mark }));
+      const r = el("div", { class: "ln claim" }, el("span", { class: "no" }), text);
       r.hidden = true;
       return r;
     });
@@ -119,8 +122,8 @@ window.WEEK.widgets = function ({ $$, el, REDRAW }) {
     });
     const pre = el("pre", { class: "code hoare" }, ...rows);
     const codeRows = $$(".ln:not(.claim)", pre);
-    const lineOf = (s) => (["assign", "enter", "join"].includes(s.rule) ? s.after : ["wp", "ifwp"].includes(s.rule) ? s.after + 1 : 0);
-    const items = H.steps.map((s) => boardItem(RULE[s.rule], "", s.note));
+    const lineOf = (s) => (["assign", "assign0", "enter", "join"].includes(s.rule) ? s.after : ["wp", "ifwp"].includes(s.rule) ? s.after + 1 : ["loopin", "loopout"].includes(s.rule) ? whileLine : 0);
+    const items = H.steps.map((s) => boardItem(s.lab || RULE[s.rule], "", s.note));
     stepper(box, pre, items, (k) => {
       claimRows.forEach((r, i) => { r.hidden = i >= k; r.classList.toggle("hl", i === k - 1); });
       const ln = k ? lineOf(H.steps[k - 1]) : 0;
