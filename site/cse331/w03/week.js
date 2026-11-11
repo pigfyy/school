@@ -4,6 +4,7 @@
      .code-step[data-trace]    the code stepper: "removeValue 1,2,3 2 1", "sum 3,4,5", "sum 3,4,5 sumWrongExit", "slash"
                                (the throw from divide to main's catch) or "sumJobs" (main's jobs, one at a time)
      .hoare-step[data-hoare]   a reasoning stepper (W3Sim.HOARE): one claim per step, written into the listing
+     .loop-step[data-loop]     the loop rule on one loop (W3Sim.LOOP): the invariant, then the entry, body and exit checks
      .calc[data-start]         a terminal running Lecture 6's Calculator (calc-sim.js); data-start is typed first
      pre.code.listing/.excerpt Lecture 6's code page and its excerpts, static .ln rows; leading spaces go in a span.ind
      .code-index a[data-to]    the code page's index: scrolls to the element with that id
@@ -99,19 +100,17 @@ window.WEEK.widgets = function ({ $$, el, REDRAW }) {
   });
 
   /* =========================================================== reasoning stepper: claims written into the listing */
-  const RULE = { pre: "precondition", ghost: "name the start", post: "postcondition", assign: "assignment, forward", assign0: "assignment, forward", wp: "assignment, backward", enter: "if: enter a branch", join: "if: after it", implies: "consequence", above: "consequence", ifwp: "if, backward", loopin: "while: start a pass", loopout: "while: after the loop" };
+  // A claim row placed after line `after`, indented like the code below it (or one level in, above a closing brace).
+  function claimRow(src, after, claim) {
+    const nextLine = src[after] ?? "";
+    const ind = nextLine.match(/^ */)[0];
+    return el("div", { class: "ln claim" }, el("span", { class: "no" }), el("span", { class: "src", text: `${/^\s*}/.test(nextLine) ? ind + "    " : ind}{{ ${claim} }}` }));
+  }
+  const RULE = { pre: "precondition", ghost: "name the start", post: "postcondition", assign: "assignment, forward", wp: "assignment, backward", enter: "if: enter a branch", join: "if: after it", implies: "consequence", above: "consequence", ifwp: "if, backward" };
   $$(".hoare-step[data-hoare]").forEach((box) => {
     const H = W.HOARE[box.dataset.hoare], src = SOURCES[H.src];
-    const whileLine = src.findIndex((t) => /^\s*while \(/.test(t)) + 1;
-    const indent = (after) => {
-      const nextLine = src[after] ?? "";
-      const ind = nextLine.match(/^ */)[0];
-      return /^\s*}/.test(nextLine) ? ind + "    " : ind;
-    };
     const claimRows = H.steps.map((s) => {
-      const text = el("span", { class: "src", text: `${indent(s.after)}{{ ${s.inv ? "Inv: " : ""}${s.claim} }}` });
-      if (s.mark) text.append(el("span", { class: "mark", text: s.mark }));
-      const r = el("div", { class: "ln claim" }, el("span", { class: "no" }), text);
+      const r = claimRow(src, s.after, s.claim);
       r.hidden = true;
       return r;
     });
@@ -122,13 +121,66 @@ window.WEEK.widgets = function ({ $$, el, REDRAW }) {
     });
     const pre = el("pre", { class: "code hoare" }, ...rows);
     const codeRows = $$(".ln:not(.claim)", pre);
-    const lineOf = (s) => (["assign", "assign0", "enter", "join"].includes(s.rule) ? s.after : ["wp", "ifwp"].includes(s.rule) ? s.after + 1 : ["loopin", "loopout"].includes(s.rule) ? whileLine : 0);
-    const items = H.steps.map((s) => boardItem(s.lab || RULE[s.rule], "", s.note));
+    const lineOf = (s) => (["assign", "enter", "join"].includes(s.rule) ? s.after : ["wp", "ifwp"].includes(s.rule) ? s.after + 1 : 0);
+    const items = H.steps.map((s) => boardItem(RULE[s.rule], "", s.note));
     stepper(box, pre, items, (k) => {
       claimRows.forEach((r, i) => { r.hidden = i >= k; r.classList.toggle("hl", i === k - 1); });
       const ln = k ? lineOf(H.steps[k - 1]) : 0;
       codeRows.forEach((r) => r.classList.toggle("hl", Number(r.dataset.line) === ln));
     });
+  });
+
+  /* =========================================================== the loop rule: an invariant and its three checks */
+  // Four steps. Each shows only the claims it compares, with one note; the body step can show every line's claim.
+  const ticks = (t) => t.split("`").map((part, i) => (i % 2 ? el("code", { text: part }) : part));
+  const STEPS = [["inv", "The invariant"], ["entry", "Entry check"], ["body", "Body check"], ["exit", "Exit check"]];
+  // per step: the claims it compares (lit) and the ones shown dimmed for reference
+  const SHOW = { inv: { lit: ["inv"] }, entry: { lit: ["before", "inv"] }, body: { lit: ["top", "bottom"], dim: ["inv"] }, exit: { lit: ["out", "post"], dim: ["inv"] } };
+  $$(".loop-step[data-loop]").forEach((box) => {
+    const L = W.LOOP[box.dataset.loop], src = SOURCES[L.src];
+    const whileLine = src.findIndex((t) => t.trim() === `while (${L.cond}) {`) + 1;
+    const endLine = src.findIndex((t, i) => i >= whileLine && /^\s*}$/.test(t)) + 1;
+    const claims = [
+      { key: "before", after: whileLine - 1, claim: L.before },
+      { key: "inv", after: whileLine - 1, claim: `Inv: ${L.inv}` },
+      { key: "top", after: whileLine, claim: `I and ${L.cond}` },
+      ...L.lines.map((l) => ({ key: "line", after: l.after, claim: l.claim })),
+      { key: "bottom", after: endLine - 1, claim: "I" },
+      { key: "out", after: endLine, claim: `I and not (${L.cond})` },
+      { key: "post", after: endLine, claim: L.post },
+    ].map((c) => ({ ...c, row: claimRow(src, c.after, c.claim) }));
+    const rows = [];
+    src.forEach((text, i) => {
+      claims.filter((c) => c.after === i).forEach((c) => rows.push(c.row));
+      rows.push(row(i + 1, text));
+    });
+    const pre = el("pre", { class: "code hoare" }, ...rows);
+    let k = 0, every = false;
+    const toggle = el("button", { class: "btn every", type: "button", "aria-expanded": "false", text: "Show every line" });
+    const lineNotes = el("ol", { class: "every-lines" }, ...L.lines.map((l) => el("li", {}, el("span", { class: "at", text: `after line ${l.after}` }), el("span", {}, ...ticks(l.note)))));
+    lineNotes.hidden = true;
+    const items = STEPS.map(([key, lab], j) => el("li", {}, el("span", { class: "lab", text: `${j + 1}. ${lab}` }),
+      el("div", { class: "note" }, ...L.notes[key].map((t) => el("p", {}, ...ticks(t))), ...(key === "body" ? [toggle, lineNotes] : []))));
+    function paintCode(n) {
+      k = n;
+      const step = k ? SHOW[STEPS[k - 1][0]] : {};
+      const lines = every && step === SHOW.body;
+      claims.forEach((c) => {
+        const lit = (step.lit || []).includes(c.key), dim = (step.dim || []).includes(c.key);
+        c.row.hidden = !(lit || dim || (lines && c.key === "line"));
+        c.row.classList.toggle("hl", lit);
+        c.row.classList.toggle("ref", dim);
+      });
+    }
+    toggle.addEventListener("click", () => {
+      every = !every;
+      toggle.textContent = every ? "Hide the lines" : "Show every line";
+      toggle.setAttribute("aria-expanded", String(every));
+      lineNotes.hidden = !every;
+      paintCode(k);
+      fitHighlight(pre);
+    });
+    stepper(box, pre, items, paintCode);
   });
 
   /* =========================================================== claims as sets of states */
