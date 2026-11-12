@@ -1,7 +1,8 @@
 /* CSE 331 week 4: a simulator of Lecture 9's Guestbook.java (115 lines). Pure functions: window.GuestbookSim in the
    browser, require() in Node. checks/cse331/w04/verify.mjs runs the real Guestbook and sends it the same requests.
 
-   const g = create({ escape, checkFields });   // escape: exercise 2's escape(); checkFields: exercise 1's check
+   const g = create({ escape, checkFields });   // escape: exercise 2's escape() ("late": & replaced last);
+                                                // checkFields: exercise 1's check
    g.request({ method, path, body }) -> { log, status, headers, body, bytes } or { log, closed: true, error }
      log is the line the terminal prints ("POST /"); closed means handle threw and no response came back.
    parseForm and decode follow java.net.URLDecoder for ASCII escapes; a % the decoder rejects throws, as in Java. */
@@ -54,12 +55,13 @@
     return fields;
   }
   const escapeHtml = (t) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  const escapeLate = (t) => t.replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/&/g, "&amp;");
 
   function create(opts = {}) {
     const book = [];
     const page = () => {
       let html = "<html><body>\n<h1>Guestbook</h1>\n<ul>\n";
-      for (const m of book) html += "<li>" + (opts.escape ? escapeHtml(m) : m) + "</li>\n";
+      for (const m of book) html += "<li>" + (opts.escape === "late" ? escapeLate(m) : opts.escape ? escapeHtml(m) : m) + "</li>\n";
       html += "</ul>\n<form method=\"POST\" action=\"/\">\nName: <input name=\"name\">\nMessage: <input name=\"message\">\n<button>Post</button>\n</form>\n</body></html>\n";
       return html;
     };
