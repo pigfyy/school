@@ -87,6 +87,14 @@ of `site/core/grader.js`. Answer keys go either in the markup (`data-type`, `dat
   rule in a box. When the course has a template (a proof shape, an algorithm's pseudocode), show the template, then
   fill it in on the example. Optional depth goes in `details.more`. Pages must still work for someone who never saw
   the lecture: define every term before using it.
+- **A code page per lecture.** When a lecture works from code, give it one reference page (`#lN-code`, after the
+  cheat sheet) with the lecture's files, line-numbered as the lecture numbers them (`pre.code.listing[data-file]`),
+  short headings and an index, its specs and tests, and any shape the student must keep in mind (an HTTP request).
+  List it first under its lecture in the rail as "Lecture N code ↗", and put "Open the Lecture N code in a new tab"
+  (`target="_blank" rel="noopener"`) at the top of each of that lecture's pages. It never replaces showing code
+  inline: every problem still shows the lines it is about. Those excerpts are slices of the code page (same numbers,
+  "..." for skips; a changed copy names its copy and marks removed and added lines), and `verify.mjs` checks each one
+  line by line against it, with a table of the lines each unit must show.
 - **Code gets a stepper.** Walk the lecture's code one line or one step at a time (see CSE 332 w01/w02
   `setupStepper` / `setupHeapStepper`). Keep the step logic pure in `sim.js`, narrate arithmetic and comparisons in a
   fixed form ("10/2 = 5", "1.5 < 7 is true"), and have `verify.mjs` recheck every narrated claim and end state against
