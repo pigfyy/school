@@ -1,7 +1,7 @@
-
-
-
-
+/**
+ * Trace.java with one change: main catches every exception and
+ * does nothing with it.
+ */
 public class TraceSwallow {
     public static void main(String[] args) {
         try {

@@ -1,84 +1,159 @@
-/* CSE 331 week 5: this week's widgets. The shared engine (core/app.js) runs the checks, quizzes, problems, saving
-   and navigation; this file only wires the interactive pieces:
-     .eloop     Lecture 12's two requests (eventloop-sim.js): choose when the server handles each and when each
-                response arrives, and watch the event loop's boxes, the book and the page
-     .stepper   Lecture 13's Trace programs (trace-sim.js): one line per step, the call stack with its handler
-                tabs, the exception in flight, and the output so far */
+/* CSE 331 week 5: this week's widgets. The shared engine (core/app.js) runs the checks, problems, saving and
+   navigation; this file only wires the interactive pieces:
+     pre.code.listing/.excerpt  the code pages and their excerpts, static .ln rows; leading spaces go in a span.ind
+     .code-index a[data-to]     a code page's index: scrolls to the element with that id
+     .code-step[data-trace]     a code stepper (W5Sim.TRACES): rows copied from the lecture's code page, the lines of
+                                each step highlighted, and what is true after it on the right: for the event loop,
+                                what runs and waits and what the page shows; for a throw, the stack, the exception
+                                in flight and the lines printed
+     .claim-step                Section 4's removeUntil (W5Sim.CLAIMS): one claim per step, written into the code
+     .race                      the home page's question (W5Sim.hero): pick which answer arrives first */
 "use strict";
 window.WEEK = window.WEEK || {};
-window.WEEK.widgets = function ({ $, $$, el }) {
-  const btn = (t, f) => { const b = el("button", { class: "btn", type: "button", text: t }); b.addEventListener("click", f); return b; };
+window.WEEK.widgets = function ({ $$, el, REDRAW }) {
+  const W = window.W5Sim;
+  const row = (n, text, label = n) => el("div", { class: "ln", "data-line": String(n) }, el("span", { class: "no", text: label == null ? "" : String(label) }), el("span", { class: "src", text: text || " " }));
 
-  /* =========================================================== Lecture 12: the event loop */
-  const E = window.EventLoopSim;
-  const LABEL = { load: "page loads: load runs to its await", click: "Post is clicked: post runs to its await", serveGet: "server handles the GET", servePost: "server handles the POST", arriveGet: "load's response arrives", arrivePost: "post's response arrives" };
-  $$(".eloop").forEach((box) => {
-    let m, seq;
-    const buttons = Object.fromEntries(E.ACTIONS.map((a) => [a, btn(LABEL[a], () => { m.do(a); seq.push(a); draw(); })]));
-    const boxes = el("ol", { class: "el-boxes" }), book = el("p", { class: "el-book" }), page = el("ul", { class: "el-page" }), log = el("ol", { class: "el-log" }), verdict = el("p", { class: "verdict", role: "status" });
-    const presets = [
-      ["the notes' figure", ["load", "click", "serveGet", "servePost", "arriveGet", "arrivePost"]],
-      ["exercise 2: load's response is slow", ["load", "click", "serveGet", "servePost", "arrivePost", "arriveGet"]],
-      ["a fast server", ["load", "serveGet", "arriveGet", "click", "servePost", "arrivePost"]],
-    ];
-    function reset() { m = E.create(); seq = []; draw(); }
-    function draw() {
-      const s = m.state();
-      Object.entries(buttons).forEach(([a, b]) => { b.disabled = !m.can(a); });
-      boxes.replaceChildren(...s.boxes.map((b) => el("li", { text: b })));
-      book.textContent = `the server's book: ${JSON.stringify(s.book)}`;
-      page.replaceChildren(...(s.page.length ? s.page.map((x) => el("li", { text: x })) : [el("li", { class: "muted", text: "(the list is empty)" })]));
-      log.replaceChildren(...s.log.map((x) => el("li", { text: x })));
-      verdict.className = "verdict";
-      verdict.replaceChildren();
-      if (s.done) {
-        const has = s.page.includes("bob: hi");
-        verdict.className = `verdict ${has ? "yes" : "no"}`;
-        verdict.append(el("b", { text: has ? "The page shows the new message. " : "The page has lost the new message, " }), has ? "One order of these events; others may end differently." : "though the server's book has it, until something calls load again. Nothing in load or post is wrong on its own: this is one order of the same events.");
-      }
+  // Each row's leading spaces in a span.ind, which week.css draws at half width on a phone. The text is unchanged.
+  const splitIndent = (root) => $$("pre.code.listing .src, pre.code.excerpt .src", root).forEach((src) => {
+    if (src.querySelector(".ind")) return;
+    const first = document.createTreeWalker(src, NodeFilter.SHOW_TEXT).nextNode();
+    const ws = first && /^ +/.exec(first.data)?.[0];
+    if (!ws || !src.textContent.trim()) return;
+    first.splitText(ws.length);
+    first.replaceWith(el("span", { class: "ind", text: ws }));
+  });
+  splitIndent(document);
+
+  $$(".code-index a[data-to]").forEach((a) => a.addEventListener("click", (e) => {
+    const to = document.getElementById(a.dataset.to);
+    if (!to) return;
+    e.preventDefault();
+    to.scrollIntoView({ block: "start" });
+  }));
+
+  /* =========================================================== stepper frame */
+  // Scroll a tall listing so the highlighted rows show, with the row before them for context.
+  function fitHighlight(pre) {
+    const hls = pre.querySelectorAll(".hl");
+    pre.style.maxHeight = "";
+    if (!hls.length || getComputedStyle(pre).maxHeight === "none") return;
+    const cs = getComputedStyle(pre), pad = parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom);
+    const base = pre.firstElementChild.offsetTop, first = hls[0], last = hls[hls.length - 1];
+    const top = (first.previousElementSibling || first).offsetTop - base;
+    const bottom = last.offsetTop + last.offsetHeight - base;
+    if (bottom - top + pad > pre.clientHeight) pre.style.maxHeight = `${bottom - top + pad}px`;
+    pre.scrollTop = top;
+  }
+  // box gets a listing on the left and a board of steps on the right; paint(k) shows the first k steps.
+  function stepper(box, pre, items, paintCode, intro) {
+    const board = el("ol", { class: "cs-board" }, ...items);
+    const back = el("button", { class: "btn", type: "button", text: "← Back" });
+    const next = el("button", { class: "btn primary", type: "button", text: "Next step →" });
+    const count = el("span", { class: "note" });
+    box.replaceChildren(...(intro ? [el("p", { class: "note cs-start", text: intro })] : []),
+      el("div", { class: "split stepper cs" }, pre, el("div", { class: "pic" }, el("div", { class: "controls" }, back, next, count), board)));
+    let k = 0;
+    const show = () => { if (k) fitHighlight(pre); else { pre.style.maxHeight = ""; pre.scrollTop = 0; } };
+    function paint() {
+      paintCode(k);
+      items.forEach((li, i) => { li.hidden = i >= k; li.classList.toggle("now", i === k - 1); });
+      show();
+      back.disabled = k === 0;
+      next.disabled = k === items.length;
+      count.textContent = k === 0 ? "Press Next step." : k === items.length ? "Done." : `Step ${k} of ${items.length}.`;
     }
-    box.append(
-      el("div", { class: "controls el-actions" }, ...E.ACTIONS.map((a) => buttons[a])),
-      el("div", { class: "controls presets" }, el("span", { class: "muted", text: "Orders:" }), ...presets.map(([t, s]) => btn(t, () => { reset(); s.forEach((a) => { m.do(a); seq.push(a); }); draw(); })), btn("start over", reset)),
-      el("div", { class: "el-grid" },
-        el("div", {}, el("p", { class: "col-label", text: "the event loop's boxes, in order (one runs at a time)" }), boxes),
-        el("div", {}, el("p", { class: "col-label", text: "the page's list" }), page, book),
-        el("div", {}, el("p", { class: "col-label", text: "what happened" }), log)),
-      verdict);
-    reset();
+    back.addEventListener("click", () => { if (k > 0) { k--; paint(); } });
+    next.addEventListener("click", () => { if (k < items.length) { k++; paint(); } });
+    REDRAW.add((pid) => { if (box.closest(".page").id === pid) show(); });
+    paint();
+  }
+  const boardItem = (lab, mth, note) => el("li", {}, el("span", { class: "lab", text: lab }), el("span", { class: "mth" }, ...mth), el("span", { class: "note", text: note }));
+
+  /* =========================================================== code steppers: one real run, rows from the code page */
+  const codePageOf = (box) => `${box.closest(".page").id.split("-")[0]}-code`;
+  function stepperRows(box, T) {
+    const listing = $$(`#${codePageOf(box)} pre.code.listing[data-file="${T.file}"] .ln`);
+    const byNo = new Map(listing.filter((r) => r.querySelector(".no").textContent).map((r) => [Number(r.querySelector(".no").textContent), r]));
+    const rows = [];
+    String(T.show).split(",").forEach((range, k) => {
+      if (k) rows.push(el("div", { class: "ln elide" }, el("span", { class: "no" }), el("span", { class: "src", text: "..." })));
+      const [a, b = a] = range.split("-").map(Number);
+      for (let n = a; n <= b; n++) {
+        const r = byNo.get(n).cloneNode(true);
+        r.dataset.line = String(n);
+        rows.push(r);
+      }
+    });
+    const pre = el("pre", { class: "code excerpt long", "data-file": T.file }, ...rows);
+    splitIndent(pre);
+    return pre;
+  }
+  const say = (text) => el("code", { text });
+  $$(".code-step[data-trace]").forEach((box) => {
+    const T = W.TRACES[box.dataset.trace];
+    const pre = stepperRows(box, T);
+    const lines = $$(".ln", pre).filter((r) => !r.classList.contains("elide"));
+    const lit = T.steps.map((s) => new Set(W.lineList(s.line)));
+    const items = T.steps.map((s) => {
+      const lab = s.line.includes(",") || s.line.includes("-") ? `lines ${s.line.replace(/-/g, "–").replace(/,/g, ", ")}` : `line ${s.line}`;
+      const mth = [];
+      const add = (...nodes) => { if (mth.length) mth.push(el("br")); mth.push(...nodes); };
+      if (s.ev) add(el("strong", { class: "cs-ev", text: s.ev }));
+      if (s.cmp) add(say(s.cmp));
+      for (const [name, value] of s.state || []) add(`${name}: `, say(value));
+      if (s.stack) add(el("span", { class: "cs-stack" }, ...s.stack.map((f) => el("span", { text: f }))));
+      if (s.flight) add("in flight: ", say(s.flight));
+      for (const o of s.out || []) add("prints ", say(o));
+      return boardItem(lab, mth, s.note);
+    });
+    stepper(box, pre, items, (k) => lines.forEach((ln) => ln.classList.toggle("hl", k > 0 && lit[k - 1].has(Number(ln.dataset.line)))), T.start);
   });
 
-  /* =========================================================== Lecture 13: the call-stack stepper */
-  const T = window.TraceSim;
-  $$(".stepper").forEach((box) => {
-    const name = box.dataset.program;
-    const src = $(`#src-${name}`).textContent.replace(/^\n/, "").replace(/\s+$/, "").split("\n");
-    const run = T.run(name);
-    let k = -1;
-    const code = el("pre", { class: "code st-code", tabindex: "0" });
-    const rows = src.map((line, i) => { const r = el("span", { class: "ln" }, el("span", { class: "no", text: String(i + 1) }), el("span", { class: "src", text: line || " " })); r.dataset.line = String(i + 1); return r; });
-    const first = T.PROGRAMS[name].start;
-    code.append(el("code", {}, ...rows.slice(first - 1)));
-    const stack = el("div", { class: "st-stack", "aria-live": "polite" }), flight = el("p", { class: "st-flight" }), out = el("pre", { class: "st-out" }), count = el("span", { class: "count" });
-    const back = btn("Back", () => { if (k > -1) { k--; draw(); } }), step = btn("Step", () => { if (k < run.steps.length - 1) { k++; draw(); } }), end = btn("Run to the end", () => { k = run.steps.length - 1; draw(); }), reset = btn("Reset", () => { k = -1; draw(); });
-    step.classList.add("primary");
-    function draw() {
-      const s = run.steps[k];
-      rows.forEach((r) => r.classList.toggle("hl", !!s && Number(r.dataset.line) === s.line));
-      stack.replaceChildren(...(!s ? [el("p", { class: "muted", text: "Press Step to start." })] : s.stack.length ? s.stack.map((f, i) => { const [label, tab] = f.split(/ (?=catch |finally)/); return el("div", { class: `st-frame${i === 0 ? " top" : ""}` }, el("span", { text: label }), tab ? el("span", { class: "st-tab", text: tab }) : ""); }) : [el("p", { class: "muted", text: "empty: no frame left" })]));
-      flight.textContent = s && s.inflight ? `in flight: ${s.inflight}` : "";
-      flight.hidden = !(s && s.inflight);
-      let text = s ? s.out : "";
-      if (s && k === run.steps.length - 1 && run.stderr) text += run.stderr.replace(/\t/g, "    ");
-      if (s && k === run.steps.length - 1) text += `\n(exit status ${run.status})`;
-      out.textContent = `$ java ${name}\n${text}`;
-      count.textContent = `step ${k + 1} of ${run.steps.length}`;
-      back.disabled = k < 0; step.disabled = k >= run.steps.length - 1;
-      const hl = rows.find((r) => r.classList.contains("hl"));
-      if (hl) code.scrollTop = hl.offsetTop - code.clientHeight / 3;
+  /* =========================================================== Section 4: claims written into removeUntil */
+  $$(".claim-step").forEach((box) => {
+    const src = W.REMOVE_UNTIL.split("\n");
+    const claimRow = (after, text) => {
+      const next = src[after] ?? "";
+      const ind = next.match(/^ */)[0];
+      return el("div", { class: "ln claim" }, el("span", { class: "no" }), el("span", { class: "src", text: `${/^\s*}/.test(next) ? ind + "    " : ind}{{ ${text} }}` }));
+    };
+    const blanks = W.CLAIMS.map((c) => { const r = claimRow(c.after, c.label ? `${c.label}: ______` : "______"); r.classList.add("blank"); return r; });
+    const filled = W.CLAIMS.map((c) => { const r = claimRow(c.after, c.claim); r.hidden = true; return r; });
+    const rows = [];
+    for (let i = 0; i <= src.length; i++) {
+      W.CLAIMS.forEach((c, k) => { if (c.after === i) rows.push(blanks[k], filled[k]); });
+      if (i < src.length) rows.push(row(i + 1, src[i]));
     }
-    box.append(el("div", { class: "controls" }, back, step, end, reset, count),
-      el("div", { class: "st-grid" }, code, el("div", {}, el("p", { class: "col-label", text: "the call stack (newest on top)" }), stack, flight), el("div", {}, el("p", { class: "col-label", text: "the terminal" }), out)));
-    draw();
+    const pre = el("pre", { class: "code hoare" }, ...rows);
+    const items = W.CLAIMS.map((c) => boardItem(c.label || "in the loop", [], c.note));
+    stepper(box, pre, items, (k) => W.CLAIMS.forEach((_, i) => {
+      blanks[i].hidden = i < k;
+      filled[i].hidden = i >= k;
+      filled[i].classList.toggle("hl", i === k - 1);
+    }));
+  });
+
+  /* =========================================================== the home page's question */
+  $$(".race").forEach((box) => {
+    const out = el("div", { class: "race-out", "aria-live": "polite" });
+    const pick = (first) => {
+      const R = W.hero(first);
+      btns.forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.first === first)));
+      const listView = (items) => el("ul", { class: "race-list" }, ...items.map((m) => el("li", { text: m })));
+      out.replaceChildren(
+        el("p", { class: "gb-head", text: "What the event loop runs, in order" }),
+        el("ol", { class: "race-boxes" }, ...R.boxes.map((b, i) => el("li", {}, b, i >= 2 ? el("span", { class: "note", text: ` draws ${R.lists[i - 2].length === 1 ? "1 message" : `${R.lists[i - 2].length} messages`}` }) : null))),
+        el("div", { class: "race-end" },
+          el("div", {}, el("p", { class: "gb-head", text: "The page at the end" }), listView(R.list)),
+          el("div", {}, el("p", { class: "gb-head", text: "The server's book" }), listView(R.book))),
+        el("p", { class: R.list.length < R.book.length ? "race-say bad" : "race-say ok", text: R.list.length < R.book.length ? "bob's message is missing from the page, though the server has it." : "The page shows both messages." }));
+    };
+    const btns = [["load", "load's answer arrives first"], ["post", "post's answer arrives first"]].map(([first, text]) => {
+      const b = el("button", { class: "chip", type: "button", "aria-pressed": "false", "data-first": first, text });
+      b.addEventListener("click", () => pick(first));
+      return b;
+    });
+    box.replaceChildren(el("div", { class: "choice-btns" }, ...btns), out);
   });
 };
