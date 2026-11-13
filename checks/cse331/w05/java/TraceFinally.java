@@ -1,7 +1,7 @@
-
-
-
-
+/**
+ * TraceCatch.java with one change: f's call to g sits in a try
+ * with a finally block, which prints a line.
+ */
 public class TraceFinally {
     public static void main(String[] args) {
         try {

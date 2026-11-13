@@ -1,7 +1,7 @@
-
-
-
-
+/**
+ * Trace.java with one change: main catches the exception that g
+ * throws, prints its message, and goes on.
+ */
 public class TraceCatch {
     public static void main(String[] args) {
         try {

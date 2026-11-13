@@ -1,12 +1,12 @@
-
-
-
-
-
-
-
-
-
+/**
+ * Three methods that call one another and print as they go. Each
+ * line of output is indented by the depth of the call that printed
+ * it, so the output draws the call stack: a line further to the
+ * right was printed from deeper in the stack.
+ *
+ * main calls f twice, with 2 and then with 0. The call with 0 ends
+ * in g throwing an exception, which no method catches.
+ */
 public class Trace {
     public static void main(String[] args) {
         System.out.println("main: calling f(2)");
