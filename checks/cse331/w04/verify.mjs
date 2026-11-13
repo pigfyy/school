@@ -415,7 +415,7 @@ function harness(copy, cls, calls) {
   return out.map((l) => { const [, call, result, fields] = /^(.*) -> (.*) \| (.*)$/.exec(l); return { call, result, fields: Object.fromEntries(fields.split("; ").map((f) => f.split("="))) }; });
 }
 {
-  const B = /<ol class="steps board" data-board="abstract">([\s\S]*?)<\/ol>/.exec(html)[1];
+  const B = /<div class="steps board" data-board="abstract"><ol>([\s\S]*?)<\/ol>/.exec(html)[1];
   const lis = [...B.matchAll(/<li data-call="([^"]*)" data-after="([^"]*)" data-result="([^"]*)">([\s\S]*?)<\/li>/g)];
   const runs = harness("original", "ListQueue", lis.map((l) => l[1]));
   lis.forEach((l, k) => {
@@ -429,7 +429,7 @@ function harness(copy, cls, calls) {
   ok("examples", JSON.stringify(harness("original", "ListQueue", lis.map((l) => l[1])).map((r) => r.result)) === JSON.stringify(harness("original", "LinkedQueue", lis.map((l) => l[1])).map((r) => r.result.replace("already waiting", "in the queue"))), "#l10-adt: LinkedQueue gives the same results");
 }
 {
-  const B = /<ol class="steps board" data-board="fastNo66NoCheck">([\s\S]*?)<\/ol>/.exec(html)[1];
+  const B = /<div class="steps board" data-board="fastNo66NoCheck"><ol>([\s\S]*?)<\/ol>/.exec(html)[1];
   const lis = [...B.matchAll(/<li data-call="([^"]*)">([\s\S]*?)<\/li>/g)];
   const runs = harness("fastNo66NoCheck", "FastQueue", lis.map((l) => l[1]));
   lis.forEach((l, k) => {
