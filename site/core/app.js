@@ -495,7 +495,7 @@ const TASKS = new Map();
 function choiceButtons(choices, onPick) {
   const group = el("div", { class: "choice-btns", role: "group" });
   const btns = choices.map(([v, t]) => {
-    const b = el("button", { class: "chip", type: "button", "aria-pressed": "false", "data-value": v, text: t });
+    const b = el("button", { class: "chip", type: "button", "aria-pressed": "false", "data-value": v }, ...withCode(t));
     b.addEventListener("click", () => onPick(v));
     group.append(b);
     return b;
@@ -509,6 +509,8 @@ function choiceButtons(choices, onPick) {
   return { group, paint };
 }
 const YES_NO = [["yes", "Yes"], ["no", "No"]];
+// Labels and options from data- attributes stay text (one label shows <b> on purpose) except <code>…</code>.
+const withCode = (s) => s.split(/<code>(.*?)<\/code>/).map((t, k) => (k % 2 ? el("code", { text: t }) : t));
 // Under a textarea: its text with the \( \) and \[ \] math typeset, shown only while it has some.
 function mathPreview(area) {
   const box = el("div", { class: "work-preview", "aria-live": "polite", hidden: true });
@@ -662,7 +664,7 @@ function buildTask(task) {
     const domId = `${p.pid}-input`.replace(/\./g, "--");
     const d = p.spec.dataset;
     let input;
-    const choices = p.type === "yesno" ? YES_NO : d.options ? d.options.split("|").map((o) => { const [v, t] = o.split(":"); return [v, t || v]; }) : null;
+    const choices = p.type === "yesno" ? YES_NO : d.options ? d.options.split("|").map((o) => { const [v, ...t] = o.split(":"); return [v, t.join(":") || v]; }) : null;
     // Short self-check answers are one line, like the other rows; data-long gives a written one a textarea.
     p.template = d.template || "";
     if (p.type === "self" && p.spec.hasAttribute("data-long")) {
@@ -677,9 +679,7 @@ function buildTask(task) {
     if (p.type === "output") p.spec.classList.add("mono-answer");
     p.spec.dataset.itemId = p.pid;
     p.fb = el("p", { class: "part-fb", role: "status" });
-    // labels stay text (one shows <b> on purpose) except <code>…</code>
-    const labelParts = (d.label || (parts.length === 1 ? "Your answer" : `Part ${i + 1}`)).split(/<code>(.*?)<\/code>/);
-    p.spec.append(el("label", { for: domId }, ...labelParts.map((t, k) => (k % 2 ? el("code", { text: t }) : t))), input);
+    p.spec.append(el("label", { for: domId }, ...withCode(d.label || (parts.length === 1 ? "Your answer" : `Part ${i + 1}`))), input);
     if (p.template) {
       p.preview = mathPreview(input);
       p.spec.append(p.preview.box);

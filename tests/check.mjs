@@ -77,6 +77,15 @@ for (const wk of weeks) {
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1)) fail(`${wk}#${id} scrolls sideways at ${w}px`);
     }
     if (w === 1280) {
+      const labels = await page.evaluate(() => [
+        ...[...document.querySelectorAll(".choice-btns .chip, .ans-row > label")].map((n) => n.textContent).filter((t) => /<\/?code>|&(#\d+|[a-z]+);/.test(t)).map((t) => `shows markup as text: ${t}`),
+        ...[...document.querySelectorAll(".answer-spec[data-options]")].flatMap((sp) => sp.dataset.options.split("|").filter((o) => !o.includes("\\(")).map((o) => {
+          const at = o.includes(":") ? o.indexOf(":") : o.length, v = o.slice(0, at), want = (o.slice(at + 1) || v).replace(/<\/?code>/g, "");
+          const got = sp.querySelector(`.chip[data-value="${v}"]`)?.textContent;
+          return got === want ? null : `${sp.closest("[data-id]").dataset.id}.${sp.dataset.part} button ${v} shows "${got}", not "${want}"`;
+        })).filter(Boolean),
+      ]);
+      labels.forEach((m) => fail(`${wk}: ${m}`));
       const right = await page.evaluate(answerAll, false);
       right.filter(([, ok]) => ok !== true).forEach(([id, ok]) => fail(`${id}: its own answer key was not accepted (${ok})`));
       await page.evaluate(() => localStorage.clear());
