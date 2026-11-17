@@ -106,7 +106,15 @@ function optionsFor(unit, item) {
   return OPTIONS[unit.id];
 }
 
+// The three loop checks are named by what they ask, so a box reads on its own after the definitions scroll away.
+const LOOP_CHECKS = {
+  "Check (1)": "(1) <code>P</code> implies <code>I</code>",
+  "Check (2)": "(2) the body keeps <code>I</code>",
+  "Check (3)": "(3) <code>I</code> at exit implies <code>Q</code>",
+};
+
 function boxLabel(unit, item, head) {
+  if (unit.id === "loops") return LOOP_CHECKS[head];
   if (head !== "Answer") return head;
   if (unit.id === "adts") return item.label === "g" ? "AF(this) = option" : "True of every object?";
   if (unit.id === "specs") return "The first spec is";
@@ -124,7 +132,7 @@ function taskHeading(unit, item) {
   }
 }
 
-function task(unit, q, partIdx, item, setup) {
+function task(unit, q, item) {
   const id = `cse331-mt-${unit.id}-q${q.n}-${item.label.toLowerCase()}`;
   const opts = optionsFor(unit, item);
   const specs = item.keys.map((k, i) => {
@@ -133,12 +141,10 @@ function task(unit, q, partIdx, item, setup) {
     return `    <div class="answer-spec" data-part="p${i + 1}" data-type="choice" data-answer="${k.value}" data-options="${esc(optStr)}" data-label="${esc(boxLabel(unit, item, k.head))}"></div>`;
   });
   if (unit.id === "subtyping") specs.push('    <div class="answer-spec" data-part="why" data-type="self" data-long data-label="Your justification" data-placeholder="A call or a promise that shows it: …"></div>');
-  const hints = HINTS[`${unit.id}-q${q.n}-p${partIdx}`] || HINTS[`${unit.id}-q${q.n}`];
-  const keyLine = item.keys.map((k) => `${esc(boxLabel(unit, item, k.head))} <b>${k.value}</b>`).join(" · ");
-  return `  <article class="task" data-id="${id}" data-part-checks>
+  const keyLine = item.keys.map((k) => `${boxLabel(unit, item, k.head)} <b>${k.value}</b>`).join(" · ");
+  return `  <article class="task" data-id="${id}" data-part-checks data-compact>
     <h2>${taskHeading(unit, item)}</h2>
-${setup ? `    <details class="more setup"><summary>The setup for this question</summary>\n${setup}\n    </details>\n` : ""}${item.prompt ? `    ${adapt(item.prompt)}\n` : ""}${specs.join("\n")}
-    <ol class="hints">${hints.map((h) => `<li>${h}</li>`).join("")}</ol>
+${item.prompt ? `    ${adapt(item.prompt)}\n` : ""}${specs.join("\n")}
     <div class="solution"><div class="steps"><ol>
 ${item.steps.map((s) => `      <li>${adapt(s)}</li>`).join("\n")}
       <li class="answer"><p>${keyLine}</p>${adapt(item.summary)}</li>
@@ -146,21 +152,35 @@ ${item.steps.map((s) => `      <li>${adapt(s)}</li>`).join("\n")}
   </article>`;
 }
 
+// The first part's listing (and the sentences that introduce it) is what every item reads, so it becomes the sheet's
+// reference column. A "Part 1" heading inside it moves over to the items.
+const PART_HEAD = /<h3 class="part-head">[^<]*<\/h3>/g;
+function splitListing(intro) {
+  const end = intro.lastIndexOf("</pre>");
+  if (end < 0) return [null, intro];
+  const listing = intro.slice(0, end + 6);
+  return [listing.replace(PART_HEAD, "").trim(), ((listing.match(PART_HEAD) || []).join("\n") + intro.slice(end + 6)).trim()];
+}
+
 function page(unit, q, qCount) {
   const id = `${unit.id}-q${q.n}`;
-  let setup = "";
+  let listing = null;
   const body = q.parts.map((part, pi) => {
-    const intro = adapt(part.intro);
-    setup += (setup ? "\n" : "") + intro;
-    return `${intro ? `  <div class="prose part-intro">\n${intro}\n  </div>\n` : ""}${part.items.map((it) => task(unit, q, pi, it, setup)).join("\n\n")}`;
+    let intro = adapt(part.intro);
+    if (pi === 0) [listing, intro] = splitListing(intro);
+    const hints = HINTS[`${id}-p${pi}`] || (pi === 0 ? HINTS[id] : null);
+    return [
+      intro && `  <div class="prose part-intro">\n${intro}\n  </div>`,
+      hints && `  <details class="more hints-once"><summary>Stuck? Hints for these</summary><ol>${hints.map((h) => `<li>${h}</li>`).join("")}</ol></details>`,
+      ...part.items.map((it) => task(unit, q, it)),
+    ].filter(Boolean).join("\n");
   }).join("\n\n");
+  const items = `  <div data-progress-bar></div>\n${body}`;
   return `<section class="page" id="${id}" data-title="${esc(unit.title)} Q${q.n}: ${esc(qTitle(q))}">
   <p class="where">${unit.title} · question ${q.n} of ${qCount} · <a href="${COURSE_URL}/${unit.file}/" target="_blank" rel="noopener">the course's page</a></p>
   <h1>${qTitle(q)}</h1>
-  <p class="lede">The course's official practice, with its own wording and worked answers. Each box is checked on its own; open the solution after you answer.</p>
-  <div data-progress-bar></div>
-
-${body}
+  <p class="lede">The course's official practice, with its own wording and worked answers. Pick an answer and it's checked at once. Solution opens the course's worked answer.</p>
+${listing ? `  <div class="sheet">\n  <aside class="sheet-ref" aria-label="The code">\n${listing}\n  </aside>\n  <div class="sheet-items">\n${items}\n  </div>\n  </div>` : items}
 
   <nav class="pager"></nav>
 </section>`;
@@ -240,7 +260,8 @@ ${cards}
   <h2>How these pages work</h2>
   <div class="prose"><ul>
     <li>Each page is one question from the course's practice page, with the course's wording. The answer boxes are the exam's boxes: T or F, Y or N, S, W or I, or a letter.</li>
-    <li>Each box is checked as soon as you pick. Hints name the approach. The solution is the course's own worked answer, one step at a time, ending with the key.</li>
+    <li>Each box is checked as soon as you pick. A question's hints sit once above its items and name the approach. Solution opens the course's own worked answer, ending with the key.</li>
+    <li>On a wide screen the code stays beside the items. On a narrow one, the Code button brings it back once it scrolls away.</li>
     <li>Subtyping asks for a justification too. Write it in its box, open the solution, and mark how it went.</li>
     <li>Your answers save to your account like every other week's.</li>
   </ul></div>

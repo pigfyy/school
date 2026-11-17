@@ -93,7 +93,7 @@ for (const wk of weeks) {
       const wrong = await page.evaluate(answerAll, true);
       wrong.filter(([, ok]) => ok === true).forEach(([id]) => fail(`${id}: a wrong answer was accepted`));
       // typed work survives a reload
-      const id = await page.$eval(".task[data-id]", (t) => t.dataset.id).catch(() => null);
+      const id = await page.$eval(".task[data-id]:has(.my-work textarea.md-area)", (t) => t.dataset.id).catch(() => null);
       if (id) {
         await page.evaluate((tid) => { const t = document.querySelector(`[data-id="${tid}"] .my-work textarea.md-area`); t.value = "kept after reload"; t.dispatchEvent(new Event("input")); }, id);
         await page.reload(); await page.waitForSelector("html[data-ready]");

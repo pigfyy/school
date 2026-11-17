@@ -20,7 +20,13 @@
                                    A task with a proof box keeps its work box folded as "Scratch paper" below the
                                    buttons, and "Show solution" opens every step at once (unless the task has
                                    data-one-step). A task with data-part-checks grades a choice or Enter in that part
-                                   only; ITEMS.get(id).check([part, …]) does the same for any parts
+                                   only; ITEMS.get(id).check([part, …]) does the same for any parts.
+                                   A task whose answers are all buttons has no Check button: a pick checks it.
+     article.task[data-compact]    a short item (a claim and its buttons): no work box or Clear, its Solution opens
+                                   every step at once. Put the hints it shares with its neighbors once, above them
+     .sheet > .sheet-ref + .sheet-items
+                                   one listing that many items read: beside them on wide screens, otherwise inline
+                                   with a Code button that opens it once it scrolls away
      [data-progress-bar]           optional empty div: where the page's problem progress bar goes
      .steps                        step-by-step reveal. li[data-ask="plain text"] puts that question on the button
                                    that reveals the step, then heads the step with it
@@ -706,8 +712,11 @@ function buildTask(task) {
     return input;
   });
 
+  const compact = task.hasAttribute("data-compact");
   const checkBtn = el("button", { class: "btn primary check-btn", type: "button", text: auto.length > 1 ? "Check answers" : "Check" });
-  if (hasAuto) myWork.append(el("div", { class: "row" }, checkBtn));
+  // A pick already checks its part, so a task answered only by buttons keeps its Check out of sight.
+  if (hasAuto) myWork.append(el("div", { class: "row", hidden: auto.every((p) => p.choice) }, checkBtn));
+  fb.hidden = compact && auto.length < 2; // a compact item's one button already shows right or wrong
   myWork.append(fb);
   const workId = `${id}--work`;
   const work = el("textarea", { id: workId, rows: "4", placeholder: task.dataset.workPlaceholder || (window.katex ? "Explain how you got your answer. Math works too, e.g. \\( 10n+100 \\le 10n^2 \\)" : "Your reasoning: the lines you followed, the runs you predicted, what you'd change.") });
@@ -725,7 +734,7 @@ function buildTask(task) {
   const proof = parts.some((p) => p.template);
   const scratch = proof ? el("details", { class: "scratch" }, el("summary", { text: "Scratch paper" }), codeBtn, editor.box, preview.box) : null;
   if (proof) work.setAttribute("aria-label", "Scratch paper");
-  else myWork.append(el("div", { class: "work-head" }, el("label", { class: "work-label", for: workId, text: "Your work" }), codeBtn), editor.box, preview.box);
+  else if (!compact) myWork.append(el("div", { class: "work-head" }, el("label", { class: "work-label", for: workId, text: "Your work" }), codeBtn), editor.box, preview.box);
   work.addEventListener("input", () => { store.put(id, "problem", { ...get(), title, work: work.value }); render(); });
   // What the student wrote in a part: an untouched proof skeleton counts as nothing.
   const written = (p) => { const v = inputs[parts.indexOf(p)].value; return v === p.template ? "" : v; };
@@ -736,7 +745,7 @@ function buildTask(task) {
   const clearBtn = el("button", { class: "btn quiet", type: "button", text: "Clear my work" });
   if (hintItems.length) actions.append(hintBtn);
   if (solution) actions.append(solBtn);
-  actions.append(clearBtn);
+  if (!compact) actions.append(clearBtn);
   if (proof) myWork.append(actions, scratch);
   else task.insertBefore(actions, hintList || solution || null);
   const selfMark = el("div", { class: "self-mark" });
@@ -756,7 +765,7 @@ function buildTask(task) {
     hintBtn.textContent = k === 0 ? `Need a hint? (${n} available)` : k < n ? `Another hint (${k} of ${n} shown)` : `All ${n} hints shown`;
     hintBtn.disabled = k >= n;
     if (solution) solution.hidden = !solutionOpen;
-    solBtn.textContent = solutionOpen ? "Hide solution" : "Show solution";
+    solBtn.textContent = compact ? (solutionOpen ? "Hide solution" : "Solution") : solutionOpen ? "Hide solution" : "Show solution";
     selfMark.hidden = !solutionOpen;
     gotBtn.setAttribute("aria-pressed", String(s?.selfMark === "got"));
     missBtn.setAttribute("aria-pressed", String(s?.selfMark === "missed"));
@@ -851,7 +860,7 @@ function buildTask(task) {
     const s = get();
     const tried = parts.some((p) => !isBlank(written(p))) || !isBlank(work.value) || liveAttempts(s).length > 0;
     solutionOpen = true;
-    const allAtOnce = proof && !task.hasAttribute("data-one-step");
+    const allAtOnce = (proof || compact) && !task.hasAttribute("data-one-step");
     if (solution) $$(".steps", solution).forEach((st) => { if (allAtOnce) st._all(); else if (st._shown() === 0) st._reveal(); });
     store.event(id, "problem", "solution", { answeredFirst: Boolean(tried) });
     store.put(id, "problem", { ...s, title, solutionViewed: true });
@@ -905,6 +914,21 @@ function boundDetail(b, spec) {
   const ce = b.counterexample;
   if (b.tag === "n0-too-small") return `Fails at n = ${ce.n}: f(n) = ${ce.f} but c·g(n) = ${ce.cg}. This c can work; try a larger n₀.`;
   return `Fails at n = ${ce.n} (f(n) = ${ce.f}, c·g(n) = ${ce.cg}), and with this c it keeps failing for every larger n. Change c.`;
+}
+// A .sheet's .sheet-ref is the listing every item on the page reads. Wide screens keep it beside the items; elsewhere,
+// once it scrolls away, a Code button opens a copy over the page.
+function setupSheets() {
+  $$(".sheet > .sheet-ref").forEach((ref) => {
+    const close = el("button", { class: "btn quiet", type: "button", text: "Close" });
+    const head = el("div", { class: "ref-dialog-head" }, el("span", { text: "The code" }), close);
+    const dlg = el("dialog", { class: "ref-dialog", "aria-label": "The code" }, head, ...[...ref.childNodes].map((n) => n.cloneNode(true)));
+    const btn = el("button", { class: "btn primary ref-btn", type: "button", text: "Code", hidden: true });
+    btn.addEventListener("click", () => dlg.showModal());
+    close.addEventListener("click", () => dlg.close());
+    dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+    ref.parentNode.append(btn, dlg);
+    new IntersectionObserver(([e]) => { btn.hidden = e.isIntersecting || e.boundingClientRect.top > 0; }).observe(ref);
+  });
 }
 function setupTasks() {
   $$(".task[data-id]").forEach(buildTask);
@@ -1106,6 +1130,7 @@ function boot() {
   renderMath(document.body); // before widgets measure text
   $$(CODE_BLOCKS).forEach(formatCode);
   watchCode();
+  setupSheets();
   if (WEEK.widgets) WEEK.widgets(api);
   addEventListener("hashchange", () => show(location.hash.slice(1)));
   // A fresh load with #page lets the browser jump to that section after math and fonts change the layout.
