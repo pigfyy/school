@@ -1,4 +1,4 @@
-/* CSE 332 week 4 · pure models of the week's code. No DOM. checks/cse332/w04/verify.mjs checks these against its own
+/* CSE 332 week 4 · pure models of the week's code. No DOM. checks/cse332/w04/verify.ts checks these against its own
    independent implementations and against every answer key on the page.
    - AVL trees (Lecture 9, Section 4): insert with the four cases at the deepest unbalanced node, narrated one insert
      or rotation per step; the smallest AVL trees; Section 4's rotation as three reference assignments.
@@ -8,7 +8,7 @@ import type { Tree, TreeNode } from "../../core/content.ts";
 /* AVL ---------------------------------------------------------------- AVL trees (Lecture 9, Section 4)
    A tree is { key, left, right, height }. A key is a number, or a letter in Section 4's lettered picture, where the
    capitals V-Z stand for whole subtrees. Insert is the lecture's: a BST insert, then the first unbalanced node on the
-   way back up (the deepest) gets one of the four fixes. The step lists below feed the steppers; verify.mjs rechecks
+   way back up (the deepest) gets one of the four fixes. The step lists below feed the steppers; verify.ts rechecks
    every picture and every claim in their narration against its own code. */
 /** A key is a number, or a letter (a capital stands for a whole subtree) in Section 4's lettered picture. */
 export type Key = number | string;
@@ -189,7 +189,7 @@ function rewireSteps(): RewireStep[] {
 /* HASH ---------------------------------------------------------------- hash tables (Lectures 10 and 11)
    Keys are whole numbers and h(k) = k, so a key's home slot is k % size. hashRun plays one scenario and returns one
    state per operation (state 0 is the empty table), each with its probes and a narration in a fixed form that
-   verify.mjs rechecks: "k % m = j", "i = 2: (9 + 2) % 10 = 1 is empty", "slot 9 has 19".
+   verify.ts rechecks: "k % m = j", "i = 2: (9 + 2) % 10 = 1 is empty", "slot 9 has 19".
    mode: "chain" (a list per slot, new keys on the end) | "linear" | "quadratic" | "double" (g(k) = R − k % R).
    ops: "38 19 f29 d13 x13 r": insert 38, insert 19, find 29, delete 13 with a tombstone, delete 13 by just emptying
    its slot (the broken way), rehash into the first prime at least twice the size (one step per re-insert). */

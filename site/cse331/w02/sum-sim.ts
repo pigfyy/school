@@ -1,5 +1,5 @@
 /* A model of Lecture 3's 99-line Sum (checks/cse331/w02/java/Sum.java), plus the small shell the lecture runs it from.
-   Used by the site (window.SumSim) and by checks/cse331/w02/verify.mjs, which checks it against real Java and bash.
+   Used by the site (window.SumSim) and by checks/cse331/w02/verify.ts, which checks it against real Java and bash.
 
    Sum.run(args, { stdin, files, checks }) follows the Java program line by line:
      - the argument loop (lines 28-55), Integer.parseInt for --precision=N (Unicode digits allowed, as in Java),

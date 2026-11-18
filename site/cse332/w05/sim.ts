@@ -1,4 +1,4 @@
-/* CSE 332 week 5 · pure models of the week's code. No DOM. checks/cse332/w05/verify.mjs checks these against its own
+/* CSE 332 week 5 · pure models of the week's code. No DOM. checks/cse332/w05/verify.ts checks these against its own
    independent implementations and against every answer key on the page.
    - SORT: one step list per stepper (insertion, in-place heap sort, merge sort, partition, quicksort, selection,
      bucket and radix sort), each step one meaningful unit with its array, marks, code lines and narration.
@@ -7,7 +7,7 @@ import type { HashKind, HashOp, HashResult, HashScenario, HashStep, Probe, Slot,
 /* SORT ---------------------------------------------------------------- Lectures 12-13, Section 5
    An item is a token: a number ("8"), or a number with a letter that tells equal keys apart ("7a"). Sorts compare
    values only. A step is { a, marks: { index: role }, ptrs: { index: label }, line: [code line indices], say }.
-   Narration uses fixed forms that verify.mjs rechecks: "9 < 12 is true", "2 ≤ 1 is false", "swap a[4] = 12 and
+   Narration uses fixed forms that verify.ts rechecks: "9 < 12 is true", "2 ≤ 1 is false", "swap a[4] = 12 and
    a[11] = 11", "lands at index 7". */
 const val = (x: string) => parseInt(x, 10);
 const parseArr = (s: string | string[]) => String(s).trim().split(/[\s,]+/).filter(Boolean);
@@ -329,7 +329,7 @@ const SORTS = { array: arraySteps, insertion: insertionSteps, heap: heapSteps, m
 /* HASH ---------------------------------------------------------------- Section 5's hash tables (week 4's lessons)
    Keys are whole numbers and h(k) = k, so a key's home slot is k % size. hashRun plays one scenario and returns one
    state per operation (state 0 is the empty table), each with its probes and a narration in a fixed form that
-   verify.mjs rechecks: "k % m = j", "i = 2: (8 + 2) % 10 = 0 is empty", "slot 9 has 9".
+   verify.ts rechecks: "k % m = j", "i = 2: (8 + 2) % 10 = 0 is empty", "slot 9 has 9".
    mode: "chain" (a list per slot, new keys on the end) | "linear" | "quadratic" | "double" (g(k) = 1 + k % R).
    ops: "7 9 f17 d37": insert 7, insert 9, find 17, delete 37 with a tombstone. */
 const TOMB: Tombstone = "✝";

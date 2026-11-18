@@ -8,29 +8,45 @@ not set up yet). Don't hide or encrypt them.
 ## Layout
 
 ```
-site/                       the website, served as-is (no build step; also works from file://)
-  index.html                landing page, built from courses.js
-  login.html                sign in (name and password)
-  courses.js                courses and weeks; the rail's course/week switcher and the landing page read it
+site/                       the website, in TypeScript: each .ts builds to the .js beside it, which the pages load
+  index.html                landing page, built from courses.ts (home.ts)
+  login.html                sign in (name and password; login.ts)
+  courses.ts                courses and weeks; the rail's course/week switcher and the landing page read it
   core/                     shared by every week; don't copy any of it into a week
-    app.js                  engine: routing, rail, switcher, quick checks, quiz, problems, hints, solutions, saving
-    grader.js               every answer type (exact math, Big-O, output, yes/no, …); see the header for types
-    store.js                saved answers: localStorage + PUT/GET /api/state/<course>/<week>; the rail's sign-in line
+    app.ts                  engine: routing, rail, switcher, quick checks, quiz, problems, hints, solutions, saving
+    grader.ts               every answer type (exact math, Big-O, output, yes/no, …); see the header for types
+    store.ts                saved answers: localStorage + PUT/GET /api/state/<course>/<week>; the rail's sign-in line
+    content.ts, api.ts      types only: content shapes several weeks' sims share, and the API as the browser sees it
     base.css fonts/ katex/  house style (CSE 332 week 2 purple), Fraunces/Public Sans/JetBrains Mono, KaTeX
   <course>/<week>/          one folder per week, e.g. cse332/w03/
     index.html              the content
     week.css                this week's widget styles (base.css tokens only)
-    week.js                 this week's widgets: window.WEEK.widgets = function (api) { … }
-    keys.js / sim.js / …    optional: answer keys kept out of the markup, simulators
+    week.ts                 this week's widgets: window.WEEK.widgets = function (api) { … }
+    keys.ts / sim.ts / …    optional: answer keys kept out of the markup, simulators
 materials/<course>/<week>/  raw course files + text/ (made by tools/ingest.sh)
-checks/<course>/<week>/     verify.mjs: answers checked against real code (javac, brute force)
-server/app.mjs              the API: sign-in, sign-out, saved answers (merge + compare-and-swap); tests/save.test.mjs
-server/db.mjs, schema.sql   the database: Neon in production, PGlite on this machine
-api/index.mjs, vercel.json  Vercel's entry for /api/* and its routing
-tools/serve.mjs             the site on this machine, saving included (`bun dev`)
-tools/db.mjs                users and the schema: setup, add-user, list-users, import
-tests/check.mjs             one browser check for the whole site
+checks/<course>/<week>/     verify.ts: answers checked against real code (javac, brute force)
+server/app.ts               the API: sign-in, sign-out, saved answers (merge + compare-and-swap); tests/save.test.ts
+server/db.ts, schema.sql    the database: Neon in production, PGlite on this machine
+api/index.ts, vercel.json   Vercel's entry for /api/* and its routing
+tools/build.ts              builds site/**/*.ts into the .js beside each (`bun run build`)
+tools/serve.ts              the site on this machine, saving included (`bun dev`)
+tools/db.ts                 users and the schema: setup, add-user, list-users, import
+tests/check.ts              one browser check for the whole site (builds and typechecks first)
 ```
+
+## TypeScript
+
+Everything is TypeScript, checked strictly (`bun run typecheck`, which `bun check` also runs). Bun runs the server,
+tools, tests and checks directly. The browser gets `site/**/*.js`, built from the `.ts` beside each file and not
+committed: `bun run build` builds them all, `bun dev` rebuilds a stale one when a page asks for it, `bun check` and
+the deploy build first. The built site still works from file://.
+
+Each site `.ts` builds to a classic script, so files share values only through globals (`window.WEEK`, a sim such as
+`window.W5Sim`): a site file may `import type` from another, never import a value. A sim declares its global
+(`declare global { var W5Sim: … }`) and its name must differ from every other week's, since one typecheck covers all
+weeks. Shapes several weeks use go in `core/content.ts`; answer-spec types are in `core/grader.ts`. Checks import a
+week's `.ts` files directly (`import { W5Sim } from "../../../site/cse331/w05/sim.ts"`); `checks/week-config.ts` runs
+a `week.ts` for its keys, and `checks/tracer.ts` types what the CSE 331 Tracer.java prints.
 
 ## Adding or updating a week
 
@@ -42,16 +58,17 @@ it. Adding to a week that already exists is the same job: add the new sessions t
    run the script on it; record each URL in `materials/<course>/<week>/sources.json`. Read `text/`. Open a PDF or
    slide image only when its text is garbled.
 2. Use the `course-teaching-site` skill for what the pages contain and how they look. Start from the course's
-   previous week: copy its `index.html` as the shape and replace the content.
-3. Add the week to `site/courses.js` (`posted: true`).
+   previous week: copy its `index.html` as the shape and replace the content. Write the week's scripts as `week.ts`,
+   `keys.ts`, `sim.ts`; the page's script tags name the built `.js` files.
+3. Add the week to `site/courses.ts` (`posted: true`).
    Every lecture and section gets the full set from the skill, not a summary: modules with quick checks, and one
    practice page of answerable problems with hints and solutions. A quicker or narrower pass may trim widgets, never
    the practice page.
 4. Check:
-   - Every computed answer against ground truth in `checks/<course>/<week>/verify.mjs` (run the lecture's code,
-     brute-force counts). Run it: `bun checks/<course>/<week>/verify.mjs`.
-   - `bun check <course>/<week>` (run `bun install` once). It loads every page at desktop and
-     phone size, answers every item with its key and with a wrong answer, and checks saving.
+   - Every computed answer against ground truth in `checks/<course>/<week>/verify.ts` (run the lecture's code,
+     brute-force counts). Run it: `bun checks/<course>/<week>/verify.ts`.
+   - `bun check <course>/<week>` (run `bun install` once). It builds the site, typechecks the repo, loads every page
+     at desktop and phone size, answers every item with its key and with a wrong answer, and checks saving.
    - Look at the new pages once at the end (desktop 1280×800, phone 390×844).
 5. Commit, then deploy (below).
 
@@ -60,22 +77,22 @@ widgets. Don't add per-week stores, graders, test harnesses, export bundles or i
 
 ## Running it locally
 
-`bun dev` serves `site/` at http://localhost:8400/ straight from disk, so an edit shows on the next reload with no
-deploy. `/api/*` runs the same `server/app.mjs` as live, on the same Neon database (`DATABASE_URL`, which Bun loads
+`bun dev` serves `site/` at http://localhost:8400/ straight from disk, rebuilding a page's `.js` when its `.ts` is
+newer, so an edit shows on the next reload with no deploy. `/api/*` runs the same `server/app.ts` as live, on the same Neon database (`DATABASE_URL`, which Bun loads
 from `.env.local`). So answers saved locally land in the real database, the one the live site and Dot use, under the
 account you sign in with. The startup line says which database it uses.
 
 `bun dev --local` uses a scratch PGlite database in `.scratch/pglite` instead (also the fallback when `DATABASE_URL`
 is unset); its first run adds the user dev / dev. `bun test` and `bun check` never touch Neon.
 
-Users: `bun tools/db.mjs invite <name>` prints a one-time link, good for a week, where that person chooses their own
+Users: `bun tools/db.ts invite <name>` prints a one-time link, good for a week, where that person chooses their own
 password (a new account, or a password reset); send it to them. `add-user <name>` sets a password directly (it asks
 for it). `list-users` lists them. Add `--local` for the PGlite database (stop `bun dev --local` first).
 
 ## Deploying
 
-`bun check` first: it is what checks the pages. Then, from the repo root, `vercel deploy --prod`. There is no build
-step. Vercel serves `site/` as-is and sends `/api/*` to `api/index.mjs`. After changing `server/schema.sql`, run
-`bun tools/db.mjs setup` before the deploy.
+`bun check` first: it is what checks the pages. Then, from the repo root, `vercel deploy --prod`. Vercel runs the
+build (`bun tools/build.ts`, from `vercel.json`), serves `site/` and sends `/api/*` to `api/index.ts`. After changing
+`server/schema.sql`, run `bun tools/db.ts setup` before the deploy.
 
 Live site: https://cse-study-pigfy.vercel.app (Vercel project `cse-study`, Neon database `cse-study` through the Vercel integration)

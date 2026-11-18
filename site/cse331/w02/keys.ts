@@ -1,5 +1,5 @@
 /* Answer keys and wrong-answer feedback, by quick-check id or "<problem id>.<part>". core/app.js reads them through
-   window.WEEK.keys. checks/cse331/w02/verify.mjs recomputes every computed key from real runs (Sum.java and
+   window.WEEK.keys. checks/cse331/w02/verify.ts recomputes every computed key from real runs (Sum.java and
    Methods.java, through the simulators it checks against them) or by enumerating small inputs, and compares.
    For multiple choice, `answer` is the correct option's data-option id. Feedback names the likely wrong idea and
    never gives the answer. */

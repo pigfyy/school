@@ -1,12 +1,12 @@
 /* CSE 331 week 6: the runs the pages step through, for week.js (window.W6Sim) and for
-   checks/cse331/w06/verify.mjs (require).
+   checks/cse331/w06/verify.ts (an import).
      VARIANTS   changed copies of the lectures' files, as line edits: blank (lines left empty) and replace (line -> new
                 text; a "\n" in it puts in more lines under the same number). A pre.code.excerpt[data-changed] names one;
-                verify.mjs builds each copy from the real file, compiles it, and runs it for the answer its page states.
+                verify.ts builds each copy from the real file, compiles it, and runs it for the answer its page states.
      TRACES     the code steppers. Each walks one real run, a line or a few lines per step, and states the values after
                 the step: state [[name, value]], cmp (a comparison), out (a line the program prints), threw. inner lists
                 lines of a called method that the step also lights (Duration's equals, hashCode and seconds). week.js
-                shows the lines `show` of `file`, rows copied from that lecture's code page. verify.mjs runs the Java
+                shows the lines `show` of `file`, rows copied from that lecture's code page. verify.ts runs the Java
                 under the debugger (checks/cse331/w06/java/Tracer.java) and the JavaScript with a line hook, and matches
                 every step's lines and every stated value.
      VERSIONS   the home page's four versions of Duration: which copy, and the four lines its main prints. */
@@ -56,7 +56,7 @@ function applyVariant(lines: string[], v: string) {
 /* ------------------------------------------------------------ code steppers: one real run each */
 /** One step: the lines it runs (inner: lines of a method it calls), the values after it, and a note. */
 export type StepperStep = { line: string; inner?: string; state?: [name: string, value: string][]; cmp?: string; out?: string; threw?: string; note: string };
-/** One run of `file`, shown as the lines `show`. run, fn, input, methods and paths tell verify.mjs how to rerun it. */
+/** One run of `file`, shown as the lines `show`. run, fn, input, methods and paths tell verify.ts how to rerun it. */
 export type Stepper = {
   file: string; show: string; lang: "js" | "java"; fn?: string; run?: string; input?: string; methods?: string[];
   paths?: Record<string, string>; start: string; steps: StepperStep[];

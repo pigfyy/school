@@ -1,4 +1,4 @@
-/* Shared answer grader for every course site. Pure functions, no DOM: window.Grader in the browser, require() in Node.
+/* Shared answer grader for every course site. Pure functions, no DOM: window.Grader in the browser, an import in Bun.
 
    grade(spec, raw) -> { status: "correct" | "incorrect" | "unreadable", normalized, feedbackKind, message }
    spec = { type, answer, misconceptions?: [{ when, kind, message }], miscon?: { value: tag }, messages?: { tag: text }, ... }

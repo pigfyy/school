@@ -1,5 +1,5 @@
 /* Models of Lecture 2's code (Procedural abstraction and specification), with Java semantics.
-   Used by the site (window.SpecSim) and by checks/cse331/w01/verify.mjs, which checks every function here
+   Used by the site (window.SpecSim) and by checks/cse331/w01/verify.ts, which checks every function here
    against the real Java in checks/cse331/w01/java/SpecMany.java.
 
    indexOf: the four implementations from "Meeting a specification", the five specifications A-E,

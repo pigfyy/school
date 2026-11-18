@@ -32,9 +32,13 @@ Start from the same course's latest week (`site/<course>/<previous week>/index.h
 A practice page is required for every lecture and section, including sessions added later to a week that already
 exists. A page with modules and quick checks only is not finished.
 
-The markup the engine understands is listed at the top of `site/core/app.js`; answer types are listed at the top
-of `site/core/grader.js`. Answer keys go either in the markup (`data-type`, `data-answer`, `data-miscon`) or in a
-`keys.js` that sets `window.WEEK.keys`. Self-check parts are one-line boxes; add `data-long` for a written answer. Feedback text for misconception tags goes in `window.WEEK.messages`.
+The markup the engine understands is listed at the top of `site/core/app.ts`; answer types are listed at the top
+of `site/core/grader.ts`. Answer keys go either in the markup (`data-type`, `data-answer`, `data-miscon`) or in a
+`keys.ts` that sets `window.WEEK.keys`. Self-check parts are one-line boxes; add `data-long` for a written answer. Feedback text for misconception tags goes in `window.WEEK.messages`.
+
+A week's scripts are TypeScript (`week.ts`, `keys.ts`, `sim.ts`), typed like the previous week's; the page loads the
+`.js` each builds to. `CLAUDE.md` ("TypeScript") has the rules: types only between site files, one global per sim
+with a name no other week uses.
 
 ## 3. Look
 
@@ -93,15 +97,15 @@ of `site/core/grader.js`. Answer keys go either in the markup (`data-type`, `dat
   List it first under its lecture in the rail as "Lecture N code ↗", and put "Open the Lecture N code in a new tab"
   (`target="_blank" rel="noopener"`) at the top of each of that lecture's pages. It never replaces showing code
   inline: every problem still shows the lines it is about. Those excerpts are slices of the code page (same numbers,
-  "..." for skips; a changed copy names its copy and marks removed and added lines), and `verify.mjs` checks each one
+  "..." for skips; a changed copy names its copy and marks removed and added lines), and `verify.ts` checks each one
   line by line against it, with a table of the lines each unit must show.
 - **Code gets a stepper.** Walk the lecture's code one line or one step at a time (see CSE 332 w01/w02
-  `setupStepper` / `setupHeapStepper`). Keep the step logic pure in `sim.js`, narrate arithmetic and comparisons in a
-  fixed form ("10/2 = 5", "1.5 < 7 is true"), and have `verify.mjs` recheck every narrated claim and end state against
+  `setupStepper` / `setupHeapStepper`). Keep the step logic pure in `sim.ts`, narrate arithmetic and comparisons in a
+  fixed form ("10/2 = 5", "1.5 < 7 is true"), and have `verify.ts` recheck every narrated claim and end state against
   the real code.
 - **A run of code is a trace, not a list of rows.** When an example follows a program as it runs (calls, returns,
   throws, awaits, printed output), use core's debugger view, `api.trace(box, { pre, steps, intro, cmd })` (see
-  `core/app.js`; CSE 331 w05's `.code-step[data-trace]` wires one). It shows one state per step: the listing with the
+  `core/app.ts`; CSE 331 w05's `.code-step[data-trace]` wires one). It shows one state per step: the listing with the
   current line lit and each waiting frame's line tagged, the call stack as frames (ended ones struck out), carried-over
   values, and a console that fills as the run prints. Never write a run as `.steps.board` rows or prose like "stack:
   g(0) at 27, f(0) at 21", and never dump the whole output below the steps. Walk the whole run, including the normal
@@ -111,13 +115,13 @@ of `site/core/grader.js`. Answer keys go either in the markup (`data-type`, `dat
   value, formulas at several points, exact text for program output, yes/no, self-check for proofs and explanations.
   Yes/no and `data-options` parts render as buttons, and each part can be checked on its own, so prefer several small
   parts over one big one. For trees, arrays and traces, draw the state after each solution step
-  (`svg.htree[data-step]`, with `data-cmp` circling the moving item) and have `verify.mjs` match the pictures to the
+  (`svg.htree[data-step]`, with `data-cmp` circling the moving item) and have `verify.ts` match the pictures to the
   real algorithm. Wrong-answer feedback never reveals the answer. No "check by brute force" buttons.
 - No per-problem source lines; say where problems come from once, in the page intro.
 
 ## 5. Verify, once, at the end
 
-- Every computed answer against ground truth in `checks/<course>/<week>/verify.mjs`: run the lecture's code,
+- Every computed answer against ground truth in `checks/<course>/<week>/verify.ts`: run the lecture's code,
   brute-force small counting spaces. Don't trust mental arithmetic. Time-box this: check the answer keys, not
   the edge cases of the runtime.
 - `bun check <course>/<week>`, then look at the new pages once at desktop and phone size (`bun dev` serves them).

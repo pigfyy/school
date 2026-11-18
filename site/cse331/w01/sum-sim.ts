@@ -1,5 +1,5 @@
 /* A model of the lecture's Sum program, one function per version of it.
-   Used by the site (window.SumSim) and by checks/cse331/w01/verify.mjs, which checks it against real Java.
+   Used by the site (window.SumSim) and by checks/cse331/w01/verify.ts, which checks it against real Java.
    It follows java.util.Scanner in the en_US locale: tokens split on Java whitespace, and an int token is
    an optional sign, then plain digits or digits grouped by commas (1,000). Limitation: Java also reads
    non-ASCII digits (like ٣); this model treats them as words. */

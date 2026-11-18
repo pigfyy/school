@@ -1,9 +1,9 @@
 /* Answer keys and wrong-answer feedback, by quick-check id or "<problem id>.<part>". core/app.js reads them through
-   window.WEEK.keys. checks/cse331/w05/verify.mjs recomputes every computed key from real runs (app.js in Node, the
+   window.WEEK.keys. checks/cse331/w05/verify.ts recomputes every computed key from real runs (app.js in Node, the
    lectures' Java and its changed copies) or by brute force, and compares. For multiple choice and data-options parts,
    `answer` is the correct option's id. Feedback names the likely wrong idea and never gives the answer. The exact
    grader reads feedback from miscon (value -> tag) and messages (tag -> text); every other type reads misconceptions.
-   verify.mjs grades every listed wrong answer and checks its message shows. */
+   verify.ts grades every listed wrong answer and checks its message shows. */
 import type { Keys } from "../../core/app.ts";
 import type { AnswerSpec, Misconception, MisconTable } from "../../core/grader.ts";
 

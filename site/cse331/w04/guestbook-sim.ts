@@ -1,5 +1,5 @@
 /* CSE 331 week 4: a simulator of Lecture 9's Guestbook.java (115 lines). Pure functions: window.GuestbookSim in the
-   browser, require() in Node. checks/cse331/w04/verify.mjs runs the real Guestbook and sends it the same requests.
+   browser, an import in Bun. checks/cse331/w04/verify.ts runs the real Guestbook and sends it the same requests.
 
    const g = create({ escape, checkFields });   // escape: exercise 2's escape() ("late": & replaced last);
                                                 // checkFields: exercise 1's check

@@ -1,5 +1,5 @@
 /* CSE 332 week 1 · pure simulations of the lecture's own code.
-   No DOM. The widgets draw these; checks/cse332/w01/verify.mjs checks them against the same code compiled with javac. */
+   No DOM. The widgets draw these; checks/cse332/w01/verify.ts checks them against the same code compiled with javac. */
 /* ---------------------------------------------------------------- Lecture 1: queues */
 // The state on slides 16-19: array of length 10 holding 5 8 3 4 7, front=0, back=5.
 const SLIDE_QUEUE = [5, 8, 3, 4, 7];

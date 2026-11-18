@@ -1,4 +1,4 @@
-/* CSE 332 week 3 · pure models of the week's code. No DOM. checks/cse332/w03/verify.mjs checks these against its own
+/* CSE 332 week 3 · pure models of the week's code. No DOM. checks/cse332/w03/verify.ts checks these against its own
    independent implementations and against every answer key on the page.
    - Recurrences (Lecture 6, Section 3): exact evaluation with BigInt, and the tree method's levels.
    - BSTs (Lecture 7): insert, find, delete exactly as the slides' code (two children: replace with the max of the left),
@@ -164,7 +164,7 @@ const isAVL = (t: Tree): boolean => !t || (!unbalanced(fixHeights(t)!) && isAVL(
 function minAVL(hh: number) { const m = [1, 2]; for (let i = 2; i <= hh; i++) m.push(m[i - 1] + m[i - 2] + 1); return m[hh]; }
 
 /* L6 ---------------------------------------------------------- tree-method stepper: one table row per level */
-// Each step's narration states its arithmetic as "x × y = z", "x/y = z" and "a + b = s" so verify.mjs can recheck it.
+// Each step's narration states its arithmetic as "x × y = z", "x/y = z" and "a + b = s" so verify.ts can recheck it.
 function treeSteps(s: Rec, n: number | bigint) {
   const L = levels(s, n);
   const work = (l: Level) => (l.leaf ? `the base case, T(${l.size}) = ${l.each}` : s.f === "1" ? "1" : s.f === "n" ? `${l.size}` : `${l.size}² = ${l.each}`);

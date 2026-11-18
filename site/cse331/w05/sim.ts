@@ -1,22 +1,22 @@
 /* CSE 331 week 5: the runs and arguments the pages step through, for week.js (window.W5Sim) and for
-   checks/cse331/w05/verify.mjs (require).
+   checks/cse331/w05/verify.ts (an import).
      VARIANTS   changed copies of the lectures' files, as line edits: blank (lines left out) and replace (line -> new
                 text; a "\n" in it puts in more lines under the same number). A pre.code.excerpt[data-changed] names one;
-                verify.mjs builds each copy from the real file and compiles or runs it for the answer its page states.
+                verify.ts builds each copy from the real file and compiles or runs it for the answer its page states.
      TRACES     the code traces. Each walks one real run a line or a few lines per step and states what is true
                 after the step. week.js shows the lines `show` of `file`, rows copied from that lecture's code page, in
                 core's debugger view.
                   loop     Lecture 12's app.js on the slowed server: running, waiting, requests out, the list.
-                           verify.mjs runs app.js in Node with every line counted, a fake page and a fetch it answers
+                           verify.ts runs app.js in Node with every line counted, a fake page and a fetch it answers
                            by hand, and matches every step's lines and values. A value a step doesn't name keeps its
                            last one.
                   plain    Lecture 13's Trace, and finally its TraceFinally: the stack after each step, top first (a
-                           frame's handler in brackets), the exception in flight, the lines printed. verify.mjs runs
+                           frame's handler in brackets), the exception in flight, the lines printed. verify.ts runs
                            each under the debugger (checks/cse331/w05/java/Tracer.java) and matches the frames, the
                            throw and the output. A step marked unwind comes after a throw nothing catches: it takes
                            one frame off, and the last prints Java's trace (err), matched against the real stderr.
      CLAIMS     Section 4's removeUntil: one claim per step, written into the code after a line. Each has test(S), the
-                claim as a function of a state; verify.mjs runs removeUntil on every small stack and checks each claim
+                claim as a function of a state; verify.ts runs removeUntil on every small stack and checks each claim
                 each time a run reaches its point.
      HERO       the home page's question: the end of a run of app.js, for each order of the two responses. */
 import type { TraceStep } from "../../core/app.ts";
@@ -49,7 +49,7 @@ function applyVariant(lines: string[], v: string) {
 /** A step as written here: lines as a list ("21-22,9-14") and the stack as "name at line [handler]", top first; week.ts
     turns them into core's TraceStep. unwind marks a step after a throw nothing catches. */
 export type W5Step = Omit<TraceStep, "lines" | "frames"> & { line: string; stack?: string[]; unwind?: boolean };
-/** tracer (class, method) and methods tell verify.mjs how to run it under the debugger. */
+/** tracer (class, method) and methods tell verify.ts how to run it under the debugger. */
 export type W5Trace = { kind: "loop" | "throw"; file: string; show: string; tracer?: [string, string]; methods?: string[]; cmd?: string; start: string; steps: W5Step[] };
 const TRACES: Record<string, W5Trace> = {
   loop: {
@@ -121,7 +121,7 @@ type Point = "entry" | "loopTop" | "found" | "beforeDec" | "afterDec" | "exit";
 type Claim = { after: number; at: Point; label: string; claim: string; test: (S: SnackState) => boolean; note: string };
 const noAJ = (S: SnackState, from: number, to: number) => S.snacks.slice(from, to).every((x) => x !== "Almond Joy");
 const inv = (S: SnackState) => noAJ(S, S.size, S.size0) && S.size >= 0 && S.size <= S.snacks.length && S.size <= S.size0;
-// after: the claim sits after code line `after` (0: above line 1). at: the point a run passes for verify.mjs.
+// after: the claim sits after code line `after` (0: above line 1). at: the point a run passes for verify.ts.
 const CLAIMS: Claim[] = [
   { after: 1, at: "entry", label: "P0", claim: "P0: 0 <= size <= snacks.length and size = size_0", test: (S) => S.size >= 0 && S.size <= S.snacks.length && S.size === S.size0, note: "At entry, all we know is the RI, and that size is still its starting value, size_0." },
   { after: 1, at: "entry", label: "Inv", claim: 'Inv: snacks[size .. size_0] has no "Almond Joy" and 0 <= size <= snacks.length and size <= size_0', test: inv, note: "The loop invariant, given. P0 implies it: with size = size_0, snacks[size .. size_0] is empty, so it holds no Almond Joy." },

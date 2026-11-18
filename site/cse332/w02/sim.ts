@@ -1,5 +1,5 @@
 /* CSE 332 week 2 · pure simulations of the lectures' code and exact growth comparisons. No DOM.
-   checks/cse332/w02/verify.mjs checks Lecture 3's parts against java/lecture3/Lecture3.java and the heap and numUnique
+   checks/cse332/w02/verify.ts checks Lecture 3's parts against java/lecture3/Lecture3.java and the heap and numUnique
    parts against java/heap/Heap.java (both compiled with javac). */
 /* ---------------------------------------------------------------- slides 6 and 8: searching a sorted list */
 const SLIDE_SORTED = [5, 8, 13, 42, 75, 79, 88, 90, 95, 99];
@@ -127,7 +127,7 @@ function eval_(s: string) { const m = /^(-?\d+)(?:\/(\d+))?$/.exec(s); return m 
 
 /* ---------------------------------------------------------------- Lectures 4–5: the binary min-heap
    The lecture's pseudocode, 1-based: arr[0] is unused, the root is arr[1], size counts the items.
-   checks/cse332/w02/java/heap/Heap.java runs the same pseudocode in Java and verify.mjs compares the two. */
+   checks/cse332/w02/java/heap/Heap.java runs the same pseudocode in Java and verify.ts compares the two. */
 const LECTURE_HEAP = [1, 3, 2, 4, 7, 5, 6, 5, 9];          // level order, root first
 const BUILD_INPUT = [5, 6, 10, 3, 15, 8, 7, 14, 2, 1];
 /** A heap's array, 1-based as the lecture writes it: slot 0 is unused (null), the root is at 1. */
@@ -186,7 +186,7 @@ function heightSay(n: number) {
 
 /* Step-by-step walks for the steppers. Each step is the state right after its line (or list of lines) runs, plus
    what it did and why. Comparisons are narrated as "a < b is true/false" and index arithmetic as "10/2 = 5", "4*2 = 8",
-   "4*2+1 = 9", so verify.mjs can recheck every one. */
+   "4*2+1 = 9", so verify.ts can recheck every one. */
 const CODE = {
   insertIdea: ["insert(item, priority){", "    put item in the “next open” spot (keep tree complete)", "    while (priority < parent’s priority){", "        swap item with parent", "    }", "}"],
   extractIdea: ["extract(){", "    min = root", "    curr = bottom-right item", "    move curr to the root", "    while(curr > curr.left || curr > curr.right){", "        swap curr with its smallest child", "    }", "    return min", "}"],

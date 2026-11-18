@@ -1,7 +1,7 @@
 /* Answer keys and misconception feedback, keyed by part ID (problems), quick-check ID or quiz ID.
    Kept out of the page markup; core/app.js reads them through window.WEEK.keys.
-   Every int answer that comes from running code was checked against real Java (checks/cse331/w01/verify.mjs
-   and checks/cse331/w01/verify.mjs). Misconception messages name the likely wrong idea without giving the answer.
+   Every int answer that comes from running code was checked against real Java (checks/cse331/w01/verify.ts
+   and checks/cse331/w01/verify.ts). Misconception messages name the likely wrong idea without giving the answer.
    For multiple-choice quiz items, `answer` is the correct option's data-option id. */
 import type { Keys } from "../../core/app.ts";
 import type { AnswerSpec, Misconception, MisconTable } from "../../core/grader.ts";

@@ -1,6 +1,6 @@
 /* CSE 331 week 3: a simulator of Lecture 6's Calculator.java (main + CalcStack, 238 lines), and of the notes'
    copies of main with one check taken out ("When the client forgets"), and of every other changed copy a Lecture 6
-   page shows (add with Math.addExact). Pure functions: window.CalcSim in the browser, require() in Node. checks/cse331/w03/verify.mjs compiles the real Calculator.java and each copy and
+   page shows (add with Math.addExact). Pure functions: window.CalcSim in the browser, an import in Bun. checks/cse331/w03/verify.ts compiles the real Calculator.java and each copy and
    compares this simulator with them on curated and random sessions.
 
    run(variant, input) -> { stdout, stderr, status, transcript, compileError }
@@ -13,7 +13,7 @@ import type { LineEdits } from "../../core/content.ts";
 const MIN = -2147483648, MAX = 2147483647;
 const NPE = 'java.lang.NullPointerException: Cannot invoke "java.lang.Integer.intValue()" because the return value of "CalcStack.pop()" is null';
 
-/* The copies. Each names the lines it changes, as the notes do; verify.mjs builds the Java from these. */
+/* The copies. Each names the lines it changes, as the notes do; verify.ts builds the Java from these. */
 const VARIANTS: Record<string, LineEdits & { compileError?: string }> = {
   original: { label: "Calculator.java, as in the notes", blank: [], replace: {} },
   flag: { label: "the flag: no check of add's answer (lines 71 to 74 blank)", blank: [71, 72, 73, 74], replace: {} },

@@ -1,11 +1,11 @@
 /* CSE 331 week 3: the methods the pages walk through, for the steppers (window.W3Sim) and for
-   checks/cse331/w03/verify.mjs (require).
-     SRC        each method's text as the page shows it, lines counted from 1. verify.mjs finds every text word for word
+   checks/cse331/w03/verify.ts (an import).
+     SRC        each method's text as the page shows it, lines counted from 1. verify.ts finds every text word for word
                 in checks/cse331/w03/java/W03.java, except slash, which is Calculator.java's lines SLASH_LINES.
-     trace      trace.<name>(...) walks one real run: { result, steps: [{ line, lab, mth, note }] }. verify.mjs runs the
+     trace      trace.<name>(...) walks one real run: { result, steps: [{ line, lab, mth, note }] }. verify.ts runs the
                 Java under the debugger and matches every step. sumJobs is not a run: each step marks one job's lines.
      HOARE      the reasoning steppers: one claim per step, placed after (or before) a line. rule says how the claim was
-                made, so verify.mjs can recheck it by brute force over a range of states.
+                made, so verify.ts can recheck it by brute force over a range of states.
      LOOP       the loop rule's worked examples: an invariant and its entry, body and exit checks.
      claimFn    a claim in the lectures' notation ("0 <= i and s = a[0] + ... + a[i - 1]") as a function of a state.
      exec       runs one or more of the methods' assignment lines on a state. */
@@ -243,7 +243,7 @@ function toJs(t: string[]): string {
   }
   return out.join(" ");
 }
-// An element past the end has no value (NaN, so every comparison with it is false). verify.mjs also tries a number
+// An element past the end has no value (NaN, so every comparison with it is false). verify.ts also tries a number
 // there, since a claim says nothing about such an element.
 let BEYOND = NaN;
 /** A claim's names: ints and int arrays (a claim itself evaluates to a boolean). */

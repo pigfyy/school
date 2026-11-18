@@ -1,15 +1,15 @@
 /* CSE 331 week 4: the runs and arguments the pages step through, for week.js (window.W4Sim) and for
-   checks/cse331/w04/verify.mjs (require).
+   checks/cse331/w04/verify.ts (an import).
      VARIANTS   changed copies of the lectures' files, as line edits: blank (lines left empty) and replace (line -> new
                 text; a "\n" in it puts in more lines under the same number). A pre.code.excerpt[data-changed] names one;
-                verify.mjs builds each copy from the real file, compiles it, and runs it for the answer its page states.
+                verify.ts builds each copy from the real file, compiles it, and runs it for the answer its page states.
      TRACES     the code steppers. Each walks one real run of one method, a line or a few lines per step, and states the
                 values after the step: state [[name, value]], out (a line the program prints), threw, ret. week.js shows
                 the lines `show` of `file` (rows copied from that lecture's code page, so the stepper is a slice of it).
-                verify.mjs runs the method under the debugger (checks/cse331/w04/java/Tracer.java) and matches every
+                verify.ts runs the method under the debugger (checks/cse331/w04/java/Tracer.java) and matches every
                 step's lines and every stated value; for FasterQueue it also recomputes the stated AF.
      HOARE      Section 3's reasoning steppers: one claim per step, written into the listing after (or before) a line.
-                rule says how the claim was made, so verify.mjs can recheck it by brute force over a range of states.
+                rule says how the claim was made, so verify.ts can recheck it by brute force over a range of states.
      claimFn    a claim in the course's notation ("y - 2 * x = x * x and w > 0") as a function of a state.
      exec       runs assignment lines on a state ("y = y + (2 * x); y = y + 1"). */
 import type { Variant } from "../../core/content.ts";
@@ -49,7 +49,7 @@ function applyVariant(lines: string[], v: string) {
 // line: the lines the step runs ("67,37-38"). state: the values right after the step, as Java prints them; a set is
 // written {a, b}, sorted. af: FasterQueue's AF(this) after the step, front first, or null where the RI is false.
 export type StepperStep = { line: string; state?: [name: string, value: string][]; cmp?: string; out?: string; threw?: string; ret?: string; af?: string[] | null; note: string };
-/** One run of `file` (with: a changed copy of it), shown as the lines `show`. tracer, run, input and paths tell verify.mjs how
+/** One run of `file` (with: a changed copy of it), shown as the lines `show`. tracer, run, input and paths tell verify.ts how
     to rerun it under the debugger. */
 export type Stepper = {
   file: string; show: string; with?: string; tracer: [cls: string, method: string]; run?: string; input?: string;

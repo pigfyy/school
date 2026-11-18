@@ -1,6 +1,6 @@
 /* The small methods of Section 1 and Lectures 4 and 5, for the site's steppers and the isPrime widget
-   (window.MethodsSim) and for checks/cse331/w02/verify.mjs (require).
-   SRC holds each method's text as the page shows it. verify.mjs checks that every SRC text appears word for word in
+   (window.MethodsSim) and for checks/cse331/w02/verify.ts (an import).
+   SRC holds each method's text as the page shows it. verify.ts checks that every SRC text appears word for word in
    checks/cse331/w02/java/Methods.java, and that run(call) here prints what the Java prints on the same calls.
    trace.<name>(...) walks one call: { result, steps: [{ line, lab, mth, note }] }, line numbers counted in SRC. */
 import type { BoardStep } from "../../core/content.ts";
