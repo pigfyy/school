@@ -701,6 +701,10 @@ const errLine = (b: ReturnType<typeof build>, file: string) => { const m = new R
   keyIs("cse331-w6-l17-qc-boxget", made(box, ind(mainOf("BoxGet"))).ok ? "yes" : "no");
   const store = made("", `${ind(mainOf("Store"))}`);
   ok("java", store.ok && /ArrayStoreException/.test(store.stderr), "the quick check's store throws ArrayStoreException");
+  const chain = classes("Chain");
+  const chainFixed = chain.replace("private static class Node {", "private static class Node<E> {").replace("Node next;", "Node<E> next;");
+  ok("java", chainFixed !== chain && made(chainFixed, "").ok, "Node with its own type parameter compiles");
+  keyIs("cse331-w6-l17-qc-node", made(chain, "").ok ? "yes" : "no");
   const prac = pageOf("l17-practice");
   // the code a part's label shows: its last <code>, or the one at index k
   const label = (task: string, part: string, k = -1) => {

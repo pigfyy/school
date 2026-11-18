@@ -209,6 +209,7 @@ export const keys: Keys = {
     m("wide", "wide", "javac refuses instanceof Queue<E> outright. Why can't it be checked?"),
     m("faster", "faster", "javac refuses the other form; speed isn't the reason."),
   ]),
+  "cse331-w6-l17-qc-node": yesno("no", yes("Node is static, so it belongs to no one Chain. Whose E would its field be? Give Node its own type parameter.")),
   "cse331-w6-l17-qc-object": yesno("no", yes("Inside the brackets the types must be the same, Object included.")),
 
   "cse331-w6-l17-p-box.set": yesno("no", yes("For a Box2<String>, set takes a String. Is 5 one?")),
