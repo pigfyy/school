@@ -27,6 +27,9 @@
      .sheet > .sheet-ref + .sheet-items
                                    one listing that many items read: beside them on wide screens, otherwise inline
                                    with a Code button that opens it once it scrolls away
+     .answer-spec[data-before]     a blank inside printed text: data-before and data-after are shown around the box
+                                   (data-before='pay $' asks only for the number). A quick check does the same with
+                                   span.gap > code + input in its .row
      [data-progress-bar]           optional empty div: where the page's problem progress bar goes
      .steps                        step-by-step reveal. li[data-ask="plain text"] puts that question on the button
                                    that reveals the step, then heads the step with it
@@ -779,7 +782,9 @@ function buildTask(task) {
     if (p.type === "output") p.spec.classList.add("mono-answer");
     p.spec.dataset.itemId = p.pid;
     p.fb = el("p", { class: "part-fb", role: "status" });
-    p.spec.append(el("label", { for: domId }, ...withCode(d.label || (parts.length === 1 ? "Your answer" : `Part ${i + 1}`))), input);
+    // data-before / data-after: text printed around the box, so the answer is only the blank in it
+    const field = d.before || d.after ? el("span", { class: "gap" }, d.before ? el("code", { text: d.before }) : null, input, d.after ? el("code", { text: d.after }) : null) : input;
+    p.spec.append(el("label", { for: domId }, ...withCode(d.label || (parts.length === 1 ? "Your answer" : `Part ${i + 1}`))), field);
     if (p.template) {
       p.preview = mathPreview(input);
       p.spec.append(p.preview.box);

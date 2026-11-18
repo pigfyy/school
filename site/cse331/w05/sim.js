@@ -35,15 +35,10 @@
     noTry: { file: "Calculator", label: "Calculator without the try", blank: [57, 59, 60, 61], replace: {} },
     fixedToString: { file: "Products", label: "Products whose toString calls getPrice", blank: [], replace: { 58: '        return name + ": $" + getPrice();' } },
     stringInCart: { file: "Products", label: "Products that adds a String to the cart", blank: [], replace: { 17: '        cart.add("skittles");' } },
-    gumInCart: { file: "Products", label: "Products with gum at a quarter off", blank: [], replace: { 18: '        cart.add(new SaleProduct("gum", 4.0, 0.25));' } },
-    gumFixed: { file: "Products", label: "Products with gum, whose toString calls getPrice", blank: [], replace: {
-      18: '        cart.add(new SaleProduct("gum", 4.0, 0.25));', 58: '        return name + ": $" + getPrice();' } },
-    returnsCollection: { file: "Checks", label: "Checks with ArraySource's positions returning a Collection", blank: [], replace: { 36: "    java.util.Collection<Integer> positions(int x);" } },
+    returnsCollection: { file: "Checks", label: "Checks with ArraySource's positions returning a Collection", blank: [], replace: { 4: "import java.util.Collection;", 36: "    Collection<Integer> positions(int x);" } },
     throwsException: { file: "Checks", label: "Checks with ArraySource's positions throwing Exception", blank: [], replace: { 36: "    ArrayList<Integer> positions(int x) throws Exception;" } },
-    throwsNarrower: { file: "Checks", label: "Checks with ArraySource's positions throwing FileNotFoundException", blank: [], replace: { 36: "    ArrayList<Integer> positions(int x) throws java.io.FileNotFoundException;" } },
+    throwsNarrower: { file: "Checks", label: "Checks with ArraySource's positions throwing FileNotFoundException", blank: [], replace: { 4: "import java.io.FileNotFoundException;", 36: "    ArrayList<Integer> positions(int x) throws FileNotFoundException;" } },
     returnsList: { file: "Checks", label: "Checks with ArraySource's positions returning a List", blank: [], replace: { 36: "    List<Integer> positions(int x);" } },
-    returnsObject: { file: "Checks", label: "Checks with ArraySource's positions returning an Object", blank: [], replace: { 36: "    Object positions(int x);" } },
-    longNoOverride: { file: "Checks", label: "Checks with ArraySource's positions taking a long, no @Override", blank: [], replace: { 36: "    ArrayList<Integer> positions(long x);" } },
     longParam: { file: "Checks", label: "Checks with ArraySource's positions taking a long", blank: [], replace: { 36: "    @Override\n    ArrayList<Integer> positions(long x);" } },
   };
   // The copy's lines, from the file's lines (an array of strings, line 1 first). A blanked line stays, empty, so the

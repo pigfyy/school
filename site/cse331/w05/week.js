@@ -4,11 +4,13 @@
      .code-index a[data-to]     a code page's index: scrolls to the element with that id
      .code-step[data-trace]     a code trace (W5Sim.TRACES) in core's debugger view (api.trace), on rows copied from
                                 the lecture's code page
+     .walk                      Lecture 14's worked examples: the example's own picture (an object and whose code runs,
+                                a square being widened), lit one step at a time
      .claim-step                Section 4's removeUntil (W5Sim.CLAIMS): one claim per step, written into the code
      .race                      the home page's question (W5Sim.hero): pick which answer arrives first */
 "use strict";
 window.WEEK = window.WEEK || {};
-window.WEEK.widgets = function ({ $$, el, REDRAW, trace }) {
+window.WEEK.widgets = function ({ $, $$, el, REDRAW, trace }) {
   const W = window.W5Sim;
   const row = (n, text, label = n) => el("div", { class: "ln", "data-line": String(n) }, el("span", { class: "no", text: label == null ? "" : String(label) }), el("span", { class: "src", text: text || " " }));
 
@@ -95,6 +97,43 @@ window.WEEK.widgets = function ({ $$, el, REDRAW, trace }) {
       pre: stepperRows(box, T), intro: T.start, cmd: T.cmd,
       steps: T.steps.map((s) => ({ ...s, lines: s.line ? W.lineList(s.line) : [], frames: s.stack?.map(frame) })),
     });
+  });
+
+  /* =========================================================== a worked example's own picture, one step at a time */
+  // .walk holds any picture and ol.walk-steps. A step li may carry
+  //   data-on="k1 k2"   lights [data-k] parts with one of those keys, and shows [data-when] parts that name one
+  //                     ("start" names the state before the first step)
+  //   data-ln="20 58"   lights the listing rows with those numbers
+  //   data-vars="w:5"   sets --w on the box; values carry to later steps (the box's own data-vars is the start)
+  // [data-from="n"] parts appear at step n and stay.
+  $$(".walk").forEach((box) => {
+    const items = $$(":scope > ol.walk-steps > li", box);
+    const note = el("p", { class: "walk-note", "aria-live": "polite" });
+    const back = el("button", { class: "btn", type: "button", text: "← Back" });
+    const next = el("button", { class: "btn primary", type: "button" });
+    const count = el("span", { class: "walk-count" });
+    box.prepend(el("div", { class: "walk-say" }, el("div", { class: "walk-bar" }, back, next, count), note));
+    const words = (s) => (s || "").split(/\s+/).filter(Boolean);
+    const vars = (s) => words(s).map((kv) => kv.split(":"));
+    let k = 0;
+    function paint() {
+      const step = items[k - 1];
+      const on = new Set(k ? words(step.dataset.on) : ["start"]);
+      $$("[data-k]", box).forEach((p) => p.classList.toggle("on", words(p.dataset.k).some((x) => on.has(x))));
+      $$("[data-when]", box).forEach((p) => { p.hidden = !words(p.dataset.when).some((x) => on.has(x)); });
+      $$("[data-from]", box).forEach((p) => { p.hidden = k < Number(p.dataset.from); });
+      const lit = new Set(k ? words(step.dataset.ln) : []);
+      $$(".walk-code .ln", box).forEach((r) => r.classList.toggle("hl", lit.has($(".no", r)?.textContent)));
+      for (const [n, v] of [box, ...items.slice(0, k)].flatMap((x) => vars(x.dataset.vars))) box.style.setProperty(`--${n}`, v);
+      note.innerHTML = k ? step.innerHTML : box.dataset.start || "";
+      back.disabled = k === 0;
+      next.disabled = k === items.length;
+      next.textContent = k === 0 ? "Start →" : k === items.length ? "Done" : "Next step →";
+      count.textContent = k ? `Step ${k} of ${items.length}` : `${items.length} steps`;
+    }
+    back.addEventListener("click", () => { if (k > 0) { k--; paint(); } });
+    next.addEventListener("click", () => { if (k < items.length) { k++; paint(); } });
+    paint();
   });
 
   /* =========================================================== Section 4: claims written into removeUntil */

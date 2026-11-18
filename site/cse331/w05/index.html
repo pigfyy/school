@@ -78,8 +78,9 @@
       <ol class="modules">
         <li><a href="#l14-code" target="_blank" rel="noopener">Lecture 14 code ↗</a></li>
         <li><a href="#l14-goals">What this lecture is for</a></li>
-        <li><a href="#l14-dispatch">Which getPrice runs?</a></li>
-        <li><a href="#l14-behavioral">A behavioral subtype keeps every promise</a></li>
+        <li><a href="#l14-words">Five words, in tiny code</a></li>
+        <li><a href="#l14-dispatch">One object, two prices</a></li>
+        <li><a href="#l14-behavioral">When is a subtype safe?</a></li>
         <li><a href="#l14-compiler">What javac checks</a></li>
         <li><a href="#l14-square">Is a Square a Rectangle?</a></li>
         <li><a href="#l14-practice">Practice</a></li>
@@ -1383,28 +1384,137 @@ try {
   <p class="where">Lecture 14 · <span class="today-chip" data-date="2026-10-30">Fri Oct 30</span> · Subtyping</p>
   <a class="code-tab" href="#l14-code" target="_blank" rel="noopener">Open the Lecture 14 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>What this lecture is for</h1>
-  <div class="rule">
-    <p><strong>The point.</strong> Java lets an object of a subclass go wherever its superclass is expected, and a call then runs the subclass's method. A client was reasoned about against the supertype's specification only. That reasoning stays right exactly when the subtype keeps every promise the supertype makes: a <em>behavioral</em> subtype. javac checks a little of that (return types, checked exceptions) and none of the Javadoc, so the rest is on whoever writes <code>extends</code>.</p>
-  </div>
+  <p class="lede">You proved a method correct from a class's spec. Later it is handed an object of a subclass written after it. Is the method still correct?</p>
 
-  <h2>Four short pages</h2>
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>Dynamic dispatch.</strong> A call runs the method of the object's class, not of the variable's declared type.</li>
+    <li><strong><code>extends</code> does two jobs.</strong> It copies the superclass's code into the subclass, and it lets the subclass go wherever the superclass is expected.</li>
+    <li><strong>Behavioral subtype.</strong> A subclass is safe to hand in only if it keeps every promise of the superclass's spec.</li>
+    <li><strong>javac checks types, not specs.</strong> It checks return types and checked exceptions, never the Javadoc. The rest is on you.</li>
+    <li><strong>"Is-a" is not the test.</strong> Every square is a rectangle, and still a Square that can change shouldn't extend Rectangle.</li>
+  </ul>
+
+  <h2>Pages</h2>
   <ol class="goals">
-    <li>A SaleProduct in a cart of Products: inheritance, overriding, dynamic dispatch. <a href="#l14-dispatch">Which getPrice runs?</a></li>
-    <li>The definition, on two pairs of interfaces, and a client that crashes on the wrong one. <a href="#l14-behavioral">A behavioral subtype keeps every promise</a></li>
-    <li>What javac refuses in an override, and what it can't see. <a href="#l14-compiler">What javac checks</a></li>
-    <li>Every square is a rectangle, and still Square may not extend Rectangle; two ways out. <a href="#l14-square">Is a Square a Rectangle?</a></li>
+    <li><a href="#l14-words">Five words, in tiny code</a></li>
+    <li><a href="#l14-dispatch">One object, two prices</a></li>
+    <li><a href="#l14-behavioral">When is a subtype safe?</a></li>
+    <li><a href="#l14-compiler">What javac checks</a></li>
+    <li><a href="#l14-square">Is a Square a Rectangle?</a></li>
   </ol>
   <p class="line">Then <a href="#l14-practice">Lecture 14 practice</a>.</p>
   <nav class="pager"></nav>
 </section>
 
-<!-- ================================================================ L14: DISPATCH -->
-<section class="page" id="l14-dispatch" data-title="Which getPrice runs?">
+<!-- ================================================================ L14: FIVE WORDS -->
+<section class="page" id="l14-words" data-title="Five words, in tiny code">
   <p class="where">Lecture 14 · <span class="today-chip" data-date="2026-10-30">Fri Oct 30</span></p>
   <a class="code-tab" href="#l14-code" target="_blank" rel="noopener">Open the Lecture 14 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Which getPrice runs?</h1>
-  <div class="prose"><p>A cart is a <code>List&lt;Product&gt;</code>, so its <code>add</code> takes a Product. Line 18 hands it a SaleProduct, a class declared <code>extends Product</code> that takes a fraction of the price off. javac accepts it.</p></div>
-  <pre class="code excerpt" data-file="Products"><div class="ln"><span class="no">15</span><span class="src">public static void main(String[] args) {</span></div>
+  <h1>Five words, in tiny code</h1>
+  <div class="prose"><p>The lecture keeps five ideas apart. Each card shows one of them on these two classes.</p></div>
+  <pre class="code words-base" data-not-lecture data-java="Words">class Animal {
+    /** @return a non-empty word for this animal's sound */
+    String sound() { return "..."; }
+
+    String greet() { return "it says " + sound(); }
+}
+
+class Dog extends Animal {
+    @Override
+    String sound() { return "woof"; }
+}</pre>
+
+  <div class="words">
+    <div class="word">
+      <h3>Inheritance</h3>
+      <p>A subclass gets the superclass's fields and methods without writing them.</p>
+      <pre class="code" data-not-lecture>Dog d = new Dog();
+d.greet();  // Dog never wrote greet</pre>
+      <p class="note">A method the subclass writes again, like Dog's <code>sound</code>, <strong>overrides</strong> the one it inherited.</p>
+    </div>
+    <div class="word">
+      <h3>Java subtyping</h3>
+      <p>The compiler accepts a Dog wherever an Animal is expected.</p>
+      <pre class="code" data-not-lecture>Animal a = new Dog();  // ok
+Dog d = new Animal();  // error</pre>
+      <p class="note">It looks only at the chain of <code>extends</code> and <code>implements</code>.</p>
+    </div>
+    <div class="word">
+      <h3>Java subclassing</h3>
+      <p>Writing <code>class Dog extends Animal</code>. It gives you both words above at once.</p>
+      <table class="plain mini">
+        <tr><th></th><th>copies code</th><th>Java subtype</th></tr>
+        <tr><td><code>extends</code></td><td>yes</td><td>yes</td></tr>
+        <tr><td><code>implements</code></td><td>no</td><td>yes</td></tr>
+      </table>
+    </div>
+    <div class="word">
+      <h3>Dynamic dispatch</h3>
+      <p>A call runs the method of the object's class, chosen when the call runs.</p>
+      <pre class="code" data-not-lecture>Animal a = new Dog();
+a.sound()  // "woof"
+a.greet()  // "it says woof"</pre>
+      <p class="note"><code>a</code> is declared an Animal, but the object is a Dog. Even inside Animal's <code>greet</code>, the call <code>sound()</code> runs Dog's.</p>
+    </div>
+    <div class="word wide">
+      <h3>Behavioral subtyping</h3>
+      <p>The subclass keeps every promise the superclass's spec makes.</p>
+      <pre class="code" data-not-lecture data-java="Words">class Mime extends Animal {
+    @Override
+    String sound() { return ""; }
+}</pre>
+      <p class="note">This compiles, so Mime is a Java subtype. But Animal promises a non-empty word, and Mime returns <code>""</code>. So Mime is not a behavioral subtype, and code that trusted Animal's promise can break on a Mime.</p>
+    </div>
+  </div>
+
+  <div class="check" data-id="cse331-w5-l14-qc-puppy">
+    <p>Quick check: add a third class. What does <code>a.sound()</code> return?</p>
+    <pre class="code" data-not-lecture data-java="Words">class Puppy extends Dog {
+    @Override
+    String greet() { return "yip"; }
+}</pre>
+    <pre class="code" data-not-lecture>Animal a = new Puppy();</pre>
+    <div class="opts">
+      <label data-option="dots"><input type="radio" name="cse331-w5-l14-qc-puppy"> <code>"..."</code></label>
+      <label data-option="woof"><input type="radio" name="cse331-w5-l14-qc-puppy"> <code>"woof"</code></label>
+      <label data-option="yip"><input type="radio" name="cse331-w5-l14-qc-puppy"> <code>"yip"</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w5-l14-qc-yip">
+    <p>Quick check: same <code>a</code>, a Puppy. What does <code>a.greet()</code> return?</p>
+    <div class="opts">
+      <label data-option="says-dots"><input type="radio" name="cse331-w5-l14-qc-yip"> <code>"it says ..."</code></label>
+      <label data-option="says-woof"><input type="radio" name="cse331-w5-l14-qc-yip"> <code>"it says woof"</code></label>
+      <label data-option="yip"><input type="radio" name="cse331-w5-l14-qc-yip"> <code>"yip"</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L14: DISPATCH -->
+<section class="page" id="l14-dispatch" data-title="One object, two prices">
+  <p class="where">Lecture 14 · <span class="today-chip" data-date="2026-10-30">Fri Oct 30</span></p>
+  <a class="code-tab" href="#l14-code" target="_blank" rel="noopener">Open the Lecture 14 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>One object, two prices</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: a receipt that disagrees with its total</p>
+    <p class="example-q">The m&amp;ms are half off. The receipt prints them at full price, but the total counts them at half. Find the bug.</p>
+    <pre class="code term" data-not-lecture>$ java Products
+skittles: $2.0
+m&amp;ms: $2.0
+total: $3.0</pre>
+    <p class="note">The m&amp;ms line should say $1.0. The total is right: 2.0 + 1.0.</p>
+
+    <div class="walk" data-start="The cart holds a Product and a SaleProduct. Two lines read the m&amp;ms' price: one in total, one in the receipt. Press Next step to follow each.">
+      <div class="walk-pic dispatch-pic">
+        <div class="walk-code">
+          <div data-when="start receipt"><pre class="code excerpt" data-file="Products"><div class="ln"><span class="no">15</span><span class="src">public static void main(String[] args) {</span></div>
 <div class="ln"><span class="no">16</span><span class="src">    List&lt;Product&gt; cart = new ArrayList&lt;&gt;();</span></div>
 <div class="ln"><span class="no">17</span><span class="src">    cart.add(new Product("skittles", 2.0));</span></div>
 <div class="ln"><span class="no">18</span><span class="src">    cart.add(new SaleProduct("m&amp;ms", 2.0, 0.5));</span></div>
@@ -1412,57 +1522,76 @@ try {
 <div class="ln"><span class="no">20</span><span class="src">        System.out.println(p);</span></div>
 <div class="ln"><span class="no">21</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">22</span><span class="src">    System.out.println("total: $" + total(cart));</span></div>
-<div class="ln"><span class="no">23</span><span class="src">}</span></div></pre>
-  <div class="rule"><p><strong>Java subtype.</strong> A type B is a Java subtype of a type A if the compiler accepts a B where an A is expected (a parameter, a variable, a return value). It does when B reaches A by a chain of <code>extends</code> and <code>implements</code>. The compiler reads only those declarations, never a specification.</p></div>
-
-  <div class="example">
-    <p class="example-head">Worked example: the run, and the m&amp;ms</p>
-    <pre class="code term" data-not-lecture>$ java Products
-skittles: $2.0
-m&amp;ms: $2.0
-total: $3.0</pre>
-    <pre class="code excerpt" data-file="Products"><div class="ln"><span class="no">25</span><span class="src">/** @return the sum of the prices of the products in cart */</span></div>
+<div class="ln"><span class="no">23</span><span class="src">}</span></div></pre></div>
+          <div data-when="total"><pre class="code excerpt" data-file="Products"><div class="ln"><span class="no">25</span><span class="src">/** @return the sum of the prices of the products in cart */</span></div>
 <div class="ln"><span class="no">26</span><span class="src">public static double total(List&lt;Product&gt; cart) {</span></div>
 <div class="ln"><span class="no">27</span><span class="src">    double sum = 0.0;</span></div>
 <div class="ln"><span class="no">28</span><span class="src">    for (Product p : cart) {</span></div>
 <div class="ln"><span class="no">29</span><span class="src">        sum = sum + p.getPrice();</span></div>
 <div class="ln"><span class="no">30</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">31</span><span class="src">    return sum;</span></div>
-<div class="ln"><span class="no">32</span><span class="src">}</span></div></pre>
-    <pre class="code excerpt" data-file="Products"><div class="ln"><span class="no">55</span><span class="src">/** @return this product's name and price, as "name: $price" */</span></div>
+<div class="ln"><span class="no">32</span><span class="src">}</span></div></pre></div>
+          <div data-when="getPrice"><pre class="code excerpt" data-file="Products"><div class="ln"><span class="no">75</span><span class="src">@Override</span></div>
+<div class="ln"><span class="no">76</span><span class="src">public double getPrice() {</span></div>
+<div class="ln"><span class="no">77</span><span class="src">    return super.getPrice() * (1 - discount);</span></div>
+<div class="ln"><span class="no">78</span><span class="src">}</span></div></pre><pre class="code excerpt" data-file="Products"><div class="ln"><span class="no">50</span><span class="src">/** @return the price of this product, in dollars */</span></div>
+<div class="ln"><span class="no">51</span><span class="src">public double getPrice() {</span></div>
+<div class="ln"><span class="no">52</span><span class="src">    return price;</span></div>
+<div class="ln"><span class="no">53</span><span class="src">}</span></div></pre></div>
+          <div data-when="toString"><pre class="code excerpt" data-file="Products"><div class="ln"><span class="no">55</span><span class="src">/** @return this product's name and price, as "name: $price" */</span></div>
 <div class="ln"><span class="no">56</span><span class="src">@Override</span></div>
 <div class="ln"><span class="no">57</span><span class="src">public String toString() {</span></div>
 <div class="ln"><span class="no">58</span><span class="src">    return name + ": $" + price;</span></div>
-<div class="ln"><span class="no">59</span><span class="src">}</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">75</span><span class="src">@Override</span></div>
-<div class="ln"><span class="no">76</span><span class="src">public double getPrice() {</span></div>
-<div class="ln"><span class="no">77</span><span class="src">    return super.getPrice() * (1 - discount);</span></div>
-<div class="ln"><span class="no">78</span><span class="src">}</span></div></pre>
-    <div class="steps board"><ol>
-      <li><span class="lab">Line 29, total</span><span class="mth"><code>p.getPrice()</code> = 1.0 for the m&amp;ms</span><span class="note">p is declared a Product, but it refers to a SaleProduct, so SaleProduct's getPrice runs: 2.0 * (1 - 0.5).</span></li>
-      <li><span class="lab">Line 58, toString</span><span class="mth"><code>price</code> = 2.0</span><span class="note">SaleProduct doesn't override toString, so Product's runs, and it reads the field, which still holds the full price.</span></li>
-      <li><span class="lab">The output</span><span class="mth"><code>m&amp;ms: $2.0</code>, <code>total: $3.0</code></span><span class="note">One object, two prices: total called the overridden method, and toString read the field.</span></li>
-    </ol></div>
-  </div>
-  <div class="rule"><p><strong>Four words.</strong> <strong>Inheritance</strong>: a class gets another's fields and methods without writing them out, except the methods it <strong>overrides</strong> (declares again with the same name and parameters). <strong>Java subclassing</strong>: writing <code>class B extends A</code>, which gives inheritance and Java subtyping at once. <strong>Java subtyping</strong>: as in the box above; <code>implements</code> gives it with no inheritance. <strong>Behavioral subtyping</strong>: B keeps every promise A's specification makes (next page). And <strong>dynamic dispatch</strong>: Java picks which method runs by the class of the object, each time the call runs, not by the declared type.</p></div>
-
-  <div class="check" data-id="cse331-w5-l14-qc-fixed">
-    <p>Quick check: a changed copy of Product's toString calls <code>getPrice()</code> instead of reading the field. What line does the run print for the m&amp;ms (made with price 2.0 and discount 0.5)?</p>
-    <pre class="code excerpt" data-file="Products" data-changed="fixedToString"><div class="ln"><span class="no">55</span><span class="src">/** @return this product's name and price, as "name: $price" */</span></div>
+<div class="ln"><span class="no">59</span><span class="src">}</span></div></pre></div>
+          <div data-when="fix"><pre class="code excerpt" data-file="Products" data-changed="fixedToString"><div class="ln"><span class="no">55</span><span class="src">/** @return this product's name and price, as "name: $price" */</span></div>
 <div class="ln"><span class="no">56</span><span class="src">@Override</span></div>
 <div class="ln"><span class="no">57</span><span class="src">public String toString() {</span></div>
 <div class="ln removed"><span class="no">58</span><span class="src">    return name + ": $" + price;</span></div>
 <div class="ln added"><span class="no">58</span><span class="src">    return name + ": $" + getPrice();</span></div>
-<div class="ln"><span class="no">59</span><span class="src">}</span></div></pre>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="exactly as printed"><button class="btn primary">Check</button></div>
+<div class="ln"><span class="no">59</span><span class="src">}</span></div></pre><pre class="code term" data-not-lecture>$ java Products
+skittles: $2.0
+m&amp;ms: $1.0
+total: $3.0</pre></div>
+        </div>
+        <div class="obj">
+          <p class="obj-head">The m&amp;ms object, from line 18</p>
+          <table class="obj-tab">
+            <tr class="cls"><td colspan="2">class <code>SaleProduct</code></td></tr>
+            <tr class="sec"><td colspan="2">fields</td></tr>
+            <tr data-k="name"><td><code>name</code></td><td><code>"m&amp;ms"</code></td></tr>
+            <tr data-k="price"><td><code>price</code></td><td><code>2.0</code></td></tr>
+            <tr data-k="discount"><td><code>discount</code></td><td><code>0.5</code></td></tr>
+            <tr class="sec"><td colspan="2">methods: whose code runs</td></tr>
+            <tr data-k="getPrice"><td><code>getPrice()</code></td><td>SaleProduct's <span class="tag over">overrides</span></td></tr>
+            <tr data-k="toString"><td><code>toString()</code></td><td>Product's <span class="tag inh">inherited</span></td></tr>
+            <tr data-k="getName"><td><code>getName()</code></td><td>Product's <span class="tag inh">inherited</span></td></tr>
+          </table>
+        </div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="total" data-ln="29">In total, line 29 calls <code>p.getPrice()</code>. <code>p</code> is declared a Product, but this object is a SaleProduct, so Java looks in SaleProduct first.</li>
+        <li data-on="getPrice discount" data-ln="77 52">SaleProduct overrides getPrice, so its body runs. <code>super.getPrice()</code> runs Product's, which returns the field: 2.0. Then 2.0 × (1 − 0.5) = 1.0. The total is right.</li>
+        <li data-on="receipt" data-ln="20">The receipt: line 20, <code>println(p)</code>, calls <code>p.toString()</code>.</li>
+        <li data-on="toString price" data-ln="58">SaleProduct has no toString, so it inherited Product's. Line 58 reads the field <code>price</code>, 2.0, and never calls getPrice. The override never runs. That's the bug.</li>
+        <li data-on="fix" data-ln="58">The fix: line 58 calls <code>getPrice()</code>. Now dispatch runs SaleProduct's for the m&amp;ms, and the receipt agrees with the total.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="rule"><p><strong>Dynamic dispatch.</strong> A call runs the method of the object's class. Java looks in that class first, then up its <code>extends</code> chain.</p></div>
+  <div class="rule warn"><p><strong>Watch the fields.</strong> Reading a field skips every override. Product's toString and getPrice agreed until a subclass changed getPrice.</p></div>
+
+  <div class="check" data-id="cse331-w5-l14-qc-gumline">
+    <p>Quick check: in the original code, the cart also holds <code>new SaleProduct("gum", 4.0, 0.25)</code>. What does the receipt print for it?</p>
+    <div class="row"><span class="gap"><code>gum: $</code><input type="text" aria-label="The gum's price on the receipt" placeholder="price"></span><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w5-l14-qc-gumtotal">
+    <p>Quick check: and how much does <code>total</code> count for the gum?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a price"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <div class="check" data-id="cse331-w5-l14-qc-string">
-    <p>Quick check: a changed copy of main adds a String to the cart. <code>String</code> neither extends nor implements Product. Does javac accept it?</p>
-    <pre class="code excerpt" data-file="Products" data-changed="stringInCart"><div class="ln"><span class="no">16</span><span class="src">List&lt;Product&gt; cart = new ArrayList&lt;&gt;();</span></div>
-<div class="ln removed"><span class="no">17</span><span class="src">cart.add(new Product("skittles", 2.0));</span></div>
-<div class="ln added"><span class="no">17</span><span class="src">cart.add("skittles");</span></div></pre>
+    <p>Quick check: <code>cart</code> is a <code>List&lt;Product&gt;</code>. Does <code>cart.add("skittles");</code> compile?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -1470,22 +1599,88 @@ total: $3.0</pre>
 </section>
 
 <!-- ================================================================ L14: BEHAVIORAL SUBTYPES -->
-<section class="page" id="l14-behavioral" data-title="A behavioral subtype keeps every promise">
+<section class="page" id="l14-behavioral" data-title="When is a subtype safe?">
   <p class="where">Lecture 14 · <span class="today-chip" data-date="2026-10-30">Fri Oct 30</span></p>
   <a class="code-tab" href="#l14-code" target="_blank" rel="noopener">Open the Lecture 14 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>A behavioral subtype keeps every promise</h1>
-  <div class="prose"><p>Lecture 2: a client is correct if it works with every implementation that meets the specifications it relies on. Call the type a client was argued against A, and the type that arrives later B. A B is one more implementation of A's methods.</p></div>
-  <div class="rule"><p><strong>Behavioral subtype.</strong> A type B is a behavioral subtype of a type A if every object that satisfies B's specification also satisfies A's. Method by method: each method B shares with A has a specification in B at least as strong as in A.</p></div>
-  <div class="template">
-    <div><span class="rn-label">Template: is B's method at least as strong as A's?</span><pre class="code" data-not-lecture>precondition:   B's is __ A's      (weaker or the same)
-postcondition:  on every call A allows,
-                B's is __ A's      (stronger or the same)</pre></div>
-    <div><span class="rn-label">Filled in: First's indexOf against Any's</span><pre class="code" data-not-lecture>precondition:   x occurs in a, the same
-postcondition:  "the smallest index i with a[i] == x"
-                is an index i with a[i] == x: stronger
-so First is a behavioral subtype of Any</pre></div>
+  <h1>When is a subtype safe?</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: a proved method crashes</p>
+    <p class="example-q"><code>contains</code> was proved correct from Finder's spec. Handed a ScanAssuming, it crashes. Whose code is wrong?</p>
+    <div class="split specs">
+      <div><p class="rn-label">Finder: contains was proved from this</p><pre class="code excerpt" data-file="IndexOf"><div class="ln"><span class="no">49</span><span class="src">/** Finds a value in an array, if it is there. */</span></div>
+<div class="ln"><span class="no">50</span><span class="src">interface Finder {</span></div>
+<div class="ln"><span class="no">51</span><span class="src">    /**</span></div>
+<div class="ln"><span class="no">52</span><span class="src">     * @return the smallest index i such that a[i] == x, or -1 if x</span></div>
+<div class="ln"><span class="no">53</span><span class="src">     *     does not occur in a</span></div>
+<div class="ln"><span class="no">54</span><span class="src">     */</span></div>
+<div class="ln"><span class="no">55</span><span class="src">    int indexOf(int[] a, int x);</span></div>
+<div class="ln"><span class="no">56</span><span class="src">}</span></div></pre></div>
+      <div><p class="rn-label">PresentFinder: ScanAssuming meets this</p><pre class="code excerpt" data-file="IndexOf"><div class="ln"><span class="no">58</span><span class="src">/** Finds a value known to be in an array. */</span></div>
+<div class="ln"><span class="no">59</span><span class="src">interface PresentFinder extends Finder {</span></div>
+<div class="ln"><span class="no">60</span><span class="src">    /**</span></div>
+<div class="ln"><span class="no">61</span><span class="src">     * @requires x occurs in a</span></div>
+<div class="ln"><span class="no">62</span><span class="src">     * @return the smallest index i such that a[i] == x</span></div>
+<div class="ln"><span class="no">63</span><span class="src">     */</span></div>
+<div class="ln"><span class="no">64</span><span class="src">    int indexOf(int[] a, int x);</span></div>
+<div class="ln"><span class="no">65</span><span class="src">}</span></div></pre></div>
+    </div>
+    <pre class="code excerpt" data-file="IndexOf"><div class="ln"><span class="no">16</span><span class="src">public static boolean contains(Finder finder, int[] a, int x) {</span></div>
+<div class="ln"><span class="no">17</span><span class="src">    return finder.indexOf(a, x) != -1;</span></div>
+<div class="ln"><span class="no">18</span><span class="src">}</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">20</span><span class="src">public static void main(String[] args) {</span></div>
+<div class="ln"><span class="no">21</span><span class="src">    int[] a = {5, 3, 8, 3};</span></div>
+<div class="ln"><span class="no">22</span><span class="src">    Finder scan = new Scan();</span></div>
+<div class="ln"><span class="no">23</span><span class="src">    System.out.println("3 in a: " + contains(scan, a, 3));</span></div>
+<div class="ln"><span class="no">24</span><span class="src">    System.out.println("7 in a: " + contains(scan, a, 7));</span></div>
+<div class="ln"><span class="no">25</span><span class="src">    Finder assuming = new ScanAssuming();</span></div>
+<div class="ln"><span class="no">26</span><span class="src">    System.out.println("3 in a: " + contains(assuming, a, 3));</span></div>
+<div class="ln"><span class="no">27</span><span class="src">    System.out.println("7 in a: " + contains(assuming, a, 7));</span></div>
+<div class="ln"><span class="no">28</span><span class="src">}</span></div></pre>
+    <pre class="code excerpt" data-file="IndexOf"><div class="ln"><span class="no">79</span><span class="src">/** A PresentFinder that scans until it finds the value. */</span></div>
+<div class="ln"><span class="no">80</span><span class="src">class ScanAssuming implements PresentFinder {</span></div>
+<div class="ln"><span class="no">81</span><span class="src">    public int indexOf(int[] a, int x) {</span></div>
+<div class="ln"><span class="no">82</span><span class="src">        int i = 0;</span></div>
+<div class="ln"><span class="no">83</span><span class="src">        while (a[i] != x) {</span></div>
+<div class="ln"><span class="no">84</span><span class="src">            i = i + 1;</span></div>
+<div class="ln"><span class="no">85</span><span class="src">        }</span></div>
+<div class="ln"><span class="no">86</span><span class="src">        return i;</span></div>
+<div class="ln"><span class="no">87</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">88</span><span class="src">}</span></div></pre>
+    <pre class="code term" data-not-lecture>$ java IndexOf
+3 in a: true
+7 in a: false
+3 in a: true
+Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 4 out of bounds for length 4
+    at ScanAssuming.indexOf(IndexOf.java:83)
+    at IndexOf.contains(IndexOf.java:17)
+    at IndexOf.main(IndexOf.java:27)</pre>
+    <div class="steps"><ol>
+      <li data-ask="Is contains wrong?">No. Finder's indexOf has no precondition, and returns -1 exactly when x is absent. No index is -1, so <code>contains</code> is right for every object that meets Finder's spec.</li>
+      <li data-ask="Is ScanAssuming wrong?">No. PresentFinder requires x to occur in a. 7 doesn't, so the call on line 27 broke the precondition, and PresentFinder promises nothing for it. Running off the end is allowed.</li>
+      <li data-ask="Then what is?">The <code>extends</code> on line 59. It lets a PresentFinder go wherever a Finder is expected, but a PresentFinder doesn't keep Finder's promise:
+        <div class="table-wrap"><table class="plain spec-cmp">
+          <tr><th></th><th>Finder</th><th>PresentFinder</th><th></th></tr>
+          <tr><td>precondition</td><td>none</td><td>x occurs in a</td><td class="no">stronger</td></tr>
+          <tr><td>x absent</td><td>returns -1</td><td>anything</td><td class="no">promises less</td></tr>
+          <tr><td>x present</td><td>the smallest index</td><td>the smallest index</td><td class="yes">same</td></tr>
+        </table></div></li>
+    </ol></div>
   </div>
-  <pre class="code excerpt" data-file="IndexOf"><div class="ln"><span class="no">31</span><span class="src">/** Finds a value known to be in an array. */</span></div>
+
+  <div class="rule">
+    <p><strong>Behavioral subtype.</strong> A type B is a behavioral subtype of a type A if every object that meets B's spec also meets A's. Method by method:</p>
+    <ul>
+      <li>B's precondition is weaker than A's, or the same.</li>
+      <li>On every call A allows, B's postcondition is stronger than A's, or the same.</li>
+    </ul>
+  </div>
+  <div class="rule"><p><strong>Liskov substitution principle.</strong> Then a B can go anywhere an A is expected, and every proof made from A's spec still holds. So write <code>extends</code> or <code>implements</code> only for a behavioral subtype.</p></div>
+
+  <div class="check" data-id="cse331-w5-l14-qc-first">
+    <p>Quick check: is First a behavioral subtype of Any?</p>
+    <pre class="code excerpt" data-file="IndexOf"><div class="ln"><span class="no">31</span><span class="src">/** Finds a value known to be in an array. */</span></div>
 <div class="ln"><span class="no">32</span><span class="src">interface Any {</span></div>
 <div class="ln"><span class="no">33</span><span class="src">    /**</span></div>
 <div class="ln"><span class="no">34</span><span class="src">     * @requires x occurs in a</span></div>
@@ -1502,70 +1697,17 @@ so First is a behavioral subtype of Any</pre></div>
 <div class="ln"><span class="no">45</span><span class="src">     */</span></div>
 <div class="ln"><span class="no">46</span><span class="src">    int indexOf(int[] a, int x);</span></div>
 <div class="ln"><span class="no">47</span><span class="src">}</span></div></pre>
-
-  <div class="example">
-    <p class="example-head">Worked example: Finder and PresentFinder</p>
-    <pre class="code excerpt" data-file="IndexOf"><div class="ln"><span class="no">49</span><span class="src">/** Finds a value in an array, if it is there. */</span></div>
-<div class="ln"><span class="no">50</span><span class="src">interface Finder {</span></div>
-<div class="ln"><span class="no">51</span><span class="src">    /**</span></div>
-<div class="ln"><span class="no">52</span><span class="src">     * @return the smallest index i such that a[i] == x, or -1 if x</span></div>
-<div class="ln"><span class="no">53</span><span class="src">     *     does not occur in a</span></div>
-<div class="ln"><span class="no">54</span><span class="src">     */</span></div>
-<div class="ln"><span class="no">55</span><span class="src">    int indexOf(int[] a, int x);</span></div>
-<div class="ln"><span class="no">56</span><span class="src">}</span></div>
-<div class="ln"><span class="no">57</span><span class="src"></span></div>
-<div class="ln"><span class="no">58</span><span class="src">/** Finds a value known to be in an array. */</span></div>
-<div class="ln"><span class="no">59</span><span class="src">interface PresentFinder extends Finder {</span></div>
-<div class="ln"><span class="no">60</span><span class="src">    /**</span></div>
-<div class="ln"><span class="no">61</span><span class="src">     * @requires x occurs in a</span></div>
-<div class="ln"><span class="no">62</span><span class="src">     * @return the smallest index i such that a[i] == x</span></div>
-<div class="ln"><span class="no">63</span><span class="src">     */</span></div>
-<div class="ln"><span class="no">64</span><span class="src">    int indexOf(int[] a, int x);</span></div>
-<div class="ln"><span class="no">65</span><span class="src">}</span></div></pre>
-    <div class="prose"><p>A client written against Finder, argued from Finder's spec alone: no precondition, and no index is -1, so <code>contains</code> returns true exactly when x occurs in a. <code>main</code> hands it a Scan (a Finder that returns -1 at the end) and then a ScanAssuming:</p></div>
-    <pre class="code excerpt" data-file="IndexOf"><div class="ln"><span class="no">16</span><span class="src">public static boolean contains(Finder finder, int[] a, int x) {</span></div>
-<div class="ln"><span class="no">17</span><span class="src">    return finder.indexOf(a, x) != -1;</span></div>
-<div class="ln"><span class="no">18</span><span class="src">}</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">20</span><span class="src">public static void main(String[] args) {</span></div>
-<div class="ln"><span class="no">21</span><span class="src">    int[] a = {5, 3, 8, 3};</span></div>
-<div class="ln"><span class="no">22</span><span class="src">    Finder scan = new Scan();</span></div>
-<div class="ln"><span class="no">23</span><span class="src">    System.out.println("3 in a: " + contains(scan, a, 3));</span></div>
-<div class="ln"><span class="no">24</span><span class="src">    System.out.println("7 in a: " + contains(scan, a, 7));</span></div>
-<div class="ln"><span class="no">25</span><span class="src">    Finder assuming = new ScanAssuming();</span></div>
-<div class="ln"><span class="no">26</span><span class="src">    System.out.println("3 in a: " + contains(assuming, a, 3));</span></div>
-<div class="ln"><span class="no">27</span><span class="src">    System.out.println("7 in a: " + contains(assuming, a, 7));</span></div>
-<div class="ln"><span class="no">28</span><span class="src">}</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">79</span><span class="src">/** A PresentFinder that scans until it finds the value. */</span></div>
-<div class="ln"><span class="no">80</span><span class="src">class ScanAssuming implements PresentFinder {</span></div>
-<div class="ln"><span class="no">81</span><span class="src">    public int indexOf(int[] a, int x) {</span></div>
-<div class="ln"><span class="no">82</span><span class="src">        int i = 0;</span></div>
-<div class="ln"><span class="no">83</span><span class="src">        while (a[i] != x) {</span></div>
-<div class="ln"><span class="no">84</span><span class="src">            i = i + 1;</span></div>
-<div class="ln"><span class="no">85</span><span class="src">        }</span></div>
-<div class="ln"><span class="no">86</span><span class="src">        return i;</span></div>
-<div class="ln"><span class="no">87</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">88</span><span class="src">}</span></div></pre>
-    <div class="steps board"><ol>
-      <li><span class="lab">Preconditions</span><span class="mth">PresentFinder's is stronger</span><span class="note">It requires x to occur; Finder requires nothing. On a call where x is absent, Finder promises -1, and PresentFinder promises nothing at all.</span></li>
-      <li><span class="lab">Line 27</span><span class="mth"><code>contains(assuming, a, 7)</code></span><span class="note">7 isn't in a = {5, 3, 8, 3}. ScanAssuming's loop never stops at a match.</span></li>
-      <li><span class="lab">Line 83</span><span class="mth">throws <code>ArrayIndexOutOfBoundsException: Index 4 out of bounds for length 4</code></span><span class="note">Each piece meets its own spec. The mistake is the <code>extends</code> in PresentFinder's declaration: it lets a PresentFinder go where a Finder is expected.</span></li>
-    </ol></div>
-    <pre class="code term" data-not-lecture>$ java IndexOf
-3 in a: true
-7 in a: false
-3 in a: true
-Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 4 out of bounds for length 4
-    at ScanAssuming.indexOf(IndexOf.java:83)
-    at IndexOf.contains(IndexOf.java:17)
-    at IndexOf.main(IndexOf.java:27)</pre>
-  </div>
-  <div class="rule"><p><strong>Liskov substitution principle.</strong> If B is a behavioral subtype of A, a B may be used wherever an A is expected, and every argument made against A's specification is still right for the B. So: <strong>write <code>B extends A</code> or <code>B implements A</code> only if B is a behavioral subtype of A.</strong></p></div>
-
-  <div class="check" data-id="cse331-w5-l14-qc-swap">
-    <p>Quick check: swap the two Javadoc comments, so that Finder says <code>@requires x occurs in a</code> and PresentFinder promises the smallest index or -1. With the <code>extends</code> unchanged, is PresentFinder now a behavioral subtype of Finder?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w5-l14-qc-fixpf">
+    <p>Quick check: which change to PresentFinder's spec makes it a behavioral subtype of Finder?</p>
+    <div class="opts">
+      <label data-option="minus1"><input type="radio" name="cse331-w5-l14-qc-fixpf"> Drop the <code>@requires</code>, and return -1 when x is absent</label>
+      <label data-option="anyindex"><input type="radio" name="cse331-w5-l14-qc-fixpf"> Keep the <code>@requires</code>, and return any index i with <code>a[i] == x</code></label>
+      <label data-option="nonempty"><input type="radio" name="cse331-w5-l14-qc-fixpf"> Add <code>@requires a is not empty</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -1576,8 +1718,11 @@ Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 4 out
   <p class="where">Lecture 14 · <span class="today-chip" data-date="2026-10-30">Fri Oct 30</span></p>
   <a class="code-tab" href="#l14-code" target="_blank" rel="noopener">Open the Lecture 14 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>What javac checks</h1>
-  <div class="prose"><p>A Source keeps numbers somewhere, maybe a file, so its <code>positions</code> may fail to read them. An ArraySource keeps them in memory: it declares no exception, and promises an ArrayList. Same name and parameter type, so ArraySource's <code>positions</code> overrides Source's. javac compiles this file and prints nothing.</p></div>
-  <pre class="code excerpt" data-file="Checks"><div class="ln"><span class="no">20</span><span class="src">/** A sequence of numbers kept somewhere, such as in a file. */</span></div>
+
+  <div class="example">
+    <p class="example-head">Worked example: five ways to declare one override</p>
+    <p class="example-q">A Source may fail to read its numbers, so its <code>positions</code> throws IOException. An ArraySource keeps its numbers in memory. Which of these declarations of ArraySource's <code>positions</code> compile?</p>
+    <pre class="code excerpt" data-file="Checks"><div class="ln"><span class="no">20</span><span class="src">/** A sequence of numbers kept somewhere, such as in a file. */</span></div>
 <div class="ln"><span class="no">21</span><span class="src">interface Source {</span></div>
 <div class="ln"><span class="no">22</span><span class="src">    /**</span></div>
 <div class="ln"><span class="no">23</span><span class="src">     * @return a list of the indexes at which x occurs in this</span></div>
@@ -1585,53 +1730,34 @@ Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 4 out
 <div class="ln"><span class="no">25</span><span class="src">     * @throws IOException if the numbers could not be read</span></div>
 <div class="ln"><span class="no">26</span><span class="src">     */</span></div>
 <div class="ln"><span class="no">27</span><span class="src">    List&lt;Integer&gt; positions(int x) throws IOException;</span></div>
-<div class="ln"><span class="no">28</span><span class="src">}</span></div>
-<div class="ln"><span class="no">29</span><span class="src"></span></div>
-<div class="ln"><span class="no">30</span><span class="src">/** A sequence of numbers kept in an array in memory. */</span></div>
-<div class="ln"><span class="no">31</span><span class="src">interface ArraySource extends Source {</span></div>
-<div class="ln"><span class="no">32</span><span class="src">    /**</span></div>
-<div class="ln"><span class="no">33</span><span class="src">     * @return a new ArrayList of the indexes at which x occurs in</span></div>
-<div class="ln"><span class="no">34</span><span class="src">     *     this sequence, in increasing order</span></div>
-<div class="ln"><span class="no">35</span><span class="src">     */</span></div>
-<div class="ln"><span class="no">36</span><span class="src">    ArrayList&lt;Integer&gt; positions(int x);</span></div>
-<div class="ln"><span class="no">37</span><span class="src">}</span></div></pre>
-
-  <div class="example">
-    <p class="example-head">Worked example: three changed copies of line 36</p>
-    <div class="table-wrap">
-    <table class="plain case-table">
-      <tr><th>Line 36 in the copy</th><th>javac</th><th>Why</th></tr>
-      <tr data-case="collection"><td><pre class="code excerpt" data-file="Checks" data-changed="returnsCollection"><div class="ln removed"><span class="no">36</span><span class="src">ArrayList&lt;Integer&gt; positions(int x);</span></div>
-<div class="ln added"><span class="no">36</span><span class="src">java.util.Collection&lt;Integer&gt; positions(int x);</span></div></pre></td><td>refuses: <code>return type Collection&lt;Integer&gt; is not compatible with List&lt;Integer&gt;</code></td><td>A client of Source may call <code>get(0)</code> on the result, and only a list surely has one. An override may return the same type or a subtype, never a supertype.</td></tr>
-      <tr data-case="exception"><td><pre class="code excerpt" data-file="Checks" data-changed="throwsException"><div class="ln removed"><span class="no">36</span><span class="src">ArrayList&lt;Integer&gt; positions(int x);</span></div>
-<div class="ln added"><span class="no">36</span><span class="src">ArrayList&lt;Integer&gt; positions(int x) throws Exception;</span></div></pre></td><td>refuses: <code>overridden method does not throw Exception</code></td><td>A client of Source catches IOException. An Exception that isn't one would pass its catch by. An override may declare the same checked exceptions, fewer, or narrower ones, never a new one.</td></tr>
-      <tr data-case="long"><td><pre class="code excerpt" data-file="Checks" data-changed="longParam"><div class="ln removed"><span class="no">36</span><span class="src">ArrayList&lt;Integer&gt; positions(int x);</span></div>
-<div class="ln added"><span class="no">36</span><span class="src">@Override</span></div>
-<div class="ln added"><span class="no">36</span><span class="src">ArrayList&lt;Integer&gt; positions(long x);</span></div></pre></td><td>refuses: <code>method does not override or implement a method from a supertype</code></td><td>A wider parameter would be a weaker precondition, which is allowed. But Java tells methods apart by their parameter types, so <code>positions(long)</code> is a second method, an <strong>overload</strong>, not an override.</td></tr>
-    </table>
-    </div>
+<div class="ln"><span class="no">28</span><span class="src">}</span></div></pre>
+    <p class="note">Each row is <code>interface ArraySource extends Source { … }</code> with one declaration inside. Guess, then open the row.</p>
+    <ul class="decls">
+      <li data-variant="base" data-compiles="yes"><code>ArrayList&lt;Integer&gt; positions(int x);</code>
+        <details><summary>Compiles?</summary><p><strong class="yes">Compiles.</strong> ArrayList is a List: a narrower return type. No exception is fewer exceptions. This is the lecture's.</p></details></li>
+      <li data-variant="returnsCollection" data-compiles="no"><code>Collection&lt;Integer&gt; positions(int x);</code>
+        <details><summary>Compiles?</summary><p><strong class="no">Refused:</strong> <code>return type Collection&lt;Integer&gt; is not compatible with List&lt;Integer&gt;</code>. A caller may call <code>get(0)</code> on the result, and a Collection has no get.</p></details></li>
+      <li data-variant="throwsException" data-compiles="no"><code>ArrayList&lt;Integer&gt; positions(int x) throws Exception;</code>
+        <details><summary>Compiles?</summary><p><strong class="no">Refused:</strong> <code>overridden method does not throw Exception</code>. A caller's catch for IOException would let it through.</p></details></li>
+      <li data-variant="throwsNarrower" data-compiles="yes"><code>ArrayList&lt;Integer&gt; positions(int x) throws FileNotFoundException;</code>
+        <details><summary>Compiles?</summary><p><strong class="yes">Compiles.</strong> FileNotFoundException extends IOException, so the caller's catch still takes it.</p></details></li>
+      <li data-variant="longParam" data-compiles="no"><code>@Override ArrayList&lt;Integer&gt; positions(long x);</code>
+        <details><summary>Compiles?</summary><p><strong class="no">Refused:</strong> <code>method does not override or implement a method from a supertype</code>. A different parameter type makes a second method, an <strong>overload</strong>, not an override.</p></details></li>
+    </ul>
   </div>
-  <div class="rule"><p><strong>The rule.</strong> javac checks the part of the postcondition the types carry: an override's return type, and its checked exceptions, each the same or stronger. It checks no <code>@requires</code>, <code>@return</code> or <code>@effects</code>, and no unchecked exception: ScanAssuming threw one Finder never mentions, and IndexOf.java compiled. The rest of the comparison is the programmer's.</p></div>
 
-  <div class="check" data-id="cse331-w5-l14-qc-narrow">
-    <p>Quick check: a copy declares <code>throws java.io.FileNotFoundException</code> on line 36. FileNotFoundException extends IOException. Does javac compile it?</p>
-    <pre class="code excerpt" data-file="Checks" data-changed="throwsNarrower"><div class="ln"><span class="no">21</span><span class="src">interface Source {</span></div>
-<div class="ln"><span class="no">22</span><span class="src">    /**</span></div>
-<div class="ln"><span class="no">23</span><span class="src">     * @return a list of the indexes at which x occurs in this</span></div>
-<div class="ln"><span class="no">24</span><span class="src">     *     sequence, in increasing order</span></div>
-<div class="ln"><span class="no">25</span><span class="src">     * @throws IOException if the numbers could not be read</span></div>
-<div class="ln"><span class="no">26</span><span class="src">     */</span></div>
-<div class="ln"><span class="no">27</span><span class="src">    List&lt;Integer&gt; positions(int x) throws IOException;</span></div>
-<div class="ln"><span class="no">28</span><span class="src">}</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">31</span><span class="src">interface ArraySource extends Source {</span></div>
-<div class="ln"><span class="no">32</span><span class="src">    /**</span></div>
-<div class="ln"><span class="no">33</span><span class="src">     * @return a new ArrayList of the indexes at which x occurs in</span></div>
-<div class="ln"><span class="no">34</span><span class="src">     *     this sequence, in increasing order</span></div>
-<div class="ln"><span class="no">35</span><span class="src">     */</span></div>
-<div class="ln removed"><span class="no">36</span><span class="src">    ArrayList&lt;Integer&gt; positions(int x);</span></div>
-<div class="ln added"><span class="no">36</span><span class="src">    ArrayList&lt;Integer&gt; positions(int x) throws java.io.FileNotFoundException;</span></div>
-<div class="ln"><span class="no">37</span><span class="src">}</span></div></pre>
+  <div class="rule">
+    <p><strong>What javac checks in an override.</strong></p>
+    <ul>
+      <li>Return type: the same, or a subtype.</li>
+      <li>Checked exceptions: the same, fewer, or narrower.</li>
+      <li>Parameter types: exactly the same, or it's a different method.</li>
+    </ul>
+    <p>That is the part of "postcondition stronger or the same" that types can say. javac never reads the Javadoc: IndexOf.java compiles with PresentFinder extending Finder.</p>
+  </div>
+
+  <div class="check" data-id="cse331-w5-l14-qc-list">
+    <p>Quick check: ArraySource declares <code>List&lt;Integer&gt; positions(int x);</code>, the same return type as Source and no <code>throws</code>. Does it compile?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -1643,8 +1769,13 @@ Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 4 out
   <p class="where">Lecture 14 · <span class="today-chip" data-date="2026-10-30">Fri Oct 30</span></p>
   <a class="code-tab" href="#l14-code" target="_blank" rel="noopener">Open the Lecture 14 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>Is a Square a Rectangle?</h1>
-  <div class="prose"><p>The is-a test says yes: every square is a rectangle. So Shapes.java writes <code>class Square extends Rectangle</code>, with a setWidth that keeps the sides equal. A client, <code>widen</code>, was reasoned about against Rectangle's spec.</p></div>
-  <pre class="code excerpt" data-file="Shapes"><div class="ln"><span class="no">14</span><span class="src">/**</span></div>
+
+  <div class="example">
+    <p class="example-head">Worked example: widen a square</p>
+    <p class="example-q">Every square is a rectangle, so Square extends Rectangle. <code>widen</code> was proved correct from Rectangle's spec. Does <code>widen(new Square(2), 5)</code> keep its promise?</p>
+    <div class="walk" data-start="A 2 by 2 square goes in, with w = 5. Press Next step." data-vars="w:2 h:2">
+      <div class="walk-pic square-pic">
+        <div class="walk-code"><pre class="code excerpt" data-file="Shapes"><div class="ln"><span class="no">14</span><span class="src">/**</span></div>
 <div class="ln"><span class="no">15</span><span class="src"> * @modifies r</span></div>
 <div class="ln"><span class="no">16</span><span class="src"> * @effects sets r's width to w; r's height is unchanged</span></div>
 <div class="ln"><span class="no">17</span><span class="src"> * @return the area of r afterward</span></div>
@@ -1653,64 +1784,75 @@ Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 4 out
 <div class="ln"><span class="no">20</span><span class="src">    int h = r.getHeight();</span></div>
 <div class="ln"><span class="no">21</span><span class="src">    r.setWidth(w);</span></div>
 <div class="ln"><span class="no">22</span><span class="src">    return w * h;</span></div>
-<div class="ln"><span class="no">23</span><span class="src">}</span></div></pre>
-  <pre class="code excerpt" data-file="Shapes"><div class="ln"><span class="no">57</span><span class="src">/**</span></div>
+<div class="ln"><span class="no">23</span><span class="src">}</span></div></pre><pre class="code excerpt" data-file="Shapes"><div class="ln"><span class="no">82</span><span class="src">/**</span></div>
+<div class="ln"><span class="no">83</span><span class="src"> * @modifies this</span></div>
+<div class="ln"><span class="no">84</span><span class="src"> * @effects sets this square's width and height to w</span></div>
+<div class="ln"><span class="no">85</span><span class="src"> */</span></div>
+<div class="ln"><span class="no">86</span><span class="src">@Override</span></div>
+<div class="ln"><span class="no">87</span><span class="src">public void setWidth(int w) {</span></div>
+<div class="ln"><span class="no">88</span><span class="src">    super.setWidth(w);</span></div>
+<div class="ln"><span class="no">89</span><span class="src">    super.setHeight(w);</span></div>
+<div class="ln"><span class="no">90</span><span class="src">}</span></div></pre></div>
+        <div class="shape-side">
+          <div class="shape-grid"><div class="shape"></div></div>
+          <p class="shape-dims"></p>
+          <dl class="walk-vals">
+            <dt>h</dt><dd data-from="1"><code>2</code></dd>
+            <dt>widen returns</dt><dd data-from="3"><code>10</code></dd>
+            <dt>area afterward</dt><dd data-from="3"><code>25</code></dd>
+          </dl>
+        </div>
+      </div>
+      <ol class="walk-steps">
+        <li data-ln="20">Line 20 saves the height: <code>h</code> = 2.</li>
+        <li data-ln="21 88 89" data-vars="w:5 h:5">Line 21 calls <code>r.setWidth(5)</code>. The object is a Square, so Square's setWidth runs, and it sets both sides to 5.</li>
+        <li data-ln="22">Line 22 returns 5 × 2 = 10. The square's area is 25. widen promised the area afterward, so its promise is broken.</li>
+      </ol>
+    </div>
+    <div class="steps"><ol>
+      <li data-ask="Is widen wrong?">No. Rectangle's setWidth promises the height is unchanged, so w × h is the area. widen is right for every object that meets Rectangle's spec.
+        <pre class="code excerpt" data-file="Shapes"><div class="ln"><span class="no">57</span><span class="src">/**</span></div>
 <div class="ln"><span class="no">58</span><span class="src"> * @modifies this</span></div>
 <div class="ln"><span class="no">59</span><span class="src"> * @effects sets this rectangle's width to w; its height is</span></div>
 <div class="ln"><span class="no">60</span><span class="src"> *     unchanged</span></div>
 <div class="ln"><span class="no">61</span><span class="src"> */</span></div>
 <div class="ln"><span class="no">62</span><span class="src">public void setWidth(int w) {</span></div>
 <div class="ln"><span class="no">63</span><span class="src">    width = w;</span></div>
-<div class="ln"><span class="no">64</span><span class="src">}</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">76</span><span class="src">/** A rectangle whose width and height are always equal. */</span></div>
-<div class="ln"><span class="no">77</span><span class="src">class Square extends Rectangle {</span></div>
-<div class="ln"><span class="no">78</span><span class="src">    public Square(int side) {</span></div>
-<div class="ln"><span class="no">79</span><span class="src">        super(side, side);</span></div>
-<div class="ln"><span class="no">80</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">81</span><span class="src"></span></div>
-<div class="ln"><span class="no">82</span><span class="src">    /**</span></div>
-<div class="ln"><span class="no">83</span><span class="src">     * @modifies this</span></div>
-<div class="ln"><span class="no">84</span><span class="src">     * @effects sets this square's width and height to w</span></div>
-<div class="ln"><span class="no">85</span><span class="src">     */</span></div>
-<div class="ln"><span class="no">86</span><span class="src">    @Override</span></div>
-<div class="ln"><span class="no">87</span><span class="src">    public void setWidth(int w) {</span></div>
-<div class="ln"><span class="no">88</span><span class="src">        super.setWidth(w);</span></div>
-<div class="ln"><span class="no">89</span><span class="src">        super.setHeight(w);</span></div>
-<div class="ln"><span class="no">90</span><span class="src">    }</span></div></pre>
-
-  <div class="example">
-    <p class="example-head">Worked example: widen a 2 by 2 square to width 5</p>
-    <div class="steps board"><ol>
-      <li><span class="lab">Line 20</span><span class="mth"><code>h</code> = 2</span><span class="note">widen saves the height.</span></li>
-      <li><span class="lab">Line 21</span><span class="mth">the square is 5 by 5</span><span class="note">Dynamic dispatch runs Square's setWidth, which sets both sides.</span></li>
-      <li><span class="lab">Line 22</span><span class="mth">returns 10, area is 25</span><span class="note">widen's @return, "the area of r afterward", is false. The run printed <code>square: widen returned 10, area is 25</code>.</span></li>
+<div class="ln"><span class="no">64</span><span class="src">}</span></div></pre></li>
+      <li data-ask="Is Square's setWidth wrong?">No. It does what its own spec says: both sides become w.</li>
+      <li data-ask="Then what is?">The <code>extends</code>. On <code>setWidth(5)</code> for a 2 by 2 square, the two specs disagree:
+        <div class="table-wrap"><table class="plain spec-cmp">
+          <tr><th></th><th>Rectangle's setWidth</th><th>Square's setWidth</th></tr>
+          <tr><td>height afterward</td><td>2, unchanged</td><td>5</td></tr>
+        </table></div>
+        Neither promise implies the other: they are <strong>incomparable</strong>. So Square is a Java subtype and not a behavioral one. No better code fixes it: no square can keep both promises.</li>
     </ol></div>
   </div>
-  <div class="prose"><p>Who is to blame? Each setWidth meets its own spec, and widen is right for every object that meets Rectangle's. Compare the two specs on <code>setWidth(5)</code> on a 2 by 2 square: Square's leaves the height 5, where Rectangle's promises 2, so it isn't stronger; Rectangle's leaves 2, where Square's promises 5, so it isn't weaker. They are <strong>incomparable</strong>, and Square is a Java subtype that is not a behavioral one. No better code fixes it: on a square, no call can keep both promises.</p></div>
-  <div class="rule"><p><strong>Two ways out.</strong> (1) <strong>Shapes that can't change.</strong> In ImmutableShapes.java, Rectangle has no setters; <code>withWidth</code> returns a new rectangle. Square inherits it word for word, and a spec is as strong as itself, so Square is a behavioral subtype. (2) <strong>Composition.</strong> In ComposedSquare.java, Square holds a Rectangle in a field and forwards calls to it, with no setWidth. It reuses the code and isn't a Java subtype at all: passing it to widen doesn't compile.</p></div>
-  <pre class="code excerpt" data-file="ImmutableShapes"><div class="ln"><span class="no">49</span><span class="src">/**</span></div>
+
+  <h2>Two ways out</h2>
+  <div class="ways">
+    <div class="way">
+      <h3>Shapes that can't change</h3>
+      <p>Rectangle has no setters. <code>withWidth</code> returns a new rectangle. Square inherits it as it is, so Square keeps every promise.</p>
+      <pre class="code excerpt" data-file="ImmutableShapes"><div class="ln"><span class="no">49</span><span class="src">/**</span></div>
 <div class="ln"><span class="no">50</span><span class="src"> * @return a new rectangle whose width is w and whose height is</span></div>
 <div class="ln"><span class="no">51</span><span class="src"> *     this rectangle's height</span></div>
 <div class="ln"><span class="no">52</span><span class="src"> */</span></div>
 <div class="ln"><span class="no">53</span><span class="src">public Rectangle withWidth(int w) {</span></div>
 <div class="ln"><span class="no">54</span><span class="src">    return new Rectangle(w, height);</span></div>
 <div class="ln"><span class="no">55</span><span class="src">}</span></div></pre>
-  <pre class="code excerpt" data-file="ComposedSquare"><div class="ln"><span class="no">77</span><span class="src">/** A square: a width and a height that are always equal. */</span></div>
+    </div>
+    <div class="way">
+      <h3>Hold a Rectangle instead</h3>
+      <p>Square keeps a Rectangle in a field and forwards to it. It reuses the code without being a Java subtype, so <code>widen(square, 4)</code> doesn't compile.</p>
+      <pre class="code excerpt" data-file="ComposedSquare"><div class="ln"><span class="no">77</span><span class="src">/** A square: a width and a height that are always equal. */</span></div>
 <div class="ln"><span class="no">78</span><span class="src">class Square {</span></div>
 <div class="ln"><span class="no">79</span><span class="src">    // RI: rect's width equals rect's height</span></div>
 <div class="ln"><span class="no">80</span><span class="src">    private Rectangle rect;</span></div>
 <div class="ln"><span class="no">81</span><span class="src"></span></div>
 <div class="ln"><span class="no">82</span><span class="src">    public Square(int side) {</span></div>
 <div class="ln"><span class="no">83</span><span class="src">        rect = new Rectangle(side, side);</span></div>
-<div class="ln"><span class="no">84</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">85</span><span class="src"></span></div>
-<div class="ln"><span class="no">86</span><span class="src">    /** @return the width of this square */</span></div>
-<div class="ln"><span class="no">87</span><span class="src">    public int getWidth() {</span></div>
-<div class="ln"><span class="no">88</span><span class="src">        return rect.getWidth();</span></div>
-<div class="ln"><span class="no">89</span><span class="src">    }</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">96</span><span class="src">/**</span></div>
+<div class="ln"><span class="no">84</span><span class="src">    }</span></div></pre><pre class="code excerpt" data-file="ComposedSquare"><div class="ln"><span class="no">96</span><span class="src">/**</span></div>
 <div class="ln"><span class="no">97</span><span class="src"> * @modifies this</span></div>
 <div class="ln"><span class="no">98</span><span class="src"> * @effects sets this square's width and height to s</span></div>
 <div class="ln"><span class="no">99</span><span class="src"> */</span></div>
@@ -1718,10 +1860,12 @@ Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 4 out
 <div class="ln"><span class="no">101</span><span class="src">    rect.setWidth(s);</span></div>
 <div class="ln"><span class="no">102</span><span class="src">    rect.setHeight(s);</span></div>
 <div class="ln"><span class="no">103</span><span class="src">}</span></div></pre>
-  <div class="rule warn"><p><strong>The is-a test is not the test.</strong> Whether one class may extend another depends on what the other promises. The JDK has the same mistake: <code>java.util.Properties</code>, a table of string keys and values, extends <code>Hashtable</code>, whose <code>put</code> can store a key that isn't a string; its documentation says of put: "Their use is strongly discouraged."</p></div>
+    </div>
+  </div>
+  <div class="rule warn"><p><strong>"Is-a" is not the test.</strong> Ask whether the subclass keeps every promise of the superclass's spec. The JDK got this wrong too: <code>Properties</code> extends <code>Hashtable</code>.</p></div>
 
   <div class="check" data-id="cse331-w5-l14-qc-immutable">
-    <p>Quick check: in ImmutableShapes.java, Square declares only a constructor. What does <code>new Square(2).withWidth(5)</code> return, as width by height?</p>
+    <p>Quick check: with the shapes that can't change, what does <code>new Square(2).withWidth(5)</code> return?</p>
     <pre class="code excerpt" data-file="ImmutableShapes"><div class="ln"><span class="no">49</span><span class="src">/**</span></div>
 <div class="ln"><span class="no">50</span><span class="src"> * @return a new rectangle whose width is w and whose height is</span></div>
 <div class="ln"><span class="no">51</span><span class="src"> *     this rectangle's height</span></div>
@@ -1729,7 +1873,12 @@ Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 4 out
 <div class="ln"><span class="no">53</span><span class="src">public Rectangle withWidth(int w) {</span></div>
 <div class="ln"><span class="no">54</span><span class="src">    return new Rectangle(w, height);</span></div>
 <div class="ln"><span class="no">55</span><span class="src">}</span></div></pre>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="e.g. 3 by 4"><button class="btn primary">Check</button></div>
+    <div class="opts">
+      <label data-option="5by5"><input type="radio" name="cse331-w5-l14-qc-immutable"> a 5 by 5 rectangle</label>
+      <label data-option="5by2"><input type="radio" name="cse331-w5-l14-qc-immutable"> a 5 by 2 rectangle</label>
+      <label data-option="2by2"><input type="radio" name="cse331-w5-l14-qc-immutable"> the same 2 by 2 square</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -1740,58 +1889,79 @@ Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 4 out
   <p class="where">Lecture 14 · <span class="today-chip" data-date="2026-10-30">Fri Oct 30</span></p>
   <a class="code-tab" href="#l14-code" target="_blank" rel="noopener">Open the Lecture 14 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>Lecture 14 practice</h1>
-  <div class="prose"><p>The lecture's classes, with a few changed copies. Every output and every javac verdict here is from a real run; the spec comparisons were checked over a range of inputs.</p></div>
+  <div class="prose"><p>Small made-up programs, one idea each. Every answer was checked by compiling or running the code.</p></div>
   <div data-progress-bar></div>
 
   <h2 class="practice-group">Dispatch</h2>
-  <p class="note">Lesson: <a href="#l14-dispatch">Which getPrice runs?</a></p>
+  <p class="note">Lesson: <a href="#l14-dispatch">One object, two prices</a></p>
+  <article class="task" data-id="cse331-w5-l14-p-ticket" data-part-checks>
+    <h2>1. A child ticket</h2>
+    <p class="prompt">The m&amp;ms bug, in new code. Fill in what each call returns.</p>
+    <pre class="code" data-not-lecture data-java="Tickets">class Ticket {
+    double base = 10.0;
 
-  <article class="task" data-id="cse331-w5-l14-p-gum" data-part-checks>
-    <h2>1. Gum at a quarter off</h2>
-    <p class="prompt">A changed copy of main puts gum in the cart in place of the m&amp;ms: price 4.0, discount 0.25. Product's toString reads the field <code>price</code>; SaleProduct overrides getPrice. Java prints a double such as 2 as <code>2.0</code>.</p>
-    <pre class="code excerpt" data-file="Products" data-changed="gumInCart"><div class="ln"><span class="no">16</span><span class="src">List&lt;Product&gt; cart = new ArrayList&lt;&gt;();</span></div>
-<div class="ln"><span class="no">17</span><span class="src">cart.add(new Product("skittles", 2.0));</span></div>
-<div class="ln removed"><span class="no">18</span><span class="src">cart.add(new SaleProduct("m&amp;ms", 2.0, 0.5));</span></div>
-<div class="ln added"><span class="no">18</span><span class="src">cart.add(new SaleProduct("gum", 4.0, 0.25));</span></div>
-<div class="ln"><span class="no">19</span><span class="src">for (Product p : cart) {</span></div>
-<div class="ln"><span class="no">20</span><span class="src">    System.out.println(p);</span></div>
-<div class="ln"><span class="no">21</span><span class="src">}</span></div>
-<div class="ln"><span class="no">22</span><span class="src">System.out.println("total: $" + total(cart));</span></div></pre>
-    <pre class="code excerpt" data-file="Products"><div class="ln"><span class="no">28</span><span class="src">for (Product p : cart) {</span></div>
-<div class="ln"><span class="no">29</span><span class="src">    sum = sum + p.getPrice();</span></div>
-<div class="ln"><span class="no">30</span><span class="src">}</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">55</span><span class="src">/** @return this product's name and price, as "name: $price" */</span></div>
-<div class="ln"><span class="no">56</span><span class="src">@Override</span></div>
-<div class="ln"><span class="no">57</span><span class="src">public String toString() {</span></div>
-<div class="ln"><span class="no">58</span><span class="src">    return name + ": $" + price;</span></div>
-<div class="ln"><span class="no">59</span><span class="src">}</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">75</span><span class="src">@Override</span></div>
-<div class="ln"><span class="no">76</span><span class="src">public double getPrice() {</span></div>
-<div class="ln"><span class="no">77</span><span class="src">    return super.getPrice() * (1 - discount);</span></div>
-<div class="ln"><span class="no">78</span><span class="src">}</span></div></pre>
-    <div class="answer-spec" data-part="line" data-label="The line printed for the gum" data-placeholder="exactly as printed"></div>
-    <div class="answer-spec" data-part="total" data-label="The last line" data-placeholder="exactly as printed"></div>
-    <div class="answer-spec" data-part="fixed" data-label="In a copy whose toString calls <code>getPrice()</code>, the line printed for the gum" data-placeholder="exactly as printed"></div>
+    double price() { return base; }
+
+    String label() { return "$" + base; }
+
+    String receipt() { return "pay $" + price(); }
+}
+
+class ChildTicket extends Ticket {
+    @Override
+    double price() { return base / 2; }
+}</pre>
+    <pre class="code" data-not-lecture>Ticket t = new ChildTicket();</pre>
+    <div class="answer-spec" data-part="price" data-label="<code>t.price()</code>" data-placeholder="a number"></div>
+    <div class="answer-spec" data-part="label" data-label="<code>t.label()</code>" data-before='"$' data-after='"' data-placeholder="number"></div>
+    <div class="answer-spec" data-part="receipt" data-label="<code>t.receipt()</code>" data-before='"pay $' data-after='"' data-placeholder="number"></div>
     <ol class="hints">
-      <li>Which method does each line call on the gum: the field, or the overridden getPrice?</li>
-      <li>4.0 * (1 - 0.25) = 3.0.</li>
+      <li>Which class's <code>price()</code> runs on a ChildTicket?</li>
+      <li><code>label</code> reads the field. <code>receipt</code> calls the method.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>toString reads the field: <code>gum: $4.0</code>.</li>
-      <li>total calls getPrice: 2.0 for the skittles plus 3.0 for the gum: <code>total: $5.0</code>.</li>
-      <li>With toString calling getPrice, dynamic dispatch runs SaleProduct's: <code>gum: $3.0</code>.</li>
-      <li class="answer"><code>gum: $4.0</code>; <code>total: $5.0</code>; <code>gum: $3.0</code>.</li>
+      <li>The object is a ChildTicket, so <code>price()</code> runs ChildTicket's: 10.0 / 2 = 5.0.</li>
+      <li><code>label</code> reads the field <code>base</code>, which is still 10.0: <code>"$10.0"</code>.</li>
+      <li><code>receipt</code> calls <code>price()</code>, and dispatch runs ChildTicket's: <code>"pay $5.0"</code>.</li>
+      <li class="answer">5.0; <code>"$10.0"</code>; <code>"pay $5.0"</code>.</li>
     </ol></div></div>
   </article>
 
-  <h2 class="practice-group">Comparing specifications</h2>
-  <p class="note">Lessons: <a href="#l14-behavioral">A behavioral subtype keeps every promise</a>, <a href="#l14-compiler">What javac checks</a></p>
+  <h2 class="practice-group">Java subtypes</h2>
+  <p class="note">Lesson: <a href="#l14-words">Five words, in tiny code</a></p>
+  <article class="task" data-id="cse331-w5-l14-p-rings" data-part-checks>
+    <h2>2. Which lines compile?</h2>
+    <p class="prompt">Each part is one line in a method, with these types.</p>
+    <pre class="code" data-not-lecture data-java="Rings">interface Shape {
+    double area();
+}
 
+class Circle implements Shape {
+    public double area() { return 3.0; }
+}
+
+class Ring extends Circle {
+}</pre>
+    <div class="answer-spec" data-part="ring" data-label="<code>Shape s = new Ring();</code>"></div>
+    <div class="answer-spec" data-part="circle" data-label="<code>Ring r = new Circle();</code>"></div>
+    <div class="answer-spec" data-part="declared" data-label="<code>Shape s = new Circle();</code> and then <code>Circle c = s;</code>"></div>
+    <ol class="hints">
+      <li>Follow the chain up from the class on the right: Ring, Circle, Shape.</li>
+      <li>For <code>Circle c = s;</code>, the compiler knows only that <code>s</code> is a Shape.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Ring extends Circle, which implements Shape: a Ring is a Java subtype of Shape. Compiles.</li>
+      <li>A Circle is not a Ring: the chain only goes up. Refused.</li>
+      <li><code>s</code> is declared a Shape, and not every Shape is a Circle. The compiler goes by the declared type, not by the object. Refused.</li>
+      <li class="answer">Yes; no; no.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Behavioral subtypes</h2>
+  <p class="note">Lesson: <a href="#l14-behavioral">When is a subtype safe?</a></p>
   <article class="task" data-id="cse331-w5-l14-p-halver" data-part-checks>
-    <h2>2. Three subtypes of Halver</h2>
-    <p class="prompt">A type B is a behavioral subtype of a type A if every object that satisfies B's specification satisfies A's: B's precondition is weaker or the same, and on every call A allows, B's postcondition is stronger or the same. Here A is the interface Halver, and each part names a B that would be declared <code>extends Halver</code>. Java's <code>n / 2</code> rounds toward zero.</p>
+    <h2>3. Three would-be subtypes of Halver</h2>
+    <p class="prompt">Each class would be declared <code>extends Halver</code>. Is it a behavioral subtype? <code>n / 2</code> rounds toward zero.</p>
     <pre class="code" data-not-lecture>interface Halver {
     /**
      * @requires n is even
@@ -1799,65 +1969,61 @@ Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 4 out
      */
     int half(int n);
 }</pre>
-    <div class="answer-spec" data-part="any" data-label="AnyHalver: no <code>@requires</code>; <code>@return n / 2</code>. A behavioral subtype of Halver?"></div>
-    <div class="answer-spec" data-part="positive" data-label="PositiveHalver: <code>@requires n is even and n &gt; 0</code>; <code>@return n / 2</code>. A behavioral subtype?"></div>
-    <div class="answer-spec" data-part="loose" data-label="LooseHalver: <code>@requires n is even</code>; <code>@return n / 2 or n / 2 + 1</code>. A behavioral subtype?"></div>
+    <div class="table-wrap"><table class="plain spec-cmp">
+      <tr><th></th><th><code>@requires</code></th><th><code>@return</code></th></tr>
+      <tr><td>AnyHalver</td><td>nothing</td><td><code>n / 2</code></td></tr>
+      <tr><td>PositiveHalver</td><td>n is even and n &gt; 0</td><td><code>n / 2</code></td></tr>
+      <tr><td>LooseHalver</td><td>n is even</td><td><code>n / 2</code> or <code>n / 2 + 1</code></td></tr>
+    </table></div>
+    <div class="answer-spec" data-part="any" data-label="AnyHalver"></div>
+    <div class="answer-spec" data-part="positive" data-label="PositiveHalver"></div>
+    <div class="answer-spec" data-part="loose" data-label="LooseHalver"></div>
     <ol class="hints">
-      <li>Compare the preconditions first. Then compare the postconditions only on even n.</li>
-      <li>Find one call Halver allows where the B promises less: that is a counterexample.</li>
+      <li>Compare the preconditions first. Then compare the returns, only on even n.</li>
+      <li>Look for one call Halver allows where the class promises less.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
       <li>AnyHalver: no precondition is weaker than "n is even", and on even n both return n / 2. Yes.</li>
-      <li>PositiveHalver: a stronger precondition. On <code>half(-4)</code>, which Halver allows and promises -2, it promises nothing. No.</li>
-      <li>LooseHalver: same precondition, weaker postcondition. On <code>half(4)</code> it may return 3, where Halver promises 2. No.</li>
+      <li>PositiveHalver: a stronger precondition. On <code>half(-4)</code>, which Halver allows and answers with -2, it promises nothing. No.</li>
+      <li>LooseHalver: the same precondition and a weaker return. On <code>half(4)</code> it may return 3, where Halver promises 2. No.</li>
       <li class="answer">Yes; no; no.</li>
     </ol></div></div>
   </article>
 
-  <article class="task" data-id="cse331-w5-l14-p-javac" data-part-checks>
-    <h2>3. Does javac accept the override?</h2>
-    <p class="prompt">Each part is a copy of Checks.java with line 36 changed. Source's <code>positions</code> returns a <code>List&lt;Integer&gt;</code> and <code>throws IOException</code>. An override may return the same type or a subtype, and declare the same checked exceptions, fewer, or narrower ones.</p>
-    <pre class="code excerpt" data-file="Checks"><div class="ln"><span class="no">21</span><span class="src">interface Source {</span></div>
-<div class="ln"><span class="no">22</span><span class="src">    /**</span></div>
-<div class="ln"><span class="no">23</span><span class="src">     * @return a list of the indexes at which x occurs in this</span></div>
-<div class="ln"><span class="no">24</span><span class="src">     *     sequence, in increasing order</span></div>
-<div class="ln"><span class="no">25</span><span class="src">     * @throws IOException if the numbers could not be read</span></div>
-<div class="ln"><span class="no">26</span><span class="src">     */</span></div>
-<div class="ln"><span class="no">27</span><span class="src">    List&lt;Integer&gt; positions(int x) throws IOException;</span></div>
-<div class="ln"><span class="no">28</span><span class="src">}</span></div></pre>
-    <pre class="code excerpt" data-file="Checks" data-changed="returnsObject"><div class="ln"><span class="no">31</span><span class="src">interface ArraySource extends Source {</span></div>
-<div class="ln"><span class="no">32</span><span class="src">    /**</span></div>
-<div class="ln"><span class="no">33</span><span class="src">     * @return a new ArrayList of the indexes at which x occurs in</span></div>
-<div class="ln"><span class="no">34</span><span class="src">     *     this sequence, in increasing order</span></div>
-<div class="ln"><span class="no">35</span><span class="src">     */</span></div>
-<div class="ln removed"><span class="no">36</span><span class="src">    ArrayList&lt;Integer&gt; positions(int x);</span></div>
-<div class="ln added"><span class="no">36</span><span class="src">    Object positions(int x);</span></div>
-<div class="ln"><span class="no">37</span><span class="src">}</span></div></pre>
-    <div class="answer-spec" data-part="object" data-label="Returning <code>Object</code>: does it compile?"></div>
-    <pre class="code excerpt" data-file="Checks" data-changed="returnsList"><div class="ln removed"><span class="no">36</span><span class="src">ArrayList&lt;Integer&gt; positions(int x);</span></div>
-<div class="ln added"><span class="no">36</span><span class="src">List&lt;Integer&gt; positions(int x);</span></div></pre>
-    <div class="answer-spec" data-part="list" data-label="Returning <code>List&lt;Integer&gt;</code>, no throws: does it compile?"></div>
-    <pre class="code excerpt" data-file="Checks" data-changed="longNoOverride"><div class="ln removed"><span class="no">36</span><span class="src">ArrayList&lt;Integer&gt; positions(int x);</span></div>
-<div class="ln added"><span class="no">36</span><span class="src">ArrayList&lt;Integer&gt; positions(long x);</span></div></pre>
-    <div class="answer-spec" data-part="long" data-label="Taking a <code>long</code>, with no <code>@Override</code>: does it compile?"></div>
+  <h2 class="practice-group">What javac checks</h2>
+  <p class="note">Lesson: <a href="#l14-compiler">What javac checks</a></p>
+  <article class="task" data-id="cse331-w5-l14-p-reader" data-part-checks>
+    <h2>4. Override a reader</h2>
+    <p class="prompt">MemoryReader overrides <code>lines()</code>. Does it compile with each declaration?</p>
+    <pre class="code" data-not-lecture data-java="Readers">class Reader {
+    List&lt;String&gt; lines() throws IOException {
+        return new ArrayList&lt;&gt;();
+    }
+}
+
+class MemoryReader extends Reader {
+    @Override
+    // one declaration from below
+}</pre>
+    <div class="answer-spec" data-part="arraylist" data-label="<code>ArrayList&lt;String&gt; lines() { … }</code>"></div>
+    <div class="answer-spec" data-part="collection" data-label="<code>Collection&lt;String&gt; lines() { … }</code>"></div>
+    <div class="answer-spec" data-part="exception" data-label="<code>List&lt;String&gt; lines() throws Exception { … }</code>"></div>
     <ol class="hints">
-      <li>Object is a supertype of List.</li>
-      <li>A different parameter type makes a second method, not an override.</li>
+      <li>Return type: the same or a subtype. Checked exceptions: the same, fewer, or narrower.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>Object</code> is wider than <code>List&lt;Integer&gt;</code>: javac refuses, <code>return type Object is not compatible with List&lt;Integer&gt;</code>.</li>
-      <li>The same return type and no exceptions: fewer is allowed. It compiles.</li>
-      <li><code>positions(long)</code> is an overload. With no <code>@Override</code> to ask, javac compiles it, and ArraySource then has two methods named positions.</li>
-      <li class="answer">No; yes; yes.</li>
+      <li>ArrayList is a subtype of List, and no exception is fewer. Compiles.</li>
+      <li>Collection is a supertype of List: a caller of Reader's <code>lines()</code> may call <code>get(0)</code>. Refused.</li>
+      <li>Exception is wider than IOException: a caller's catch for IOException would let it through. Refused.</li>
+      <li class="answer">Yes; no; no.</li>
     </ol></div></div>
   </article>
 
   <h2 class="practice-group">Square and Rectangle</h2>
   <p class="note">Lesson: <a href="#l14-square">Is a Square a Rectangle?</a></p>
-
   <article class="task" data-id="cse331-w5-l14-p-widen" data-part-checks>
-    <h2>4. widen on a 3 by 3 square</h2>
-    <p class="prompt">In Shapes.java, Square extends Rectangle and overrides setWidth to set both sides. A client calls <code>widen(new Square(3), 4)</code>.</p>
+    <h2>5. widen on a 3 by 3 square</h2>
+    <p class="prompt">Square extends Rectangle, and its setWidth sets both sides. A client calls <code>widen(new Square(3), 4)</code>.</p>
     <pre class="code excerpt" data-file="Shapes"><div class="ln"><span class="no">14</span><span class="src">/**</span></div>
 <div class="ln"><span class="no">15</span><span class="src"> * @modifies r</span></div>
 <div class="ln"><span class="no">16</span><span class="src"> * @effects sets r's width to w; r's height is unchanged</span></div>
@@ -1867,24 +2033,23 @@ Exception in thread "main" java.lang.ArrayIndexOutOfBoundsException: Index 4 out
 <div class="ln"><span class="no">20</span><span class="src">    int h = r.getHeight();</span></div>
 <div class="ln"><span class="no">21</span><span class="src">    r.setWidth(w);</span></div>
 <div class="ln"><span class="no">22</span><span class="src">    return w * h;</span></div>
-<div class="ln"><span class="no">23</span><span class="src">}</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">86</span><span class="src">@Override</span></div>
+<div class="ln"><span class="no">23</span><span class="src">}</span></div></pre>
+    <pre class="code excerpt" data-file="Shapes"><div class="ln"><span class="no">86</span><span class="src">@Override</span></div>
 <div class="ln"><span class="no">87</span><span class="src">public void setWidth(int w) {</span></div>
 <div class="ln"><span class="no">88</span><span class="src">    super.setWidth(w);</span></div>
 <div class="ln"><span class="no">89</span><span class="src">    super.setHeight(w);</span></div>
 <div class="ln"><span class="no">90</span><span class="src">}</span></div></pre>
     <div class="answer-spec" data-part="ret" data-label="What widen returns" data-placeholder="a number"></div>
     <div class="answer-spec" data-part="area" data-label="The square's area afterward" data-placeholder="a number"></div>
-    <div class="answer-spec" data-part="composed" data-label="In ComposedSquare.java, Square holds a Rectangle in a field and declares no <code>extends</code>. Does <code>widen(new Square(3), 4)</code> compile there?"></div>
+    <div class="answer-spec" data-part="composed" data-label="If Square held a Rectangle in a field instead, with no <code>extends</code>, would the call compile?"></div>
     <ol class="hints">
       <li>widen multiplies w by the height it saved before the call.</li>
-      <li>Is a class with no <code>extends Rectangle</code> a Java subtype of Rectangle?</li>
+      <li>Without <code>extends</code> or <code>implements</code>, is a class a Java subtype of Rectangle?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>h = 3. setWidth(4) on the square sets both sides to 4. widen returns 4 * 3 = 12.</li>
-      <li>The square is 4 by 4: area 16. widen's @return is false again.</li>
-      <li>ComposedSquare's Square doesn't reach Rectangle by any extends or implements, so javac refuses: <code>Square cannot be converted to Rectangle</code>.</li>
+      <li>h = 3. setWidth(4) on the square sets both sides to 4. widen returns 4 × 3 = 12.</li>
+      <li>The square is 4 by 4: area 16. widen's promise is broken again.</li>
+      <li>A class with no <code>extends Rectangle</code> doesn't reach Rectangle, so javac refuses the call: <code>Square cannot be converted to Rectangle</code>.</li>
       <li class="answer">12; 16; no.</li>
     </ol></div></div>
   </article>

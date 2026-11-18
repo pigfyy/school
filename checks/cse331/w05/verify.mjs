@@ -79,27 +79,19 @@ const SHOWS = {
   "cse331-w5-l13-qc-wide": ["TraceSwallow:7-14"],
   "cse331-w5-l13-p-parse": ["Calculator:57-61,90-91,100-107"],
   "cse331-w5-l13-p-draft": ["DraftStack:67-77", "CalcStackTest:46-54"],
-  "l14-dispatch": ["Products:15-23"],
-  "l14-dispatch:example": ["Products:25-32,55-59,75-78"],
-  "cse331-w5-l14-qc-fixed": ["fixedToString@Products:55-59"],
-  "cse331-w5-l14-qc-string": ["stringInCart@Products:16-17"],
-  "l14-behavioral": ["IndexOf:31-47"],
-  "l14-behavioral:example": ["IndexOf:16-18,20-28,49-65,79-88"],
-  "l14-compiler": ["Checks:20-37"],
-  "l14-compiler:collection": ["returnsCollection@Checks:36"],
-  "l14-compiler:exception": ["throwsException@Checks:36"],
-  "l14-compiler:long": ["longParam@Checks:36"],
-  "cse331-w5-l14-qc-narrow": ["throwsNarrower@Checks:21-28,31-37"],
-  "l14-square": ["Shapes:14-23,57-64,76-90", "ImmutableShapes:49-55", "ComposedSquare:77-89,96-103"],
+  "l14-dispatch:example": ["Products:15-23,25-32,50-53,55-59,75-78", "fixedToString@Products:55-59"],
+  "l14-behavioral:example": ["IndexOf:16-18,20-28,49-56,58-65,79-88"],
+  "cse331-w5-l14-qc-first": ["IndexOf:31-47"],
+  "l14-compiler:example": ["Checks:20-28"],
+  "l14-square:example": ["Shapes:14-23,57-64,82-90"],
+  "l14-square": ["ImmutableShapes:49-55", "ComposedSquare:77-84,96-103"],
   "cse331-w5-l14-qc-immutable": ["ImmutableShapes:49-55"],
-  "cse331-w5-l14-p-gum": ["gumInCart@Products:16-22", "Products:28-30,55-59,75-78"],
-  "cse331-w5-l14-p-javac": ["Checks:21-28", "returnsObject@Checks:31-37", "returnsList@Checks:36", "longNoOverride@Checks:36"],
   "cse331-w5-l14-p-widen": ["Shapes:14-23,86-90"],
 };
 const LECTURES = {
   l12: { code: "l12-code", pages: ["home", "l12-goals", "l12-dom", "l12-fetch", "l12-loop", "l12-client", "l12-practice"] },
   l13: { code: "l13-code", pages: ["l13-goals", "l13-stack", "l13-catch", "l13-class", "l13-claim", "l13-practice"] },
-  l14: { code: "l14-code", pages: ["l14-goals", "l14-dispatch", "l14-behavioral", "l14-compiler", "l14-square", "l14-practice"] },
+  l14: { code: "l14-code", pages: ["l14-goals", "l14-words", "l14-dispatch", "l14-behavioral", "l14-compiler", "l14-square", "l14-practice"] },
 };
 
 let checks = 0, fails = 0;
@@ -508,52 +500,112 @@ for (const name of ["plain", "finally"]) {
 {
   const P = build(file("Products"));
   ok("java", P.ok, P.err);
-  ok("java", jrun(P.dir, ["Products"]).stdout === "skittles: $2.0\nm&ms: $2.0\ntotal: $3.0\n", "Products prints the lecture's run");
+  const run = jrun(P.dir, ["Products"]).stdout;
+  ok("java", run === "skittles: $2.0\nm&ms: $2.0\ntotal: $3.0\n", "Products prints the lecture's run");
   const fx = build(copy(ran("fixedToString", "Products with toString calling getPrice")));
   const fxo = jrun(fx.dir, ["Products"]).stdout;
   ok("java", fxo === "skittles: $2.0\nm&ms: $1.0\ntotal: $3.0\n", `the fixed toString prints the lecture's run: ${fxo}`);
-  keyIs("cse331-w5-l14-qc-fixed", fxo.split("\n")[1]);
+  // the dispatch page prints both runs, as they are
+  const terms = [...pageOf("l14-dispatch").matchAll(/<pre class="code term" data-not-lecture>\$ java Products\n([\s\S]*?)<\/pre>/g)].map((m) => ent(m[1]) + "\n");
+  ok("java", JSON.stringify(terms) === JSON.stringify([run, fxo]), `#l14-dispatch shows the run and the fixed run: ${JSON.stringify(terms)}`);
+  // the gum, in the original code: what the receipt prints and what total counts
+  const gum = build({ ...file("Products"), GumProbe: 'public class GumProbe {\n    public static void main(String[] a) {\n        Product p = new SaleProduct("gum", 4.0, 0.25);\n        System.out.println(p);\n        System.out.println(p.getPrice());\n    }\n}' });
+  const [line, counted] = jrun(gum.dir, ["GumProbe"]).stdout.trim().split("\n");
+  ok("java", line.startsWith("gum: $"), `the gum prints ${line}`);
+  keyIs("cse331-w5-l14-qc-gumline", String(Number(line.slice("gum: $".length))));
+  keyIs("cse331-w5-l14-qc-gumtotal", String(Number(counted)));
   const st = build(copy(ran("stringInCart", "javac on a String in the cart")));
   ok("java", !st.ok && /Products\.java:17: error: incompatible types: String cannot be converted to Product/.test(st.err), `a String in the cart: ${st.err.split("\n")[0]}`);
   keyIs("cse331-w5-l14-qc-string", st.ok ? "yes" : "no");
-  const gum = jrun(build(copy(ran("gumInCart", "Products with gum"))).dir, ["Products"]).stdout.trim().split("\n");
-  keyIs("cse331-w5-l14-p-gum.line", gum[1]);
-  keyIs("cse331-w5-l14-p-gum.total", gum[2]);
-  const gf = jrun(build(copy(ran("gumFixed", "Products with gum and the fixed toString"))).dir, ["Products"]).stdout.trim().split("\n");
-  keyIs("cse331-w5-l14-p-gum.fixed", gf[1]);
 
   const I = build(file("IndexOf"));
   const io = jrun(I.dir, ["IndexOf"]);
   ok("java", io.stdout === "3 in a: true\n7 in a: false\n3 in a: true\n" && /ArrayIndexOutOfBoundsException: Index 4 out of bounds for length 4\n\s+at ScanAssuming\.indexOf\(IndexOf\.java:83\)\n\s+at IndexOf\.contains\(IndexOf\.java:17\)\n\s+at IndexOf\.main\(IndexOf\.java:27\)/.test(io.stderr), `IndexOf's run: ${io.stdout}${io.stderr}`);
+  const ioTerm = /<pre class="code term" data-not-lecture>\$ java IndexOf\n([\s\S]*?)<\/pre>/.exec(pageOf("l14-behavioral"))?.[1];
+  ok("java", ioTerm && ent(ioTerm) + "\n" === io.stdout + io.stderr.replace(/\t/g, "    "), "#l14-behavioral shows IndexOf's run as it is");
 
-  const javacSays = (v) => { const b = build(copy(ran(v, `javac on ${v}`))); return { ok: b.ok, err: b.err }; };
+  // the compiler page: each candidate line 36 of ArraySource, as shown, and javac's verdict on it
   ok("java", build(file("Checks")).ok, "Checks.java compiles");
-  const coll = javacSays("returnsCollection"), exc = javacSays("throwsException"), lng = javacSays("longParam");
-  ok("java", !coll.ok && /Checks\.java:36: error: positions\(int\) in ArraySource clashes with positions\(int\) in Source[\s\S]*return type Collection<Integer> is not compatible with List<Integer>/.test(coll.err), `Collection: ${coll.err}`);
-  ok("java", !exc.ok && /Checks\.java:36: error: positions\(int\) in ArraySource clashes with positions\(int\) in Source[\s\S]*overridden method does not throw Exception/.test(exc.err), `Exception: ${exc.err}`);
-  ok("java", !lng.ok && /Checks\.java:36: error: method does not override or implement a method from a supertype/.test(lng.err), `long: ${lng.err}`);
-  keyIs("cse331-w5-l14-qc-narrow", javacSays("throwsNarrower").ok ? "yes" : "no");
-  const obj = javacSays("returnsObject");
-  ok("java", !obj.ok && /return type Object is not compatible with List<Integer>/.test(obj.err), `Object: ${obj.err}`);
-  keyIs("cse331-w5-l14-p-javac.object", obj.ok ? "yes" : "no");
-  keyIs("cse331-w5-l14-p-javac.list", javacSays("returnsList").ok ? "yes" : "no");
-  keyIs("cse331-w5-l14-p-javac.long", javacSays("longNoOverride").ok ? "yes" : "no");
+  const javacSays = (v) => { const b = build(copy(ran(v, `javac on ${v}`))); return { ok: b.ok, err: b.err }; };
+  const says = { base: { ok: true, err: "" } };
+  for (const v of ["returnsCollection", "throwsException", "throwsNarrower", "longParam"]) says[v] = javacSays(v);
+  ok("java", /return type Collection<Integer> is not compatible with List<Integer>/.test(says.returnsCollection.err), `Collection: ${says.returnsCollection.err}`);
+  ok("java", /overridden method does not throw Exception/.test(says.throwsException.err), `Exception: ${says.throwsException.err}`);
+  ok("java", /method does not override or implement a method from a supertype/.test(says.longParam.err), `long: ${says.longParam.err}`);
+  const squash = (s) => s.replace(/\s+/g, " ").trim();
+  const decls = [...pageOf("l14-compiler").matchAll(/<li data-variant="(\w+)" data-compiles="(yes|no)"><code>([\s\S]*?)<\/code>([\s\S]*?)<\/li>/g)];
+  ok("java", decls.length === 5, `#l14-compiler lists five declarations: ${decls.length}`);
+  for (const [, v, verdict, code, rest] of decls) {
+    const want = v === "base" ? SRC.Checks[35] : W.VARIANTS[v].replace[36];
+    ok("java", squash(ent(code)) === squash(want), `#l14-compiler ${v}: shows ${ent(code)}; the copy has ${want}`);
+    ok("java", (says[v].ok ? "yes" : "no") === verdict && rest.includes(says[v].ok ? "Compiles." : "Refused:"), `#l14-compiler ${v}: the page says ${verdict}; javac ${says[v].ok ? "compiles it" : "refuses it"}`);
+    if (!says[v].ok) { const msg = /<strong class="no">Refused:<\/strong> <code>([^<]*)<\/code>/.exec(rest)?.[1]; ok("java", msg && says[v].err.includes(ent(msg)), `#l14-compiler ${v}: javac's message ${msg} is in ${says[v].err}`); }
+  }
+  keyIs("cse331-w5-l14-qc-list", javacSays("returnsList").ok ? "yes" : "no");
 
   const S = build(file("Shapes"));
   ok("java", jrun(S.dir, ["Shapes"]).stdout === "rectangle: widen returned 15, area is 15\nsquare: widen returned 10, area is 25\n", "Shapes prints the lecture's run");
+  const sq = /<dd data-from="3"><code>(\d+)<\/code><\/dd>\s*<dt>area afterward<\/dt><dd data-from="3"><code>(\d+)<\/code>/.exec(pageOf("l14-square"));
+  ok("java", sq && sq[1] === "10" && sq[2] === "25", "the square walk ends with widen returning 10 and the area 25, as the run prints");
   const probe = build({ ...file("Shapes"), ShapesProbe: 'public class ShapesProbe {\n    public static void main(String[] a) {\n        Rectangle s = new Square(3);\n        int got = Shapes.widen(s, 4);\n        System.out.println(got + " " + s.getWidth() * s.getHeight());\n    }\n}' });
   const [ret, area] = jrun(probe.dir, ["ShapesProbe"]).stdout.trim().split(" ");
   keyIs("cse331-w5-l14-p-widen.ret", ret);
   keyIs("cse331-w5-l14-p-widen.area", area);
   const imm = jrun(build(file("ImmutableShapes")).dir, ["ImmutableShapes"]).stdout;
   ok("java", imm === "rectangle: 2 by 3, withWidth(5) returned 5 by 3\nsquare: 2 by 2, withWidth(5) returned 5 by 2\n", `ImmutableShapes prints the lecture's run: ${imm}`);
-  keyIs("cse331-w5-l14-qc-immutable", /returned (\d+ by \d+)\n$/.exec(imm)[1]);
+  keyIs("cse331-w5-l14-qc-immutable", /returned (\d+) by (\d+)\n$/.exec(imm).slice(1).join("by"));
   const comp = build(file("ComposedSquare"));
   ok("java", comp.ok && jrun(comp.dir, ["ComposedSquare"]).stdout === "square: 5 by 5\n", "ComposedSquare compiles and its square forwards setSide");
   const cw = build({ ComposedSquare: SRC.ComposedSquare.map((l, i) => (i === 26 ? `${l}\n        widen(square, 4);` : l)).join("\n") });
   ok("java", !cw.ok && /Square cannot be converted to Rectangle/.test(cw.err), `ComposedSquare's square passed to widen: ${cw.err.split("\n")[0]}`);
   keyIs("cse331-w5-l14-p-widen.composed", cw.ok ? "yes" : "no");
   ok("java", SRC.Shapes.slice(13, 23).join("\n") === SRC.ComposedSquare.slice(14, 24).join("\n") && SRC.Shapes.slice(35, 74).join("\n") === SRC.ComposedSquare.slice(36, 75).join("\n"), "ComposedSquare's widen and Rectangle are Shapes.java's");
+}
+
+// Lecture 14's made-up programs: the classes are read off the page (every pre[data-java] of one name, in order), and
+// each claim or key is a line compiled or run against them
+{
+  const IMPORTS = "import java.io.IOException;\nimport java.util.ArrayList;\nimport java.util.Collection;\nimport java.util.List;\n";
+  const classes = (name) => [...html.matchAll(new RegExp(`<pre class="code[^"]*" data-not-lecture data-java="${name}">([\\s\\S]*?)</pre>`, "g"))].map((m) => ent(m[1])).join("\n\n");
+  // body: statements for main, after the page's classes; extra: more classes. Returns { ok, err, out }.
+  let n = 0;
+  const made = (name, body, extra = "") => {
+    const cls = `Probe${n++}`;
+    const b = build({ [cls]: `${IMPORTS}\n${classes(name)}\n\n${extra}\n\npublic class ${cls} {\n    public static void main(String[] args) throws Exception {\n${body}\n    }\n}` });
+    return { ok: b.ok, err: b.err, out: b.ok ? jrun(b.dir, [cls]).stdout.trim() : "" };
+  };
+  const says = (name, expr, extra) => { const r = made(name, `        System.out.println(${expr});`, extra); ok("made-up", r.ok, `${name}: ${expr}: ${r.err}`); return r.out; };
+  const compiles = (name, body, extra) => made(name, `        ${body}`, extra).ok;
+
+  ok("made-up", says("Words", "new Dog().greet()") === "it says woof", "the inheritance card: Dog has greet, from Animal");
+  ok("made-up", compiles("Words", "Animal a = new Dog();") && !compiles("Words", "Dog d = new Animal();"), "the subtyping card: Animal a = new Dog() compiles, Dog d = new Animal() doesn't");
+  ok("made-up", says("Words", "((Animal) new Dog()).sound()") === "woof" && says("Words", "((Animal) new Dog()).greet()") === "it says woof", "the dispatch card: woof, and it says woof");
+  ok("made-up", says("Words", '"[" + new Mime().sound() + "]"') === "[]" && compiles("Words", "Animal a = new Mime();"), "the behavioral card: Mime compiles as an Animal and returns an empty word");
+  const pup = says("Words", "((Animal) new Puppy()).sound()");
+  keyIs("cse331-w5-l14-qc-puppy", { "...": "dots", woof: "woof", yip: "yip" }[pup]);
+  const yip = says("Words", "((Animal) new Puppy()).greet()");
+  keyIs("cse331-w5-l14-qc-yip", { "it says ...": "says-dots", "it says woof": "says-woof", yip: "yip" }[yip]);
+
+  const t = "((Ticket) new ChildTicket())";
+  keyIs("cse331-w5-l14-p-ticket.price", String(Number(says("Tickets", `${t}.price()`))));
+  const label = says("Tickets", `${t}.label()`), receipt = says("Tickets", `${t}.receipt()`);
+  ok("made-up", label.startsWith("$") && receipt.startsWith("pay $"), `label ${label}, receipt ${receipt}`);
+  keyIs("cse331-w5-l14-p-ticket.label", String(Number(label.slice(1))));
+  keyIs("cse331-w5-l14-p-ticket.receipt", String(Number(receipt.slice("pay $".length))));
+
+  keyIs("cse331-w5-l14-p-rings.ring", compiles("Rings", "Shape s = new Ring();") ? "yes" : "no");
+  keyIs("cse331-w5-l14-p-rings.circle", compiles("Rings", "Ring r = new Circle();") ? "yes" : "no");
+  keyIs("cse331-w5-l14-p-rings.declared", compiles("Rings", "Shape s = new Circle(); Circle c = s;") ? "yes" : "no");
+
+  const reader = classes("Readers").replace(/\n\nclass MemoryReader[\s\S]*$/, "");
+  ok("made-up", /^class Reader \{/.test(reader), "Readers: the page's Reader class");
+  const override = (decl) => build({ R: `${IMPORTS}\n${reader}\n\nclass MemoryReader extends Reader {\n    @Override\n    ${decl}\n}\n\npublic class R {}` }).ok;
+  const body = "return new ArrayList<>(); }";
+  for (const [part, decl] of [["arraylist", "ArrayList<String> lines() {"], ["collection", "Collection<String> lines() {"], ["exception", "List<String> lines() throws Exception {"]]) {
+    ok("made-up", ent(new RegExp(`data-part="${part}" data-label="<code>([^"]*)</code>"`).exec(pageOf("l14-practice"))?.[1] ?? "").startsWith(decl.replace(/ \{$/, "")), `p-reader.${part}: the label shows ${decl}`);
+    keyIs(`cse331-w5-l14-p-reader.${part}`, override(`${decl} ${body}`) ? "yes" : "no");
+  }
+  console.log(`made-up: Lecture 14's made-up programs compiled and run (${n} probes)`);
 }
 
 // Section 4's methods
@@ -628,10 +680,29 @@ for (const name of ["plain", "finally"]) {
     const sub = N.every((n) => !A.pre(n) || (b.pre(n) && R.every((r) => !b.post(n, r) || A.post(n, r))));
     keyIs(`cse331-w5-l14-p-halver.${part}`, sub ? "yes" : "no");
   }
-  keyIs("cse331-w5-l14-qc-swap", "yes");
-  // First's postcondition implies Any's on every small array, and Finder's -1 call breaks PresentFinder's precondition
-  const arrays = [[5, 3, 8, 3], [1, 1], [2, 7, 2]];
-  ok("claims", arrays.every((a) => a.every((x) => { const i = a.indexOf(x); return a[i] === x; })), "the smallest index of x is an index of x");
+  // Lecture 14: indexOf's specs as (pre, post) over every array of length 0 to 3 from {1, 2, 3}, x from 1 to 4, and
+  // every result from -1 to 3. B is a behavioral subtype of A when every call A allows, B allows, and every result B
+  // allows there, A allows.
+  const arrays = [[]];
+  for (let len = 1; len <= 3; len++) for (let k = 0; k < 3 ** len; k++) arrays.push(Array.from({ length: len }, (_, j) => 1 + (Math.floor(k / 3 ** j) % 3)));
+  const calls = arrays.flatMap((a) => [1, 2, 3, 4].map((x) => [a, x]));
+  const results = range(-1, 3);
+  const occurs = (a, x) => a.includes(x);
+  const SPEC = {
+    any: { pre: occurs, post: (a, x, i) => a[i] === x },
+    first: { pre: occurs, post: (a, x, i) => i === a.indexOf(x) },
+    finder: { pre: () => true, post: (a, x, i) => i === a.indexOf(x) },
+    present: { pre: occurs, post: (a, x, i) => i === a.indexOf(x) },
+    minus1: { pre: () => true, post: (a, x, i) => i === a.indexOf(x) },
+    anyindex: { pre: occurs, post: (a, x, i) => a[i] === x },
+    nonempty: { pre: (a, x) => occurs(a, x) && a.length > 0, post: (a, x, i) => i === a.indexOf(x) },
+  };
+  const behaves = (B, A) => calls.every(([a, x]) => !A.pre(a, x) || (B.pre(a, x) && results.every((i) => !B.post(a, x, i) || A.post(a, x, i))));
+  ok("claims", !behaves(SPEC.present, SPEC.finder) && behaves(SPEC.finder, SPEC.finder), "PresentFinder is not a behavioral subtype of Finder");
+  keyIs("cse331-w5-l14-qc-first", behaves(SPEC.first, SPEC.any) ? "yes" : "no");
+  const fixes = ["minus1", "anyindex", "nonempty"].filter((o) => behaves(SPEC[o], SPEC.finder));
+  ok("claims", fixes.length === 1, `exactly one fix to PresentFinder works: ${fixes}`);
+  keyIs("cse331-w5-l14-qc-fixpf", fixes[0]);
   ok("claims", ![5, 3, 8, 3].includes(7), "7 does not occur in {5, 3, 8, 3}");
 }
 

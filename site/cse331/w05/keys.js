@@ -12,6 +12,7 @@
   const int = (answer, misconceptions = []) => ({ type: "int", answer, misconceptions });
   const output = (answer, misconceptions = []) => ({ type: "output", answer, misconceptions });
   const text = (answer, misconceptions = []) => ({ type: "text", answer, misconceptions });
+  const exact = (answer, miscon = {}, messages = {}) => ({ type: "exact", answer, miscon, messages });
   const reps = (answer, misconceptions = []) => ({ type: "set", answer, tokens: ["1", "2", "3"], misconceptions });
   const self = { type: "self" };
 
@@ -152,20 +153,27 @@
     ]),
 
     /* ================================================================ Lecture 14 */
-    "cse331-w5-l14-qc-fixed": output("m&ms: $1.0", [m("m&ms: $2.0", "field-read", "In this copy toString calls getPrice. Which getPrice runs on a SaleProduct?")]),
+    "cse331-w5-l14-qc-puppy": choice("woof", [m("dots", "declared-type", "The object is a Puppy. Look for sound starting at Puppy and going up."), m("yip", "wrong-method", "Puppy overrides greet, not sound. Which class nearest Puppy writes sound?")]),
+    "cse331-w5-l14-qc-yip": choice("yip", [m("says-woof", "inherited-greet", "Puppy writes its own greet. Which class's greet runs on a Puppy?"), m("says-dots", "declared-type", "The object is a Puppy, so its own methods run first.")]),
+    "cse331-w5-l14-qc-gumline": exact("4", { "3": "dispatch-field" }, { "dispatch-field": "That is the discounted price. Does toString call getPrice, or read the field?" }),
+    "cse331-w5-l14-qc-gumtotal": exact("3", { "4": "total-field" }, { "total-field": "total calls getPrice. Which getPrice runs on a SaleProduct?" }),
     "cse331-w5-l14-qc-string": yesno("no", [m("yes", "any-object", "add takes a Product. Does String reach Product by any extends or implements?")]),
-    "cse331-w5-l14-qc-swap": yesno("yes", [m("no", "still-stronger", "Swapped, the subtype's spec has no precondition and promises -1. Compare the preconditions again.")]),
-    "cse331-w5-l14-qc-narrow": yesno("yes", [m("no", "new-exception", "A narrower checked exception is allowed: a client's catch for IOException still takes it.")]),
-    "cse331-w5-l14-qc-immutable": text("5 by 2|5x2|5 x 2", [m("5 by 5|5x5|5 x 5", "square-result", "Square inherits withWidth word for word. Whose height does line 54 use?")]),
-    "cse331-w5-l14-p-gum.line": output("gum: $4.0", [m("gum: $3.0", "dispatch-field", "toString reads the field price, which the constructor set to the full price.")]),
-    "cse331-w5-l14-p-gum.total": output("total: $5.0", [m("total: $6.0", "total-field", "total calls getPrice, and dynamic dispatch runs SaleProduct's on the gum.")]),
-    "cse331-w5-l14-p-gum.fixed": output("gum: $3.0", [m("gum: $4.0", "field-read", "In this copy toString calls getPrice. Which one runs on a SaleProduct?")]),
+    "cse331-w5-l14-qc-first": yesno("yes", [m("no", "stronger-post-bad", "The preconditions are the same. Is the smallest index with a[i] == x an index with a[i] == x?")]),
+    "cse331-w5-l14-qc-fixpf": choice("minus1", [m("anyindex", "weaker-post", "The precondition is still stronger than Finder's, and now the return is weaker too."), m("nonempty", "more-pre", "Another @requires makes the precondition stronger still.")]),
+    "cse331-w5-l14-qc-list": yesno("yes", [m("no", "must-throw", "An override may declare fewer checked exceptions, even none, and the same return type is allowed.")]),
+    "cse331-w5-l14-qc-immutable": choice("5by2", [m("5by5", "square-result", "Square inherits withWidth word for word. Whose height does line 54 use?"), m("2by2", "mutates", "withWidth returns a new rectangle. What are its width and height?")]),
+    "cse331-w5-l14-p-ticket.price": exact("5", { "10": "declared-type" }, { "declared-type": "t is declared a Ticket, but the object is a ChildTicket. Which price() runs?" }),
+    "cse331-w5-l14-p-ticket.label": exact("10", { "5": "field-read" }, { "field-read": "label reads the field base. Does overriding price() change the field?" }),
+    "cse331-w5-l14-p-ticket.receipt": exact("5", { "10": "receipt-field" }, { "receipt-field": "receipt calls price(). Which class's price() runs on this object?" }),
+    "cse331-w5-l14-p-rings.ring": yesno("yes", [m("no", "one-step", "The chain may be more than one step: Ring, then Circle, then Shape.")]),
+    "cse331-w5-l14-p-rings.circle": yesno("no", [m("yes", "chain-down", "The chain only goes up from the object's class. Does Circle extend Ring?")]),
+    "cse331-w5-l14-p-rings.declared": yesno("no", [m("yes", "object-not-declared", "The compiler knows only the declared type of s. Is every Shape a Circle?")]),
     "cse331-w5-l14-p-halver.any": yesno("yes", [m("no", "weaker-pre-bad", "A weaker precondition is allowed: AnyHalver accepts every call Halver does, and on those returns the same.")]),
     "cse331-w5-l14-p-halver.positive": yesno("no", [m("yes", "stronger-pre-ok", "Halver allows half(-4). What does PositiveHalver promise on that call?")]),
     "cse331-w5-l14-p-halver.loose": yesno("no", [m("yes", "weaker-post-ok", "On half(4), Halver promises 2. May LooseHalver return something else?")]),
-    "cse331-w5-l14-p-javac.object": yesno("no", [m("yes", "return-wider", "An override may return the same type or a subtype. Is Object a subtype of List?")]),
-    "cse331-w5-l14-p-javac.list": yesno("yes", [m("no", "must-throw", "An override may declare fewer checked exceptions, even none.")]),
-    "cse331-w5-l14-p-javac.long": yesno("yes", [m("no", "long-override", "Without @Override, javac isn't asked whether it overrides. A method with another parameter type is just a second method.")]),
+    "cse331-w5-l14-p-reader.arraylist": yesno("yes", [m("no", "same-return", "An override may return a subtype of the declared return type, and declare fewer exceptions.")]),
+    "cse331-w5-l14-p-reader.collection": yesno("no", [m("yes", "return-wider", "An override may return the same type or a subtype. Is Collection a subtype of List?")]),
+    "cse331-w5-l14-p-reader.exception": yesno("no", [m("yes", "exception-wider", "An override may declare the same checked exceptions, fewer, or narrower ones. Is Exception narrower than IOException?")]),
     "cse331-w5-l14-p-widen.ret": int("12", [m("16", "area-after", "widen returns w times the height it saved before the call.")]),
     "cse331-w5-l14-p-widen.area": int("16", [m("12", "trust-return", "Square's setWidth sets both sides. What are they now?")]),
     "cse331-w5-l14-p-widen.composed": yesno("no", [m("yes", "is-a", "Without extends or implements, a Square isn't a Java subtype of Rectangle.")]),
