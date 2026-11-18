@@ -213,6 +213,9 @@ const html = `<!doctype html>
 <link rel="stylesheet" href="../../core/fonts.css">
 <link rel="stylesheet" href="../../core/base.css">
 <link rel="stylesheet" href="week.css">
+<link rel="icon" href="../../favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="../../favicon.png" sizes="512x512">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png" sizes="180x180">
 </head>
 <body data-course="cse331" data-week="midterm">
 <a class="skip" href="#main">Skip to content</a>
