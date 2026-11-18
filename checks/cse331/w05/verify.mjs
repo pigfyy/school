@@ -7,8 +7,8 @@
 //      event-loop stepper (sim.js TRACES.loop) step by step (lines, what runs, waits, the requests, the list), the home
 //      page's two orders, and the keys. DOM facts (textContent vs innerHTML) in a real Chromium.
 //   3. The Java: every Lecture 13 and 14 program and changed copy compiled and run (output, traces, exit status, javac's
-//      verdicts and messages); TraceFinally under the debugger (java/Tracer.java) against the exception stepper,
-//      frame for frame; the spec tests (java/CalcProbe.java); Section 4's methods on every small array each RI allows
+//      verdicts and messages); Trace and TraceFinally under the debugger (java/Tracer.java) against their code
+//      traces, frame for frame; the spec tests (java/CalcProbe.java); Section 4's methods on every small array each RI allows
 //      (java/IntSetProbe.java).
 //   4. Section 4's removeUntil claims, by brute force: each claim at each point of every run on every small stack.
 //      Lecture 14's Halver specs, by brute force over n.
@@ -61,7 +61,7 @@ const SHOWS = {
   "cse331-w5-l12-p-async": ["noAsync@app:19-23,39-40"],
   "cse331-w5-l12-p-json": ["Guestbook:87-95"],
   "cse331-w5-l12-p-manual": ["Guestbook:18", "app:11-13,21"],
-  "l13-stack": ["Trace:10-31"],
+  "l13-stack:example": ["Trace:10-31"],
   "cse331-w5-l13-qc-frame": ["Trace:19-23"],
   "l13-catch:example": ["TraceFinally:5-34"],
   "cse331-w5-l13-qc-finally": ["TraceFinally:18-26"],
@@ -257,7 +257,8 @@ const SLOW = ["load", "click", "serveGet", "servePost", "arriveGet", "arrivePost
     const S = after(j - 1);
     for (const [name, v] of s.state || []) {
       facts++;
-      if (name === "running") { const idle = !(j < r.events.length && "line" in r.events[j]); ok("narration", v.startsWith("nothing") ? idle : v === "the file" ? r.events[j]?.line === 40 : false, `loop step ${k + 1}: running = ${v}`); continue; }
+      if (name === "running") { const idle = !(j < r.events.length && "line" in r.events[j]); const rest = { "the rest of load": [19, 23], "the rest of post": [26, 37] }[v];
+        ok("narration", v.startsWith("nothing") ? idle : v === "the file" ? r.events[j]?.line === 40 : rest ? !idle && r.events[j].line >= rest[0] && r.events[j].line <= rest[1] : false, `loop step ${k + 1}: running = ${v}`); continue; }
       ok("narration", value(name, S) === v, `loop step ${k + 1}: ${name} = ${v}; app.js: ${value(name, S)}`);
     }
     at = j - 1;
@@ -389,50 +390,73 @@ const traceRuns = {};
   keyIs("cse331-w5-l13-p-catch.ended", C.filter((l) => l === "  f: done").length === 1 && C.includes("main: done") ? "gf" : "?");
 }
 
-// TraceFinally under the debugger, against the exception stepper
-{
-  const T = W.TRACES.finally;
-  const b = build({ ...file("TraceFinally") }, ["Tracer"], true);
+// Trace and TraceFinally under the debugger, against their code steppers. A step marked unwind comes after a throw
+// nothing catches, which the debugger can't step through: it takes one frame off, and the last one prints Java's trace.
+for (const name of ["plain", "finally"]) {
+  const T = W.TRACES[name];
+  const b = build({ ...file(T.file) }, ["Tracer"], true);
   ok("narration", b.ok, b.err);
-  const rows = execFileSync("java", ["-cp", b.dir, "Tracer", T.tracer[0], T.tracer[1], "-cp", b.dir, "TraceFinally"], { encoding: "utf8" }).trim().split("\n").map((l) => JSON.parse(l));
-  const src = SRC.TraceFinally;
+  const rows = execFileSync("java", ["-cp", b.dir, "Tracer", T.tracer[0], T.tracer[1], "-cp", b.dir, T.file], { encoding: "utf8" }).trim().split("\n").map((l) => JSON.parse(l));
+  const src = SRC[T.file];
   // handlers: each frame's line inside a try gets the try's catch or finally, in brackets
   const tries = [];
   src.forEach((l, i) => { if (/^\s*try \{\s*$/.test(l)) { const ind = /^ */.exec(l)[0]; const close = src.findIndex((x, k) => k > i && x.startsWith(ind + "} ")); const m = /\} (catch \((\w+) e\)|finally) \{/.exec(src[close]); tries.push({ from: i + 2, to: close, tab: m[2] ? `catch ${m[2]}` : "finally" }); } });
   const frameText = ([m, line, n]) => { const t = tries.find((x) => line >= x.from && line <= x.to); return `${m}${n === null ? "" : `(${n})`} at ${line}${t ? ` [${t.tab}]` : ""}`; };
+  const caught = tries.find((t) => t.tab.startsWith("catch"));
   const E = [];
   let flight = null;
   for (const r of rows) {
     if ("exception" in r) { flight = r.exception.replace(/^java\.lang\./, ""); if (E.length) E[E.length - 1].flight = flight; continue; }
     if (!("line" in r) || /^\s*}\s*$/.test(src[r.line - 1])) continue;
-    if (flight && r.line === tries.find((t) => t.tab.startsWith("catch")).to + 1) flight = null;
+    if (flight && caught && r.line === caught.to + 1) flight = null;
     const e = { line: r.line, frames: r.frames.map(frameText), flight, n: r.vars.n };
     const prev = E[E.length - 1];
     // the debugger steps by bytecode: one line can come several times in a row; keep it once
     if (prev && prev.line === e.line && prev.frames.length === e.frames.length && prev.flight === e.flight) { E[E.length - 1] = e; continue; }
     E.push(e);
   }
-  const printed = traceRuns.TraceFinally.stdout.trim().split("\n");
-  let at = 0, outAt = 0, facts = 0;
+  const run = traceRuns[T.file];
+  const printed = run.stdout.trim().split("\n");
+  const stderr = run.stderr.replace(/\t/g, "    ").trim().split("\n");
+  let at = 0, outAt = 0, facts = 0, before = null;
   for (const [k, s] of T.steps.entries()) {
+    const label = `${name} step ${k + 1}`;
+    if (s.unwind) {
+      // the frame on top ends; the exception lands on the line where the next frame is waiting
+      const want = before.stack.slice(1);
+      facts++; ok("narration", JSON.stringify(s.stack) === JSON.stringify(want), `${label}: stack ${JSON.stringify(s.stack)}; one frame off: ${JSON.stringify(want)}`);
+      ok("narration", String(s.line) === (want.length ? /at (\d+)/.exec(want[0])[1] : ""), `${label}: line ${s.line} is where the top frame waits`);
+      facts++; ok("narration", (s.flight || null) === (want.length ? before.flight : null), `${label}: in flight ${s.flight}`);
+      if (!want.length) { facts += s.err.length; ok("narration", JSON.stringify(s.err) === JSON.stringify(stderr), `${label}: prints ${JSON.stringify(s.err)}; Java: ${JSON.stringify(stderr)}`); }
+      before = s;
+      continue;
+    }
     const want = W.lineList(s.line);
     const got = [];
     while (at < E.length && got.length < want.length && E[at].line === want[got.length]) { got.push(E[at]); at++; }
-    ok("narration", got.length === want.length, `finally step ${k + 1}: lines ${s.line}; the run: ${E.slice(at - got.length, at - got.length + want.length).map((e) => e.line)}`);
+    ok("narration", got.length === want.length, `${label}: lines ${s.line}; the run: ${E.slice(at - got.length, at - got.length + want.length).map((e) => e.line)}`);
     const last = got[got.length - 1] || {};
-    facts++; ok("narration", JSON.stringify(last.frames) === JSON.stringify(s.stack), `finally step ${k + 1}: stack ${JSON.stringify(s.stack)}; Java: ${JSON.stringify(last.frames)}`);
-    facts++; ok("narration", (last.flight || null) === (s.flight || null), `finally step ${k + 1}: in flight ${s.flight}; Java: ${last.flight}`);
-    if (s.cmp) { facts++; ok("narration", s.cmp === "n == 0 is true" && last.n === 0 && /if \(n == 0\)/.test(src[last.line - 1]), `finally step ${k + 1}: ${s.cmp}`); }
+    facts++; ok("narration", JSON.stringify(last.frames) === JSON.stringify(s.stack), `${label}: stack ${JSON.stringify(s.stack)}; Java: ${JSON.stringify(last.frames)}`);
+    facts++; ok("narration", (last.flight || null) === (s.flight || null), `${label}: in flight ${s.flight}; Java: ${last.flight}`);
+    if (s.cmp) { facts++; ok("narration", s.cmp === "n == 0 is true" && last.n === 0 && /if \(n == 0\)/.test(src[last.line - 1]), `${label}: ${s.cmp}`); }
     // the lines printed in the step: the next lines of the real output, one per println it runs
     const prints = got.filter((e) => /System\.out\.println/.test(src[e.line - 1])).length;
     const outs = s.out || [];
     facts += outs.length;
-    ok("narration", prints === outs.length && JSON.stringify(outs) === JSON.stringify(printed.slice(outAt, outAt + outs.length)), `finally step ${k + 1}: prints ${JSON.stringify(outs)}; Java: ${JSON.stringify(printed.slice(outAt, outAt + prints))}`);
+    ok("narration", prints === outs.length && JSON.stringify(outs) === JSON.stringify(printed.slice(outAt, outAt + outs.length)), `${label}: prints ${JSON.stringify(outs)}; Java: ${JSON.stringify(printed.slice(outAt, outAt + prints))}`);
     outAt += prints;
+    before = s;
   }
-  ok("narration", at === E.length && outAt === printed.length, `the exception stepper covers the whole run (${at} of ${E.length} lines, ${outAt} of ${printed.length} printed)`);
-  ok("narration", rows.some((r) => r.exception && r.line === 30 && r.catch === 23), "the throw at line 30 goes first to f's finally, at line 23");
-  console.log(`narration: the exception stepper's ${T.steps.length} steps and ${facts} stated facts match TraceFinally under the debugger`);
+  ok("narration", at === E.length && outAt === printed.length, `the ${name} stepper covers the whole run (${at} of ${E.length} lines, ${outAt} of ${printed.length} printed)`);
+  ok("narration", run.stderr === "" || T.steps.at(-1).err, `the ${name} stepper ends with Java's trace when the run prints one`);
+  if (name === "plain") {
+    // the trace Java prints is the stack at the throw, frame for frame
+    const thrown = T.steps.find((s) => s.flight).stack.map((f) => /^(\w+)\S* at (\d+)/.exec(f).slice(1).join(":"));
+    const traced = stderr.slice(1).map((l) => /at Trace\.(\w+)\(Trace\.java:(\d+)\)/.exec(l).slice(1).join(":"));
+    ok("narration", JSON.stringify(thrown) === JSON.stringify(traced), `plain: the stack at the throw ${thrown} is Java's trace ${traced}`);
+  }
+  if (name === "finally") ok("narration", rows.some((r) => r.exception && r.line === 30 && r.catch === 23), "the throw at line 30 goes first to f's finally, at line 23");
+  console.log(`narration: the ${name} stepper's ${T.steps.length} steps and ${facts} stated facts match ${T.file} under the debugger`);
 }
 
 // The calculator
@@ -796,7 +820,7 @@ const traceRuns = {};
     const T = W.TRACES[m[1]];
     const shown = new Set(ranges(T.show));
     ok("excerpts", codeOf[lec][T.file] && [...shown].every((n) => codeOf[lec][T.file].has(n)), `#${id}: stepper ${m[1]} shows lines of ${T.file} that #${LECTURES[lec].code} has`);
-    for (const s of T.steps) for (const l of W.lineList(s.line)) ok("excerpts", shown.has(l), `stepper ${m[1]}: step "${s.line}" lights line ${l}, which it doesn't show`);
+    for (const s of T.steps) for (const l of s.line ? W.lineList(s.line) : []) ok("excerpts", shown.has(l), `stepper ${m[1]}: step "${s.line}" lights line ${l}, which it doesn't show`);
   }
   console.log(`excerpts: ${excerpts} excerpts and ${changed} changed copies on the lectures' pages are slices of their code pages; ${other} listings aren't lecture files`);
 

@@ -218,6 +218,7 @@ function setupDates() {
 
 /* =========================================================== keys */
 function nextStepOnPage() {
+  for (const tr of $$(".page.is-active .trace")) if (tr._next()) return;
   for (const steps of $$(".page.is-active .steps")) {
     if (steps.closest(".solution[hidden], details:not([open])")) continue;
     const hidden = $(":scope > ol > li[hidden]", steps);
@@ -270,6 +271,99 @@ function setupSteps() {
     render(-1);
   });
 }
+/* =========================================================== code traces */
+// api.trace(box, { pre, steps, intro, cmd }): one run of real code, shown like a debugger, one state per step.
+// pre is the listing: pre.code with .ln[data-line] rows. Each step:
+//   lines   the lines it runs, in order; the last is where it stops (unless frames says otherwise)
+//   frames  the call stack after it, top first: [{ name, at, tag }]; at is the frame's line, tag its handler
+//   flight  the exception thrown and not caught yet          ev   the event that starts the step
+//   state   [[name, value], …] values it changes; the others keep their last value
+//   out     lines it prints; err lines it prints to standard error; cmd is the console's first line ("$ java Trace")
+//   cmp     a test it decides ("n == 0 is true")            note  what to see, in a sentence or two
+function trace(box, { pre, steps, intro, cmd }) {
+  const rows = new Map($$(".ln[data-line]", pre).map((r) => [Number(r.dataset.line), r]));
+  const back = el("button", { class: "btn", type: "button", text: "← Back" });
+  const next = el("button", { class: "btn primary", type: "button" });
+  const dots = steps.map((_, i) => el("button", { class: "tr-dot", type: "button", "aria-label": `Step ${i + 1}` }));
+  const head = el("p", { class: "tr-head" });
+  const note = el("p", { class: "tr-note", "aria-live": "polite" });
+  const has = (key) => steps.some((s) => s[key]?.length);
+  const stack = has("frames") ? el("ol", { class: "tr-frames" }) : null;
+  const state = has("state") ? el("dl", { class: "tr-state" }) : null;
+  const con = has("out") || has("err") ? el("pre", { class: "tr-console" }) : null;
+  const panel = (title, body, cls = "") => body && el("div", { class: `tr-panel ${cls}` }, el("p", { class: "tr-title", text: title }), body);
+  pre.classList.add("tr-code");
+  box.classList.add("trace");
+  box.replaceChildren(...(intro ? [el("p", { class: "tr-intro", text: intro })] : []),
+    el("div", { class: "tr-grid" }, pre,
+      el("div", { class: "tr-side" }, panel("Call stack", stack), panel("Values", state)),
+      el("div", { class: "tr-say" }, el("div", { class: "tr-bar" }, back, next, el("span", { class: "tr-dots" }, ...dots)), head, note),
+      panel("Console", con, "tr-con")));
+  box._next = () => { if (k === steps.length) return false; next.click(); return true; };
+
+  const parts = (s) => (s?.frames || []).map((f) => f.name);
+  const atOf = (s) => s.frames?.length ? s.frames[0].at : s.frames ? null : s.lines.at(-1);
+  let k = 0;
+  function paint() {
+    const s = steps[k - 1], prev = steps[k - 2];
+    rows.forEach((r) => { r.classList.remove("hl", "ran", "throw"); delete $(".src", r).dataset.wait; });
+    if (s) {
+      s.lines.forEach((n) => rows.get(n)?.classList.add("ran"));
+      const now = rows.get(atOf(s));
+      if (now) now.classList.add("hl", ...(s.flight ? ["throw"] : []));
+      (s.frames || []).slice(1).forEach((f) => { const src = rows.has(f.at) && $(".src", rows.get(f.at)); if (src) src.dataset.wait = src.dataset.wait ? `${f.name}, ${src.dataset.wait}` : `${f.name} waits here`; });
+      fit(now);
+    } else fit(null);
+
+    head.replaceChildren(...(!s ? [`Before the run · ${steps.length} steps`]
+      : [`Step ${k} of ${steps.length}`, s.ev && el("strong", { text: ` · ${s.ev}` }), s.cmp && el("code", { class: "tr-cmp", text: s.cmp })].filter(Boolean)));
+    note.textContent = s ? s.note : "Press Next step to run the first line.";
+
+    if (stack) {
+      // frames below the first difference from the bottom are the same calls; the rest ended or are new
+      const a = parts(prev), b = parts(s);
+      let same = 0;
+      while (same < a.length && same < b.length && a[a.length - 1 - same] === b[b.length - 1 - same]) same++;
+      const ended = k ? a.slice(0, a.length - same) : [];
+      const fresh = b.length - same;
+      const how = prev?.flight ? "ended by the exception" : "returned";
+      stack.replaceChildren(
+        ...ended.map((name) => el("li", { class: "tr-frame gone" }, el("span", { class: "tr-fn", text: name }), el("span", { class: "tr-at", text: how }))),
+        ...(s?.frames || []).map((f, i) => el("li", { class: `tr-frame${i === 0 ? " top" : ""}${i < fresh ? " new" : ""}` },
+          el("span", { class: "tr-fn", text: f.name }), el("span", { class: "tr-at", text: `line ${f.at}` }), f.tag ? el("span", { class: "tr-tag", text: f.tag }) : null)),
+        ...(s?.flight ? [el("li", { class: "tr-flight" }, el("span", { text: "thrown, looking for a catch" }), el("code", { text: s.flight }))] : []),
+        ...(s && !s.frames?.length ? [el("li", { class: "tr-empty", text: "empty" })] : []));
+    }
+    if (state) {
+      const vals = new Map(), changed = new Set(s?.state?.map(([n]) => n));
+      steps.slice(0, k).forEach((t) => (t.state || []).forEach(([n, v]) => vals.set(n, v)));
+      state.replaceChildren(...(vals.size ? [...vals].flatMap(([n, v]) => [el("dt", { class: changed.has(n) ? "new" : null, text: n }), el("dd", { class: changed.has(n) ? "new" : null }, el("code", { text: v }))]) : [el("dd", { class: "tr-empty", text: "nothing yet" })]));
+    }
+    if (con) {
+      const lines = steps.slice(0, k).flatMap((t, i) => [...(t.out || []).map((x) => [x, "", i]), ...(t.err || []).map((x) => [x, "err", i])]);
+      con.replaceChildren(...(cmd ? [el("span", { class: "tr-cmd", text: cmd })] : []),
+        ...lines.map(([x, cls, i]) => el("span", { class: `${cls}${i === k - 1 ? " new" : ""}`, text: x || " " })),
+        ...(lines.length ? [] : [el("span", { class: "tr-empty", text: "nothing printed yet" })]));
+    }
+    dots.forEach((d, i) => { d.classList.toggle("done", i < k); d.setAttribute("aria-current", String(i === k - 1)); });
+    back.disabled = k === 0;
+    next.disabled = k === steps.length;
+    next.textContent = k === 0 ? "Run the first line →" : k === steps.length ? "Done" : "Next step →";
+  }
+  // a listing taller than its window scrolls so the current line shows, with two lines above it
+  function fit(row) {
+    if (!row) { pre.scrollTop = 0; return; }
+    if (pre.scrollHeight <= pre.clientHeight) return;
+    const above = row.previousElementSibling?.previousElementSibling || row;
+    pre.scrollTo({ top: above.offsetTop - pre.firstElementChild.offsetTop, behavior: reduceMotion() ? "auto" : "smooth" });
+  }
+  back.addEventListener("click", () => { if (k > 0) { k--; paint(); } });
+  next.addEventListener("click", () => { if (k < steps.length) { k++; paint(); } });
+  dots.forEach((d, i) => d.addEventListener("click", () => { k = i + 1; paint(); }));
+  REDRAW.add((pid) => { if (box.closest(".page")?.id === pid) fit(rows.get(atOf(steps[k - 1] || { lines: [] }))); });
+  paint();
+}
+
 function setupTryIts() {
   $$(".tryit").forEach((box) => {
     const dots = $(".tryit-dots", box), out = $(".tryit-out", box), from = Number(box.dataset.from || 1);
@@ -1112,7 +1206,7 @@ function watchCode() {
 }
 
 /* =========================================================== what widgets get */
-const api = { $, $$, el, store, G, show, go, renderMath, toast, REDRAW, currentId, reduceMotion, specFor, ITEMS, refreshCounts };
+const api = { $, $$, el, store, G, show, go, renderMath, toast, REDRAW, currentId, reduceMotion, specFor, ITEMS, refreshCounts, trace };
 window.Study = api;
 
 /* =========================================================== boot */

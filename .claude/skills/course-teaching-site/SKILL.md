@@ -99,6 +99,13 @@ of `site/core/grader.js`. Answer keys go either in the markup (`data-type`, `dat
   `setupStepper` / `setupHeapStepper`). Keep the step logic pure in `sim.js`, narrate arithmetic and comparisons in a
   fixed form ("10/2 = 5", "1.5 < 7 is true"), and have `verify.mjs` recheck every narrated claim and end state against
   the real code.
+- **A run of code is a trace, not a list of rows.** When an example follows a program as it runs (calls, returns,
+  throws, awaits, printed output), use core's debugger view, `api.trace(box, { pre, steps, intro, cmd })` (see
+  `core/app.js`; CSE 331 w05's `.code-step[data-trace]` wires one). It shows one state per step: the listing with the
+  current line lit and each waiting frame's line tagged, the call stack as frames (ended ones struck out), carried-over
+  values, and a console that fills as the run prints. Never write a run as `.steps.board` rows or prose like "stack:
+  g(0) at 27, f(0) at 21", and never dump the whole output below the steps. Walk the whole run, including the normal
+  case the interesting one contrasts with.
 - Problems: a short prompt, answer boxes, work box (automatic), 1–3 hints (the first names the approach, none gives
   the answer), a step-by-step `.solution` ending in `li.answer`. Pick the answer type that fits: exact numbers by
   value, formulas at several points, exact text for program output, yes/no, self-check for proofs and explanations.

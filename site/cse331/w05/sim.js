@@ -3,15 +3,18 @@
      VARIANTS   changed copies of the lectures' files, as line edits: blank (lines left out) and replace (line -> new
                 text; a "\n" in it puts in more lines under the same number). A pre.code.excerpt[data-changed] names one;
                 verify.mjs builds each copy from the real file and compiles or runs it for the answer its page states.
-     TRACES     the code steppers, one per lecture that has one. Each walks one real run a line or a few lines per
-                step and states what is true after the step. week.js shows the lines `show` of `file`, rows copied from
-                that lecture's code page.
-                  loop   Lecture 12's app.js on the slowed server: running, waiting, requests out, the list, the boxes.
-                         verify.mjs runs app.js in Node with every line counted, a fake page and a fetch it answers by
-                         hand, and matches every step's lines and values.
-                  throw  Lecture 13's TraceFinally: the stack after each step, top first (a frame's handler in
-                         brackets), the exception in flight, the lines printed. verify.mjs runs it under the debugger
-                         (checks/cse331/w05/java/Tracer.java) and matches the frames, the throw and the output.
+     TRACES     the code traces. Each walks one real run a line or a few lines per step and states what is true
+                after the step. week.js shows the lines `show` of `file`, rows copied from that lecture's code page, in
+                core's debugger view.
+                  loop     Lecture 12's app.js on the slowed server: running, waiting, requests out, the list.
+                           verify.mjs runs app.js in Node with every line counted, a fake page and a fetch it answers
+                           by hand, and matches every step's lines and values. A value a step doesn't name keeps its
+                           last one.
+                  plain    Lecture 13's Trace, and finally its TraceFinally: the stack after each step, top first (a
+                           frame's handler in brackets), the exception in flight, the lines printed. verify.mjs runs
+                           each under the debugger (checks/cse331/w05/java/Tracer.java) and matches the frames, the
+                           throw and the output. A step marked unwind comes after a throw nothing catches: it takes
+                           one frame off, and the last prints Java's trace (err), matched against the real stderr.
      CLAIMS     Section 4's removeUntil: one claim per step, written into the code after a line. Each has test(S), the
                 claim as a function of a state; verify.mjs runs removeUntil on every small stack and checks each claim
                 each time a run reaches its point.
@@ -60,16 +63,33 @@
         { line: "39", state: [["running", "the file"], ["waiting", "nothing"]], note: "No call: post, with no parentheses, is handed to the browser as the button's callback." },
         { line: "40,20", state: [["running", "nothing: back to the loop"], ["waiting", "load"], ["requests out", "GET /api/messages"], ["list", "[]"]], note: "Line 40 calls load. fetch sends the GET, and await pauses load: it returns to line 40, the file ends, and the browser is back at its loop." },
         { line: "27-30", ev: "Post is clicked", state: [["running", "nothing: back to the loop"], ["waiting", "load, post"], ["requests out", "GET /api/messages, POST /api/messages"], ["list", "[]"]], note: "The loop runs the click's callback, post. It sends the POST and pauses at line 30. Two requests are out and nothing is running." },
-        { line: "21", ev: "load's response arrives", state: [["waiting", "post"], ["load's response", '["ada: hello"]']], note: "The rest of load runs. The server answered the GET before it added bob's message, so the answer holds ada's only." },
+        { line: "21", ev: "load's response arrives", state: [["running", "the rest of load"], ["waiting", "post"], ["load's response", '["ada: hello"]']], note: "The rest of load runs. The server answered the GET before it added bob's message, so the answer holds ada's only." },
         { line: "22,9-14", state: [["running", "nothing: back to the loop"], ["list", "[ada: hello]"]], note: "show empties the list and puts in one li per message." },
-        { line: "34", ev: "post's response arrives", state: [["waiting", "nothing"], ["post's response", '["ada: hello", "bob: hi"]']], note: "The rest of post. The server added bob's message, then answered with the whole book." },
+        { line: "34", ev: "post's response arrives", state: [["running", "the rest of post"], ["waiting", "nothing"], ["post's response", '["ada: hello", "bob: hi"]']], note: "The rest of post. The server added bob's message, then answered with the whole book." },
         { line: "35,9-14", state: [["list", "[ada: hello, bob: hi]"]], note: "show draws the list again, now with two items." },
         { line: "36", state: [["running", "nothing: back to the loop"], ["message box", '""']], note: "post empties the message box. The page shows both messages." },
       ],
     },
+    plain: {
+      kind: "throw", file: "Trace", show: "10-31", tracer: ["Trace", "main"], methods: ["main", "f", "g"], cmd: "$ java Trace",
+      start: "Nothing in Trace catches. Watch the call stack: each call puts a frame on top, each return takes it off, and the throw ends frames without returning.",
+      steps: [
+        { line: "12", stack: ["main at 12"], out: ["main: calling f(2)"], note: "main is the only frame." },
+        { line: "13,20", stack: ["f(2) at 20", "main at 13"], out: ["  f: calling g(2)"], note: "main calls f(2). A new frame goes on top, and main's frame waits at line 13, the line of the call." },
+        { line: "21,26,29", stack: ["g(2) at 29", "f(2) at 21", "main at 13"], out: ["    g: 12 / 2 = 6"], note: "f calls g(2): three frames now. n is 2, so g skips the throw and prints." },
+        { line: "22", stack: ["f(2) at 22", "main at 13"], out: ["  f: done"], note: "g returns. Its frame comes off, and f goes on at the line after its call." },
+        { line: "14", stack: ["main at 14"], out: ["main: calling f(0)"], note: "f returns the same way. main goes on at line 14. That is the normal way out of a call." },
+        { line: "15,20", stack: ["f(0) at 20", "main at 15"], out: ["  f: calling g(0)"], note: "The second call. So far it is the same as the first." },
+        { line: "21,26", stack: ["g(0) at 26", "f(0) at 21", "main at 15"], cmp: "n == 0 is true", note: "f calls g(0), and this time the if is true." },
+        { line: "27", stack: ["g(0) at 27", "f(0) at 21", "main at 15"], flight: "ArithmeticException: cannot divide by zero", note: "g throws. Line 29 never runs. From here on nothing returns: Java looks down the stack, frame by frame, for a catch." },
+        { line: "21", unwind: true, stack: ["f(0) at 21", "main at 15"], flight: "ArithmeticException: cannot divide by zero", note: "g has no catch, so g's frame ends with no return. The exception lands in f at line 21, the line where f called g." },
+        { line: "15", unwind: true, stack: ["main at 15"], flight: "ArithmeticException: cannot divide by zero", note: "f has no catch either. f's frame ends and line 22 never runs. The exception lands in main at line 15." },
+        { line: "", unwind: true, stack: [], err: ['Exception in thread "main" java.lang.ArithmeticException: cannot divide by zero', "    at Trace.g(Trace.java:27)", "    at Trace.f(Trace.java:21)", "    at Trace.main(Trace.java:15)"], note: "main has no catch, so its frame ends too and line 16 never runs. No frame is left. Java prints the exception and the stack it came through, top first: the three frames at the throw, line for line." },
+      ],
+    },
     finally: {
-      kind: "throw", file: "TraceFinally", show: "5-34", tracer: ["TraceFinally", "main"], methods: ["main", "f", "g"],
-      start: "main's try has a catch for ArithmeticException; f's try has only a finally. A frame's handler is in brackets.",
+      kind: "throw", file: "TraceFinally", show: "5-34", tracer: ["TraceFinally", "main"], methods: ["main", "f", "g"], cmd: "$ java TraceFinally",
+      start: "main's try has a catch for ArithmeticException; f's try has only a finally. A frame inside a try shows its handler.",
       steps: [
         { line: "8", stack: ["main at 8 [catch ArithmeticException]"], out: ["main: calling f(2)"], note: "main is inside its try, so its frame carries the handler." },
         { line: "9,19,21,29,32", stack: ["g(2) at 32", "f(2) at 21 [finally]", "main at 9 [catch ArithmeticException]"], out: ["  f: calling g(2)", "    g: 12 / 2 = 6"], note: "main calls f(2), f enters its try and calls g(2). n is 2, so g doesn't throw. Three frames." },

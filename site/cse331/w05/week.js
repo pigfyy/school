@@ -2,15 +2,13 @@
    navigation; this file only wires the interactive pieces:
      pre.code.listing/.excerpt  the code pages and their excerpts, static .ln rows; leading spaces go in a span.ind
      .code-index a[data-to]     a code page's index: scrolls to the element with that id
-     .code-step[data-trace]     a code stepper (W5Sim.TRACES): rows copied from the lecture's code page, the lines of
-                                each step highlighted, and what is true after it on the right: for the event loop,
-                                what runs and waits and what the page shows; for a throw, the stack, the exception
-                                in flight and the lines printed
+     .code-step[data-trace]     a code trace (W5Sim.TRACES) in core's debugger view (api.trace), on rows copied from
+                                the lecture's code page
      .claim-step                Section 4's removeUntil (W5Sim.CLAIMS): one claim per step, written into the code
      .race                      the home page's question (W5Sim.hero): pick which answer arrives first */
 "use strict";
 window.WEEK = window.WEEK || {};
-window.WEEK.widgets = function ({ $$, el, REDRAW }) {
+window.WEEK.widgets = function ({ $$, el, REDRAW, trace }) {
   const W = window.W5Sim;
   const row = (n, text, label = n) => el("div", { class: "ln", "data-line": String(n) }, el("span", { class: "no", text: label == null ? "" : String(label) }), el("span", { class: "src", text: text || " " }));
 
@@ -85,29 +83,18 @@ window.WEEK.widgets = function ({ $$, el, REDRAW }) {
         rows.push(r);
       }
     });
-    const pre = el("pre", { class: "code excerpt long", "data-file": T.file }, ...rows);
+    const pre = el("pre", { class: "code excerpt", "data-file": T.file }, ...rows);
     splitIndent(pre);
     return pre;
   }
-  const say = (text) => el("code", { text });
+  // "f(0) at 21 [finally]" -> { name: "f(0)", at: 21, tag: "finally" }
+  const frame = (f) => { const [, name, at, tag] = /^(.+?) at (\d+)(?: \[(.+)\])?$/.exec(f); return { name, at: Number(at), tag }; };
   $$(".code-step[data-trace]").forEach((box) => {
     const T = W.TRACES[box.dataset.trace];
-    const pre = stepperRows(box, T);
-    const lines = $$(".ln", pre).filter((r) => !r.classList.contains("elide"));
-    const lit = T.steps.map((s) => new Set(W.lineList(s.line)));
-    const items = T.steps.map((s) => {
-      const lab = s.line.includes(",") || s.line.includes("-") ? `lines ${s.line.replace(/-/g, "–").replace(/,/g, ", ")}` : `line ${s.line}`;
-      const mth = [];
-      const add = (...nodes) => { if (mth.length) mth.push(el("br")); mth.push(...nodes); };
-      if (s.ev) add(el("strong", { class: "cs-ev", text: s.ev }));
-      if (s.cmp) add(say(s.cmp));
-      for (const [name, value] of s.state || []) add(`${name}: `, say(value));
-      if (s.stack) add(el("span", { class: "cs-stack" }, ...s.stack.map((f) => el("span", { text: f }))));
-      if (s.flight) add("in flight: ", say(s.flight));
-      for (const o of s.out || []) add("prints ", say(o));
-      return boardItem(lab, mth, s.note);
+    trace(box, {
+      pre: stepperRows(box, T), intro: T.start, cmd: T.cmd,
+      steps: T.steps.map((s) => ({ ...s, lines: s.line ? W.lineList(s.line) : [], frames: s.stack?.map(frame) })),
     });
-    stepper(box, pre, items, (k) => lines.forEach((ln) => ln.classList.toggle("hl", k > 0 && lit[k - 1].has(Number(ln.dataset.line)))), T.start);
   });
 
   /* =========================================================== Section 4: claims written into removeUntil */
