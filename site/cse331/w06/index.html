@@ -1312,27 +1312,78 @@ class Reader {
     </ol></div></div>
   </article>
 
-  <article class="task" data-id="cse331-w6-s5-p-proof">
-    <h2>5. Proofs</h2>
-    <p class="prompt">Task 5. Show that the claim before implies the claim after. Here <code>^</code> is a power.</p>
-    <pre class="code" data-not-lecture>{{ exp &gt; 0 and base &gt; 1 and temp = base^(exp - 1) }}
-{{ base * temp &gt; 1 }}</pre>
-    <div class="answer-spec" data-part="power" data-grader="self" data-long data-template="base * temp = __      since temp = base^(exp - 1)&#10;            = __&#10;            &gt; __      since base &gt; 1 and exp &gt; 0&#10;            = 1" data-label="The chain of steps"></div>
-    <pre class="code" data-not-lecture>{{ 0 &lt;= count_0 &lt;= capacity and requested &gt;= 0 and
-   0 &lt;= added &lt;= requested and this.count = count_0 + added and
-   this.count &lt;= capacity and remaining = requested - added and
-   (remaining = 0 or this.count = capacity) }}
-{{ added = min(requested, capacity - count_0) and this.count &lt;= capacity }}</pre>
-    <div class="answer-spec" data-part="cases" data-grader="self" data-long data-template="Case remaining = 0: added = __, and ...&#10;Case this.count = capacity: added = __, and ...&#10;this.count &lt;= capacity because __" data-label="The two cases"></div>
+  <article class="task" data-id="cse331-w6-s5-p-power" data-part-checks>
+    <h2>5. A power above 1</h2>
+    <p class="prompt">Forward reasoning, the handout's first proof. After the line that sets <code>temp</code>, the first claim holds. Show the method's promise, the second claim, follows from it. Here <code>^</code> is a power.</p>
+    <pre class="code" data-not-lecture>/** @requires exp &gt; 0 and base &gt; 1
+ *  @return base^exp, which is &gt; 1 */
+static int power(int base, int exp) {
+    int temp = pow(base, exp - 1);     // pow(b, n) returns b^n for n &gt;= 0
+    // {{ exp &gt; 0 and base &gt; 1 and temp = base^(exp - 1) }}
+    // {{ base * temp &gt; 1 }}            ← show this
+    return base * temp;
+}</pre>
+    <div class="answer-spec" data-part="combine" data-options="exp:&lt;code&gt;base^exp&lt;/code&gt;|less:&lt;code&gt;base^(exp - 1)&lt;/code&gt;|twice:&lt;code&gt;base^(2*exp - 1)&lt;/code&gt;" data-label="Put <code>temp = base^(exp - 1)</code> into <code>base * temp</code>. It equals"></div>
+    <div class="answer-spec" data-part="why" data-options="both:&lt;code&gt;base &gt; 1&lt;/code&gt; and &lt;code&gt;exp &gt; 0&lt;/code&gt;|exp:&lt;code&gt;exp &gt; 0&lt;/code&gt; alone|temp:&lt;code&gt;temp = base^(exp - 1)&lt;/code&gt;" data-label="Which facts make that power greater than 1?"></div>
+    <div class="answer-spec" data-part="neg" data-label="Drop <code>base &gt; 1</code>: with <code>base = -2</code> and <code>exp = 3</code>," data-before="base * temp = " data-placeholder="number"></div>
     <ol class="hints">
-      <li>Substitute <code>temp</code>, then combine the powers. Use <code>base &gt; 1</code> at the step that compares.</li>
-      <li>The claim before ends in an "or": prove the claim after in each case.</li>
+      <li>Write <code>base</code> as <code>base^1</code>, then combine the powers.</li>
+      <li>Try <code>base = 1</code>, then <code>base = -2</code> with <code>exp = 3</code>. Which fact does each one break?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>base * temp = base * base^(exp - 1) = base^exp</code>, and since <code>base &gt; 1</code> and <code>exp &gt; 0</code>, <code>base^exp &gt; 1</code>. Don't skip <code>base &gt; 1</code>: with <code>base</code> negative and <code>exp</code> odd, <code>base * temp</code> is negative.</li>
-      <li>Case <code>remaining = 0</code>: <code>added = requested</code>. From <code>this.count = count_0 + added &lt;= capacity</code>, <code>requested &lt;= capacity - count_0</code>, so <code>added = min(requested, capacity - count_0)</code>.</li>
-      <li>Case <code>this.count = capacity</code>: <code>added = capacity - count_0</code>, and <code>added &lt;= requested</code> gives <code>capacity - count_0 &lt;= requested</code>, so again <code>added</code> is the minimum.</li>
-      <li class="answer"><code>this.count &lt;= capacity</code> is in the claim before, so both parts of the claim after hold.</li>
+      <li><code>base * temp = base * base^(exp - 1) = base^exp</code>.</li>
+      <li><code>base &gt; 1</code> and <code>exp &gt; 0</code> give <code>base^exp &gt; 1^exp = 1</code>. <code>exp &gt; 0</code> alone isn't enough: <code>base = 1</code> gives <code>1^exp = 1</code>, and a negative base to an odd power is negative.</li>
+      <li>With <code>base = -2</code>, <code>exp = 3</code>: <code>temp = (-2)^2 = 4</code>, and <code>base * temp = -8</code>, which is not above 1. That is why the proof must use <code>base &gt; 1</code>.</li>
+      <li class="answer"><code>base^exp</code>; <code>base &gt; 1</code> and <code>exp &gt; 0</code>; -8.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse331-w6-s5-p-jar" data-part-checks>
+    <h2>6. Fill a jar</h2>
+    <p class="prompt">Proof by cases, the handout's second proof. A jar holds at most <code>capacity</code> marbles. <code>add</code> drops in marbles one at a time until it has added all it was asked for or the jar is full. Show it returns what its <code>@return</code> promises.</p>
+    <pre class="code" data-not-lecture data-java="Jar">class Jar {
+    final int capacity;
+    int count;
+
+    Jar(int capacity, int count) {
+        this.capacity = capacity;
+        this.count = count;
+    }
+
+    /** @requires requested &gt;= 0
+     *      and 0 &lt;= count &lt;= capacity
+     *  @return min(requested, capacity - count_0)
+     *      (count_0: count when add starts) */
+    int add(int requested) {
+        int added = 0;
+        int remaining = requested;
+        while (remaining &gt; 0 &amp;&amp; this.count &lt; capacity) {
+            this.count = this.count + 1;
+            added = added + 1;
+            remaining = remaining - 1;
+        }
+        // {{ this.count = count_0 + added
+        //    and this.count &lt;= capacity
+        //    and remaining = requested - added
+        //    and 0 &lt;= added &lt;= requested }}
+        return added;
+    }
+}</pre>
+    <p>The comment after the loop is the loop's invariant: it held before the loop and after every pass.</p>
+    <div class="answer-spec" data-part="run" data-label="A jar with <code>capacity = 10</code> and <code>count = 7</code> runs <code>add(5)</code>." data-before="add(5) returns " data-placeholder="number"></div>
+    <div class="answer-spec" data-part="stop" data-options="or:&lt;code&gt;remaining = 0&lt;/code&gt; or &lt;code&gt;this.count = capacity&lt;/code&gt;|and:&lt;code&gt;remaining = 0&lt;/code&gt; and &lt;code&gt;this.count = capacity&lt;/code&gt;|full:&lt;code&gt;this.count = capacity&lt;/code&gt;" data-label="The loop has stopped, so its condition is false. With the invariant, which is true?"></div>
+    <div class="answer-spec" data-part="all" data-options="req:&lt;code&gt;requested&lt;/code&gt;|room:&lt;code&gt;capacity - count_0&lt;/code&gt;|zero:0" data-label="Case <code>remaining = 0</code>: <code>added</code> equals"></div>
+    <div class="answer-spec" data-part="full" data-options="req:&lt;code&gt;requested&lt;/code&gt;|room:&lt;code&gt;capacity - count_0&lt;/code&gt;|cap:&lt;code&gt;capacity&lt;/code&gt;" data-label="Case <code>this.count = capacity</code>: <code>added</code> equals"></div>
+    <ol class="hints">
+      <li>The loop runs while both are true: something left to add, and room in the jar. It stops when one of them fails.</li>
+      <li>In each case, solve one line of the invariant for <code>added</code>.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>The jar has room for 3. It adds 3, then <code>this.count = 10</code> stops the loop with 2 still requested. It returns 3 = min(5, 10 - 7).</li>
+      <li>The loop stops when <code>remaining &gt; 0 &amp;&amp; this.count &lt; capacity</code> is false: <code>remaining &lt;= 0</code> or <code>this.count &gt;= capacity</code>. The invariant gives <code>remaining &gt;= 0</code> and <code>this.count &lt;= capacity</code>, so <code>remaining = 0</code> or <code>this.count = capacity</code>. Not both: <code>add(5)</code> above stopped full with 2 left.</li>
+      <li>Case <code>remaining = 0</code>: <code>remaining = requested - added</code> gives <code>added = requested</code>. And <code>count_0 + added = this.count &lt;= capacity</code> gives <code>added &lt;= capacity - count_0</code>. So <code>requested</code> is the smaller one: <code>added = min(requested, capacity - count_0)</code>.</li>
+      <li>Case <code>this.count = capacity</code>: <code>count_0 + added = capacity</code> gives <code>added = capacity - count_0</code>. And <code>added &lt;= requested</code>, so <code>capacity - count_0</code> is the smaller one: again the minimum.</li>
+      <li class="answer">3; <code>remaining = 0</code> or <code>this.count = capacity</code>; <code>requested</code>; <code>capacity - count_0</code>. Either way <code>add</code> returns the minimum.</li>
     </ol></div></div>
   </article>
   <nav class="pager"></nav>

@@ -12,7 +12,6 @@ const choice = (answer: string, misconceptions: Misconception[] = []): AnswerSpe
 const yesno = (answer: string, misconceptions: Misconception[] = []): AnswerSpec => ({ type: "yesno", answer, misconceptions });
 const int = (answer: string, misconceptions: Misconception[] = []): AnswerSpec => ({ type: "int", answer, misconceptions });
 const text = (answer: string, misconceptions: Misconception[] = []): AnswerSpec => ({ type: "text", answer, misconceptions });
-const self: AnswerSpec = { type: "self" };
 const no = (message: string) => [m("no", "said-no", message)];
 const yes = (message: string) => [m("yes", "said-yes", message)];
 
@@ -133,8 +132,31 @@ export const keys: Keys = {
     m("empty", "never-reached", "With no elements the outer loop never runs, so the inner loop's condition is never reached."),
     m("five", "many", "With five elements the outer loop runs five times."),
   ]),
-  "cse331-w6-s5-p-proof.power": self,
-  "cse331-w6-s5-p-proof.cases": self,
+  "cse331-w6-s5-p-power.combine": choice("exp", [
+    m("less", "no-multiply", "That is temp alone. What does multiplying by base do to the power?"),
+    m("twice", "added-exps", "base is base^1. Add the powers: 1 + (exp - 1)."),
+  ]),
+  "cse331-w6-s5-p-power.why": choice("both", [
+    m("exp", "exp-only", "Try base = 1, or base = -2 with exp = 3. Is the power above 1?"),
+    m("temp", "temp-only", "That fact gave the power. What makes the power big?"),
+  ]),
+  "cse331-w6-s5-p-power.neg": int("-8", [m("8", "sign", "temp = (-2)^2 is positive. What sign does multiplying by -2 give?")]),
+  "cse331-w6-s5-p-jar.run": int("3", [
+    m("5", "ignores-full", "The loop also stops when the jar is full. How much room does it have?"),
+    m("2", "remaining", "That is what was left over. How many did it drop in?"),
+  ]),
+  "cse331-w6-s5-p-jar.stop": choice("or", [
+    m("and", "both", "add(5) on a jar with room for 3 stops full with 2 still requested."),
+    m("full", "always-full", "add(1) on an empty jar of 10 stops with room left."),
+  ]),
+  "cse331-w6-s5-p-jar.all": choice("req", [
+    m("room", "room", "Which line of the invariant mentions remaining?"),
+    m("zero", "none-added", "remaining starts at requested and drops by one per marble added."),
+  ]),
+  "cse331-w6-s5-p-jar.full": choice("room", [
+    m("req", "req", "Which line of the invariant mentions this.count?"),
+    m("cap", "cap", "The jar had count_0 marbles before add started."),
+  ]),
 
   /* ================================================================ Lecture 16 */
   "cse331-w6-l16-qc-alias": yesno("yes", no("q3 = q1 copies the reference, not the queue. How many objects are there?")),

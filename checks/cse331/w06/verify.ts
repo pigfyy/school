@@ -471,6 +471,29 @@ const made = (src: string, body: string) => {
   const which = Object.entries({ empty: [], seven: [7], five: [4, 4, 4, 2, 2] }).filter(([, a]) => { const r = iters(a); return r.outer === 1 && r.inner === 0 && r.reached; }).map(([k]) => k);
   keyIs("cse331-w6-s5-p-coverage.which", which.join());
   ok("java", /for \(int i = 0; i < arr\.length; i\+\+\)/.test(SRC.ArrayUtils[14]) && /for \(int j = 0; j < i; j\+\+\)/.test(SRC.ArrayUtils[17]), "the loops modeled are the method's");
+
+  // power: base * base^(exp - 1) over small bases and exponents, and the negative base
+  const pow = (b: number, e: number) => b ** e;
+  const small = [2, 3, 4, 5].flatMap((b) => [1, 2, 3, 4, 5].map((e) => [b, e]));
+  ok("keys", small.every(([b, e]) => b * pow(b, e - 1) === pow(b, e) && pow(b, e) > 1), "base * base^(exp - 1) = base^exp > 1 for base > 1, exp > 0");
+  keyIs("cse331-w6-s5-p-power.combine", "exp");
+  ok("keys", pow(1, 3) === 1 && -2 * pow(-2, 2) < 1, "exp > 0 alone fails: base 1 gives 1, base -2 with exp 3 gives a negative");
+  keyIs("cse331-w6-s5-p-power.why", "both");
+  keyIs("cse331-w6-s5-p-power.neg", -2 * pow(-2, 3 - 1));
+
+  // Jar: every small jar and request, run in Java
+  const jar = made(classes("Jar"), "        for (int cap = 0; cap <= 6; cap++) for (int c = 0; c <= cap; c++) for (int r = 0; r <= 8; r++) {\n            Jar j = new Jar(cap, c);\n            int a = j.add(r);\n            System.out.println(cap + \" \" + c + \" \" + r + \" \" + a + \" \" + j.count);\n        }\n        System.out.println(new Jar(10, 7).add(5));");
+  ok("java", jar.ok, `Jar compiles and runs: ${jar.err}`);
+  const jarLines = lines(jar.out);
+  const jarRuns = jarLines.slice(0, -1).map((l) => l.split(" ").map(Number));
+  keyIs("cse331-w6-s5-p-jar.run", jarLines.at(-1));
+  ok("keys", jarRuns.length > 50 && jarRuns.every(([cap, c, r, a, count]) => a === Math.min(r, cap - c) && count === c + a), `add returns min(requested, capacity - count_0) in all ${jarRuns.length} runs`);
+  const ends = jarRuns.map(([cap, c, r, a, count]) => ({ empty: r - a === 0, full: count === cap, all: a === r, room: a === cap - c }));
+  ok("keys", ends.every((e) => e.empty || e.full) && ends.some((e) => !e.empty) && ends.some((e) => !e.full), "every run ends empty or full, and neither always holds");
+  keyIs("cse331-w6-s5-p-jar.stop", "or");
+  ok("keys", ends.filter((e) => e.empty).every((e) => e.all) && ends.filter((e) => e.full).every((e) => e.room), "remaining = 0 gives added = requested; full gives added = capacity - count_0");
+  keyIs("cse331-w6-s5-p-jar.all", "req");
+  keyIs("cse331-w6-s5-p-jar.full", "room");
 }
 
 // Lecture 16's walks, each claim a run of the version its step shows, and the made-up classes
