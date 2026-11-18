@@ -1,21 +1,24 @@
 // The API signs people in and merges each PUT into their stored week, so two clients can't erase each other's answers.
 // bun test
 import { afterAll, beforeEach, expect, test } from "bun:test";
-import { addUser, createApp, createInvite } from "../server/app.mjs";
-import { pgliteDb } from "../server/db.mjs";
-import { importWeeks } from "../tools/db.mjs";
-import { CourseStore } from "../site/core/store.ts";
+import { addUser, createApp, createInvite } from "../server/app.ts";
+import { pgliteDb, type Db, type Row } from "../server/db.ts";
+import { importWeeks } from "../tools/db.ts";
+import { CourseStore, type Attempt, type ItemEvent, type ItemRecord, type WeekState } from "../site/core/store.ts";
+
+// The fetch standard's duplex, which a streamed request body needs; Bun supports it, the DOM types don't list it.
+declare global { interface RequestInit { duplex?: "half" } }
 
 const db = await pgliteDb();
-afterAll(() => db.close());
+afterAll(() => db.close?.());
 
 // After race(n), the next n reads of a stored week are held until all n have happened, so n PUTs read the same old state.
-let held = [], racing = 0;
-const race = (n) => { held = []; racing = n; };
-const racingDb = {
-  async query(text, params) {
-    const rows = await db.query(text, params);
-    if (text.startsWith("SELECT data") && held.length < racing) await new Promise((go) => { held.push(go); if (held.length === racing) held.forEach((f) => f()); });
+let held: (() => void)[] = [], racing = 0;
+const race = (n: number) => { held = []; racing = n; };
+const racingDb: Db = {
+  async query<R extends Row>(text: string, params?: unknown[]) {
+    const rows = await db.query<R>(text, params);
+    if (text.startsWith("SELECT data") && held.length < racing) await new Promise<void>((go) => { held.push(go); if (held.length === racing) held.forEach((f) => f()); });
     return rows;
   },
 };
@@ -30,31 +33,33 @@ beforeEach(async () => {
 
 const origin = "http://local";
 const url = `${origin}/api/state/cse332/w02`;
-const send = (path, { method = "GET", body, cookie, type = "application/json" } = {}) =>
+type SendOptions = { method?: string; body?: BodyInit; cookie?: string; type?: string };
+const send = (path: string, { method = "GET", body, cookie, type = "application/json" }: SendOptions = {}) =>
   app.fetch(new Request(origin + path, { method, body, headers: { ...(body !== undefined && { "content-type": type }), ...(cookie && { cookie }) } }));
 
 async function login(name = "u1", password = name.replace("u", "pw")) {
   const res = await send("/api/login", { method: "POST", body: JSON.stringify({ name, password }) });
   expect(res.status).toBe(200);
-  return res.headers.get("set-cookie").split(";")[0];
+  return res.headers.get("set-cookie")!.split(";")[0]!;
 }
-let u1;
+let u1: string;
 beforeEach(async () => { u1 = await login(); });
 
-async function put(data, path = url, cookie = u1) {
+async function put(data: unknown, path = url, cookie = u1) {
   const res = await app.fetch(new Request(path, { method: "PUT", headers: { "content-type": "application/json", cookie }, body: JSON.stringify({ data }) }));
   expect(res.status).toBe(200);
   return res.json();
 }
-async function get(path = url, cookie = u1) {
+// A stored week, as GET /api/state answers it; these tests only store weeks shaped like the site's.
+async function get<T = WeekState>(path = url, cookie = u1): Promise<T> {
   const res = await app.fetch(new Request(path, { headers: { cookie } }));
   expect(res.status).toBe(200);
   return (await res.json()).data;
 }
-const item = (updatedAt, work, attempts = [], events = []) => ({ kind: "problem", updatedAt, work, attempts, events });
-const attempt = (id, at) => ({ id, at, answer: id });
+const item = (updatedAt: string, work: string, attempts: Attempt[] = [], events: ItemEvent[] = []): ItemRecord => ({ kind: "problem", updatedAt, work, attempts, events });
+const attempt = (id: string, at: string): Attempt => ({ id, at, answer: id });
 
-const base = { items: { a: item("2026-11-01T00:00:00.000Z", "a0"), b: item("2026-11-01T00:00:00.000Z", "b0") } };
+const base: WeekState = { items: { a: item("2026-11-01T00:00:00.000Z", "a0"), b: item("2026-11-01T00:00:00.000Z", "b0") } };
 
 test("two clients that changed different items both survive", async () => {
   await put(base);
@@ -105,7 +110,7 @@ test("data not shaped like {items} is replaced, as the test/w00 check expects", 
   const path = `${origin}/api/state/test/w00`;
   await put({ check: "one" }, path);
   const { updatedAt } = await put({ check: "two" }, path);
-  expect(await get(path)).toEqual({ check: "two" });
+  expect(await get<unknown>(path)).toEqual({ check: "two" });
   const res = await app.fetch(new Request(path, { headers: { cookie: u1 } }));
   expect((await res.json()).updatedAt).toBe(updatedAt);
 });
@@ -145,7 +150,7 @@ test("login sets a session cookie that works for GET and PUT", async () => {
   expect(await res.json()).toEqual({ user: "u1" });
   const cookie = res.headers.get("set-cookie");
   expect(cookie).toMatch(/^sid=[0-9a-f]{64}; HttpOnly; SameSite=Lax; Path=\/; Max-Age=31536000$/);
-  const sid = cookie.split(";")[0];
+  const sid = cookie!.split(";")[0]!;
   expect(await (await send("/api/me", { cookie: sid })).json()).toEqual({ user: "u1" });
   await put(base, url, sid);
   expect(await get(url, sid)).toEqual(base);
@@ -186,7 +191,7 @@ test("an invite link lets that person choose a password once, and signs them in"
   expect((await send(`/api/invite/${token}`, { method: "POST", body: JSON.stringify({ password: "short" }) })).status).toBe(400);
   const res = await send(`/api/invite/${token}`, { method: "POST", body: JSON.stringify({ password: "long enough" }) });
   expect(await res.json()).toEqual({ user: "friend" });
-  const sid = res.headers.get("set-cookie").split(";")[0];
+  const sid = res.headers.get("set-cookie")!.split(";")[0]!;
   expect(await (await send("/api/me", { cookie: sid })).json()).toEqual({ user: "friend" });
   expect((await send(`/api/invite/${token}`, { method: "POST", body: JSON.stringify({ password: "another one" }) })).status).toBe(404);
   expect((await send(`/api/invite/${token}`)).status).toBe(404);
@@ -216,8 +221,8 @@ test("an invite that expires while its request is in flight is refused", async (
 
 test("an invite survives a failed account write, so the link can be retried", async () => {
   const token = await createInvite(db, "retry");
-  const flaky = createApp({ query: (text, params) => (text.startsWith("INSERT INTO users") ? Promise.reject(new Error("network")) : db.query(text, params)) });
-  const post = (a) => a.fetch(new Request(`${origin}/api/invite/${token}`, { method: "POST", body: JSON.stringify({ password: "long enough" }), headers: { "content-type": "application/json" } }));
+  const flaky = createApp({ query: <R extends Row>(text: string, params?: unknown[]) => (text.startsWith("INSERT INTO users") ? Promise.reject(new Error("network")) : db.query<R>(text, params)) });
+  const post = (a: ReturnType<typeof createApp>) => a.fetch(new Request(`${origin}/api/invite/${token}`, { method: "POST", body: JSON.stringify({ password: "long enough" }), headers: { "content-type": "application/json" } }));
   await expect(post(flaky)).rejects.toThrow("network");
   expect((await post(app)).status).toBe(200);
   await login("retry", "long enough");

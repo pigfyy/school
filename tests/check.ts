@@ -2,12 +2,13 @@
 // First it builds site/ (tools/build.ts) and typechecks the repo (tsc); a type error fails the check.
 // For each week page, at desktop and phone size: loads with no errors and no sideways scrolling; every quick check,
 // quiz question and problem accepts its own answer key; a wrong answer is not accepted; typed work survives a reload.
-// Answer keys themselves are checked against real code by checks/<course>/<week>/verify.mjs.
+// Answer keys themselves are checked against real code by checks/<course>/<week>/verify.ts.
 import { chromium } from "playwright-core";
+import type { AnswerSpec } from "../site/core/grader.ts";
 import fs from "node:fs";
 import { COURSES } from "../site/courses.ts";
 import { buildSite } from "../tools/build.ts";
-import { serve } from "../tools/serve.mjs";
+import { serve } from "../tools/serve.ts";
 
 await buildSite();
 const tsc = Bun.spawnSync(["bun", "run", "typecheck"], { stdout: "inherit", stderr: "inherit" });
@@ -20,49 +21,54 @@ const exe = [`${process.env.HOME}/.cache/ms-playwright/chromium-1208/chrome-linu
 const server = serve({ port: 8410 });
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 let failures = 0;
-const fail = (msg) => { failures++; console.log("  FAIL", msg); };
+const fail = (msg: string) => { failures++; console.log("  FAIL", msg); };
 
 // In-page: answer every item with its key (or a wrong answer) and report which ones were judged right.
-const answerAll = (wrong) => {
-  const S = window.Study, res = [];
-  const fire = (n, ev) => n.dispatchEvent(new Event(ev, { bubbles: true }));
-  const first = (spec) => String(spec.answer).split("|")[0] || "nothing";
-  const bad = (spec) => (spec.type === "yesno" ? (first(spec) === "yes" ? "no" : "yes") : spec.type === "stream" ? (first(spec) === "stdout" ? "stderr" : "stdout") : spec.type === "bigo" && first(spec) === "1" ? "n" : "999999937");
-  const pick = (node, spec) => {
-    const labels = [...node.querySelectorAll(".opts label")];
+type Judged = [id: string, right: boolean | string];
+const answerAll = (wrong: boolean): Judged[] => {
+  const S = window.Study, res: Judged[] = [];
+  const fire = (n: Element, ev: string) => n.dispatchEvent(new Event(ev, { bubbles: true }));
+  const first = (spec: AnswerSpec) => String(spec.answer).split("|")[0] || "nothing";
+  const bad = (spec: AnswerSpec) => (spec.type === "yesno" ? (first(spec) === "yes" ? "no" : "yes") : spec.type === "stream" ? (first(spec) === "stdout" ? "stderr" : "stdout") : spec.type === "bigo" && first(spec) === "1" ? "n" : "999999937");
+  const pick = (node: HTMLElement, spec: AnswerSpec) => {
+    const labels = [...node.querySelectorAll<HTMLElement>(".opts label")];
     const right = labels.find((l) => l.hasAttribute("data-correct") || (l.dataset.option && String(spec.answer ?? "").split("|").includes(l.dataset.option)));
     const choice = wrong ? labels.find((l) => l !== right) : right;
-    if (choice) { choice.querySelector("input").checked = true; fire(choice.querySelector("input"), "change"); }
+    if (choice) { const input = choice.querySelector("input")!; input.checked = true; fire(input, "change"); }
     return Boolean(choice);
   };
-  for (const box of document.querySelectorAll(".check[data-id]:not([data-custom])")) {
-    const spec = S.specFor(box.dataset.id, box), input = box.querySelector("input[type=text]"), btns = box.querySelector(".choice-btns");
-    if (btns) { const v = wrong ? bad(spec) : first(spec); const b = btns.querySelector(`[data-value="${v}"]`); if (!b) { res.push([box.dataset.id, `no ${v} button`]); continue; } b.click(); }
-    else if (input) { input.value = wrong ? bad(spec) : first(spec); fire(input, "input"); box.querySelector("button.primary").click(); }
-    else if (!pick(box, spec)) { res.push([box.dataset.id, "no option"]); continue; }
-    else box.querySelector("button.primary").click();
-    res.push([box.dataset.id, box.querySelector(".feedback").classList.contains("ok")]);
+  const button = (root: HTMLElement, sel: string) => root.querySelector<HTMLButtonElement>(sel)!;
+  for (const box of document.querySelectorAll<HTMLElement>(".check[data-id]:not([data-custom])")) {
+    const id = box.dataset.id!;
+    const spec = S.specFor(id, box), input = box.querySelector<HTMLInputElement>("input[type=text]"), btns = box.querySelector(".choice-btns");
+    if (btns) { const v = wrong ? bad(spec) : first(spec); const b = btns.querySelector<HTMLButtonElement>(`[data-value="${v}"]`); if (!b) { res.push([id, `no ${v} button`]); continue; } b.click(); }
+    else if (input) { input.value = wrong ? bad(spec) : first(spec); fire(input, "input"); button(box, "button.primary").click(); }
+    else if (!pick(box, spec)) { res.push([id, "no option"]); continue; }
+    else button(box, "button.primary").click();
+    res.push([id, box.querySelector(".feedback")!.classList.contains("ok")]);
   }
-  for (const li of document.querySelectorAll(".cyu[data-id]")) {
-    const spec = S.specFor(li.dataset.id, li), input = li.querySelector(".row input[type=text]");
-    if (input) { input.value = wrong ? bad(spec) : first(spec); fire(input, "input"); } else if (!pick(li, spec)) { res.push([li.dataset.id, "no option"]); continue; }
-    li.querySelector(".check-btn").click();
-    res.push([li.dataset.id, li.classList.contains("is-right")]);
+  for (const li of document.querySelectorAll<HTMLElement>(".cyu[data-id]")) {
+    const id = li.dataset.id!;
+    const spec = S.specFor(id, li), input = li.querySelector<HTMLInputElement>(".row input[type=text]");
+    if (input) { input.value = wrong ? bad(spec) : first(spec); fire(input, "input"); } else if (!pick(li, spec)) { res.push([id, "no option"]); continue; }
+    button(li, ".check-btn").click();
+    res.push([id, li.classList.contains("is-right")]);
   }
-  for (const task of document.querySelectorAll(".task[data-id]")) {
-    const parts = [...task.querySelectorAll(".answer-spec")].map((sp) => ({ sp, spec: S.specFor(`${task.dataset.id}.${sp.dataset.part}`, sp) }));
+  for (const task of document.querySelectorAll<HTMLElement>(".task[data-id]")) {
+    const id = task.dataset.id!;
+    const parts = [...task.querySelectorAll<HTMLElement>(".answer-spec")].map((sp) => ({ sp, spec: S.specFor(`${id}.${sp.dataset.part}`, sp) }));
     const auto = parts.filter((p) => p.spec.type !== "self");
-    // c/n0 pairs, Java types and counterexamples have many right answers; verify.mjs checks those graders.
-    if (!auto.length || auto.some((p) => ["bound", "java", "witness"].includes(p.spec.type))) continue;
+    // c/n0 pairs, Java types and counterexamples have many right answers; verify.ts checks those graders.
+    if (!auto.length || auto.some((p) => p.spec.type === "bound" || p.spec.type === "java" || p.spec.type === "witness")) continue;
     auto.forEach((p, i) => {
-      const btns = [...p.sp.querySelectorAll(".choice-btns button")];
+      const btns = [...p.sp.querySelectorAll<HTMLButtonElement>(".choice-btns button")];
       if (btns.length) { const b = wrong && i === 0 ? btns.find((x) => x.dataset.value !== first(p.spec)) : btns.find((x) => x.dataset.value === first(p.spec)); if (b) b.click(); return; }
-      const input = p.sp.querySelector("input, select");
+      const input = p.sp.querySelector<HTMLInputElement | HTMLSelectElement>("input, select")!;
       input.value = wrong && i === 0 ? bad(p.spec) : first(p.spec);
       fire(input, "input");
     });
-    task.querySelector(".check-btn").click();
-    res.push([task.dataset.id, task.querySelector(".my-work > .feedback").classList.contains("ok")]);
+    button(task, ".check-btn").click();
+    res.push([id, task.querySelector(".my-work > .feedback")!.classList.contains("ok")]);
   }
   return res;
 };
@@ -71,7 +77,7 @@ for (const wk of weeks) {
   console.log(wk);
   for (const [w, h] of [[1280, 800], [390, 844]]) {
     const page = await browser.newPage({ viewport: { width: w, height: h } });
-    const errors = [];
+    const errors: string[] = [];
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("dialog", (d) => d.accept());
     await page.goto(`http://localhost:8410/${wk}/`);
@@ -85,10 +91,10 @@ for (const wk of weeks) {
     if (w === 1280) {
       const labels = await page.evaluate(() => [
         ...[...document.querySelectorAll(".choice-btns .chip, .ans-row > label")].map((n) => n.textContent).filter((t) => /<\/?code>|&(#\d+|[a-z]+);/.test(t)).map((t) => `shows markup as text: ${t}`),
-        ...[...document.querySelectorAll(".answer-spec[data-options]")].flatMap((sp) => sp.dataset.options.split("|").filter((o) => !o.includes("\\(")).map((o) => {
+        ...[...document.querySelectorAll<HTMLElement>(".answer-spec[data-options]")].flatMap((sp) => sp.dataset.options!.split("|").filter((o) => !o.includes("\\(")).map((o) => {
           const at = o.includes(":") ? o.indexOf(":") : o.length, v = o.slice(0, at), want = (o.slice(at + 1) || v).replace(/<\/?code>/g, "");
           const got = sp.querySelector(`.chip[data-value="${v}"]`)?.textContent;
-          return got === want ? null : `${sp.closest("[data-id]").dataset.id}.${sp.dataset.part} button ${v} shows "${got}", not "${want}"`;
+          return got === want ? null : `${sp.closest<HTMLElement>("[data-id]")!.dataset.id}.${sp.dataset.part} button ${v} shows "${got}", not "${want}"`;
         })).filter(Boolean),
       ]);
       labels.forEach((m) => fail(`${wk}: ${m}`));
@@ -101,9 +107,9 @@ for (const wk of weeks) {
       // typed work survives a reload
       const id = await page.$eval(".task[data-id]:has(.my-work textarea.md-area)", (t) => t.dataset.id).catch(() => null);
       if (id) {
-        await page.evaluate((tid) => { const t = document.querySelector(`[data-id="${tid}"] .my-work textarea.md-area`); t.value = "kept after reload"; t.dispatchEvent(new Event("input")); }, id);
+        await page.evaluate((tid) => { const t = document.querySelector<HTMLTextAreaElement>(`[data-id="${tid}"] .my-work textarea.md-area`)!; t.value = "kept after reload"; t.dispatchEvent(new Event("input")); }, id);
         await page.reload(); await page.waitForSelector("html[data-ready]");
-        const kept = await page.$eval(`[data-id="${id}"] .my-work textarea.md-area`, (t) => t.value);
+        const kept = await page.$eval(`[data-id="${id}"] .my-work textarea.md-area`, (t: HTMLTextAreaElement) => t.value);
         if (kept !== "kept after reload") fail(`${wk}: work box not restored after reload`);
         const shown = await page.$eval(`[data-id="${id}"] .md-layer`, (l) => l.textContent);
         if (shown !== "kept after reload") fail(`${wk}: the work box's styled layer shows "${shown}", not the restored text`);

@@ -1,18 +1,18 @@
-// The site on this machine, like the live one: site/ straight from disk, and /api/* through server/app.mjs.
+// The site on this machine, like the live one: site/ straight from disk, and /api/* through server/app.ts.
 // A page's .js is rebuilt from its .ts when the .ts is newer, so an edit shows on the next reload.
 // bun dev [port]           → http://localhost:8400/ on the real Neon database (DATABASE_URL, which Bun loads from .env.local)
 // bun dev --local [port]   → the same on a scratch PGlite database in .scratch/pglite; a first run adds the user dev / dev
 import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { addUser, createApp } from "../server/app.mjs";
-import { neonDb, pgliteDb } from "../server/db.mjs";
+import { addUser, createApp } from "../server/app.ts";
+import { neonDb, pgliteDb, type Db } from "../server/db.ts";
 import { buildFile, isStale, sourceOf } from "./build.ts";
-import { LOCAL_DIR } from "./db.mjs";
+import { LOCAL_DIR } from "./db.ts";
 
 const site = join(resolve(import.meta.dir, ".."), "site");
 
-async function staticFile(url) {
-  let path;
+async function staticFile(url: URL) {
+  let path: string;
   try { path = join(site, decodeURIComponent(url.pathname)); } catch { return new Response("bad path", { status: 400 }); }
   if (path !== site && !path.startsWith(site + "/")) return new Response("forbidden", { status: 403 });
   if (existsSync(path) && statSync(path).isDirectory()) {
@@ -25,8 +25,8 @@ async function staticFile(url) {
   return new Response(Bun.file(path), { headers: { "cache-control": "no-store" } });
 }
 
-// db: a database from server/db.mjs to serve the API; null for no API (the store then keeps answers in localStorage only).
-export function serve({ port = 8400, db = null } = {}) {
+// db: a database from server/db.ts to serve the API; null for no API (the store then keeps answers in localStorage only).
+export function serve({ port = 8400, db = null }: { port?: number; db?: Db | null } = {}) {
   const app = db && createApp(db);
   return Bun.serve({
     port,
@@ -43,13 +43,14 @@ export function serve({ port = 8400, db = null } = {}) {
 if (import.meta.main) {
   const args = process.argv.slice(2);
   const port = Number(args.find((a) => a !== "--local")) || 8400;
-  const local = args.includes("--local") || !process.env.DATABASE_URL;
+  const url = process.env.DATABASE_URL;
+  const local = args.includes("--local") || !url;
   if (local && !args.includes("--local")) console.log("DATABASE_URL is not set (it lives in .env.local), so this uses the local PGlite database.");
-  const db = local ? await pgliteDb(LOCAL_DIR) : neonDb(process.env.DATABASE_URL);
+  const db = local ? await pgliteDb(LOCAL_DIR) : neonDb(url);
   const seeded = local && !(await db.query("SELECT 1 FROM users", [])).length;
   if (seeded) await addUser(db, "dev", "dev");
   const server = serve({ port, db });
   console.log(local
-    ? `http://localhost:${server.port}/   answers in local PGlite (${LOCAL_DIR})${seeded ? "; sign in as dev / dev" : ""}; to add a user, stop this and run bun tools/db.mjs --local add-user <name>`
-    : `http://localhost:${server.port}/   answers in the REAL Neon database (${new URL(process.env.DATABASE_URL).host}), the one the live site and Dot use; bun dev --local for a scratch one`);
+    ? `http://localhost:${server.port}/   answers in local PGlite (${LOCAL_DIR})${seeded ? "; sign in as dev / dev" : ""}; to add a user, stop this and run bun tools/db.ts --local add-user <name>`
+    : `http://localhost:${server.port}/   answers in the REAL Neon database (${new URL(url!).host}), the one the live site and Dot use; bun dev --local for a scratch one`);
 }
