@@ -264,8 +264,8 @@ const with_ = (keysList: string[], over: Record<string, string> = {}): Record<st
 type Results = {
   queues: string[]; fields: Record<string, string>; alias: boolean; declared: boolean; durVals: string; minKeeps: boolean; zeroKeeps: boolean;
   patch: Record<string, string>; composed: string[]; counted: Record<string, string>; same: Record<string, string>; setCalls: string[];
-  equalQueues: string[]; lost: string; oneSided: Record<string, string>; swap12: string[]; abc5: string[]; twice: string[]; fixed: string[];
-  noCatchTrace: boolean; wide: string[]; dup: string[]; rectArea: number; squareArea: number; ticket: boolean; intWorks: boolean;
+  equalQueues: string[]; lost: string; oneSided: Record<string, string>; 
+  ticket: boolean; intWorks: boolean;
   lateLine: number; latePrinted: number; cheapest: string[]; cheapObject: boolean; cheapName: boolean; sameClass: boolean; max: string[];
   maxProduct: boolean; copyRefused: boolean; copyBoth: string[]; copyBack: boolean; equalQueue: Record<string, string>; equalQueueE: boolean;
   assign: Record<string, boolean>; numbers: Record<string, boolean>; tableNull: boolean; objlist: boolean; store: boolean;
@@ -360,30 +360,114 @@ public class LostProbe { public static void main(String[] a) {
 // Section 5
 const CALC = () => ({ Calculator: textOf("Calculator"), CalcStack: textOf("CalcStack"), ListStack: readFileSync(join(here, "java/s5/ListStack.java"), "utf8") });
 const calc = (input: string, over: Record<string, string> = {}) => { const b = build({ ...CALC(), ...over }); const r = b.ok ? jrun(b.dir, ["Calculator"], input) : { stdout: "", stderr: b.err }; return { out: r.stdout.split("\n").map((l) => l.replace(/^(> )+/, "")).filter(Boolean), err: r.stderr }; };
+// the page's made-up classes (every pre[data-java] of one name, in order), compiled with a probe whose main runs body
+const IMPORTS = "import java.util.*;\nimport java.io.IOException;\n";
+const classes = (name: string) => [...html.matchAll(new RegExp(`<pre class="code[^"]*" data-not-lecture data-java="${name}">([\\s\\S]*?)</pre>`, "g"))].map((m) => ent(m[1])).join("\n\n");
+let probes = 0;
+const made = (src: string, body: string) => {
+  const cls = `Probe${probes++}`;
+  const b = build({ [cls]: `${IMPORTS}\n${src}\n\npublic class ${cls} {\n    public static void main(String[] args) throws Exception {\n${body}\n    }\n}` });
+  const r = b.ok ? jrun(b.dir, [cls]) : null;
+  return { ok: b.ok, err: b.err, out: r ? r.stdout.trim() : "", stderr: r ? r.stderr : "" };
+};
 {
-  R.swap12 = calc("1 2 s p\n").out; R.abc5 = calc("5 abc p\n").out; R.twice = calc("3 4 s s p\n").out;
-  R.fixed = calc("6 s p\n", { Calculator: textOf("Calculator", ran("swapFixed", "run on 6 s p")) }).out;
-  const nc = calc("7 abc\n", { Calculator: textOf("Calculator", ran("parseNoCatch", "run on 7 abc")) });
-  R.noCatchTrace = /^Exception in thread "main" java\.lang\.NumberFormatException: For input string: "abc"/.test(nc.err);
-  ok("java", R.noCatchTrace && plain(pageOf("s5-translate")).includes('Exception in thread "main" java.lang.NumberFormatException: For input string: "abc"'), `#s5-translate quotes the trace's first line: ${nc.err.split("\n")[0]}`);
-  const wideText = textOf("Calculator", "parseNoCatch").split("\n");
-  wideText[33] = copyLines(ran("catchAll", "run on abc with parseNoCatch"))[33];
-  R.wide = calc("abc\n", { Calculator: wideText.join("\n") }).out;
+  // the four shapes and the three counters, as specifications: each method's effect on the state, over small states.
+  // A class can stand in for another when it has every method of the other, and each method, from every state and
+  // argument, ends in a state the other's promises.
+  type Spec = Record<string, (st: { w: number; h: number }, x: number) => { w: number; h: number } | number>;
+  const shapes: Record<string, Spec> = {
+    Rectangle: { getWidth: (s) => s.w, getHeight: (s) => s.h, setWidth: (s, w) => ({ w, h: s.h }), setHeight: (s, h) => ({ w: s.w, h }) },
+    Square: { getWidth: (s) => s.w, getHeight: (s) => s.w, setWidth: (_s, w) => ({ w, h: w }), setHeight: (_s, h) => ({ w: h, h }) },
+    ImmutableRectangle: { getWidth: (s) => s.w, getHeight: (s) => s.h },
+    ImmutableSquare: { getWidth: (s) => s.w, getHeight: (s) => s.w },
+  };
+  const states = (sq: boolean) => [0, 1, 2, 3].flatMap((w) => [0, 1, 2, 3].filter((h) => !sq || h === w).map((h) => ({ w, h })));
+  const standsIn = (sub: Spec, subSquare: boolean, sup: Spec) => Object.keys(sup).every((m) => m in sub && states(subSquare).every((st) => [0, 1, 2, 3].every((x) => JSON.stringify(sub[m](st, x)) === JSON.stringify(sup[m](st, x)))));
+  const isSq = (c: string) => c.includes("Square");
+  const walk = pageOf("s5-subtypes");
+  const pairs = [...walk.matchAll(/<li data-on="(p\d)" data-pair="(\w+) (\w+)">/g)];
+  ok("java", pairs.length === 4, `#s5-subtypes walks four pairs: ${pairs.length}`);
+  for (const [, key, client, cand] of pairs) {
+    const verdict = new RegExp(`data-when="${key}" data-verdict="(yes|no)"`).exec(walk)?.[1];
+    ok("java", verdict === (standsIn(shapes[cand], isSq(cand), shapes[client]) ? "yes" : "no"), `#s5-subtypes: a ${cand} for a ${client}: the page says ${verdict}`);
+  }
+  // the client that sets width 4, then height 2
+  const area = (c: string) => { let st = { w: 0, h: 0 }; st = shapes[c].setWidth(st, 4) as typeof st; st = shapes[c].setHeight(st, 2) as typeof st; return (shapes[c].getWidth(st, 0) as number) * (shapes[c].getHeight(st, 0) as number); };
+  ok("java", plain(walk).includes(`4 × 2 = ${area("Rectangle")}`) && plain(walk).includes(`2 × 2 = ${area("Square")}`), "#s5-subtypes' areas, 8 and 4");
+  keyIs("cse331-w6-s5-qc-cell", standsIn(shapes.Square, true, shapes.Rectangle) ? "safe" : "unsafe");
+  const withArea: Spec = { ...shapes.ImmutableRectangle, area: (s) => s.w * s.h };
+  keyIs("cse331-w6-s5-qc-area", standsIn(shapes.Rectangle, false, withArea) ? "yes" : "no");
+  ok("java", standsIn(shapes.Rectangle, false, shapes.ImmutableRectangle), "a Rectangle stands in for an ImmutableRectangle before area is added");
+  type CSpec = Record<string, (n: number) => number>;
+  const counters: Record<string, CSpec> = { Counter: { get: (n) => n, inc: (n) => n + 1 }, ReadCounter: { get: (n) => n }, DoubleCounter: { get: (n) => n, inc: (n) => n + 2 } };
+  const counterIn = (sub: CSpec, sup: CSpec) => Object.keys(sup).every((m) => m in sub && [0, 1, 2, 3, 4, 5].every((n) => sub[m](n) === sup[m](n)));
+  const page = pageOf("s5-practice");
+  ok("java", page.includes("void inc() { ... }  // @effects adds 1 to the count") && page.includes("void inc() { ... }  // @effects adds 2 to the count"), "the counters' specs are the ones modeled");
+  keyIs("cse331-w6-s5-p-counters.read", counterIn(counters.Counter, counters.ReadCounter) ? "yes" : "no");
+  keyIs("cse331-w6-s5-p-counters.back", counterIn(counters.ReadCounter, counters.Counter) ? "yes" : "no");
+  keyIs("cse331-w6-s5-p-counters.double", counterIn(counters.DoubleCounter, counters.Counter) ? "yes" : "no");
+
+  // the calculator
+  const opt = (out: string, ids: Record<string, string>) => ids[out] ?? out;
+  keyIs("cse331-w6-s5-qc-swap-two", opt(calc("1 2 s p\n").out.at(-1)!, { "[2, 1]": "21", "[1, 2]": "12", "[]": "empty" }));
+  keyIs("cse331-w6-s5-qc-fixed", opt(calc("6 s p\n", { Calculator: textOf("Calculator", ran("swapFixed", "run on 6 s p")) }).out.at(-1)!, { "[6]": "six", "[]": "empty" }));
+  keyIs("cse331-w6-s5-qc-abc-p", opt(calc("5 abc p\n").out.at(-1)!, { "[5]": "five", "[]": "empty" }));
+  ok("java", /class DivideByZeroException extends CalcException/.test(SRC.CalcStack.join("\n")), "DivideByZeroException extends CalcException");
+  keyIs("cse331-w6-s5-qc-divzero", "yes");
   const s6 = calc("6 s p\n").out;
   ok("java", JSON.stringify(s6) === JSON.stringify(["error: stack is empty", "[]"]), `6 s p: ${s6}`);
-  ok("java", JSON.stringify(calc("abc\n").out) === JSON.stringify(["error: don't understand 'abc'"]), "abc with parse as written");
+  // the exception tree: Java's classes, the calculator's, and the lines each flag names
+  const terms = [...pageOf("s5-translate").matchAll(/<pre class="wp-term" data-when="(\w+)">([^<]*)<\/pre>/g)].map((m) => [m[1], ent(m[2])]);
+  const asWritten = calc("abc\n").out, noCatch = calc("abc\n", { Calculator: textOf("Calculator", ran("parseNoCatch", "run on abc")) });
+  const wideText = textOf("Calculator", "parseNoCatch").split("\n");
+  wideText[33] = copyLines(ran("catchAll", "run on abc with parseNoCatch"))[33];
+  const wide = calc("abc\n", { Calculator: wideText.join("\n") }).out;
+  ok("java", JSON.stringify(terms) === JSON.stringify([["calc", asWritten[0]], ["nfe2", noCatch.err.split("\n")[0]], ["all", wide[0]]]), `#s5-translate's three endings: ${JSON.stringify(terms)} vs ${asWritten[0]} | ${noCatch.err.split("\n")[0]} | ${wide[0]}`);
+  ok("java", /Integer\.parseInt\(token\)/.test(SRC.Calculator[80]) && /throw new CalcStack\.CalcException\(/.test(SRC.Calculator[82]) && /Integer\.parseInt\(token\)/.test(copyLines("parseNoCatch")[79]) && /stack\.push\(parse\(token\)\)/.test(SRC.Calculator[69]), "the flags' lines: 81 and 83 as written, 80 in the copy; step calls parse on line 70");
+  const tree = build({ TreeProbe: "public class TreeProbe { public static void main(String[] a) { for (Class<?> c : new Class<?>[] { NumberFormatException.class, IllegalArgumentException.class, RuntimeException.class, NullPointerException.class }) System.out.println(c.getSimpleName() + \" \" + c.getSuperclass().getSimpleName()); } }" });
+  ok("java", out(tree, "TreeProbe").trim() === "NumberFormatException IllegalArgumentException\nIllegalArgumentException RuntimeException\nRuntimeException Exception\nNullPointerException RuntimeException", "the tree's Java classes");
+  ok("java", ["StackEmptyException", "TooFewOperandsException", "DivideByZeroException"].every((c) => new RegExp(`class ${c} extends CalcException`).test(SRC.CalcStack.join("\n"))) && /class CalcException extends RuntimeException/.test(SRC.CalcStack.join("\n")), "the calculator's exception classes");
+
+  // Wallet: the run, whose promise broke, and the three fixes
+  const wallet = classes("Wallet");
+  const pay = (src: string) => made(src, "        Wallet w = new Wallet();\n        boolean threw = false;\n        try { w.payTwo(6, 7); } catch (IllegalArgumentException e) { threw = true; }\n        System.out.println(w.cash + \" \" + threw);").out;
+  const [cash, threw] = pay(wallet).split(" ");
+  keyIs("cse331-w6-s5-p-wallet.cash", cash);
+  ok("java", threw === "true" && cash !== "10", "payTwo(6, 7) throws and leaves the cash changed: its promise (unchanged) broke");
+  const take = made(wallet, "        Wallet w = new Wallet();\n        w.cash = 4;\n        try { w.take(7); } catch (IllegalArgumentException e) { System.out.println(w.cash); }").out;
+  ok("java", take === "4", "take(7) on 4 throws and leaves 4: take kept its promise");
+  keyIs("cse331-w6-s5-p-wallet.who", "pay");
+  const body = /void payTwo\(int a, int b\) \{\n([\s\S]*?)\n    \}/.exec(wallet)![1];
+  const fixes: Record<string, string> = {
+    check: '        if (a + b > cash) {\n            throw new IllegalArgumentException("not enough");\n        }\n' + body,
+    catch: `        try {\n${body}\n        } catch (IllegalArgumentException e) {\n        }`,
+    swap: "        take(b);\n        take(a);",
+  };
+  const keeps = Object.entries(fixes).filter(([, b]) => pay(wallet.replace(body, b)) === "10 true").map(([k]) => k);
+  ok("java", keeps.length === 1, `exactly one fix keeps payTwo's promise: ${keeps}`);
+  keyIs("cse331-w6-s5-p-wallet.fix", keeps[0]);
+
+  // Reader: as written, and without read's catch
+  const reader = classes("Reader");
+  const asIs = made(reader, "        Reader.main(new String[0]);");
+  ok("java", asIs.ok && asIs.out.split("\n").length === 3, `Reader prints three lines: ${asIs.out}${asIs.err}`);
+  keyIs("cse331-w6-s5-p-reader.x", asIs.out.split("\n")[1].replace(/^error: /, ""));
+  keyIs("cse331-w6-s5-p-reader.five", asIs.out.split("\n")[2] === "5" ? "yes" : "no");
+  const tryBlock = /        try \{\n            return Integer\.parseInt\(s\);\n[\s\S]*?\n        \}\n/.exec(reader)![0];
+  const bare = made(reader.replace(tryBlock, "        return Integer.parseInt(s);\n"), "        Reader.main(new String[0]);");
+  ok("java", bare.ok, `read without its catch compiles: ${bare.err}`);
+  keyIs("cse331-w6-s5-p-reader.nocatch", /^Exception in thread "main" java\.lang\.NumberFormatException/.test(bare.stderr) && bare.out === "4" ? "stops" : bare.out);
+
+  // removeDuplicates
   const dup = build({ ArrayUtils: textOf("ArrayUtils") });
-  R.dup = lines(jrun(dup.dir, ["ArrayUtils", "4,4,4,2,2", "7", ""]).stdout);
-  // the square: setWidth(4); setHeight(2) on a rectangle and on a square that keeps one side
-  const rect = { w: 0, h: 0 }; rect.w = 4; rect.h = 2; let side = 0; side = 4; side = 2;
-  R.rectArea = rect.w * rect.h; R.squareArea = side * side;
-  const ex = plain(pageOf("s5-subtypes"));
-  ok("java", ex.includes(`4 × 2 = ${R.rectArea}`) && ex.includes(`2 × 2 = ${R.squareArea}`), "#s5-subtypes' areas");
-  // the exception classes' tree: Java's own hierarchy
-  const tree = build({ TreeProbe: "public class TreeProbe { public static void main(String[] a) { System.out.println(NumberFormatException.class.getSuperclass().getSimpleName() + \" \" + IllegalArgumentException.class.getSuperclass().getSimpleName() + \" \" + RuntimeException.class.getSuperclass().getSimpleName()); } }" });
-  ok("java", out(tree, "TreeProbe").trim() === "IllegalArgumentException RuntimeException Exception", "the tree's Java classes");
-  const cs = build(CALC());
-  ok("java", cs.ok && /class CalcException extends RuntimeException/.test(SRC.CalcStack.join("\n")) && /class StackEmptyException extends CalcException/.test(SRC.CalcStack.join("\n")), "the calculator's exception classes");
+  const dupOut = lines(jrun(dup.dir, ["ArrayUtils", "4,4,4,2,2", "7", ""]).stdout);
+  ok("java", JSON.stringify(dupOut) === JSON.stringify(["[4, 0, 0, 2, 0]", "[7]", "[]"]), `removeDuplicates: ${dupOut}`);
+  keyIs("cse331-w6-s5-p-coverage.after", opt(dupOut[0], { "[4, 0, 0, 2, 0]": "zeros", "[4, 2]": "short", "[4, 0, 0, 2, 2]": "last" }));
+  // iterations of each loop, by the method's own loops
+  const iters = (arr: number[]) => { let outer = 0, inner = 0, reached = false; for (let i = 0; i < arr.length; i++) { outer++; reached = true; for (let j = 0; j < i; j++) { inner++; if (arr[i] === arr[j]) break; } } return { outer, inner, reached }; };
+  const which = Object.entries({ empty: [], seven: [7], five: [4, 4, 4, 2, 2] }).filter(([, a]) => { const r = iters(a); return r.outer === 1 && r.inner === 0 && r.reached; }).map(([k]) => k);
+  keyIs("cse331-w6-s5-p-coverage.which", which.join());
+  ok("java", /for \(int i = 0; i < arr\.length; i\+\+\)/.test(SRC.ArrayUtils[14]) && /for \(int j = 0; j < i; j\+\+\)/.test(SRC.ArrayUtils[17]), "the loops modeled are the method's");
 }
 
 // Lecture 17
@@ -512,13 +596,19 @@ for (const [name, files, cls] of [["swap", CALC(), "Calculator"], ["objectQueue"
   const E = rows.filter((r): r is TraceState => "line" in r && T.methods!.includes(r.method!) && !isBrace(src, r.line!));
   const end: TraceRow = rows.find((r) => "threw" in r) || {};
   const caught = rows.filter((r) => "caught" in r);
+  const callOfStep = SRC.Calculator.findIndex((l) => /^\s*step\(stack, token\);/.test(l)) + 1;
   const CMP: Record<string, (ev: TraceState[]) => boolean> = { "queue.size() > 0 is true": (ev) => parseList((resolve(ev[0], "queue.queue") as JavaObject).str!).length > 0 };
   fitSteps(name, T, E, E.at(-1)!, (s, after, evs) => {
     const bad: string[] = [];
     for (const [label, value] of s.state || []) { const v = resolve(after, (T.paths || ({} as Record<string, string>))[label] || label); if (value !== render(v)) bad.push(`${label} = ${value} (Java: ${render(v)})`); }
     if (s.cmp && !(CMP[s.cmp] && CMP[s.cmp](evs))) bad.push(`"${s.cmp}"`);
+    // the call stack where the step stops: step's frame over main's, which waits at its one call of step
+    const last = evs.at(-1)!;
+    const frames = last.method === "step" ? [`step at ${last.line}`, `main at ${callOfStep}`] : [`main at ${last.line}`];
+    if (s.stack && JSON.stringify(s.stack) !== JSON.stringify(frames)) bad.push(`stack ${s.stack} (Java: ${frames})`);
     return bad;
   });
+  ok("narration", name !== "swap" || T.steps.every((s) => s.stack), "every step of the swap shows its call stack");
   for (const s of T.steps) for (const l of W.lineList(s.line)) ok("narration", (src[l - 1] ?? "").trim() !== "", `${name}: step "${s.line}" names a blank line ${l}`);
   // the throw: an uncaught one ends the run; a caught one lands where the next step says
   for (const s of T.steps.filter((x) => x.threw)) {
@@ -567,9 +657,6 @@ console.log(`narration: ${Object.keys(W.TRACES).length} code steppers, ${traceFa
 /* ---------------------------------------------------------------- 5. answer keys */
 const yn = (b: unknown) => (b ? "yes" : "no");
 const EXPECT = {
-  "cse331-w6-s5-qc-extends": yn(R.squareArea === 8), "cse331-w6-s5-qc-swap12": R.swap12.at(-1), "cse331-w6-s5-qc-abc": R.abc5.at(-1),
-  "cse331-w6-s5-p-swap.twice": R.twice.at(-1), "cse331-w6-s5-p-swap.fixed": R.fixed.at(-1), "cse331-w6-s5-p-parse.wide": R.wide[0],
-  "cse331-w6-s5-p-coverage.out": R.dup[0],
   "cse331-w6-l16-qc-alias": yn(R.alias), "cse331-w6-l16-qc-declared": yn(R.declared), "cse331-w6-l16-qc-min": yn(R.minKeeps), "cse331-w6-l16-qc-zero": yn(R.zeroKeeps),
   "cse331-w6-l16-p-same.ab": yn(R.same["same(a, b)"] === "true"), "cse331-w6-l16-p-same.ac": yn(R.same["same(a, c)"] === "true"), "cse331-w6-l16-p-same.first": Number(R.same["a[0]"]),
   "cse331-w6-l16-p-same.eq": yn(R.same["a.equals(c)"] === "true"), "cse331-w6-l16-p-same.arrays": yn(R.same["Arrays.equals(a, c)"] === "true"),
@@ -589,7 +676,12 @@ const EXPECT = {
 };
 for (const [id, want] of Object.entries(EXPECT)) ok("keys", keys[id] && String(keys[id].answer).split("|")[0] === String(want), `${id}: key ${keys[id]?.answer}, the run says ${want}`);
 ok("keys", R.intWorks && keys["cse331-w6-l17-qc-int"].answer!.startsWith("Integer"), "a List<Integer> takes and gives an int");
-ok("keys", JSON.stringify(R.dup) === JSON.stringify(["[4, 0, 0, 2, 0]", "[7]", "[]"]), `removeDuplicates: ${R.dup}`);
+// pop kept its promise on 6 s: the swap's run (matched step by step above) shows the stack empty before the throwing pop
+// and empty where main catches it
+{
+  const stackAt = (k: number) => W.TRACES.swap.steps[k].state?.find(([n]) => n === "stack")?.[1];
+  keyIs("cse331-w6-s5-qc-pop", stackAt(5) === "[]" && /StackEmpty/.test(W.TRACES.swap.steps[6].threw ?? "") && stackAt(7) === "[]" ? "yes" : "no");
+}
 // every key grades as correct; every listed wrong answer grades as wrong and shows its own feedback
 for (const [k, spec] of Object.entries(keys)) {
   if (spec.type === "self") continue;
@@ -709,13 +801,11 @@ const SHOWS: Record<string, string[]> = {
   "cse331-w6-l15-qc-onchange": ["react:23-24"],
   "cse331-w6-l15-p-ri": ["app:8-13,57-59"],
   "cse331-w6-l15-p-empty": ["app:44-55"],
-  "cse331-w6-s5-qc-swap12": ["Calculator:64-68"],
-  "s5-throw:example": ["Calculator:17-39,49-72"],
-  "cse331-w6-s5-qc-abc": ["Calculator:79-86"],
-  "s5-translate:example": ["parseNoCatch@Calculator:79-86"],
-  "s5-translate": ["Calculator:32-36,74-86"],
-  "cse331-w6-s5-p-swap": ["Calculator:64-68", "swapFixed@Calculator:64-68"],
-  "cse331-w6-s5-p-parse": ["parseNoCatch@Calculator:79-86", "catchAll@Calculator:32-36"],
+  "s5-throw:example": ["Calculator:17-39,46-72", "swapFixed@Calculator:64-68"],
+  "cse331-w6-s5-qc-swap-two": ["Calculator:64-68"],
+  "s5-translate:example": ["Calculator:32-36,69-71,79-86", "parseNoCatch@Calculator:79-86", "catchAll@Calculator:32-36"],
+  "cse331-w6-s5-qc-abc-p": ["Calculator:79-86"],
+  "cse331-w6-s5-qc-pop": ["Calculator:64-68"],
   "cse331-w6-s5-p-coverage": ["ArrayUtils:4-29"],
   "cse331-w6-l16-qc-alias": ["Queues:24-28"],
   "l16-value": ["Queues:24-41"],

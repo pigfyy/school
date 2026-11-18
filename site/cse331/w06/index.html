@@ -55,8 +55,8 @@
       <ol class="modules">
         <li><a href="#s5-code" target="_blank" rel="noopener">Section 5 code ↗</a></li>
         <li><a href="#s5-goals">What this section is for</a></li>
-        <li><a href="#s5-subtypes">Java subtype or behavioral subtype?</a></li>
-        <li><a href="#s5-throw">Where a throw lands</a></li>
+        <li><a href="#s5-subtypes">Which class can stand in for which?</a></li>
+        <li><a href="#s5-throw">A command that fails halfway</a></li>
         <li><a href="#s5-translate">Catch what you planned for</a></li>
         <li><a href="#s5-practice">Practice</a></li>
       </ol>
@@ -821,43 +821,40 @@ function reset() { count = 0; }</pre>
   <p class="where">Section 5 · <span class="today-chip" data-date="2026-11-03">Tue Nov 3</span> · Exceptions and subtyping</p>
   <a class="code-tab" href="#s5-code" target="_blank" rel="noopener">Open the Section 5 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>What this section is for</h1>
-  <div class="rule">
-    <p><strong>The point.</strong> Two habits for the midterm. To decide whether one class may stand in for another, compare their specifications, method by method, not their names. And to know what a program does when something fails, follow the throw down the stack to the catch that takes it, then ask what the data holds there.</p>
-  </div>
-  <h2>Three short pages</h2>
+  <p class="lede">When may one class stand in for another? And when a method throws halfway through, which promises still hold?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>Java subtype.</strong> <code>extends</code> or <code>implements</code>. javac then accepts one class where the other is expected. It checks names and types only.</li>
+    <li><strong>Behavioral subtype.</strong> The class has every method of the other, each with a specification at least as strong. javac can't check this.</li>
+    <li><strong>Fewer methods can be the supertype.</strong> A Rectangle can stand in for an ImmutableRectangle. An ImmutableRectangle can't stand in for a Rectangle.</li>
+    <li><strong>A throw halfway breaks a promise.</strong> <code>step</code> promises a failed command leaves the stack unchanged. A command that pops, then throws, breaks that unless it checks first.</li>
+    <li><strong>Catch what you planned for.</strong> Turn a library's exception into your own where you know what it means, and let bugs reach the stack trace.</li>
+  </ul>
+
+  <h2>Pages</h2>
   <ol class="goals">
-    <li>javac's check against the specification's, on a square and a rectangle. <a href="#s5-subtypes">Java subtype or behavioral subtype?</a></li>
-    <li>A new calculator command that throws halfway through, step by step. <a href="#s5-throw">Where a throw lands</a></li>
-    <li>Why <code>parse</code> catches one exception and throws another, and why <code>main</code> doesn't catch everything. <a href="#s5-translate">Catch what you planned for</a></li>
+    <li><a href="#s5-subtypes">Which class can stand in for which?</a></li>
+    <li><a href="#s5-throw">A command that fails halfway</a></li>
+    <li><a href="#s5-translate">Catch what you planned for</a></li>
   </ol>
-  <p class="line">Then <a href="#s5-practice">Section 5 practice</a>, with the handout's four tasks and its two review tasks (testing, reasoning).</p>
+  <p class="line">Then <a href="#s5-practice">Section 5 practice</a>, with the handout's review of testing and reasoning at the end.</p>
   <nav class="pager"></nav>
 </section>
 
 <!-- ================================================================ S5: SUBTYPES -->
-<section class="page" id="s5-subtypes" data-title="Java subtype or behavioral subtype?">
+<section class="page" id="s5-subtypes" data-title="Which class can stand in for which?">
   <p class="where">Section 5 · <span class="today-chip" data-date="2026-11-03">Tue Nov 3</span></p>
   <a class="code-tab" href="#s5-code" target="_blank" rel="noopener">Open the Section 5 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Java subtype or behavioral subtype?</h1>
-  <div class="template">
-    <div><span class="rn-label">Template: a Java subtype</span><pre class="code" data-not-lecture>class B extends A
-class B implements A</pre><p class="note">javac then accepts a B wherever an A is expected. That is all it checks: names and types.</p></div>
-    <div><span class="rn-label">Template: a behavioral subtype</span><pre class="code" data-not-lecture>B has every method of A, and for each one:
-  B's precondition is no stronger than A's
-  B's postcondition is no weaker than A's</pre><p class="note">Then any client written for an A works with a B. Java can't check this; you do, by reading the specifications.</p></div>
-  </div>
-  <div class="table-wrap">
-  <table class="plain">
-    <tr><th></th><th>behavioral subtype</th><th>not a behavioral subtype</th></tr>
-    <tr><th>Java subtype</th><td>safe</td><td>javac accepts it, and clients break</td></tr>
-    <tr><th>not a Java subtype</th><td>javac refuses it</td><td>javac refuses it</td></tr>
-  </table>
-  </div>
+  <h1>Which class can stand in for which?</h1>
 
   <div class="example">
-    <p class="example-head">Worked example: is a Square a behavioral subtype of a Rectangle?</p>
-    <p class="example-q">Here A is <code>Rectangle</code> and B is <code>Square</code>. The handout's two classes (bodies left out, as the handout leaves them):</p>
-    <pre class="code" data-not-lecture>public class Rectangle {
+    <p class="example-head">Worked example: four shapes</p>
+    <p class="example-q">Code was written for one of these four classes. Can it be handed an object of another, and still work? Take the handout's four pairs.</p>
+    <details class="more">
+      <summary>The handout's four classes (bodies left out, as the handout leaves them)</summary>
+      <div class="split">
+        <pre class="code" data-not-lecture>public class Rectangle {
   private int width;
   private int height;
   public int getWidth() { ... }
@@ -868,7 +865,13 @@ class B implements A</pre><p class="note">javac then accepts a B wherever an A i
   public void setHeight(int h) { ... }
 }
 
-public class Square {
+public class ImmutableRectangle {
+  private int width;
+  private int height;
+  public int getWidth() { ... }
+  public int getHeight() { ... }
+}</pre>
+        <pre class="code" data-not-lecture>public class Square {
   private int side;
   public int getWidth() { ... }
   public int getHeight() { ... }
@@ -876,22 +879,70 @@ public class Square {
   public void setWidth(int w) { ... }
   // @effects this.side = h
   public void setHeight(int h) { ... }
+}
+
+public class ImmutableSquare {
+  private int side;
+  public int getWidth() { ... }
+  public int getHeight() { ... }
 }</pre>
-    <div class="steps board"><ol>
-      <li><span class="lab">1. The methods</span><span class="mth">all four ✓</span><span class="note">Square has <code>getWidth</code>, <code>getHeight</code>, <code>setWidth</code> and <code>setHeight</code>.</span></li>
-      <li><span class="lab">2. <code>setWidth</code>'s postcondition</span><span class="mth">weaker ✗</span><span class="note">On a Rectangle, <code>setWidth</code> changes the width and nothing else. On a Square it changes the one side, so the height changes too.</span></li>
-      <li><span class="lab">3. A client that notices</span><span class="mth"><code>setWidth(4); setHeight(2);</code></span><span class="note">On a Rectangle, width × height is 4 × 2 = 8. On a Square, the side ends at 2: 2 × 2 = 4.</span></li>
-      <li><span class="lab">Verdict</span><span class="mth">no</span><span class="note">A client written for a Rectangle can set width and height independently; a Square breaks that.</span></li>
+      </div>
+    </details>
+    <div class="walk" data-start="Each column is one class, each row one method, with the specification the handout gives it. A step lights the class the code was written for and the class handed to it, and checks each method the code may call. Press Start.">
+      <div class="walk-pic stack-pic">
+        <div class="table-wrap"><table class="spec-matrix">
+          <tr><th></th>
+            <th data-k="p1 p2 p4">Rectangle<span class="role for" data-when="p1 p4">written for</span><span class="role in" data-when="p2">handed in</span></th>
+            <th data-k="p1">Square<span class="role in" data-when="p1">handed in</span></th>
+            <th data-k="p2 p3 p4">Immutable­Rectangle<span class="role for" data-when="p2 p3">written for</span><span class="role in" data-when="p4">handed in</span></th>
+            <th data-k="p3">Immutable­Square<span class="role in" data-when="p3">handed in</span></th>
+            <th>this pair</th></tr>
+          <tr><th><code>getWidth()</code></th><td data-k="p1 p2 p4">✓</td><td data-k="p1">✓</td><td data-k="p2 p3 p4">✓</td><td data-k="p3">✓</td>
+            <td class="mk"><span class="ok" data-when="p1 p2 p3 p4">same</span></td></tr>
+          <tr><th><code>getHeight()</code></th><td data-k="p1 p2 p4">✓</td><td data-k="p1">✓</td><td data-k="p2 p3 p4">✓</td><td data-k="p3">✓</td>
+            <td class="mk"><span class="ok" data-when="p1 p2 p3 p4">same</span></td></tr>
+          <tr><th><code>setWidth(w)</code></th><td data-k="p1 p2 p4"><code>this.width = w</code></td><td data-k="p1"><code>this.side = w</code></td><td data-k="p2 p3 p4">none</td><td data-k="p3">none</td>
+            <td class="mk"><span class="bad" data-when="p1">height changes too</span><span class="na" data-when="p2 p3">never called</span><span class="bad" data-when="p4">missing</span></td></tr>
+          <tr><th><code>setHeight(h)</code></th><td data-k="p1 p2 p4"><code>this.height = h</code></td><td data-k="p1"><code>this.side = h</code></td><td data-k="p2 p3 p4">none</td><td data-k="p3">none</td>
+            <td class="mk"><span class="bad" data-when="p1">width changes too</span><span class="na" data-when="p2 p3">never called</span><span class="bad" data-when="p4">missing</span></td></tr>
+          <tr class="last"><th>Can it stand in?</th><td data-k="p1 p2 p4"></td><td data-k="p1"></td><td data-k="p2 p3 p4"></td><td data-k="p3"></td>
+            <td class="mk"><span class="bad" data-when="p1" data-verdict="no">No</span><span class="ok" data-when="p2" data-verdict="yes">Yes</span><span class="ok" data-when="p3" data-verdict="yes">Yes</span><span class="bad" data-when="p4" data-verdict="no">No</span></td></tr>
+        </table></div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="p1" data-pair="Rectangle Square">A Square handed to code written for a Rectangle. It has all four methods. But Rectangle's <code>setWidth</code> changes the width alone, and Square's changes its one side, so the height changes too. Code that calls <code>setWidth(4)</code>, then <code>setHeight(2)</code>, expects 4 × 2 = 8. The Square ends 2 by 2: 2 × 2 = 4.</li>
+        <li data-on="p2" data-pair="ImmutableRectangle Rectangle">A Rectangle handed to code written for an ImmutableRectangle. That code can call only the two getters, and Rectangle has both, with the same meaning. Its setters are extra, and code that never calls them can't be surprised by them.</li>
+        <li data-on="p3" data-pair="ImmutableRectangle ImmutableSquare">An ImmutableSquare handed to code written for an ImmutableRectangle. Both getters, the same meaning: an immutable square is an immutable rectangle whose sides are equal, and nothing can change them.</li>
+        <li data-on="p4" data-pair="Rectangle ImmutableRectangle">An ImmutableRectangle handed to code written for a Rectangle. That code may call <code>setWidth</code>, and ImmutableRectangle has no such method.</li>
+      </ol>
+    </div>
+    <div class="steps"><ol>
+      <li data-ask="Which of these would javac accept?">None. These four classes declare no <code>extends</code>, so none is a Java subtype of another. Write <code>class Square extends Rectangle</code>, and javac accepts a Square where a Rectangle is expected, though it can't stand in.</li>
+      <li data-ask="So what does javac check?">Names and types: the chain of <code>extends</code> and <code>implements</code>. Whether the specifications match is on you.</li>
     </ol></div>
   </div>
-  <div class="rule"><p><strong>The rule.</strong> "Is a" in English is not the test. Compare specifications. Writing <code>extends</code> makes a Java subtype whether or not it is a behavioral one, so the rule is to declare only behavioral subtypes. A class with fewer methods (no setters) can be a supertype of one with more: the extra methods don't hurt a client who never calls them.</p></div>
 
-  <div class="check" data-id="cse331-w6-s5-qc-extends">
-    <p>Quick check: someone writes <code>class Square extends Rectangle</code>, and javac accepts it. Does a method that takes a <code>Rectangle</code>, calls <code>setWidth(4)</code> and <code>setHeight(2)</code>, and returns width × height still return 8 when handed a Square whose setters are these?</p>
-    <pre class="code" data-not-lecture>// @effects this.side = w
-public void setWidth(int w) { ... }
-// @effects this.side = h
-public void setHeight(int h) { ... }</pre>
+  <div class="rule">
+    <p><strong>Behavioral subtype.</strong> One class is a behavioral subtype of another when it has every method of the other, and each of its specifications is at least as strong. Then it can stand in wherever the other is expected.</p>
+    <div class="table-wrap"><table class="plain mini quad">
+      <tr><th></th><th>behavioral subtype</th><th>not a behavioral subtype</th></tr>
+      <tr><th>Java subtype</th><td class="yes">safe</td><td class="no">javac accepts it, and it's unsafe</td></tr>
+      <tr><th>not a Java subtype</th><td>javac refuses it</td><td>javac refuses it</td></tr>
+    </table></div>
+  </div>
+
+  <div class="check" data-id="cse331-w6-s5-qc-cell">
+    <p>Quick check: someone writes <code>class Square extends Rectangle</code>, with the handout's methods. Where is it in the table?</p>
+    <div class="opts">
+      <label data-option="safe"><input type="radio" name="cse331-w6-s5-qc-cell"> Safe: a Java subtype and a behavioral subtype</label>
+      <label data-option="unsafe"><input type="radio" name="cse331-w6-s5-qc-cell"> javac accepts it, and it's unsafe</label>
+      <label data-option="refused"><input type="radio" name="cse331-w6-s5-qc-cell"> javac refuses it</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w6-s5-qc-area">
+    <p>Quick check: ImmutableRectangle gets one more method, <code>int area()</code>, which returns width × height. Rectangle doesn't get it. Can a Rectangle still stand in for an ImmutableRectangle?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -899,36 +950,67 @@ public void setHeight(int h) { ... }</pre>
 </section>
 
 <!-- ================================================================ S5: WHERE A THROW LANDS -->
-<section class="page" id="s5-throw" data-title="Where a throw lands">
+<section class="page" id="s5-throw" data-title="A command that fails halfway">
   <p class="where">Section 5 · <span class="today-chip" data-date="2026-11-03">Tue Nov 3</span></p>
   <a class="code-tab" href="#s5-code" target="_blank" rel="noopener">Open the Section 5 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Where a throw lands</h1>
-  <div class="prose"><p>Lecture 13's calculator, with every failure a user can cause as an exception. A <code>catch</code> for a class takes that class and every class that extends it. The calculator's exception classes, with two of Java's:</p></div>
-  <div class="tree-pic" role="img" aria-label="The exception classes as a tree">Exception
-└─ RuntimeException
-   ├─ CalcException
-   │  ├─ StackEmptyException
-   │  ├─ TooFewOperandsException
-   │  └─ DivideByZeroException
-   └─ IllegalArgumentException
-      └─ NumberFormatException</div>
-  <div class="rule"><p><strong>How a throw finds its catch</strong> (Lecture 13). It looks frame by frame down the stack, starting with the method that threw. If that method is inside a <code>try</code> whose <code>catch</code> matches the exception's class, control goes to that <code>catch</code>. Otherwise the method ends, its frame comes off, and the frame below is next. If no frame is left, Java prints the stack trace and the program stops.</p></div>
+  <h1>A command that fails halfway</h1>
+  <div class="prose"><p>Lecture 13's calculator reads commands: a number pushes it, <code>p</code> prints the stack, bottom first. The section adds one more, <code>s</code>, which swaps the top two numbers (lines 64 to 68). <code>pop</code> throws <code>StackEmptyException</code> on an empty stack, and leaves it unchanged.</p></div>
 
   <div class="example">
-    <p class="example-head">Worked example: a new command, s</p>
-    <p class="example-q">The section adds <code>s</code>, which swaps the top two numbers, at line 64 of <code>step</code>. <code>pop</code> throws <code>StackEmptyException</code> on an empty stack, and this site's stack class says <code>stack is empty</code> (the handout doesn't give the message). <code>p</code> prints the stack bottom first, as <code>[6, 0]</code>.</p>
+    <p class="example-head">Worked example: 6 s p</p>
+    <p class="example-q">On a fresh calculator you type <code>6 s p</code>. What does <code>p</code> print, and whose specification broke?</p>
     <div class="code-step" data-trace="swap"></div>
+    <div class="steps"><ol>
+      <li data-ask="Did pop break its specification?">No. The second <code>pop</code> found the stack empty, threw <code>StackEmptyException</code>, and left the stack as it was: empty.</li>
+      <li data-ask="Then whose did?"><code>step</code>'s. Its <code>@throws</code> clause promises that a command it can't carry out leaves the stack unchanged. The stack was <code>[6]</code> before <code>s</code> and <code>[]</code> after.
+        <pre class="code excerpt" data-file="Calculator"><div class="ln"><span class="no">46</span><span class="src">* @throws CalcStack.CalcException if the command cannot be carried</span></div>
+<div class="ln"><span class="no">47</span><span class="src">* out, with a message for the user, and leaves the stack unchanged</span></div>
+<div class="ln"><span class="no">48</span><span class="src">*/</span></div></pre></li>
+      <li data-ask="How do you fix it?">Check before changing anything. If there are fewer than two numbers, throw first:
+        <pre class="code excerpt" data-file="Calculator" data-changed="swapFixed"><div class="ln"><span class="no">64</span><span class="src">} else if (token.equals("s")) {</span></div>
+<div class="ln removed"><span class="no">65</span><span class="src">    int a = stack.pop();</span></div>
+<div class="ln added"><span class="no">65</span><span class="src">    if (stack.size() &lt; 2) {</span></div>
+<div class="ln added"><span class="no">65</span><span class="src">        throw new CalcStack.TooFewOperandsException(</span></div>
+<div class="ln added"><span class="no">65</span><span class="src">            "need two numbers to swap");</span></div>
+<div class="ln added"><span class="no">65</span><span class="src">    }</span></div>
+<div class="ln added"><span class="no">65</span><span class="src">    int a = stack.pop();</span></div>
+<div class="ln"><span class="no">66</span><span class="src">    int b = stack.pop();</span></div>
+<div class="ln"><span class="no">67</span><span class="src">    stack.push(a);</span></div>
+<div class="ln"><span class="no">68</span><span class="src">    stack.push(b);</span></div></pre></li>
+    </ol></div>
   </div>
-  <div class="rule warn"><p><strong>Whose specification broke?</strong> <code>step</code>'s. Its <code>@throws</code> clause promises "leaves the stack unchanged", and the stack went from <code>[6]</code> to <code>[]</code>. <code>pop</code> kept its own promise: it threw on an empty stack and changed nothing. A called method can keep its specification while its caller breaks its own. The fix checks before it changes anything: if fewer than two numbers, throw <code>TooFewOperandsException</code> first.</p></div>
 
-  <div class="check" data-id="cse331-w6-s5-qc-swap12">
-    <p>Quick check: on a fresh calculator you type <code>1 2 s p</code>. What does <code>p</code> print? Write it as <code>p</code> does: the numbers bottom first, in square brackets, separated by a comma and a space.</p>
+  <div class="rule">
+    <p><strong>A throw ends the method where it is.</strong></p>
+    <ul>
+      <li>Whatever the method changed before the throw stays changed.</li>
+      <li>So a method that promises to leave things unchanged when it throws must check before it changes anything.</li>
+      <li>A method it calls can keep its own specification while the caller breaks its own.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse331-w6-s5-qc-swap-two">
+    <p>Quick check: with the swap as first written, you type <code>1 2 s p</code> on a fresh calculator. What does <code>p</code> print?</p>
     <pre class="code excerpt" data-file="Calculator"><div class="ln"><span class="no">64</span><span class="src">} else if (token.equals("s")) {</span></div>
 <div class="ln"><span class="no">65</span><span class="src">    int a = stack.pop();</span></div>
 <div class="ln"><span class="no">66</span><span class="src">    int b = stack.pop();</span></div>
 <div class="ln"><span class="no">67</span><span class="src">    stack.push(a);</span></div>
 <div class="ln"><span class="no">68</span><span class="src">    stack.push(b);</span></div></pre>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="[…]"><button class="btn primary">Check</button></div>
+    <div class="opts">
+      <label data-option="21"><input type="radio" name="cse331-w6-s5-qc-swap-two"> <code>[2, 1]</code></label>
+      <label data-option="12"><input type="radio" name="cse331-w6-s5-qc-swap-two"> <code>[1, 2]</code></label>
+      <label data-option="empty"><input type="radio" name="cse331-w6-s5-qc-swap-two"> <code>[]</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w6-s5-qc-fixed">
+    <p>Quick check: with the fixed swap, which checks the size first, you type <code>6 s p</code> on a fresh calculator. What does <code>p</code> print?</p>
+    <div class="opts">
+      <label data-option="six"><input type="radio" name="cse331-w6-s5-qc-fixed"> <code>[6]</code></label>
+      <label data-option="empty"><input type="radio" name="cse331-w6-s5-qc-fixed"> <code>[]</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -939,35 +1021,23 @@ public void setHeight(int h) { ... }</pre>
   <p class="where">Section 5 · <span class="today-chip" data-date="2026-11-03">Tue Nov 3</span></p>
   <a class="code-tab" href="#s5-code" target="_blank" rel="noopener">Open the Section 5 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>Catch what you planned for</h1>
-  <div class="prose"><p><code>main</code> catches one class, around each command:</p></div>
-  <pre class="code excerpt" data-file="Calculator"><div class="ln"><span class="no">32</span><span class="src">try {</span></div>
-<div class="ln"><span class="no">33</span><span class="src">    step(stack, token);</span></div>
-<div class="ln"><span class="no">34</span><span class="src">} catch (CalcStack.CalcException e) {</span></div>
-<div class="ln"><span class="no">35</span><span class="src">    System.out.println("error: " + e.getMessage());</span></div>
-<div class="ln"><span class="no">36</span><span class="src">}</span></div></pre>
-  <div class="prose"><p>And <code>parse</code> catches one exception only to throw another:</p></div>
-  <pre class="code excerpt" data-file="Calculator"><div class="ln"><span class="no">74</span><span class="src">/**</span></div>
-<div class="ln"><span class="no">75</span><span class="src"> * @return the integer that token spells</span></div>
-<div class="ln"><span class="no">76</span><span class="src"> * @throws CalcStack.CalcException if token does not spell an</span></div>
-<div class="ln"><span class="no">77</span><span class="src"> *     integer</span></div>
-<div class="ln"><span class="no">78</span><span class="src"> */</span></div>
-<div class="ln"><span class="no">79</span><span class="src">static int parse(String token) {</span></div>
+
+  <div class="example">
+    <p class="example-head">Worked example: you type abc</p>
+    <p class="example-q"><code>parse</code> catches <code>NumberFormatException</code> only to throw a <code>CalcException</code>. Why not let the first one through, or have <code>main</code> catch everything?</p>
+    <div class="walk" data-start="A catch takes the class it names and every class below it in this tree. The tree is the calculator's exception classes and Java's own. Press Start.">
+      <div class="walk-pic">
+        <div class="walk-code">
+          <p class="pic-head"><code>parse</code>, which <code>step</code> calls on line 70</p>
+          <div data-when="start nfe calc"><pre class="code excerpt" data-file="Calculator"><div class="ln"><span class="no">79</span><span class="src">static int parse(String token) {</span></div>
 <div class="ln"><span class="no">80</span><span class="src">    try {</span></div>
 <div class="ln"><span class="no">81</span><span class="src">        return Integer.parseInt(token);</span></div>
 <div class="ln"><span class="no">82</span><span class="src">    } catch (NumberFormatException e) {</span></div>
 <div class="ln"><span class="no">83</span><span class="src">        throw new CalcStack.CalcException(</span></div>
 <div class="ln"><span class="no">84</span><span class="src">            "don't understand '" + token + "'");</span></div>
 <div class="ln"><span class="no">85</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">86</span><span class="src">}</span></div></pre>
-  <div class="example">
-    <p class="example-head">Worked example: you type abc</p>
-    <div class="steps board"><ol>
-      <li><span class="lab">Line 81</span><span class="mth">throws <code>NumberFormatException</code></span><span class="note"><code>Integer.parseInt("abc")</code>: not an integer.</span></li>
-      <li><span class="lab">Lines 82 to 84</span><span class="mth">throws <code>CalcException</code></span><span class="note"><code>parse</code>'s catch matches and translates: a calculator error with a message for the user.</span></li>
-      <li><span class="lab">Lines 34 to 35</span><span class="mth">prints <code>error: don't understand 'abc'</code></span><span class="note"><code>step</code> has no catch; <code>main</code>'s matches, and the calculator goes on to the next token.</span></li>
-    </ol></div>
-    <p class="example-q">Now take the catch out of <code>parse</code>:</p>
-    <pre class="code excerpt" data-file="Calculator" data-changed="parseNoCatch"><div class="ln"><span class="no">79</span><span class="src">static int parse(String token) {</span></div>
+<div class="ln"><span class="no">86</span><span class="src">}</span></div></pre></div>
+          <div data-when="nfe2 all"><pre class="code excerpt" data-file="Calculator" data-changed="parseNoCatch"><div class="ln"><span class="no">79</span><span class="src">static int parse(String token) {</span></div>
 <div class="ln removed"><span class="no">80</span><span class="src">    try {</span></div>
 <div class="ln added"><span class="no">80</span><span class="src">    return Integer.parseInt(token);</span></div>
 <div class="ln removed"><span class="no">81</span><span class="src">        return Integer.parseInt(token);</span></div>
@@ -975,18 +1045,71 @@ public void setHeight(int h) { ... }</pre>
 <div class="ln removed"><span class="no">83</span><span class="src">        throw new CalcStack.CalcException(</span></div>
 <div class="ln removed"><span class="no">84</span><span class="src">            "don't understand '" + token + "'");</span></div>
 <div class="ln removed"><span class="no">85</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">86</span><span class="src">}</span></div></pre>
-    <div class="steps board"><ol>
-      <li><span class="lab">Line 80</span><span class="mth">throws <code>NumberFormatException</code></span><span class="note">Nothing translates it.</span></li>
-      <li><span class="lab"><code>step</code>, then <code>main</code></span><span class="mth">no match</span><span class="note">A <code>NumberFormatException</code> is not a <code>CalcException</code> (see the tree on the last page).</span></li>
-      <li><span class="lab">The program</span><span class="mth">stops</span><span class="note">Java prints <code>Exception in thread "main" java.lang.NumberFormatException: For input string: "abc"</code> and the stack trace.</span></li>
-    </ol></div>
+<div class="ln"><span class="no">86</span><span class="src">}</span></div></pre></div>
+          <pre class="code excerpt" data-file="Calculator"><div class="ln"><span class="no">69</span><span class="src">} else {</span></div>
+<div class="ln"><span class="no">70</span><span class="src">    stack.push(parse(token));</span></div>
+<div class="ln"><span class="no">71</span><span class="src">}</span></div></pre>
+          <p class="pic-head"><code>main</code>, around each command</p>
+          <div data-when="start nfe calc nfe2"><pre class="code excerpt" data-file="Calculator"><div class="ln"><span class="no">32</span><span class="src">try {</span></div>
+<div class="ln"><span class="no">33</span><span class="src">    step(stack, token);</span></div>
+<div class="ln"><span class="no">34</span><span class="src">} catch (CalcStack.CalcException e) {</span></div>
+<div class="ln"><span class="no">35</span><span class="src">    System.out.println("error: " + e.getMessage());</span></div>
+<div class="ln"><span class="no">36</span><span class="src">}</span></div></pre></div>
+          <div data-when="all"><pre class="code excerpt" data-file="Calculator" data-changed="catchAll"><div class="ln"><span class="no">32</span><span class="src">try {</span></div>
+<div class="ln"><span class="no">33</span><span class="src">    step(stack, token);</span></div>
+<div class="ln removed"><span class="no">34</span><span class="src">} catch (CalcStack.CalcException e) {</span></div>
+<div class="ln added"><span class="no">34</span><span class="src">} catch (Exception e) {</span></div>
+<div class="ln"><span class="no">35</span><span class="src">    System.out.println("error: " + e.getMessage());</span></div>
+<div class="ln"><span class="no">36</span><span class="src">}</span></div></pre></div>
+        </div>
+        <div class="ctree-side">
+          <p class="pic-head">The exception classes</p>
+          <ul class="ctree">
+            <li><span class="cn" data-k="all">Exception</span>
+              <ul><li><span class="cn" data-k="all">RuntimeException</span>
+                <ul>
+                  <li><span class="cn" data-k="calc nfe2 all">CalcException</span><span class="cflag" data-when="calc">thrown at line 83</span>
+                    <ul>
+                      <li><span class="cn" data-k="calc nfe2 all">StackEmptyException</span></li>
+                      <li><span class="cn" data-k="calc nfe2 all">TooFewOperandsException</span></li>
+                      <li><span class="cn" data-k="calc nfe2 all">DivideByZeroException</span></li>
+                    </ul></li>
+                  <li><span class="cn" data-k="all">IllegalArgumentException</span>
+                    <ul><li><span class="cn" data-k="nfe all">NumberFormatException</span><span class="cflag" data-when="nfe">thrown at line 81</span><span class="cflag" data-when="nfe2 all">thrown at line 80</span></li></ul></li>
+                  <li><span class="cn bug" data-k="all">NullPointerException</span><span class="note"> (a bug, for one)</span></li>
+                </ul></li>
+              </ul></li>
+          </ul>
+          <p class="cnet-key"><span class="cn on">shaded</span> what the catch in play takes</p>
+          <pre class="wp-term" data-when="calc">error: don't understand 'abc'</pre>
+          <pre class="wp-term" data-when="nfe2">Exception in thread "main" java.lang.NumberFormatException: For input string: "abc"</pre>
+          <pre class="wp-term" data-when="all">error: For input string: "abc"</pre>
+        </div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="nfe" data-ln="81 82">As written. <code>Integer.parseInt("abc")</code> throws a <code>NumberFormatException</code> on line 81. <code>parse</code>'s own catch, line 82, takes exactly that class.</li>
+        <li data-on="calc" data-ln="83 84 34 35">The catch throws a <code>CalcException</code> with a message for the user. <code>step</code> has no try, so it ends. <code>main</code>'s catch takes <code>CalcException</code> and everything below it, prints the message, and goes on to the next command.</li>
+        <li data-on="nfe2" data-ln="80 34">Take <code>parse</code>'s catch out. The <code>NumberFormatException</code> from line 80 goes past <code>step</code> to <code>main</code>, whose catch takes only the <code>CalcException</code> branch. Nothing takes it, so the program stops with a stack trace.</li>
+        <li data-on="all" data-ln="34 35">Widen <code>main</code>'s catch to <code>Exception</code>. Now it takes <code>abc</code>'s exception, with Java's message. But it takes every bug too, such as a <code>NullPointerException</code> from a mistake in the stack's code, and prints it as if the user had made a typo. Then the calculator goes on, with whatever the bug left behind.</li>
+      </ol>
+    </div>
   </div>
-  <div class="rule"><p><strong>The rule.</strong> Translate at the edge: catch a library's exception where you know what it means, and throw your own class. Then <code>main</code> catches only the classes you planned for, the user's mistakes, and a bug still reaches the stack trace where you can read it.</p></div>
-  <div class="rule warn"><p><strong>Why not <code>catch (Exception e)</code> in <code>main</code>?</strong> It would catch the <code>NumberFormatException</code> too. But it catches every bug as well, prints it as if it were a user's typo, and lets the program go on with whatever the bug left behind.</p></div>
 
-  <div class="check" data-id="cse331-w6-s5-qc-abc">
-    <p>Quick check: with <code>parse</code> as written (with its catch), you type <code>5 abc p</code> on a fresh calculator. What does <code>p</code> print? Write it as <code>p</code> does, numbers bottom first in square brackets.</p>
+  <div class="rule">
+    <p><strong>Catch what you planned for.</strong></p>
+    <ul>
+      <li>Where you know what a library's exception means, catch it and throw your own class, with a message for the user.</li>
+      <li>Catch only your own class at the top. A user's mistake gets a message, and a bug still reaches the stack trace, where you can see it.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse331-w6-s5-qc-divzero">
+    <p>Quick check: <code>DivideByZeroException</code> extends <code>CalcException</code>. Does <code>main</code>'s <code>catch (CalcStack.CalcException e)</code> take it?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w6-s5-qc-abc-p">
+    <p>Quick check: with <code>parse</code> as written, you type <code>5 abc p</code> on a fresh calculator. What does <code>p</code> print?</p>
     <pre class="code excerpt" data-file="Calculator"><div class="ln"><span class="no">79</span><span class="src">static int parse(String token) {</span></div>
 <div class="ln"><span class="no">80</span><span class="src">    try {</span></div>
 <div class="ln"><span class="no">81</span><span class="src">        return Integer.parseInt(token);</span></div>
@@ -995,12 +1118,12 @@ public void setHeight(int h) { ... }</pre>
 <div class="ln"><span class="no">84</span><span class="src">            "don't understand '" + token + "'");</span></div>
 <div class="ln"><span class="no">85</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">86</span><span class="src">}</span></div></pre>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="[…]"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
-  <div class="check" data-id="cse331-w6-s5-qc-nfe">
-    <p>Quick check: does <code>catch (CalcStack.CalcException e)</code> catch a <code>NumberFormatException</code>? <code>CalcException</code> extends <code>RuntimeException</code>; <code>NumberFormatException</code> extends <code>IllegalArgumentException</code>, which extends <code>RuntimeException</code>.</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <div class="opts">
+      <label data-option="five"><input type="radio" name="cse331-w6-s5-qc-abc-p"> <code>[5]</code></label>
+      <label data-option="empty"><input type="radio" name="cse331-w6-s5-qc-abc-p"> <code>[]</code></label>
+      <label data-option="stopped"><input type="radio" name="cse331-w6-s5-qc-abc-p"> Nothing: the program stopped at <code>abc</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -1011,114 +1134,129 @@ public void setHeight(int h) { ... }</pre>
   <p class="where">Section 5 · <span class="today-chip" data-date="2026-11-03">Tue Nov 3</span></p>
   <a class="code-tab" href="#s5-code" target="_blank" rel="noopener">Open the Section 5 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>Section 5 practice</h1>
-  <div class="prose"><p>The section handout's tasks. Every output was checked against the calculator compiled and run; tasks 4 and 5 are the handout's review of testing and reasoning.</p></div>
+  <div class="prose"><p>Small made-up classes, one idea each, then the handout's review of testing and reasoning. Every answer was checked by running the code or by trying every small case.</p></div>
   <div data-progress-bar></div>
 
-  <h2 class="practice-group">Subtypes</h2>
-  <p class="note">Lesson: <a href="#s5-subtypes">Java subtype or behavioral subtype?</a></p>
-  <article class="task" data-id="cse331-w6-s5-p-shapes" data-part-checks>
-    <h2>1. Rectangles and squares</h2>
-    <p class="prompt">The handout's task 1. Four classes; a setter's comment says what it changes. A behavioral subtype has every method of the other class, each with a precondition no stronger and a postcondition no weaker.</p>
-    <pre class="code" data-not-lecture>public class Rectangle {            public class Square {
-  private int width;                  private int side;
-  private int height;                 public int getWidth() { ... }
-  public int getWidth() { ... }       public int getHeight() { ... }
-  public int getHeight() { ... }      // @effects this.side = w
-  // @effects this.width = w          public void setWidth(int w) { ... }
-  public void setWidth(int w) { ... } // @effects this.side = h
-  // @effects this.height = h         public void setHeight(int h) { ... }
-  public void setHeight(int h) { ... }
-}                                   }
+  <h2 class="practice-group">Standing in</h2>
+  <p class="note">Lesson: <a href="#s5-subtypes">Which class can stand in for which?</a></p>
+  <article class="task" data-id="cse331-w6-s5-p-counters" data-part-checks>
+    <h2>1. Three counters</h2>
+    <p class="prompt">Task 1 in new classes. Can the first class stand in for the second?</p>
+    <pre class="code" data-not-lecture>class Counter {
+    int get() { ... }   // @return the count
+    void inc() { ... }  // @effects adds 1 to the count
+}
 
-public class ImmutableRectangle {   public class ImmutableSquare {
-  private int width;                  private int side;
-  private int height;                 public int getWidth() { ... }
-  public int getWidth() { ... }       public int getHeight() { ... }
-  public int getHeight() { ... }    }
+class ReadCounter {
+    int get() { ... }   // @return the count
+}
+
+class DoubleCounter {
+    int get() { ... }   // @return the count
+    void inc() { ... }  // @effects adds 2 to the count
 }</pre>
-    <div class="answer-spec" data-part="sqrect" data-label="Is <code>Square</code> a behavioral subtype of <code>Rectangle</code>?"></div>
-    <div class="answer-spec" data-part="rectimm" data-label="Is <code>Rectangle</code> a behavioral subtype of <code>ImmutableRectangle</code>?"></div>
-    <div class="answer-spec" data-part="immsq" data-label="Is <code>ImmutableSquare</code> a behavioral subtype of <code>ImmutableRectangle</code>?"></div>
-    <div class="answer-spec" data-part="immrect" data-label="Is <code>ImmutableRectangle</code> a behavioral subtype of <code>Rectangle</code>?"></div>
+    <div class="answer-spec" data-part="read" data-label="A Counter for a ReadCounter"></div>
+    <div class="answer-spec" data-part="back" data-label="A ReadCounter for a Counter"></div>
+    <div class="answer-spec" data-part="double" data-label="A DoubleCounter for a Counter"></div>
     <ol class="hints">
-      <li>First check the methods: does the candidate subtype have every method of the other?</li>
-      <li>Then the specifications: an immutable rectangle promises only two observers.</li>
+      <li>First: does it have every method the other has? Then: does each do what the other's promises?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>Square of Rectangle: no. <code>setWidth</code> and <code>setHeight</code> promise different things; a Rectangle's client can change width and height independently.</li>
-      <li>Rectangle of ImmutableRectangle: yes. It has both observers with the same specifications; the extra setters don't affect a client who only observes.</li>
-      <li>ImmutableSquare of ImmutableRectangle: yes. The same observers, compatible behavior: a square is a rectangle whose two sides happen to be equal.</li>
-      <li>ImmutableRectangle of Rectangle: no. It lacks <code>setWidth</code> and <code>setHeight</code>.</li>
-      <li class="answer">No; yes; yes; no.</li>
+      <li>Counter has <code>get</code>, with the same meaning. Its <code>inc</code> is extra, and code written for a ReadCounter never calls it. Yes.</li>
+      <li>ReadCounter has no <code>inc</code>, which code written for a Counter may call. No.</li>
+      <li>DoubleCounter has both methods, but its <code>inc</code> adds 2 where Counter's promises 1. From a count of 0, code expects 1 and gets 2. No.</li>
+      <li class="answer">Yes; no; no.</li>
     </ol></div></div>
   </article>
 
-  <h2 class="practice-group">Exceptions</h2>
-  <p class="note">Lessons: <a href="#s5-throw">Where a throw lands</a>, <a href="#s5-translate">Catch what you planned for</a></p>
-  <article class="task" data-id="cse331-w6-s5-p-swap" data-part-checks>
-    <h2>2. Try and catch me</h2>
-    <p class="prompt">The handout's task 2. <code>s</code> swaps the top two numbers; <code>p</code> prints the stack bottom first, as <code>[6, 0]</code>; <code>main</code> catches every <code>CalcException</code> and prints <code>error: </code> and its message. The swap as the section first writes it:</p>
+  <h2 class="practice-group">Throws halfway</h2>
+  <p class="note">Lesson: <a href="#s5-throw">A command that fails halfway</a></p>
+  <article class="task" data-id="cse331-w6-s5-p-wallet" data-part-checks>
+    <h2>2. Pay twice</h2>
+    <p class="prompt">Task 2 in new code. A new wallet runs <code>w.payTwo(6, 7)</code> inside a try that catches the exception.</p>
+    <pre class="code" data-not-lecture data-java="Wallet">class Wallet {
+    int cash = 10;
+
+    /** @throws IllegalArgumentException if n &gt; cash, and leaves cash unchanged */
+    void take(int n) {
+        if (n &gt; cash) {
+            throw new IllegalArgumentException("not enough");
+        }
+        cash = cash - n;
+    }
+
+    /** @throws IllegalArgumentException if a + b &gt; cash, and leaves cash unchanged */
+    void payTwo(int a, int b) {
+        take(a);
+        take(b);
+    }
+}</pre>
+    <div class="answer-spec" data-part="cash" data-label="<code>w.cash</code> afterward" data-before="cash = " data-placeholder="number"></div>
+    <div class="answer-spec" data-part="who" data-options="pay:&lt;code&gt;payTwo&lt;/code&gt;'s|take:&lt;code&gt;take&lt;/code&gt;'s|none:Neither" data-label="Whose specification did the call break?"></div>
+    <div class="answer-spec" data-part="fix" data-options="check:Throw first if &lt;code&gt;a + b &gt; cash&lt;/code&gt;, then take both|catch:Catch the exception inside &lt;code&gt;payTwo&lt;/code&gt; and do nothing|swap:Take &lt;code&gt;b&lt;/code&gt; before &lt;code&gt;a&lt;/code&gt;" data-label="Which change makes <code>payTwo</code> keep its promise?"></div>
+    <ol class="hints">
+      <li><code>take(6)</code> succeeds. What does <code>take(7)</code> find?</li>
+      <li>Which promise says the cash stays as it was?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><code>take(6)</code> leaves 4. <code>take(7)</code> finds 7 &gt; 4, throws, and leaves 4. So <code>cash = 4</code>.</li>
+      <li><code>take</code> kept its promise: it threw and left 4 as it found it. <code>payTwo</code> promised to leave 10, since 6 + 7 &gt; 10. Its specification broke.</li>
+      <li>Check first: if <code>a + b &gt; cash</code>, throw before taking anything. Catching and doing nothing leaves 4 and throws nothing, which breaks the <code>@throws</code> promise. Taking 7 first leaves 3.</li>
+      <li class="answer">4; <code>payTwo</code>'s; check first.</li>
+    </ol></div></div>
+  </article>
+
+  <div class="check" data-id="cse331-w6-s5-qc-pop">
+    <p>Quick check: in the calculator, <code>pop</code> on an empty stack throws and leaves it unchanged. On <code>6 s</code>, did <code>pop</code> keep its specification?</p>
     <pre class="code excerpt" data-file="Calculator"><div class="ln"><span class="no">64</span><span class="src">} else if (token.equals("s")) {</span></div>
 <div class="ln"><span class="no">65</span><span class="src">    int a = stack.pop();</span></div>
 <div class="ln"><span class="no">66</span><span class="src">    int b = stack.pop();</span></div>
 <div class="ln"><span class="no">67</span><span class="src">    stack.push(a);</span></div>
 <div class="ln"><span class="no">68</span><span class="src">    stack.push(b);</span></div></pre>
-    <div class="answer-spec" data-part="twice" data-label="On a fresh calculator, you type <code>3 4 s s p</code>. What does <code>p</code> print?" data-placeholder="[…]"></div>
-    <p class="prompt">The fix, a changed copy that checks first:</p>
-    <pre class="code excerpt" data-file="Calculator" data-changed="swapFixed"><div class="ln"><span class="no">64</span><span class="src">} else if (token.equals("s")) {</span></div>
-<div class="ln removed"><span class="no">65</span><span class="src">    int a = stack.pop();</span></div>
-<div class="ln added"><span class="no">65</span><span class="src">    if (stack.size() &lt; 2) {</span></div>
-<div class="ln added"><span class="no">65</span><span class="src">        throw new CalcStack.TooFewOperandsException(</span></div>
-<div class="ln added"><span class="no">65</span><span class="src">            "need two numbers to swap");</span></div>
-<div class="ln added"><span class="no">65</span><span class="src">    }</span></div>
-<div class="ln added"><span class="no">65</span><span class="src">    int a = stack.pop();</span></div>
-<div class="ln"><span class="no">66</span><span class="src">    int b = stack.pop();</span></div>
-<div class="ln"><span class="no">67</span><span class="src">    stack.push(a);</span></div>
-<div class="ln"><span class="no">68</span><span class="src">    stack.push(b);</span></div></pre>
-    <div class="answer-spec" data-part="fixed" data-label="With the fix, on a fresh calculator, you type <code>6 s p</code>. What does <code>p</code> print?" data-placeholder="[…]"></div>
-    <div class="answer-spec" data-part="which" data-options="few:&lt;code&gt;TooFewOperandsException&lt;/code&gt;|empty:&lt;code&gt;StackEmptyException&lt;/code&gt;|none:None: the swap does nothing" data-label="With the fix, what does <code>s</code> throw on the stack <code>[6]</code>?"></div>
-    <ol class="hints">
-      <li>Swapping twice puts the two numbers back where they were.</li>
-      <li>The fixed copy throws before either pop.</li>
-    </ol>
-    <div class="solution"><div class="steps"><ol>
-      <li><code>3 4</code>: the stack is <code>[3, 4]</code>. The first <code>s</code> gives <code>[4, 3]</code>, the second <code>[3, 4]</code>.</li>
-      <li>With the fix, <code>s</code> sees one number, throws <code>TooFewOperandsException</code> before popping, and <code>main</code> prints <code>error: need two numbers to swap</code>. The 6 is still there.</li>
-      <li class="answer"><code>[3, 4]</code>; <code>[6]</code>; <code>TooFewOperandsException</code>.</li>
-    </ol></div></div>
-  </article>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
 
-  <article class="task" data-id="cse331-w6-s5-p-parse" data-part-checks>
-    <h2>3. Don't take it parse-onally</h2>
-    <p class="prompt">The handout's task 3. A copy of <code>parse</code> without its catch:</p>
-    <pre class="code excerpt" data-file="Calculator" data-changed="parseNoCatch"><div class="ln"><span class="no">79</span><span class="src">static int parse(String token) {</span></div>
-<div class="ln removed"><span class="no">80</span><span class="src">    try {</span></div>
-<div class="ln added"><span class="no">80</span><span class="src">    return Integer.parseInt(token);</span></div>
-<div class="ln removed"><span class="no">81</span><span class="src">        return Integer.parseInt(token);</span></div>
-<div class="ln removed"><span class="no">82</span><span class="src">    } catch (NumberFormatException e) {</span></div>
-<div class="ln removed"><span class="no">83</span><span class="src">        throw new CalcStack.CalcException(</span></div>
-<div class="ln removed"><span class="no">84</span><span class="src">            "don't understand '" + token + "'");</span></div>
-<div class="ln removed"><span class="no">85</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">86</span><span class="src">}</span></div></pre>
-    <div class="answer-spec" data-part="stops" data-options="trace:The program stops with a stack trace for &lt;code&gt;NumberFormatException&lt;/code&gt;|error:It prints &lt;code&gt;error: don't understand 'abc'&lt;/code&gt; and goes on|skip:It skips &lt;code&gt;abc&lt;/code&gt; and goes on" data-label="You type <code>7 abc</code>. What happens at <code>abc</code>?"></div>
-    <p class="prompt">Now <code>main</code>'s catch is widened as well, in a second copy (with the catch-less <code>parse</code> above):</p>
-    <pre class="code excerpt" data-file="Calculator" data-changed="catchAll"><div class="ln"><span class="no">32</span><span class="src">try {</span></div>
-<div class="ln"><span class="no">33</span><span class="src">    step(stack, token);</span></div>
-<div class="ln removed"><span class="no">34</span><span class="src">} catch (CalcStack.CalcException e) {</span></div>
-<div class="ln added"><span class="no">34</span><span class="src">} catch (Exception e) {</span></div>
-<div class="ln"><span class="no">35</span><span class="src">    System.out.println("error: " + e.getMessage());</span></div>
-<div class="ln"><span class="no">36</span><span class="src">}</span></div></pre>
-    <div class="answer-spec" data-part="wide" data-label="You type <code>abc</code>. The line <code>main</code> prints" data-placeholder="error: …"></div>
-    <div class="answer-spec" data-part="cost" data-grader="self" data-long data-label="What does the wide catch cost?"></div>
+  <h2 class="practice-group">Catching</h2>
+  <p class="note">Lesson: <a href="#s5-translate">Catch what you planned for</a></p>
+  <article class="task" data-id="cse331-w6-s5-p-reader" data-part-checks>
+    <h2>3. Read three numbers</h2>
+    <p class="prompt">Task 3 in new code. <code>read</code> turns a <code>NumberFormatException</code> into an <code>AppError</code>, and <code>main</code> catches <code>AppError</code>.</p>
+    <pre class="code" data-not-lecture data-java="Reader">class AppError extends RuntimeException {
+    AppError(String message) { super(message); }
+}
+
+class Reader {
+    /** @throws AppError if s does not spell an integer */
+    static int read(String s) {
+        try {
+            return Integer.parseInt(s);
+        } catch (NumberFormatException e) {
+            throw new AppError("not a number: " + s);
+        }
+    }
+
+    public static void main(String[] args) {
+        for (String s : new String[] {"4", "x", "5"}) {
+            try {
+                System.out.println(read(s));
+            } catch (AppError e) {
+                System.out.println("error: " + e.getMessage());
+            }
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="x" data-label="What <code>main</code> prints for <code>&quot;x&quot;</code>" data-before="error: " data-placeholder="the message"></div>
+    <div class="answer-spec" data-part="five" data-label="Does <code>main</code> go on to print <code>5</code>?"></div>
+    <div class="answer-spec" data-part="nocatch" data-options="stops:The program stops with a stack trace|error:It prints an error line and goes on|skips:It skips &lt;code&gt;&quot;x&quot;&lt;/code&gt; and goes on" data-label="Now <code>read</code> is just <code>return Integer.parseInt(s);</code>. What happens at <code>&quot;x&quot;</code>?"></div>
     <ol class="hints">
-      <li>Which catches does a <code>NumberFormatException</code> match, frame by frame?</li>
-      <li>The message of <code>Integer.parseInt("abc")</code>'s exception is <code>For input string: "abc"</code>.</li>
+      <li>Which catch takes a <code>NumberFormatException</code>, and which an <code>AppError</code>?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>parse</code> doesn't catch, <code>step</code> doesn't, and <code>main</code>'s catch is for <code>CalcException</code>, which a <code>NumberFormatException</code> isn't. The program stops with the trace.</li>
-      <li>With <code>catch (Exception e)</code>, the exception matches, and <code>main</code> prints <code>"error: "</code> and its message: <code>error: For input string: "abc"</code>.</li>
-      <li>The cost: every bug is now printed as if it were a user's typo, and the program goes on after it. The handout's verdict: keep the narrow catch, so user errors and bugs stay apart.</li>
-      <li class="answer">The program stops with a trace; <code>error: For input string: "abc"</code>; bugs hide as user errors.</li>
+      <li><code>Integer.parseInt("x")</code> throws; <code>read</code>'s catch throws <code>AppError("not a number: x")</code>; <code>main</code>'s catch prints <code>error: not a number: x</code>.</li>
+      <li>The catch is inside the loop, so the loop goes on: <code>5</code> prints.</li>
+      <li>Without <code>read</code>'s catch, the <code>NumberFormatException</code> reaches <code>main</code>, whose catch takes only <code>AppError</code>. Nothing takes it, and the program stops.</li>
+      <li class="answer"><code>not a number: x</code>; yes; it stops with a stack trace.</li>
     </ol></div></div>
   </article>
 
@@ -1126,7 +1264,7 @@ public class ImmutableRectangle {   public class ImmutableSquare {
   <p class="note">The handout's tasks 4 and 5, extra practice on earlier lectures.</p>
   <article class="task" data-id="cse331-w6-s5-p-coverage" data-part-checks>
     <h2>4. Testing coverage</h2>
-    <p class="prompt">The handout's task 4, on this method:</p>
+    <p class="prompt">Task 4, on this method:</p>
     <pre class="code excerpt" data-file="ArrayUtils"><div class="ln"><span class="no">4</span><span class="src">/**</span></div>
 <div class="ln"><span class="no">5</span><span class="src"> * Replaces duplicate elements in an array with 0.</span></div>
 <div class="ln"><span class="no">6</span><span class="src"> *</span></div>
@@ -1154,23 +1292,23 @@ public class ImmutableRectangle {   public class ImmutableSquare {
 <div class="ln"><span class="no">28</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">29</span><span class="src">}</span></div></pre>
     <div class="answer-spec" data-part="unreached" data-label="A test never reaches a loop's condition. Does it cover zero iterations of that loop?"></div>
-    <div class="answer-spec" data-part="out" data-label="After <code>removeDuplicates</code> on <code>{4, 4, 4, 2, 2}</code>, the array, written as <code>[a, b, …]</code>" data-placeholder="[…]"></div>
-    <div class="answer-spec" data-part="which" data-options="empty:&lt;code&gt;{}&lt;/code&gt;|seven:&lt;code&gt;{7}&lt;/code&gt;|five:&lt;code&gt;{4, 4, 4, 2, 2}&lt;/code&gt;" data-label="Which array gives 1 iteration of the outer loop and 0 of the inner?"></div>
+    <div class="answer-spec" data-part="after" data-options="zeros:&lt;code&gt;{4, 0, 0, 2, 0}&lt;/code&gt;|short:&lt;code&gt;{4, 2}&lt;/code&gt;|last:&lt;code&gt;{4, 0, 0, 2, 2}&lt;/code&gt;" data-label="The array <code>{4, 4, 4, 2, 2}</code> afterward"></div>
+    <div class="answer-spec" data-part="which" data-options="empty:&lt;code&gt;{}&lt;/code&gt;|seven:&lt;code&gt;{7}&lt;/code&gt;|five:&lt;code&gt;{4, 4, 4, 2, 2}&lt;/code&gt;" data-label="Which array gives one iteration of the outer loop and zero of the inner?"></div>
     <ol class="hints">
       <li>Zero iterations means the condition is checked and is false at once.</li>
       <li>Index by index: is this value at an earlier index?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
       <li>No. Zero iterations means reaching the condition and never entering the body. (If the specification allows no input that gives zero iterations, you don't test it: tests use only allowed inputs.)</li>
-      <li>Index 0: 4 is new. Index 1: 4 was at 0, so 0. Index 2: 0. Index 3: 2 is new. Index 4: 2 was at 3, so 0. <code>[4, 0, 0, 2, 0]</code>.</li>
+      <li>Index 0: 4 is new. Indexes 1 and 2: 4 was at index 0, so 0. Index 3: 2 is new. Index 4: 2 was at index 3, so 0. The length doesn't change.</li>
       <li><code>{7}</code>: the outer loop runs once with <code>i = 0</code>, so the inner loop's condition <code>0 &lt; 0</code> is false at once. (<code>{}</code> never reaches the inner loop.)</li>
-      <li class="answer">No; <code>[4, 0, 0, 2, 0]</code>; <code>{7}</code>.</li>
+      <li class="answer">No; <code>{4, 0, 0, 2, 0}</code>; <code>{7}</code>.</li>
     </ol></div></div>
   </article>
 
   <article class="task" data-id="cse331-w6-s5-p-proof">
     <h2>5. Proofs</h2>
-    <p class="prompt">The handout's task 5. Show that the claim before implies the claim after. Here <code>^</code> is a power.</p>
+    <p class="prompt">Task 5. Show that the claim before implies the claim after. Here <code>^</code> is a power.</p>
     <pre class="code" data-not-lecture>{{ exp &gt; 0 and base &gt; 1 and temp = base^(exp - 1) }}
 {{ base * temp &gt; 1 }}</pre>
     <div class="answer-spec" data-part="power" data-grader="self" data-long data-template="base * temp = __      since temp = base^(exp - 1)&#10;            = __&#10;            &gt; __      since base &gt; 1 and exp &gt; 0&#10;            = 1" data-label="The chain of steps"></div>

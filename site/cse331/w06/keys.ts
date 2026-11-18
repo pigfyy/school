@@ -88,43 +88,48 @@ export const keys: Keys = {
   ]),
 
   /* ================================================================ Section 5 */
-  "cse331-w6-s5-qc-extends": yesno("no", yes("Follow it on the square: setWidth(4) makes the side 4, then setHeight(2) makes it 2. What is width × height?")),
-  "cse331-w6-s5-qc-swap12": output("[2, 1]", [
-    m("[1, 2]", "unswapped", "That is the stack before s. s swaps the top two."),
-    m("[2,1]|2 1|2, 1|[2 1]", "format", SPACING),
+  "cse331-w6-s5-qc-cell": choice("unsafe", [
+    m("safe", "is-a", "Every square is a rectangle, but does Square's setWidth keep Rectangle's promise?"),
+    m("refused", "refused", "With extends, javac accepts a Square where a Rectangle is expected."),
   ]),
-  "cse331-w6-s5-qc-abc": output("[5]", [
-    m("error: don't understand 'abc'", "error-line", "That is what abc prints. The question asks what p prints."),
-    m("[]", "abc-clears", "A command that fails leaves the stack as it was; the 5 was pushed before."),
-    m("5", "format", SPACING),
+  "cse331-w6-s5-qc-area": yesno("no", yes("Code written for an ImmutableRectangle may now call area. Does Rectangle have it?")),
+  "cse331-w6-s5-qc-swap-two": choice("21", [
+    m("12", "unswapped", "That is the stack before s. s swaps the top two."),
+    m("empty", "empty", "With two numbers on the stack, neither pop throws."),
   ]),
-  "cse331-w6-s5-qc-nfe": yesno("no", yes("A catch takes its class and the classes that extend it. Look at the tree: is NumberFormatException under CalcException?")),
-  "cse331-w6-s5-p-shapes.sqrect": yesno("no", yes("Compare setWidth's two specifications. Can a Rectangle's client still change width and height independently?")),
-  "cse331-w6-s5-p-shapes.rectimm": yesno("yes", no("Rectangle has both of ImmutableRectangle's methods, with the same specifications. Do extra methods hurt a client that never calls them?")),
-  "cse331-w6-s5-p-shapes.immsq": yesno("yes", no("An immutable rectangle promises only its two observers. Does a square keep those promises?")),
-  "cse331-w6-s5-p-shapes.immrect": yesno("no", yes("A behavioral subtype needs every method of the supertype. Does ImmutableRectangle have setWidth?")),
-  "cse331-w6-s5-p-swap.twice": output("[3, 4]", [
-    m("[4, 3]", "once", "There are two s commands."),
-    m("[3,4]|3 4|3, 4", "format", SPACING),
+  "cse331-w6-s5-qc-fixed": choice("six", [m("empty", "pops-first", "The fixed swap checks the size before it pops anything.")]),
+  "cse331-w6-s5-qc-divzero": yesno("yes", no("A catch takes the class it names and every class that extends it.")),
+  "cse331-w6-s5-qc-abc-p": choice("five", [
+    m("empty", "abc-clears", "parse throws before anything is pushed, and the 5 was pushed before abc."),
+    m("stopped", "uncaught", "parse turns the exception into a CalcException, which main catches."),
   ]),
-  "cse331-w6-s5-p-swap.fixed": output("[6]", [m("[]", "pops-first", "The fixed copy checks the size before it pops anything.")]),
-  "cse331-w6-s5-p-swap.which": choice("few", [
-    m("empty", "empty", "The fixed copy throws before either pop runs."),
-    m("none", "none", "The fixed copy's first line throws when the stack has fewer than two numbers."),
+  "cse331-w6-s5-qc-pop": yesno("yes", no("Before the second pop the stack was empty. What did pop leave it as?")),
+
+  "cse331-w6-s5-p-counters.read": yesno("yes", no("Code written for a ReadCounter calls only get. Does Counter's get keep that promise?")),
+  "cse331-w6-s5-p-counters.back": yesno("no", yes("Code written for a Counter may call inc. Does ReadCounter have it?")),
+  "cse331-w6-s5-p-counters.double": yesno("no", yes("From a count of 0, what does Counter's inc promise, and what does DoubleCounter's do?")),
+  "cse331-w6-s5-p-wallet.cash": int("4", [
+    m("10", "unchanged", "take(6) ran to the end before take(7) threw."),
+    m("-3", "both-taken", "take(7) throws before it subtracts."),
   ]),
-  "cse331-w6-s5-p-parse.stops": choice("trace", [
-    m("error", "translated", "That message comes from parse's catch, which this copy removed."),
-    m("skip", "skip", "Nothing in this copy catches the exception."),
+  "cse331-w6-s5-p-wallet.who": choice("pay", [
+    m("take", "take", "take(7) threw and left the cash as it found it, as it promised."),
+    m("none", "none", "payTwo's promise says what the cash is after a throw. Is it?"),
   ]),
-  "cse331-w6-s5-p-parse.wide": output("error: For input string: \"abc\"", [
-    m("error: don't understand 'abc'", "translated", "That message came from parse's catch, which this copy removed. main prints the NumberFormatException's own message."),
+  "cse331-w6-s5-p-wallet.fix": choice("check", [
+    m("catch", "swallow", "Then payTwo throws nothing, and its @throws clause promises a throw."),
+    m("swap", "order", "take(7) would succeed, then take(6) would throw. What is left?"),
   ]),
-  "cse331-w6-s5-p-parse.cost": self,
+  "cse331-w6-s5-p-reader.x": text("not a number: x", [m("For input string: \"x\"", "untranslated", "read's catch throws its own AppError, with its own message.")]),
+  "cse331-w6-s5-p-reader.five": yesno("yes", no("main's try and catch are inside the loop. What runs after the catch?")),
+  "cse331-w6-s5-p-reader.nocatch": choice("stops", [
+    m("error", "translated", "The error line came from AppError, which nothing throws now. Does main's catch take a NumberFormatException?"),
+    m("skips", "skip", "Nothing in this copy catches the exception."),
+  ]),
   "cse331-w6-s5-p-coverage.unreached": yesno("no", yes("Zero iterations means the loop's condition is checked and is false. Was it checked?")),
-  "cse331-w6-s5-p-coverage.out": output("[4, 0, 0, 2, 0]", [
-    m("[4, 2]", "shrinks", "The array keeps its length: a duplicate is replaced, not removed."),
-    m("[4, 0, 0, 2, 2]", "missed-last", "Index 4 holds 2, which also appears at index 3."),
-    m("[4,0,0,2,0]|4 0 0 2 0", "format", "Write it as [a, b, …], with a comma and a space between numbers."),
+  "cse331-w6-s5-p-coverage.after": choice("zeros", [
+    m("short", "shrinks", "The array keeps its length: a duplicate is replaced, not removed."),
+    m("last", "missed-last", "Index 4 holds 2, which also appears at index 3."),
   ]),
   "cse331-w6-s5-p-coverage.which": choice("seven", [
     m("empty", "never-reached", "With no elements the outer loop never runs, so the inner loop's condition is never reached."),
