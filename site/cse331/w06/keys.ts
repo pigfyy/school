@@ -20,47 +20,68 @@ const SPACING = "Write it as p does: square brackets, and a comma and a space be
 
 export const keys: Keys = {
   /* ================================================================ Lecture 15 */
-  "cse331-w6-l15-qc-three": int("2", [
+  "cse331-w6-l15-qc-three": choice("2", [
     m("3", "restores", "Clearing the box runs filter with the empty text, which removes nothing. Does it put anything back?"),
     m("1", "too-many", "Typing ada removed only the items that don't start with ada."),
   ]),
-  "cse331-w6-l15-qc-length": int("2", [m("1", "page-count", "That is how many items the page shows. Does show change the variable?")]),
-  "cse331-w6-l15-qc-keystroke": choice("show", [
-    m("update", "update-key", "update runs when the server answers. Line 58 names the function the box runs."),
-    m("load", "load-key", "load runs once, when the page opens."),
+  "cse331-w6-l15-qc-post": choice("all", [
+    m("ada", "box-read", "This show takes the server's list and draws every message in it. Does it read the box?"),
+    m("ada-eve", "keeps-filter", "The list is emptied and drawn again from the server's answer, which holds every message."),
   ]),
-  "cse331-w6-l15-qc-reset": int("2", [m("0", "assign-redraws", "Assigning a variable doesn't redraw anything. What draws the page?")]),
+  "cse331-w6-l15-qc-length": choice("2", [m("1", "page-count", "That is how many items the page shows. Does show change the variable?")]),
+  "cse331-w6-l15-qc-twice": choice("ada", [
+    m("all", "unfiltered", "update calls show, and show reads the box before it draws."),
+    m("eve", "newest", "show draws every message in the variable that starts with the box's text."),
+  ]),
+  "cse331-w6-l15-qc-reset": choice("2", [m("0", "assign-redraws", "Assigning a variable doesn't redraw anything. What draws the page?")]),
   "cse331-w6-l15-qc-when": choice("mid", [
     m("between", "between", "Between events is when the claim must hold: every callback leaves it true before it returns."),
     m("never", "never", "Halfway through show, the list is half drawn."),
   ]),
-  "cse331-w6-l15-qc-setter": int("15", [
-    m("10", "declares", "Line 10 declares the state and gets its setter. Which line calls the setter?"),
-    m("11", "only-state", "Line 11 is the box's text, not the messages."),
+  "cse331-w6-l15-qc-filter": choice("2", [m("1", "filter-mutates", "That is how many line 19 keeps in shown. filter returns a new list; does it change messages?")]),
+  "cse331-w6-l15-qc-onchange": choice("setonly", [
+    m("load", "load-key", "load runs once, after the first drawing (line 17)."),
+    m("nothing", "browser-owns", "The box's text is state here. Line 24 says what a keystroke does."),
   ]),
-  "cse331-w6-l15-qc-filter": int("2", [m("1", "filter-mutates", "That is how many line 19 keeps in shown. filter returns a new list; does it change messages?")]),
   "cse331-w6-l15-qc-breaks": choice("inner", [
     m("update", "update-breaks", "update assigns the variable and redraws: it is how the claim is kept."),
     m("count", "count-breaks", "Reading the variable changes neither the variable nor the page."),
   ]),
 
-  "cse331-w6-l15-p-two.first": int("2", [
-    m("3", "restores", "In this version, clearing the box removes nothing. Does anything put bob's item back?"),
-    m("1", "too-many", "Typing a removes only the items that don't start with a."),
+  "cse331-w6-l15-p-names.page": int("2", [m("3", "redrawn", "hideBob removes an item from the page, and nothing has redrawn it since.")]),
+  "cse331-w6-l15-p-names.kept": int("3", [m("2", "page-is-data", "hideBob changes the page's list. Does it touch the variable names?")]),
+  "cse331-w6-l15-p-names.again": int("3", [m("2", "stays-gone", "show empties the list and draws every name in the variable.")]),
+  "cse331-w6-l15-p-counter.shown": int("3", [m("0", "reset-redraws", "reset assigns count. Which line would redraw the page?")]),
+  "cse331-w6-l15-p-counter.next": int("1", [m("4", "reset-ignored", "add reads count, and reset set it to 0.")]),
+  "cse331-w6-l15-p-counter.who": choice("reset", [
+    m("add", "add", "add goes through update, which assigns and redraws."),
+    m("show", "show", "show reads count. It never assigns it."),
   ]),
-  "cse331-w6-l15-p-two.app": int("3", [m("2", "first-version", "This version draws from the variable on every keystroke. What does the variable still hold?")]),
-  "cse331-w6-l15-p-redraw.after": int("0", [m("1", "assign-redraws", "The changed post keeps the message in the variable. Which line would redraw the page?")]),
-  "cse331-w6-l15-p-redraw.key": int("1", [m("0", "no-redraw", "A keystroke runs show, which draws from the variable.")]),
-  "cse331-w6-l15-p-redraw.rule": choice("update", [
-    m("server", "server-rule", "The server answered; the list just wasn't redrawn from it."),
-    m("box", "box-rule", "The keystroke's redraw is what finally showed the message."),
+  "cse331-w6-l15-p-ri.fields": choice("both", [
+    m("var", "var-only", "The claim says what the page's list shows. What two things does it relate?"),
+    m("book", "book", "The server's book is not in the browser. The claim is about the variable and the page."),
+  ]),
+  "cse331-w6-l15-p-ri.methods": choice("callbacks", [
+    m("update", "update-only", "update is called by load and post. What does the browser itself run, one at a time?"),
+    m("lines", "lines", "A method runs as a whole, and the claim may be false while it runs. What does the browser run as a whole?"),
+  ]),
+  "cse331-w6-l15-p-ri.ctor": choice("load", [
+    m("key", "first-key", "Before any keystroke, the page already shows the messages. What drew them?"),
+    m("click", "click", "A click runs post, a method like the others. What runs once, at the start?"),
+  ]),
+  "cse331-w6-l15-p-ri.when": choice("between", [
+    m("always", "always", "Halfway through show the list is half drawn."),
+    m("after", "after-update", "show runs on a keystroke without update, and leaves the claim true too."),
   ]),
   "cse331-w6-l15-p-empty.where": choice("before", [
     m("after", "after-send", "By line 53 the request has already gone to the server."),
     m("show", "hide", "That only hides the message on this page; the server would store it."),
   ]),
-  "cse331-w6-l15-p-empty.why": self,
-  "cse331-w6-l15-p-server.requests": int("3", [m("1", "one-request", "The input event fires on every keystroke, and each would send its own request.")]),
+  "cse331-w6-l15-p-empty.server": choice("anyone", [
+    m("late", "late", "The page's check runs before the fetch. Who else can send the server a request?"),
+    m("slow", "slow", "Speed isn't the reason. Who else can send the server a request?"),
+  ]),
+  "cse331-w6-l15-p-server.requests": int("3", [m("1", "one-request", "The input event fires on every keystroke, and each sends its own request.")]),
   "cse331-w6-l15-p-server.gets": choice("nocopy", [
     m("faster", "faster", "Each keystroke would now wait for an answer over the network."),
     m("offline", "offline", "With no network there would be no answer at all."),

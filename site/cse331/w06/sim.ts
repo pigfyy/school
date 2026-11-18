@@ -14,7 +14,6 @@ import type { Variant } from "../../core/content.ts";
 /* ------------------------------------------------------------ changed copies */
 const OVERLOAD = { 32: "    /** @return whether d is the same length as this */", 34: "    public boolean equals(Duration d) {", 35: "        return seconds() == d.seconds();", 36: "    }" };
 const VARIANTS: Record<string, Variant> = {
-  postNoRedraw: { file: "app", label: "post that assigns messages itself", blank: [], replace: { 53: "  messages = await response.json();" } },
   durNone: { file: "Duration", label: "Duration with no equals and no hashCode", blank: [32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44], replace: {} },
   durOverload: { file: "Duration", label: "Duration whose equals takes a Duration", blank: [33, 37, 38, 39, 40, 41, 42, 43, 44], replace: OVERLOAD },
   durOverloadTagged: { file: "Duration", label: "the equals that takes a Duration, with @Override", blank: [37, 38, 39, 40, 41, 42, 43, 44], replace: OVERLOAD },
@@ -55,25 +54,13 @@ function applyVariant(lines: string[], v: string) {
 
 /* ------------------------------------------------------------ code steppers: one real run each */
 /** One step: the lines it runs (inner: lines of a method it calls), the values after it, and a note. */
-export type StepperStep = { line: string; inner?: string; state?: [name: string, value: string][]; cmp?: string; out?: string; threw?: string; note: string };
+export type StepperStep = { line: string; inner?: string; stack?: string[]; state?: [name: string, value: string][]; cmp?: string; out?: string; threw?: string; note: string };
 /** One run of `file`, shown as the lines `show`. run, fn, input, methods and paths tell verify.ts how to rerun it. */
 export type Stepper = {
   file: string; show: string; lang: "js" | "java"; fn?: string; run?: string; input?: string; methods?: string[];
-  paths?: Record<string, string>; start: string; steps: StepperStep[];
+  paths?: Record<string, string>; start: string; cmd?: string; steps: StepperStep[];
 };
 const TRACES: Record<string, Stepper> = {
-  filterAda: {
-    file: "first", show: "41-51", lang: "js", fn: "filter", run: "filterAda",
-    start: "The page lists ada: hello and bob: hi, and nothing else in the browser holds them. You type ada in the box, so filter runs.",
-    steps: [
-      { line: "44", state: [["only", '"ada"']], note: "Read the box." },
-      { line: "45", state: [["the page", "[ada: hello, bob: hi]"]], note: "Find the list on the page: two items." },
-      { line: "46", state: [["item", '"ada: hello"']], note: "querySelectorAll hands back a fixed list of the two items. The loop starts with ada's." },
-      { line: "47", cmp: '"ada: hello".startsWith("ada") is true', note: "So the if's test, its negation, is false: ada's item stays." },
-      { line: "47", state: [["item", '"bob: hi"']], cmp: '"bob: hi".startsWith("ada") is false', note: "So the test is true." },
-      { line: "48", state: [["the page", "[ada: hello]"]], note: "Bob's item comes off the page. It was the only copy of bob's message in the browser." },
-    ],
-  },
   durationMain: {
     file: "Duration", show: "27-56", lang: "java", run: "durationMain",
     start: "Duration with equals(Object) and hashCode, both written from the length in seconds. Lines inside equals, hashCode and seconds light up when a call runs them.",

@@ -100,7 +100,8 @@ const NOTES: Record<string, string[]> = {
 }
 
 /* ---------------------------------------------------------------- 2. Lecture 15's JavaScript on a fake page */
-/** An element of the fake page: what Lecture 15's code uses of one. The page's code sets oninput and onclick. */
+const keyIs = (id: string, truth: unknown) => ok("keys", String(keys[id]?.answer).split("|")[0] === String(truth), `${id}: key ${keys[id]?.answer}, the run says ${truth}`);
+/** An element of the fake page: what Lecture 15's code and the made-up programs use of one. */
 type FakeEl = {
   tag: string; id: string | undefined; value: string; children: FakeEl[]; parent: FakeEl | null; _text: string; textContent: string;
   innerHTML: string; oninput?: () => unknown; onclick?: () => unknown;
@@ -110,89 +111,126 @@ function makePage(serverMessages: string[]) {
   const mk = (tag: string, id?: string): FakeEl => ({
     tag, id, value: "", children: [], parent: null, _text: "",
     get textContent() { return this._text; }, set textContent(t) { this._text = String(t); },
-    set innerHTML(/** @type {string} */ v: string) { if (v !== "") throw new Error("innerHTML set to text"); for (const c of this.children) c.parent = null; this.children = []; },
+    set innerHTML(v: string) { if (v !== "") throw new Error("innerHTML set to text"); for (const c of this.children) c.parent = null; this.children = []; },
     appendChild(c) { this.children.push(c); c.parent = this; return c; },
     removeChild(c) { const i = this.children.indexOf(c); if (i < 0) throw new Error("not a child"); this.children.splice(i, 1); c.parent = null; return c; },
     querySelectorAll(sel) { if (sel !== "li") throw new Error(sel); return [...this.children]; }, // a fixed list, as the DOM's is
   });
-  const els: Record<string, FakeEl> = Object.fromEntries([["only", "input"], ["messages", "ul"], ["name", "input"], ["message", "input"], ["post", "button"]].map(([id, t]) => [id, mk(t, id)]));
+  const els: Record<string, FakeEl> = {};
+  const byId = (id: string) => (els[id] ||= mk(id === "messages" || id === "names" ? "ul" : "input", id));
   const server = [...serverMessages], requests: string[] = [];
-  const document = { getElementById: (id: string) => els[id], createElement: (t: string) => mk(t) };
+  const document = { getElementById: byId, createElement: (t: string) => mk(t) };
   const fetch = async (url: string, opts: { method?: string; body?: URLSearchParams } = {}) => {
     requests.push(`${opts.method || "GET"} ${url}`);
     if (opts.method === "POST") server.push(`${opts.body!.get("name")}: ${opts.body!.get("message")}`);
     const sent = [...server];
     return { json: async () => sent };
   };
-  return { document, fetch, els, server, requests, list: () => els.messages.children.map((c) => c.textContent) };
+  return { document, fetch, byId, server, requests, list: (id = "messages") => byId(id).children.map((c) => c.textContent) };
 }
 /** A fake page and the server behind it. */
 type Page = ReturnType<typeof makePage>;
 /** What a run of a file leaves reachable: its messages variable (app.js's; first.js has none) and its show. */
 type JsApi = { messages: string[]; show(): void };
 const settle = () => new Promise((r) => setTimeout(r, 0));
-// Runs a file's text on the page; hook(line) lines get `__t(line, (__k) => eval(__k));` in front of them.
-async function runJs(text: string, page: Page, hookLines: number[] = [], end: number | null = null, onEvent: (line: number | "end", ev: (k: string) => unknown) => void = () => {}) {
-  const lines = text.split("\n").map((l, i: number) => (hookLines.includes(i + 1) ? `__t(${i + 1}, (__k) => eval(__k)); ${l}` : i + 1 === end ? `__t("end", (__k) => eval(__k)); ${l}` : l));
-  const body = lines.join("\n") + "\n;return { get messages() { return typeof messages === 'undefined' ? undefined : messages; }, set messages(v) { messages = v; }, show };";
-  const api: JsApi = new Function("document", "fetch", "URLSearchParams", "__t", body)(page.document, page.fetch, URLSearchParams, onEvent);
+async function runJs(text: string, page: Page) {
+  const body = text + "\n;return { get messages() { return typeof messages === 'undefined' ? undefined : messages; }, set messages(v) { messages = v; }, show };";
+  const api: JsApi = new Function("document", "fetch", "URLSearchParams", body)(page.document, page.fetch, URLSearchParams);
   await settle();
   return api;
 }
-const type = async (page: Page, text: string) => { page.els.only.value = text; await page.els.only.oninput!(); await settle(); };
-const postMsg = async (page: Page, name: string, message: string) => { page.els.name.value = name; page.els.message.value = message; await page.els.post.onclick!(); await settle(); };
-const showList = (a: string[]) => `[${a.join(", ")}]`;
-/** What the runs of Lecture 15's code found: each list the page showed, and counts. */
-type JsResults = {
-  loaded: string; afterAda: string; afterClear: string; afterBob: string; afterReload: string; three: number; twoFirst: number; twoApp: number;
-  lengthAfterBob: number; pushPage: number; showPage: number; reset: number; redrawAfter: number; redrawVar: number; redrawKey: number; reactKept: number;
-};
-const JS = {} as JsResults; // filled in by the runs below, before anything reads it
+const type = async (page: Page, text: string) => { const box = page.byId("only"); box.value = text; await box.oninput!(); await settle(); };
+const postMsg = async (page: Page, name: string, message: string) => { page.byId("name").value = name; page.byId("message").value = message; await page.byId("post").onclick!(); await settle(); };
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+// A walk's picture, read off the page: its steps' keys in order, and each column's lists (data-list) by the keys they
+// show for (data-when; a list with none shows at every step). Column classes: wp-page, wp-app, wp-console.
+function picture(pageId: string) {
+  const h = pageOf(pageId), pic = h.slice(h.indexOf('<div class="where-pic">'), h.indexOf('<ol class="walk-steps">'));
+  const steps = ["start", ...[...h.slice(h.indexOf('<ol class="walk-steps">')).matchAll(/<li data-on="([^"]+)"/g)].map((m) => m[1])];
+  const cols = pic.split('<div class="wp-col').slice(1).map((c) => ({
+    cls: /^([^"]*)"/.exec(c)![1].trim(),
+    lists: [...c.matchAll(/<ul class="wp-list"(?: data-when="([^"]*)")? data-list="([^"]*)">/g)].map((m) => ({ when: m[1] ? m[1].split(" ") : null, list: m[2] ? ent(m[2]).split("|") : [] })),
+    boxes: [...c.matchAll(/<span class="wp-input" data-when="([^"]*)">([^<]*)<\/span>/g)].map((m) => ({ when: m[1].split(" "), text: ent(m[2]) })),
+  }));
+  const col = (cls: string) => cols.find((c) => c.cls.split(" ").includes(cls))!;
+  const at = (cls: string, key: string) => { const L = col(cls).lists.filter((l) => !l.when || l.when.includes(key)); ok("js", L.length === 1, `#${pageId}: ${cls} shows ${L.length} lists at ${key}`); return L[0]?.list; };
+  const box = (key: string) => col("wp-page").boxes.find((b) => b.when.includes(key))?.text;
+  return { steps, at, box };
+}
 {
   const FIRST = SRC.first.join("\n"), APP = SRC.app.join("\n");
-  // the drawing: type ada, clear, type bob, reload
-  let p = makePage(["ada: hello", "bob: hi"]);
-  await runJs(FIRST, p);
-  JS.loaded = showList(p.list());
-  await type(p, "ada"); JS.afterAda = showList(p.list());
-  await type(p, ""); JS.afterClear = showList(p.list());
-  await type(p, "bob"); JS.afterBob = showList(p.list());
-  p.els.only.value = ""; await runJs(FIRST, p); JS.afterReload = showList(p.list());
-  ok("js", JS.loaded === "[ada: hello, bob: hi]" && JS.afterAda === "[ada: hello]" && JS.afterClear === "[ada: hello]" && JS.afterBob === "[]" && JS.afterReload === "[ada: hello, bob: hi]",
-    `#l15-drawing's board: ${JSON.stringify(JS)}`);
-  const board = plain(pageOf("l15-drawing"));
-  ok("js", board.includes(`Clear the box the page: ${JS.afterClear}`) && board.includes(`Type bob the page: ${JS.afterBob}`) && board.includes(`Press reload the page: ${JS.afterReload}`), "#l15-drawing's board states the run's lists");
-  // three messages, type ada, clear
-  p = makePage(["ada: hi", "bob: yo", "ada: ok"]); await runJs(FIRST, p); await type(p, "ada"); await type(p, ""); JS.three = p.list().length;
-  // practice 1: a, ad, clear, on each version
-  p = makePage(["ada: hi", "bob: yo", "ada: ok"]); await runJs(FIRST, p); await type(p, "a"); await type(p, "ad"); await type(p, ""); JS.twoFirst = p.list().length;
-  p = makePage(["ada: hi", "bob: yo", "ada: ok"]); await runJs(APP, p); await type(p, "a"); await type(p, "ad"); await type(p, ""); JS.twoApp = p.list().length;
-  // the variable: the same experiment
-  p = makePage(["ada: hello", "bob: hi"]);
-  let api = await runJs(APP, p);
-  const steps = [];
-  for (const t of ["ada", "", "bob"]) { await type(p, t); steps.push(`messages: ${api.messages.length} · the page: ${showList(p.list())}`); }
-  const vb = plain(pageOf("l15-variable"));
-  ok("js", vb.includes(`Type ada ${steps[0]}`) && vb.includes(`Clear the box ${steps[1]}`) && vb.includes(`Type bob ${steps[2]}`), `#l15-variable's board: ${steps.join(" | ")}`);
-  JS.lengthAfterBob = api.messages.length;
+  // the drawing and the variable: the walk's keystrokes, read off the page, on each version
+  for (const [pageId, text] of [["l15-drawing", FIRST], ["l15-variable", APP]] as const) {
+    const P = picture(pageId);
+    const p = makePage(["ada: hello", "bob: hi"]);
+    let api = await runJs(text, p);
+    for (const key of P.steps) {
+      if (key === "reload") { p.byId("only").value = ""; api = await runJs(text, p); }
+      else if (key !== "start") { ok("js", P.box(key) !== undefined, `#${pageId}: the box at ${key}`); await type(p, P.box(key)!); }
+      ok("js", same(P.at("wp-page", key), p.list()), `#${pageId} at ${key}: the picture shows ${P.at("wp-page", key)}; the run ${p.list()}`);
+      if (pageId === "l15-variable") ok("js", same(P.at("wp-app", key), api.messages), `#${pageId} at ${key}: messages is ${api.messages}`);
+    }
+  }
+  ok("js", /^\s*const messages = await response\.json\(\);/.test(SRC.first[22]) && /^\s*show\(messages\);/.test(SRC.first[23]), "first.js line 23: load's messages is a local, handed to show");
   // the console: push, then show
-  p = makePage(["ada: hello", "bob: hi"]); api = await runJs(APP, p);
-  const pushed = api.messages.push("eve: yo"); JS.pushPage = p.list().length; api.show(); JS.showPage = p.list().length;
-  ok("js", pushed === 3 && JS.pushPage === 2 && JS.showPage === 3, `the console experiment: push returns ${pushed}, page ${JS.pushPage}, then ${JS.showPage}`);
-  // messages = [] in the console
-  p = makePage(["ada: hello", "bob: hi"]); api = await runJs(APP, p); api.messages = []; JS.reset = p.list().length;
-  // the copy whose post assigns messages itself
-  p = makePage([]); api = await runJs(copyLines(ran("postNoRedraw", "posted on a fake page")).join("\n"), p);
-  await postMsg(p, "ada", "hello"); JS.redrawAfter = p.list().length; JS.redrawVar = api.messages.length;
-  await type(p, "a"); JS.redrawKey = p.list().length;
-  ok("js", JS.redrawVar === 1, "the changed post keeps the message in the variable");
-  // the empty-name check belongs before the fetch: the fetch is the line that sends
-  ok("js", /fetch\("\/api\/messages", \{/.test(SRC.app[48]), "app.js line 49 is the POST's fetch");
-  // React's filter (line 19) returns a new list and leaves messages as it was
-  { const messages = ["ada: hello", "bob: hi"], only = "ada"; const shown = messages.filter((message) => message.startsWith(only)); JS.reactKept = messages.length; ok("js", shown.length === 1, "filter keeps ada's"); }
-  ok("js", /setMessages\(await response\.json\(\)\);/.test(SRC.react[14]) && /useState\(\[\]\)/.test(SRC.react[9]), "the component's line 15 calls setMessages; line 10 declares it");
-  ok("js", SRC.app[57] === 'document.getElementById("only").oninput = show;', "app.js line 58: a keystroke runs show");
-  console.log(`js: Lecture 15's app.js run on a fake page: ${JSON.stringify(JS)}`);
+  {
+    const P = picture("l15-invariant");
+    const p = makePage(["ada: hello", "bob: hi"]), api = await runJs(APP, p);
+    const term = ent(/<pre class="wp-term">([\s\S]*?)<\/pre>/.exec(pageOf("l15-invariant"))![1].replace(/<[^>]+>/g, ""));
+    for (const key of P.steps) {
+      if (key === "push") { const n = api.messages.push("eve: yo"); ok("js", term.includes(`> messages.push("eve: yo")\n${n}\n`), `the console prints ${n} for the push`); }
+      if (key === "show") { const r = api.show(); ok("js", term.includes(`> show()\n${r}\n`), `the console prints ${r} for show()`); }
+      ok("js", same(P.at("wp-app", key), api.messages) && same(P.at("wp-page", key), p.list()), `#l15-invariant at ${key}: messages ${api.messages}, the page ${p.list()}`);
+    }
+  }
+  const run = async (text: string, msgs: string[], act: (p: Page, api: JsApi) => Promise<void>) => { const p = makePage(msgs); const api = await runJs(text, p); await act(p, api); return { p, api }; };
+  // quick checks
+  let r = await run(FIRST, ["ada: hi", "bob: yo", "ada: ok"], async (p) => { await type(p, "ada"); await type(p, ""); });
+  keyIs("cse331-w6-l15-qc-three", r.p.list().length);
+  r = await run(FIRST, ["ada: hello", "bob: hi"], async (p) => { await type(p, "ada"); await postMsg(p, "eve", "yo"); });
+  keyIs("cse331-w6-l15-qc-post", same(r.p.list(), ["ada: hello", "bob: hi", "eve: yo"]) ? "all" : r.p.list().join());
+  r = await run(APP, ["ada: hello", "bob: hi"], async (p) => { await type(p, "bob"); });
+  keyIs("cse331-w6-l15-qc-length", r.api.messages.length);
+  r = await run(APP, ["ada: hello", "bob: hi"], async (p) => { await type(p, "ada"); await postMsg(p, "eve", "yo"); });
+  keyIs("cse331-w6-l15-qc-twice", same(r.p.list(), ["ada: hello"]) ? "ada" : r.p.list().join());
+  r = await run(APP, ["ada: hello", "bob: hi"], async (_p, api) => { api.messages = []; });
+  keyIs("cse331-w6-l15-qc-reset", r.p.list().length);
+  { const messages = ["ada: hello", "bob: hi"], only = "ada"; const shown = messages.filter((message) => message.startsWith(only)); ok("js", shown.length === 1, "line 19 keeps ada's"); keyIs("cse331-w6-l15-qc-filter", messages.length); }
+  ok("js", SRC.react[23].includes("onChange={(event) => setOnly(event.target.value)}") && SRC.react[16].includes("useEffect(() => { load(); }, [])"), "the component's line 24 sets only on a keystroke; line 17 runs load once");
+  keyIs("cse331-w6-l15-qc-onchange", "setonly");
+  ok("js", SRC.app[57] === 'document.getElementById("only").oninput = show;' && /const only = document\.getElementById\("only"\)\.value;/.test(SRC.app[18]), "app.js: a keystroke runs show (line 58), which reads the box (line 19)");
+  ok("js", /fetch\("\/api\/messages", \{/.test(SRC.app[48]), "app.js line 49 is the POST's fetch: the empty-name check goes before it");
+  keyIs("cse331-w6-l15-p-empty.where", "before");
+  keyIs("cse331-w6-l15-p-server.requests", "ada".length);
+
+  // the made-up programs: read off the page (pre[data-js]), run on a fake page
+  const jsOf = (name: string) => [...html.matchAll(new RegExp(`<pre class="code[^"]*" data-not-lecture data-js="${name}">([\\s\\S]*?)</pre>`, "g"))].map((m) => ent(m[1])).join("\n\n");
+  const card = (name: string, ret: string) => new Function(`${jsOf(name)}\nreturn ${ret};`)();
+  ok("js", same(card("Pair", "[first, second]"), ["x", "y"]) && jsOf("Pair").includes('// first is "x", second is "y"'), "the pair card");
+  ok("js", card("Arrow", "twice(4)") === 8 && jsOf("Arrow").includes("// twice(4) is 8"), "the arrow card");
+  ok("js", same(card("Filter", "[big, nums]"), [[8, 5], [3, 8, 5]]) && jsOf("Filter").includes("// big is [8, 5]; nums is still [3, 8, 5]"), "the filter card");
+  {
+    const p = makePage([]);
+    const N = new Function("document", `${jsOf("Names")}\nreturn { show, hideBob, get names() { return names; } };`)(p.document);
+    N.show(); N.hideBob();
+    keyIs("cse331-w6-l15-p-names.page", p.list("names").length);
+    keyIs("cse331-w6-l15-p-names.kept", N.names.length);
+    N.show();
+    keyIs("cse331-w6-l15-p-names.again", p.list("names").length);
+  }
+  {
+    const p = makePage([]);
+    const C = new Function("document", `${jsOf("Counter")}\nreturn { show, add, reset };`)(p.document);
+    const shows = () => p.byId("count").textContent.replace(/^count: /, "");
+    C.show(); ok("js", shows() === "0", "the counter starts at count: 0");
+    C.add(); C.add(); C.add(); C.reset();
+    keyIs("cse331-w6-l15-p-counter.shown", shows());
+    C.add();
+    keyIs("cse331-w6-l15-p-counter.next", shows());
+    ok("js", !/update\(/.test(/function reset\(\) \{[^}]*\}/.exec(jsOf("Counter"))![0]), "reset assigns count without update");
+    keyIs("cse331-w6-l15-p-counter.who", "reset");
+  }
+  console.log(`js: Lecture 15's app.js and first.js run on a fake page for every walk and key; the made-up programs run too`);
 }
 
 /* ---------------------------------------------------------------- 3. Java: compile and run */
@@ -524,40 +562,11 @@ for (const [name, files, cls] of [["swap", CALC(), "Calculator"], ["objectQueue"
   ok("narration", p === prints.length, "durationMain prints every line main prints");
   countFacts(T);
 }
-// JavaScript: filterAda, with a hook before each line of filter
-{
-  const T = W.TRACES.filterAda, src = SRC.first;
-  const hooks = range(44, 50).filter((n) => !isBrace(src, n));
-  const EXPR = { only: "only", "the page": 'document.getElementById("messages").children.map((c) => c.textContent)', item: "item.textContent" };
-  /** What the hook read before a line of filter ran (or at its end): each EXPR's value as the page shows it. */
-  type JsEvent = { line: number; vals: Record<string, string | undefined> };
-  const events: JsEvent[] = [];
-  let recording = false, final = null as Pick<JsEvent, "vals"> | null;
-  const p = makePage(["ada: hello", "bob: hi"]);
-  await runJs(src.join("\n"), p, hooks, 51, (line, ev) => {
-    if (!recording) return;
-    const vals: JsEvent["vals"] = {};
-    for (const [label, ex] of Object.entries(EXPR)) { try { const v = ev(ex); vals[label] = Array.isArray(v) ? `[${v.join(", ")}]` : JSON.stringify(v); } catch { vals[label] = undefined; } }
-    if (line === "end") final = { vals }; else events.push({ line, vals });
-  });
-  recording = true; await type(p, "ada"); recording = false;
-  const cmpOk = (cmp: string, evs: JsEvent[]) => { const m = /^"([^"]*)"\.startsWith\("([^"]*)"\) is (true|false)$/.exec(cmp); return m && evs[0].vals.item === JSON.stringify(m[1]) && evs[0].vals.only === JSON.stringify(m[2]) && String(m[1].startsWith(m[2])) === m[3]; };
-  fitSteps("filterAda", T, events, final!, (s, after, evs) => {
-    const bad: string[] = [];
-    for (const [label, value] of s.state || []) if (after.vals[label] !== value) bad.push(`${label} = ${value} (JS: ${after.vals[label]})`);
-    if (s.cmp && !cmpOk(s.cmp, evs)) bad.push(`"${s.cmp}"`);
-    return bad;
-  });
-  countFacts(T);
-}
 console.log(`narration: ${Object.keys(W.TRACES).length} code steppers, ${traceFacts} stated facts matched to real runs`);
 
 /* ---------------------------------------------------------------- 5. answer keys */
 const yn = (b: unknown) => (b ? "yes" : "no");
 const EXPECT = {
-  "cse331-w6-l15-qc-three": JS.three, "cse331-w6-l15-qc-length": JS.lengthAfterBob, "cse331-w6-l15-qc-reset": JS.reset, "cse331-w6-l15-qc-filter": JS.reactKept,
-  "cse331-w6-l15-p-two.first": JS.twoFirst, "cse331-w6-l15-p-two.app": JS.twoApp, "cse331-w6-l15-p-redraw.after": JS.redrawAfter, "cse331-w6-l15-p-redraw.key": JS.redrawKey,
-  "cse331-w6-l15-qc-setter": 15, "cse331-w6-l15-p-server.requests": "ada".length,
   "cse331-w6-s5-qc-extends": yn(R.squareArea === 8), "cse331-w6-s5-qc-swap12": R.swap12.at(-1), "cse331-w6-s5-qc-abc": R.abc5.at(-1),
   "cse331-w6-s5-p-swap.twice": R.twice.at(-1), "cse331-w6-s5-p-swap.fixed": R.fixed.at(-1), "cse331-w6-s5-p-parse.wide": R.wide[0],
   "cse331-w6-s5-p-coverage.out": R.dup[0],
@@ -689,19 +698,16 @@ console.log(`keys: ${counts.keys} checks; feedback: ${counts.feedback} checks`);
 // changed copy (sim.js VARIANTS). Units: a problem or quick check by its id, "<page>:example" for a page's worked
 // example, "<page>" for the rest. A stepper shows the lines of its trace.
 const SHOWS: Record<string, string[]> = {
+  "l15-drawing:example": ["first:8-25,41-51,54"],
   "cse331-w6-l15-qc-three": ["first:43-51"],
-  "l15-drawing:example": ["first:41-51"],
-  "l15-drawing": ["page:8", "first:10-18"],
-  "cse331-w6-l15-qc-length": ["app:13,22-23"],
-  "cse331-w6-l15-qc-keystroke": ["app:57-59"],
-  "l15-variable": ["app:13,18-29,33-36,58"],
-  "cse331-w6-l15-qc-reset": ["app:8-13"],
-  "l15-invariant": ["app:8-13"],
-  "cse331-w6-l15-qc-setter": ["react:10,13-16"],
+  "cse331-w6-l15-qc-post": ["first:10-18,36-37"],
+  "l15-variable:example": ["app:13,18-29,33-42,58"],
+  "cse331-w6-l15-qc-twice": ["app:18-29,33-36"],
+  "l15-invariant:example": ["app:8-13,33-36"],
+  "l15-react:example": ["app:13,18-29,33-36,58", "react:9-30"],
   "cse331-w6-l15-qc-filter": ["react:19-20"],
-  "l15-react": ["react:9-30"],
-  "cse331-w6-l15-p-two": ["first:43-51", "app:18-29"],
-  "cse331-w6-l15-p-redraw": ["postNoRedraw@app:44-55"],
+  "cse331-w6-l15-qc-onchange": ["react:23-24"],
+  "cse331-w6-l15-p-ri": ["app:8-13,57-59"],
   "cse331-w6-l15-p-empty": ["app:44-55"],
   "cse331-w6-s5-qc-swap12": ["Calculator:64-68"],
   "s5-throw:example": ["Calculator:17-39,49-72"],

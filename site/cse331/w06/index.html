@@ -43,7 +43,7 @@
       <ol class="modules">
         <li><a href="#l15-code" target="_blank" rel="noopener">Lecture 15 code ↗</a></li>
         <li><a href="#l15-goals">What this lecture is for</a></li>
-        <li><a href="#l15-drawing">Removing from the page removes the data</a></li>
+        <li><a href="#l15-drawing">The page is a drawing</a></li>
         <li><a href="#l15-variable">Keep the data in a variable</a></li>
         <li><a href="#l15-invariant">One function changes the data</a></li>
         <li><a href="#l15-react">A framework keeps it for you</a></li>
@@ -159,30 +159,61 @@
   <p class="where">Lecture 15 · <span class="today-chip" data-date="2026-11-02">Mon Nov 2</span> · The data behind the page</p>
   <a class="code-tab" href="#l15-code" target="_blank" rel="noopener">Open the Lecture 15 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>What this lecture is for</h1>
-  <div class="rule">
-    <p><strong>The point.</strong> The page is a drawing of the data. So a program in the page keeps its data in a variable and draws the page from the variable, never the other way around. Then it owes a claim, that the page shows what the variable says, and it keeps the claim by letting one function change the data. That claim is a representation invariant, and a framework such as React keeps it for you.</p>
-  </div>
+  <p class="lede">The guestbook gets a box that shows only the messages starting with what you type. Where should the program keep the messages, so that hiding one never loses it?</p>
 
-  <h2>Four short pages</h2>
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>The page is a drawing of the data.</strong> If the drawing is the only copy, removing an item from the page removes the message.</li>
+    <li><strong>Keep the data in a variable.</strong> Draw the page from the variable. A filter then changes what is drawn, never what is kept.</li>
+    <li><strong>One function changes the data.</strong> Only <code>update</code> assigns the variable, and it redraws, so the page and the variable agree between events.</li>
+    <li><strong>That claim is a representation invariant.</strong> Its fields are the variable and the page. Its methods are the callbacks.</li>
+    <li><strong>A framework can keep it for you.</strong> React redraws whenever the state is set. The price: everything the page shows must be state.</li>
+  </ul>
+
+  <h2>Pages</h2>
   <ol class="goals">
-    <li>A filter box that deletes messages for good, and why. <a href="#l15-drawing">Removing from the page removes the data</a></li>
-    <li>The same feature with the messages kept in a variable. <a href="#l15-variable">Keep the data in a variable</a></li>
-    <li>The claim that ties the variable to the page, and the rule that keeps it. <a href="#l15-invariant">One function changes the data</a></li>
-    <li>The same claim, kept by React. <a href="#l15-react">A framework keeps it for you</a></li>
+    <li><a href="#l15-drawing">The page is a drawing</a></li>
+    <li><a href="#l15-variable">Keep the data in a variable</a></li>
+    <li><a href="#l15-invariant">One function changes the data</a></li>
+    <li><a href="#l15-react">A framework keeps it for you</a></li>
   </ol>
   <p class="line">Then <a href="#l15-practice">Lecture 15 practice</a>. The lecture began with the Reading 3 discussion: see <a href="#readings">Readings</a>.</p>
   <nav class="pager"></nav>
 </section>
 
 <!-- ================================================================ L15: THE DRAWING -->
-<section class="page" id="l15-drawing" data-title="Removing from the page removes the data">
+<section class="page" id="l15-drawing" data-title="The page is a drawing">
   <p class="where">Lecture 15 · <span class="today-chip" data-date="2026-11-02">Mon Nov 2</span></p>
   <a class="code-tab" href="#l15-code" target="_blank" rel="noopener">Open the Lecture 15 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Removing from the page removes the data</h1>
-  <div class="prose"><p>The guestbook now has a program in the page, <code>app.js</code>. When the page opens it sends <code>GET /api/messages</code>, and the server answers with every message as a list, each written name first: <code>ada: hello</code>. The new feature is a box: show only the messages that start with what you type. The page gets one line for it:</p></div>
-  <pre class="code excerpt" data-file="page"><div class="ln"><span class="no">8</span><span class="src">Show only: &lt;input id="only"&gt;</span></div></pre>
-  <div class="prose"><p>Where, in the browser, are the messages? <code>load</code> hands the server's list to <code>show</code>, which makes one list item per message and keeps nothing:</p></div>
-  <pre class="code excerpt" data-file="first"><div class="ln"><span class="no">10</span><span class="src">function show(messages) {</span></div>
+  <h1>The page is a drawing</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: a filter that loses a message</p>
+    <p class="example-q">Type <code>ada</code> in the filter box, and bob's message goes, as it should. Now clear the box. Bob's message never comes back. Where did it go?</p>
+    <div class="walk" data-start="The page has just opened. <code>load</code> asked the server for the messages and handed them to <code>show</code>, which drew one list item each. Neither keeps them: <code>messages</code> on line 23 is gone when <code>load</code> returns. Press Start.">
+      <div class="walk-pic stack-pic">
+        <div class="where-pic">
+          <div class="wp-col">
+            <p class="pic-head">The server's book</p>
+            <ul class="wp-list"><li>ada: hello</li><li>bob: hi</li></ul>
+          </div>
+          <div class="wp-col wp-app" data-k="ada clear bob">
+            <p class="pic-head">What app.js keeps</p>
+            <p class="wp-none">nothing</p>
+          </div>
+          <div class="wp-col wp-page">
+            <p class="pic-head">The page</p>
+            <p class="wp-box">Show only: <span class="wp-input" data-when="start clear reload"></span><span class="wp-input" data-when="ada">ada</span><span class="wp-input" data-when="bob">bob</span></p>
+            <ul class="wp-list" data-when="start reload" data-list="ada: hello|bob: hi"><li>ada: hello</li><li>bob: hi</li></ul>
+            <ul class="wp-list" data-when="ada" data-list="ada: hello"><li>ada: hello</li><li class="gone">bob: hi</li></ul>
+            <ul class="wp-list" data-when="clear" data-list="ada: hello"><li>ada: hello</li></ul>
+            <ul class="wp-list" data-when="bob" data-list=""><li class="gone">ada: hello</li></ul>
+          </div>
+        </div>
+        <div class="walk-code">
+          <div data-when="start reload"><pre class="code excerpt" data-file="first"><div class="ln"><span class="no">8</span><span class="src">// Puts the messages on the page, one list item each, in place of</span></div>
+<div class="ln"><span class="no">9</span><span class="src">// whatever the list held before.</span></div>
+<div class="ln"><span class="no">10</span><span class="src">function show(messages) {</span></div>
 <div class="ln"><span class="no">11</span><span class="src">  const list = document.getElementById("messages");</span></div>
 <div class="ln"><span class="no">12</span><span class="src">  list.innerHTML = "";</span></div>
 <div class="ln"><span class="no">13</span><span class="src">  for (const message of messages) {</span></div>
@@ -190,22 +221,53 @@
 <div class="ln"><span class="no">15</span><span class="src">    item.textContent = message;</span></div>
 <div class="ln"><span class="no">16</span><span class="src">    list.appendChild(item);</span></div>
 <div class="ln"><span class="no">17</span><span class="src">  }</span></div>
-<div class="ln"><span class="no">18</span><span class="src">}</span></div></pre>
-  <div class="example">
-    <p class="example-head">Worked example</p>
-    <p class="example-q">The filter works on the page, since the page is the only place the messages are. The box's <code>oninput</code> runs <code>filter</code> on every keystroke.</p>
-    <div class="code-step" data-trace="filterAda"></div>
-    <p class="example-q">Keep going, with the same page:</p>
-    <div class="steps board"><ol>
-      <li><span class="lab">Clear the box</span><span class="mth">the page: <code>[ada: hello]</code></span><span class="note">Every text starts with the empty text, so nothing is removed. Nothing comes back either.</span></li>
-      <li><span class="lab">Type bob</span><span class="mth">the page: <code>[]</code></span><span class="note">ada's item doesn't start with bob, so it goes too. Bob's message is gone for good.</span></li>
-      <li><span class="lab">Press reload</span><span class="mth">the page: <code>[ada: hello, bob: hi]</code></span><span class="note">The server still has both, and <code>load</code> draws them again.</span></li>
+<div class="ln"><span class="no">18</span><span class="src">}</span></div>
+<div class="ln"><span class="no">19</span><span class="src"> </span></div>
+<div class="ln"><span class="no">20</span><span class="src">// Asks the server for the messages, and shows them.</span></div>
+<div class="ln"><span class="no">21</span><span class="src">async function load() {</span></div>
+<div class="ln"><span class="no">22</span><span class="src">  const response = await fetch("/api/messages");</span></div>
+<div class="ln"><span class="no">23</span><span class="src">  const messages = await response.json();</span></div>
+<div class="ln"><span class="no">24</span><span class="src">  show(messages);</span></div>
+<div class="ln"><span class="no">25</span><span class="src">}</span></div></pre></div>
+          <div data-when="ada clear bob"><pre class="code excerpt" data-file="first"><div class="ln"><span class="no">41</span><span class="src">// Removes from the page every message that does not start with the</span></div>
+<div class="ln"><span class="no">42</span><span class="src">// text in the filter box. An empty box removes nothing.</span></div>
+<div class="ln"><span class="no">43</span><span class="src">function filter() {</span></div>
+<div class="ln"><span class="no">44</span><span class="src">  const only = document.getElementById("only").value;</span></div>
+<div class="ln"><span class="no">45</span><span class="src">  const list = document.getElementById("messages");</span></div>
+<div class="ln"><span class="no">46</span><span class="src">  for (const item of list.querySelectorAll("li")) {</span></div>
+<div class="ln"><span class="no">47</span><span class="src">    if (!item.textContent.startsWith(only)) {</span></div>
+<div class="ln"><span class="no">48</span><span class="src">      list.removeChild(item);</span></div>
+<div class="ln"><span class="no">49</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">50</span><span class="src">  }</span></div>
+<div class="ln"><span class="no">51</span><span class="src">}</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">54</span><span class="src">document.getElementById("only").oninput = filter;</span></div></pre></div>
+        </div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="ada" data-ln="47 48">You type <code>ada</code>. Line 54 runs <code>filter</code> on every keystroke. <code>bob: hi</code> doesn't start with <code>ada</code>, so line 48 removes its item. The list shows <code>ada: hello</code>.</li>
+        <li data-on="clear" data-ln="44 46">You clear the box. Every text starts with the empty text, so <code>filter</code> removes nothing. Nothing puts bob's item back either: <code>filter</code> can only remove.</li>
+        <li data-on="bob" data-ln="47 48">You type <code>bob</code>. <code>ada: hello</code> doesn't start with <code>bob</code>, so line 48 removes it too. The list is empty, and no keystroke brings either message back.</li>
+        <li data-on="reload" data-ln="22 23 24">You press reload. <code>load</code> asks the server again, and <code>show</code> draws both. The server never lost them. Only the browser did.</li>
+      </ol>
+    </div>
+    <div class="steps"><ol>
+      <li data-ask="Is filter wrong?">No. Its comment says it removes from the page every message that doesn't start with the box's text, and it does.</li>
+      <li data-ask="Then where was bob's message after line 48?">Only on the server. <code>show</code> put its item in the page's tree and kept nothing, so that item was the only copy in the browser. Removing it from the page removed the data.</li>
+      <li data-ask="Why not reload after every keystroke?">That's what the first guestbook did: ask the server for the whole page again. Every keystroke would cost a trip over the network for messages the browser already had. A program in the page exists to answer without that trip.</li>
     </ol></div>
   </div>
-  <div class="rule"><p><strong>The rule.</strong> The page is a drawing of the data. A program that keeps its data only in the drawing loses whatever it takes out of the drawing: a filter, the newest ten, any view that leaves something out. Asking the server again works, but costs a trip over the network for data the browser already had.</p></div>
+
+  <div class="rule">
+    <p><strong>The page is a drawing of the data.</strong></p>
+    <ul>
+      <li>The program draws the page from the data.</li>
+      <li>A program that keeps its data only in the drawing loses whatever it takes out: a filter, the newest ten, any view that leaves something out.</li>
+    </ul>
+  </div>
 
   <div class="check" data-id="cse331-w6-l15-qc-three">
-    <p>Quick check: with this <code>filter</code>, the page lists three messages, <code>ada: hi</code>, <code>bob: yo</code> and <code>ada: ok</code>. You type <code>ada</code>, then clear the box. How many items does the list show now?</p>
+    <p>Quick check: with this <code>filter</code>, the page lists <code>ada: hi</code>, <code>bob: yo</code> and <code>ada: ok</code>. You type <code>ada</code>, then clear the box. How many items are on the list?</p>
     <pre class="code excerpt" data-file="first"><div class="ln"><span class="no">43</span><span class="src">function filter() {</span></div>
 <div class="ln"><span class="no">44</span><span class="src">  const only = document.getElementById("only").value;</span></div>
 <div class="ln"><span class="no">45</span><span class="src">  const list = document.getElementById("messages");</span></div>
@@ -215,7 +277,34 @@
 <div class="ln"><span class="no">49</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">50</span><span class="src">  }</span></div>
 <div class="ln"><span class="no">51</span><span class="src">}</span></div></pre>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <div class="opts">
+      <label data-option="1"><input type="radio" name="cse331-w6-l15-qc-three"> 1</label>
+      <label data-option="2"><input type="radio" name="cse331-w6-l15-qc-three"> 2</label>
+      <label data-option="3"><input type="radio" name="cse331-w6-l15-qc-three"> 3</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w6-l15-qc-post">
+    <p>Quick check: the box holds <code>ada</code>, and the list shows <code>ada: hello</code>. Eve posts <code>yo</code>, and <code>post</code> draws the server's answer with this <code>show</code>. What does the list show?</p>
+    <pre class="code excerpt" data-file="first"><div class="ln"><span class="no">10</span><span class="src">function show(messages) {</span></div>
+<div class="ln"><span class="no">11</span><span class="src">  const list = document.getElementById("messages");</span></div>
+<div class="ln"><span class="no">12</span><span class="src">  list.innerHTML = "";</span></div>
+<div class="ln"><span class="no">13</span><span class="src">  for (const message of messages) {</span></div>
+<div class="ln"><span class="no">14</span><span class="src">    const item = document.createElement("li");</span></div>
+<div class="ln"><span class="no">15</span><span class="src">    item.textContent = message;</span></div>
+<div class="ln"><span class="no">16</span><span class="src">    list.appendChild(item);</span></div>
+<div class="ln"><span class="no">17</span><span class="src">  }</span></div>
+<div class="ln"><span class="no">18</span><span class="src">}</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">36</span><span class="src">const messages = await response.json();</span></div>
+<div class="ln"><span class="no">37</span><span class="src">show(messages);</span></div></pre>
+    <div class="opts">
+      <label data-option="ada"><input type="radio" name="cse331-w6-l15-qc-post"> <code>ada: hello</code></label>
+      <label data-option="ada-eve"><input type="radio" name="cse331-w6-l15-qc-post"> <code>ada: hello</code>, <code>eve: yo</code></label>
+      <label data-option="all"><input type="radio" name="cse331-w6-l15-qc-post"> <code>ada: hello</code>, <code>bob: hi</code>, <code>eve: yo</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -226,8 +315,30 @@
   <p class="where">Lecture 15 · <span class="today-chip" data-date="2026-11-02">Mon Nov 2</span></p>
   <a class="code-tab" href="#l15-code" target="_blank" rel="noopener">Open the Lecture 15 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>Keep the data in a variable</h1>
-  <div class="prose"><p>The fix is a copy of the data, kept as data: a variable that holds the messages, and a page drawn from the variable. Here is the new <code>app.js</code>'s core. <code>let</code> declares a variable that can be assigned again.</p></div>
-  <pre class="code excerpt" data-file="app"><div class="ln"><span class="no">13</span><span class="src">let messages = [];</span></div>
+
+  <div class="example">
+    <p class="example-head">Worked example: a filter that keeps everything</p>
+    <p class="example-q">Rewrite <code>app.js</code> so that no keystroke can lose a message. Then run the same keystrokes: <code>ada</code>, clear, <code>bob</code>.</p>
+    <div class="walk" data-start="The new <code>app.js</code> keeps the messages in a variable, <code>messages</code> on line 13. <code>load</code> hands the server's list to <code>update</code> (line 41), which assigns the variable and calls <code>show</code>. Press Start.">
+      <div class="walk-pic stack-pic">
+        <div class="where-pic">
+          <div class="wp-col">
+            <p class="pic-head">The server's book</p>
+            <ul class="wp-list"><li>ada: hello</li><li>bob: hi</li></ul>
+          </div>
+          <div class="wp-col wp-app" data-k="ada clear bob">
+            <p class="pic-head">What app.js keeps: <code>messages</code></p>
+            <ul class="wp-list" data-list="ada: hello|bob: hi"><li>ada: hello</li><li>bob: hi</li></ul>
+          </div>
+          <div class="wp-col wp-page">
+            <p class="pic-head">The page</p>
+            <p class="wp-box">Show only: <span class="wp-input" data-when="start clear"></span><span class="wp-input" data-when="ada">ada</span><span class="wp-input" data-when="bob">bob</span></p>
+            <ul class="wp-list" data-when="start clear" data-list="ada: hello|bob: hi"><li>ada: hello</li><li>bob: hi</li></ul>
+            <ul class="wp-list" data-when="ada" data-list="ada: hello"><li>ada: hello</li></ul>
+            <ul class="wp-list" data-when="bob" data-list="bob: hi"><li>bob: hi</li></ul>
+          </div>
+        </div>
+        <div class="walk-code"><pre class="code excerpt" data-file="app"><div class="ln"><span class="no">13</span><span class="src">let messages = [];</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
 <div class="ln"><span class="no">18</span><span class="src">function show() {</span></div>
 <div class="ln"><span class="no">19</span><span class="src">  const only = document.getElementById("only").value;</span></div>
@@ -246,38 +357,67 @@
 <div class="ln"><span class="no">34</span><span class="src">  messages = sent;</span></div>
 <div class="ln"><span class="no">35</span><span class="src">  show();</span></div>
 <div class="ln"><span class="no">36</span><span class="src">}</span></div>
+<div class="ln"><span class="no">37</span><span class="src"> </span></div>
+<div class="ln"><span class="no">38</span><span class="src">// Asks the server for the messages, and keeps them.</span></div>
+<div class="ln"><span class="no">39</span><span class="src">async function load() {</span></div>
+<div class="ln"><span class="no">40</span><span class="src">  const response = await fetch("/api/messages");</span></div>
+<div class="ln"><span class="no">41</span><span class="src">  update(await response.json());</span></div>
+<div class="ln"><span class="no">42</span><span class="src">}</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">58</span><span class="src">document.getElementById("only").oninput = show;</span></div></pre>
-  <div class="prose"><p><code>show</code> takes no argument now: it reads the box (line 19) and draws one item for each message in <code>messages</code> that starts with the box's text. <code>load</code> and <code>post</code> hand the server's answer to <code>update</code>, which assigns the variable and redraws. Line 58 makes a keystroke run <code>show</code>.</p></div>
-  <div class="example">
-    <p class="example-head">Worked example: the same experiment</p>
-    <p class="example-q">The server holds <code>ada: hello</code> and <code>bob: hi</code>, and the page has just loaded.</p>
-    <div class="steps board"><ol>
-      <li><span class="lab">Type ada</span><span class="mth"><code>messages</code>: 2 · the page: <code>[ada: hello]</code></span><span class="note"><code>show</code> skips bob's message. It is still in the variable.</span></li>
-      <li><span class="lab">Clear the box</span><span class="mth"><code>messages</code>: 2 · the page: <code>[ada: hello, bob: hi]</code></span><span class="note">Every message starts with the empty text.</span></li>
-      <li><span class="lab">Type bob</span><span class="mth"><code>messages</code>: 2 · the page: <code>[bob: hi]</code></span><span class="note">Drawn again from the variable, through the new text.</span></li>
+<div class="ln"><span class="no">58</span><span class="src">document.getElementById("only").oninput = show;</span></div></pre></div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="ada" data-ln="58 19 21 22 23">You type <code>ada</code>. Line 58 makes the keystroke run <code>show</code>. It empties the list (line 21), then draws each message in <code>messages</code> that starts with <code>ada</code>. Bob's message is skipped, and still in the variable.</li>
+        <li data-on="clear" data-ln="58 19 21 22 23">You clear the box. <code>show</code> draws again from the variable, and every message starts with the empty text. Both are back.</li>
+        <li data-on="bob" data-ln="58 19 21 22 23">You type <code>bob</code>. Drawn again from the variable, through the new text: <code>bob: hi</code>.</li>
+      </ol>
+    </div>
+    <div class="steps"><ol>
+      <li data-ask="Does show ever change messages?">No. It only reads the variable and the box, and redraws the whole list each time.</li>
+      <li data-ask="Then who does?"><code>update</code>, lines 33 to 36. <code>load</code> and <code>post</code> hand it the server's answer, and it assigns the variable, then calls <code>show</code>.</li>
     </ol></div>
   </div>
-  <div class="rule"><p><strong>The rule.</strong> Keep the data in a variable and draw the page from it. Filtering then changes what is drawn, never what is kept.</p></div>
+
+  <div class="rule">
+    <p><strong>Keep the data in a variable, and draw the page from it.</strong></p>
+    <ul>
+      <li>The variable holds the data. The page is drawn from it, again, whenever something changes.</li>
+      <li>A filter then changes what is drawn, never what is kept.</li>
+    </ul>
+  </div>
 
   <div class="check" data-id="cse331-w6-l15-qc-length">
-    <p>Quick check: in this version, the page has loaded <code>ada: hello</code> and <code>bob: hi</code> from the server, and you type <code>bob</code> in the box. How many messages does the variable <code>messages</code> hold?</p>
-    <pre class="code excerpt" data-file="app"><div class="ln"><span class="no">13</span><span class="src">let messages = [];</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">22</span><span class="src">for (const message of messages) {</span></div>
-<div class="ln"><span class="no">23</span><span class="src">  if (message.startsWith(only)) {</span></div></pre>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p>Quick check: in this version the page loaded <code>ada: hello</code> and <code>bob: hi</code>, and you type <code>bob</code>. How many messages does the variable <code>messages</code> hold?</p>
+    <div class="opts">
+      <label data-option="1"><input type="radio" name="cse331-w6-l15-qc-length"> 1</label>
+      <label data-option="2"><input type="radio" name="cse331-w6-l15-qc-length"> 2</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w6-l15-qc-keystroke">
-    <p>Quick check: a keystroke in the box runs which function?</p>
-    <pre class="code excerpt" data-file="app"><div class="ln"><span class="no">57</span><span class="src">document.getElementById("post").onclick = post;</span></div>
-<div class="ln"><span class="no">58</span><span class="src">document.getElementById("only").oninput = show;</span></div>
-<div class="ln"><span class="no">59</span><span class="src">load();</span></div></pre>
+  <div class="check" data-id="cse331-w6-l15-qc-twice">
+    <p>Quick check: in this version the box holds <code>ada</code>, and the list shows <code>ada: hello</code>. Eve posts <code>yo</code>, and <code>post</code> calls <code>update</code> with the server's answer. What does the list show?</p>
+    <pre class="code excerpt" data-file="app"><div class="ln"><span class="no">18</span><span class="src">function show() {</span></div>
+<div class="ln"><span class="no">19</span><span class="src">  const only = document.getElementById("only").value;</span></div>
+<div class="ln"><span class="no">20</span><span class="src">  const list = document.getElementById("messages");</span></div>
+<div class="ln"><span class="no">21</span><span class="src">  list.innerHTML = "";</span></div>
+<div class="ln"><span class="no">22</span><span class="src">  for (const message of messages) {</span></div>
+<div class="ln"><span class="no">23</span><span class="src">    if (message.startsWith(only)) {</span></div>
+<div class="ln"><span class="no">24</span><span class="src">      const item = document.createElement("li");</span></div>
+<div class="ln"><span class="no">25</span><span class="src">      item.textContent = message;</span></div>
+<div class="ln"><span class="no">26</span><span class="src">      list.appendChild(item);</span></div>
+<div class="ln"><span class="no">27</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">28</span><span class="src">  }</span></div>
+<div class="ln"><span class="no">29</span><span class="src">}</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">33</span><span class="src">function update(sent) {</span></div>
+<div class="ln"><span class="no">34</span><span class="src">  messages = sent;</span></div>
+<div class="ln"><span class="no">35</span><span class="src">  show();</span></div>
+<div class="ln"><span class="no">36</span><span class="src">}</span></div></pre>
     <div class="opts">
-      <label data-option="show"><input type="radio" name="cse331-w6-l15-qc-keystroke"> <code>show</code>, which draws the page from <code>messages</code></label>
-      <label data-option="update"><input type="radio" name="cse331-w6-l15-qc-keystroke"> <code>update</code>, which assigns <code>messages</code> and redraws</label>
-      <label data-option="load"><input type="radio" name="cse331-w6-l15-qc-keystroke"> <code>load</code>, which asks the server again</label>
+      <label data-option="ada"><input type="radio" name="cse331-w6-l15-qc-twice"> <code>ada: hello</code></label>
+      <label data-option="all"><input type="radio" name="cse331-w6-l15-qc-twice"> <code>ada: hello</code>, <code>bob: hi</code>, <code>eve: yo</code></label>
+      <label data-option="eve"><input type="radio" name="cse331-w6-l15-qc-twice"> <code>eve: yo</code></label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -290,47 +430,76 @@
   <p class="where">Lecture 15 · <span class="today-chip" data-date="2026-11-02">Mon Nov 2</span></p>
   <a class="code-tab" href="#l15-code" target="_blank" rel="noopener">Open the Lecture 15 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>One function changes the data</h1>
+
   <div class="example">
-    <p class="example-head">Worked example: behind the program's back</p>
-    <p class="example-q">The page shows <code>ada: hello</code> and <code>bob: hi</code>, and the box is empty. In the browser's console (the developer tools), type two lines:</p>
-    <div class="steps board"><ol>
-      <li><span class="lab"><code>&gt; messages.push("eve: yo")</code></span><span class="mth">prints <code>3</code> · the page: 2 items</span><span class="note">The variable holds three; <code>push</code> returns the new length. Nothing in the language ties the variable to the page, and nothing redrew it.</span></li>
-      <li><span class="lab"><code>&gt; show()</code></span><span class="mth">the page: 3 items</span><span class="note">Now something redrew it. (<code>show</code> returns nothing, which the console prints as <code>undefined</code>.)</span></li>
+    <p class="example-head">Worked example: a change behind the program's back</p>
+    <p class="example-q">The page shows <code>ada: hello</code> and <code>bob: hi</code>, and the box is empty. In the browser's console, add a message to <code>messages</code> yourself. Does the page show it?</p>
+    <div class="walk" data-start="The console is in the browser's developer tools. A line typed there runs as if it were part of <code>app.js</code>. Press Start.">
+      <div class="walk-pic stack-pic">
+        <div class="where-pic">
+          <div class="wp-col wp-console">
+            <p class="pic-head">The console</p>
+            <pre class="wp-term"><span data-from="1">&gt; messages.push("eve: yo")
+3
+</span><span data-from="2">&gt; show()
+undefined
+</span>&gt; </pre>
+          </div>
+          <div class="wp-col wp-app" data-k="push">
+            <p class="pic-head"><code>messages</code></p>
+            <ul class="wp-list" data-when="start" data-list="ada: hello|bob: hi"><li>ada: hello</li><li>bob: hi</li></ul>
+            <ul class="wp-list" data-when="push show" data-list="ada: hello|bob: hi|eve: yo"><li>ada: hello</li><li>bob: hi</li><li class="new">eve: yo</li></ul>
+          </div>
+          <div class="wp-col wp-page" data-k="show">
+            <p class="pic-head">The page</p>
+            <ul class="wp-list" data-when="start push" data-list="ada: hello|bob: hi"><li>ada: hello</li><li>bob: hi</li></ul>
+            <ul class="wp-list" data-when="show" data-list="ada: hello|bob: hi|eve: yo"><li>ada: hello</li><li>bob: hi</li><li class="new">eve: yo</li></ul>
+            <p class="wp-flag" data-when="push">disagrees with <code>messages</code></p>
+          </div>
+        </div>
+        <div class="walk-code"><pre class="code excerpt" data-file="app"><div class="ln"><span class="no">8</span><span class="src">// The messages the server last sent, oldest first. The list on the</span></div>
+<div class="ln"><span class="no">9</span><span class="src">// page shows exactly the messages that start with the text in the</span></div>
+<div class="ln"><span class="no">10</span><span class="src">// filter box, which is all of them when the box is empty. Only</span></div>
+<div class="ln"><span class="no">11</span><span class="src">// update assigns this variable, and update redraws the page, so the</span></div>
+<div class="ln"><span class="no">12</span><span class="src">// claim is true between one event and the next.</span></div>
+<div class="ln"><span class="no">13</span><span class="src">let messages = [];</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">33</span><span class="src">function update(sent) {</span></div>
+<div class="ln"><span class="no">34</span><span class="src">  messages = sent;</span></div>
+<div class="ln"><span class="no">35</span><span class="src">  show();</span></div>
+<div class="ln"><span class="no">36</span><span class="src">}</span></div></pre></div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="push" data-ln="13"><code>messages.push("eve: yo")</code> adds a third message to the variable, and the console prints the new length, 3. The page still shows two. Nothing in the language ties the variable to the page, and nothing redrew it.</li>
+        <li data-on="show" data-ln="13"><code>show()</code> draws the page from the variable: three items. (<code>show</code> returns nothing, which the console prints as <code>undefined</code>.) The page changes only when something redraws it.</li>
+      </ol>
+    </div>
+    <div class="steps"><ol>
+      <li data-ask="So what keeps the variable and the page together?">A rule the program makes for itself and writes down, in the comment on lines 8 to 12. Its claim: the list shows exactly the messages that start with the box's text. Its rule: only <code>update</code> assigns <code>messages</code>, and <code>update</code> redraws.</li>
+      <li data-ask="Is the claim true at every instant?">No, only between one event and the next. A keystroke changes the box before its callback runs, and halfway through <code>show</code> the list is half drawn. But the browser runs one callback at a time, and each leaves the claim true before it returns.</li>
+      <li data-ask="What breaks it?">A function that assigns <code>messages</code> and forgets to redraw, as the console just did. Or one that sets the list's <code>innerHTML</code> itself. Either bug shows late, at the next redraw. With the rule, a wrong page points at one function to read: <code>update</code>.</li>
     </ol></div>
   </div>
-  <div class="prose"><p>So the program makes itself a rule and writes it down, in the comment above the variable:</p></div>
-  <pre class="code excerpt" data-file="app"><div class="ln"><span class="no">8</span><span class="src">// The messages the server last sent, oldest first. The list on the</span></div>
-<div class="ln"><span class="no">9</span><span class="src">// page shows exactly the messages that start with the text in the</span></div>
-<div class="ln"><span class="no">10</span><span class="src">// filter box, which is all of them when the box is empty. Only</span></div>
-<div class="ln"><span class="no">11</span><span class="src">// update assigns this variable, and update redraws the page, so the</span></div>
-<div class="ln"><span class="no">12</span><span class="src">// claim is true between one event and the next.</span></div>
-<div class="ln"><span class="no">13</span><span class="src">let messages = [];</span></div></pre>
-  <div class="template">
-    <div><span class="rn-label">Template: a representation invariant</span><pre class="code" data-not-lecture>fields:    the state the claim is about
-claim:     true whenever no method runs
-made true: by the constructor
-kept:      each method may assume it, and
-           makes it true before it returns</pre></div>
-    <div><span class="rn-label">Filled in: app.js</span><pre class="code" data-not-lecture>fields:    messages, and the page's list
-claim:     the list shows exactly the messages
-           that start with the box's text
-made true: by load's first run
-kept:      only update assigns messages,
-           and update redraws; every callback
-           leaves the claim true</pre></div>
+
+  <div class="rule">
+    <p><strong>The claim is a representation invariant.</strong> A class's invariant is true of its fields whenever none of its methods is running. Here:</p>
+    <div class="table-wrap"><table class="plain mini">
+      <tr><th></th><th>a class</th><th><code>app.js</code></th></tr>
+      <tr><td>its fields</td><td>the object's fields</td><td><code>messages</code> and the page's list</td></tr>
+      <tr><td>its methods</td><td>the class's methods</td><td>the callbacks: <code>load</code>, <code>post</code>, <code>show</code></td></tr>
+      <tr><td>made true by</td><td>the constructor</td><td><code>load</code>'s first run</td></tr>
+      <tr><td>true</td><td>when no method runs</td><td>between events</td></tr>
+    </table></div>
+    <p>Nothing in the language marks the variable and the page as belonging together, the way a class marks its fields. The comment and the rule do.</p>
   </div>
-  <div class="rule"><p><strong>The rule.</strong> The claim is true between one event and the next, not at every instant: halfway through <code>show</code> the list is half drawn. The browser runs one callback at a time, and each leaves the claim true before it returns, so no callback finds it false. Nothing in the language marks the variable and the page as belonging together, the way a class marks its fields, so the comment and the rule do.</p></div>
-  <div class="rule warn"><p><strong>What breaks it.</strong> A function that assigns <code>messages</code> and forgets to redraw, as the console just did. Or a function that sets the list's <code>innerHTML</code> on its own, so the page says something the variable doesn't. Either shows up late, at the next redraw, far from the line that caused it. With the rule, a wrong page points at one function to read: <code>update</code>.</p></div>
 
   <div class="check" data-id="cse331-w6-l15-qc-reset">
-    <p>Quick check: the page shows <code>ada: hello</code> and <code>bob: hi</code>, the box is empty, and you type <code>messages = []</code> in the console, and nothing else. How many items does the page's list show?</p>
-    <pre class="code excerpt" data-file="app"><div class="ln"><span class="no">8</span><span class="src">// The messages the server last sent, oldest first. The list on the</span></div>
-<div class="ln"><span class="no">9</span><span class="src">// page shows exactly the messages that start with the text in the</span></div>
-<div class="ln"><span class="no">10</span><span class="src">// filter box, which is all of them when the box is empty. Only</span></div>
-<div class="ln"><span class="no">11</span><span class="src">// update assigns this variable, and update redraws the page, so the</span></div>
-<div class="ln"><span class="no">12</span><span class="src">// claim is true between one event and the next.</span></div>
-<div class="ln"><span class="no">13</span><span class="src">let messages = [];</span></div></pre>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p>Quick check: the page shows <code>ada: hello</code> and <code>bob: hi</code>. In the console you type <code>messages = []</code>, and nothing else. How many items does the page's list show?</p>
+    <div class="opts">
+      <label data-option="0"><input type="radio" name="cse331-w6-l15-qc-reset"> 0</label>
+      <label data-option="2"><input type="radio" name="cse331-w6-l15-qc-reset"> 2</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <div class="check" data-id="cse331-w6-l15-qc-when">
@@ -351,8 +520,35 @@ kept:      only update assigns messages,
   <p class="where">Lecture 15 · <span class="today-chip" data-date="2026-11-02">Mon Nov 2</span></p>
   <a class="code-tab" href="#l15-code" target="_blank" rel="noopener">Open the Lecture 15 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>A framework keeps it for you</h1>
-  <div class="prose"><p>A <strong>framework</strong> is code that calls your code. React's job is to keep the claim you just wrote by hand. You write a <strong>component</strong>: a function from the program's state to the page it should show. When the state is assigned, React redraws. Nobody calls <code>show</code>, so nobody can forget to. Here is the guestbook's list as one (posting left out; a build step turns it into JavaScript, so the lecture reads it rather than runs it):</p></div>
-  <pre class="code excerpt" data-file="react"><div class="ln"><span class="no">9</span><span class="src">function Guestbook() {</span></div>
+  <div class="prose"><p>A <strong>framework</strong> is code that calls your code, as the server's <code>HttpServer</code> calls <code>handle</code>. React is one of the most used. In React you write a <strong>component</strong>: a function from the program's state to the page it should show.</p></div>
+
+  <div class="example">
+    <p class="example-head">Worked example: the list as a React component</p>
+    <p class="example-q">Write the guestbook's list so that nobody can forget to redraw. Read the component beside <code>app.js</code>, one job at a time.</p>
+    <div class="walk" data-start="Left, the parts of <code>app.js</code> that keep the invariant. Right, the component (posting left out). A build step turns it into JavaScript, so the lecture reads it rather than runs it. Press Start.">
+      <div class="walk-pic two-code">
+        <div class="walk-code"><p class="pic-head"><code>app.js</code></p><pre class="code excerpt" data-file="app"><div class="ln"><span class="no">13</span><span class="src">let messages = [];</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">18</span><span class="src">function show() {</span></div>
+<div class="ln"><span class="no">19</span><span class="src">  const only = document.getElementById("only").value;</span></div>
+<div class="ln"><span class="no">20</span><span class="src">  const list = document.getElementById("messages");</span></div>
+<div class="ln"><span class="no">21</span><span class="src">  list.innerHTML = "";</span></div>
+<div class="ln"><span class="no">22</span><span class="src">  for (const message of messages) {</span></div>
+<div class="ln"><span class="no">23</span><span class="src">    if (message.startsWith(only)) {</span></div>
+<div class="ln"><span class="no">24</span><span class="src">      const item = document.createElement("li");</span></div>
+<div class="ln"><span class="no">25</span><span class="src">      item.textContent = message;</span></div>
+<div class="ln"><span class="no">26</span><span class="src">      list.appendChild(item);</span></div>
+<div class="ln"><span class="no">27</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">28</span><span class="src">  }</span></div>
+<div class="ln"><span class="no">29</span><span class="src">}</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">33</span><span class="src">function update(sent) {</span></div>
+<div class="ln"><span class="no">34</span><span class="src">  messages = sent;</span></div>
+<div class="ln"><span class="no">35</span><span class="src">  show();</span></div>
+<div class="ln"><span class="no">36</span><span class="src">}</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">58</span><span class="src">document.getElementById("only").oninput = show;</span></div></pre></div>
+        <div class="walk-code"><p class="pic-head">The component</p><pre class="code excerpt" data-file="react"><div class="ln"><span class="no">9</span><span class="src">function Guestbook() {</span></div>
 <div class="ln"><span class="no">10</span><span class="src">  const [messages, setMessages] = useState([]);</span></div>
 <div class="ln"><span class="no">11</span><span class="src">  const [only, setOnly] = useState("");</span></div>
 <div class="ln"><span class="no">12</span><span class="src"> </span></div>
@@ -373,35 +569,84 @@ kept:      only update assigns messages,
 <div class="ln"><span class="no">27</span><span class="src">      &lt;/ul&gt;</span></div>
 <div class="ln"><span class="no">28</span><span class="src">    &lt;/div&gt;</span></div>
 <div class="ln"><span class="no">29</span><span class="src">  );</span></div>
-<div class="ln"><span class="no">30</span><span class="src">}</span></div></pre>
-  <div class="table-wrap">
-  <table class="plain">
-    <tr><th><code>app.js</code></th><th>The component</th></tr>
-    <tr><td>the variable <code>messages</code></td><td>line 10: <code>useState([])</code> gives the value and its one setter, <code>setMessages</code></td></tr>
-    <tr><td><code>update</code>: assign, then redraw</td><td>line 15: <code>setMessages(…)</code>; React redraws</td></tr>
-    <tr><td><code>show</code></td><td>lines 19 to 29: the page the state should produce, HTML inside the JavaScript</td></tr>
-    <tr><td>the box, read by <code>show</code></td><td>line 11: <code>only</code> is state too, wired both ways on lines 23 and 24</td></tr>
-  </table>
+<div class="ln"><span class="no">30</span><span class="src">}</span></div></pre></div>
+      </div>
+      <ol class="walk-steps">
+        <li data-ln="app:13 react:10">The data. <code>app.js</code> keeps the messages in a variable, line 13. The component declares them as <strong>state</strong> on line 10, and gets back the value and the one function allowed to assign it, <code>setMessages</code>.</li>
+        <li data-ln="app:33-36 react:13-16">Assign, then redraw. In <code>app.js</code>, <code>update</code> assigns the variable and calls <code>show</code>. In the component, <code>load</code> calls <code>setMessages</code> on line 15, and React redraws. There is no call to <code>show</code> to forget.</li>
+        <li data-ln="app:18-29 react:19-29">The drawing. <code>show</code> drew one item per message that starts with the box's text. Lines 19 to 29 say the same once, as the page the state should produce, and React runs them on every redraw.</li>
+        <li data-ln="app:19 app:58 react:11 react:23-24">The box. In <code>app.js</code> the browser owned the box: a keystroke ran <code>show</code> (line 58), which read the box (line 19). In the component the box's text is state too, line 11, wired both ways: the box shows <code>only</code> (line 23), and each keystroke calls <code>setOnly</code> (line 24).</li>
+      </ol>
+    </div>
+    <div class="steps"><ol>
+      <li data-ask="Is it a different invariant?">No. It is the claim above <code>messages</code>. Who keeps it moved from your <code>update</code> to the framework.</li>
+      <li data-ask="What does React ask in return?">Everything the page shows has to be state that React knows about. Forget line 24's wiring, and the box stops taking keystrokes: React redraws it from <code>only</code>, which never changed.</li>
+    </ol></div>
   </div>
-  <div class="rule"><p><strong>The rule.</strong> It is the same invariant. Who keeps it moved from your <code>update</code> to the framework, and the price is that everything the page shows must be state the framework knows about. That is why the box's text is state here: forget its wiring on line 24 and the box stops taking keystrokes, since the page is redrawn from a state that never changed.</p></div>
-  <div class="prose"><p>New syntax: <code>[messages, setMessages]</code> takes apart the pair <code>useState</code> returns. <code>=&gt;</code> writes a function without a name. Line 17 runs <code>load</code> once, after the first drawing. Braces inside the HTML hold JavaScript.</p></div>
 
-  <div class="check" data-id="cse331-w6-l15-qc-setter">
-    <p>Quick check: which line of the component assigns the messages, the job <code>update</code> did in <code>app.js</code>?</p>
-    <pre class="code excerpt" data-file="react"><div class="ln"><span class="no">10</span><span class="src">const [messages, setMessages] = useState([]);</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">13</span><span class="src">async function load() {</span></div>
-<div class="ln"><span class="no">14</span><span class="src">  const response = await fetch("/api/messages");</span></div>
-<div class="ln"><span class="no">15</span><span class="src">  setMessages(await response.json());</span></div>
-<div class="ln"><span class="no">16</span><span class="src">}</span></div></pre>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="a line number"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
+  <details class="more">
+    <summary>The component's new syntax, one card each</summary>
+    <div class="words">
+      <div class="word">
+        <h3>Taking a pair apart</h3>
+        <p>Square brackets on the left name each part of a list.</p>
+        <pre class="code" data-not-lecture data-js="Pair">const [first, second] = ["x", "y"];
+// first is "x", second is "y"</pre>
+        <p class="note">Line 10 takes apart what <code>useState</code> returns: the value and its setter.</p>
+      </div>
+      <div class="word">
+        <h3>A function with no name</h3>
+        <p><code>=&gt;</code> writes a function in place.</p>
+        <pre class="code" data-not-lecture data-js="Arrow">const twice = (n) =&gt; n * 2;
+// twice(4) is 8</pre>
+        <p class="note">Line 24's takes the keystroke's event and sets <code>only</code> to the box's text.</p>
+      </div>
+      <div class="word">
+        <h3>A new list from <code>filter</code></h3>
+        <p>JavaScript's own <code>filter</code> returns a new list of the elements the function says yes to.</p>
+        <pre class="code" data-not-lecture data-js="Filter">const nums = [3, 8, 5];
+const big = nums.filter((n) =&gt; n &gt; 4);
+// big is [8, 5]; nums is still [3, 8, 5]</pre>
+      </div>
+      <div class="word">
+        <h3>Braces in the HTML</h3>
+        <p>Inside the HTML of a component, braces hold JavaScript.</p>
+        <pre class="code" data-not-lecture>&lt;li&gt;{message}&lt;/li&gt;</pre>
+        <p class="note">Line 26 makes one <code>&lt;li&gt;</code> per message shown, as <code>show</code>'s loop did. Line 17 asks React to run <code>load</code> once, after the first drawing.</p>
+      </div>
+    </div>
+  </details>
+
+  <div class="rule">
+    <p><strong>A framework keeps the invariant for you.</strong></p>
+    <ul>
+      <li>You write once how the state is drawn.</li>
+      <li>The state changes only through its setter, and the framework redraws.</li>
+      <li>The price: everything the page shows must be state the framework knows about.</li>
+    </ul>
   </div>
+
   <div class="check" data-id="cse331-w6-l15-qc-filter">
-    <p>Quick check: the server sent <code>ada: hello</code> and <code>bob: hi</code>, and <code>only</code> is <code>"ada"</code>. After line 19 runs, how many messages does <code>messages</code> hold? JavaScript's <code>filter</code> returns a new list of the elements for which the function returns true.</p>
+    <p>Quick check: <code>messages</code> holds <code>ada: hello</code> and <code>bob: hi</code>, and <code>only</code> is <code>"ada"</code>. After line 19 runs, how many messages does <code>messages</code> hold?</p>
     <pre class="code excerpt" data-file="react"><div class="ln"><span class="no">19</span><span class="src">const shown = messages.filter(</span></div>
 <div class="ln"><span class="no">20</span><span class="src">  (message) =&gt; message.startsWith(only));</span></div></pre>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <div class="opts">
+      <label data-option="1"><input type="radio" name="cse331-w6-l15-qc-filter"> 1</label>
+      <label data-option="2"><input type="radio" name="cse331-w6-l15-qc-filter"> 2</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w6-l15-qc-onchange">
+    <p>Quick check: in <code>app.js</code>, a keystroke ran <code>show</code>, which draws the page from <code>messages</code>. In the component, what does a keystroke run?</p>
+    <pre class="code excerpt" data-file="react"><div class="ln"><span class="no">23</span><span class="src">Show only: &lt;input value={only}</span></div>
+<div class="ln"><span class="no">24</span><span class="src">  onChange={(event) =&gt; setOnly(event.target.value)} /&gt;</span></div></pre>
+    <div class="opts">
+      <label data-option="setonly"><input type="radio" name="cse331-w6-l15-qc-onchange"> <code>setOnly</code>, and then React redraws</label>
+      <label data-option="load"><input type="radio" name="cse331-w6-l15-qc-onchange"> <code>load</code>, which asks the server again</label>
+      <label data-option="nothing"><input type="radio" name="cse331-w6-l15-qc-onchange"> Nothing: the box keeps its own text</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -412,78 +657,73 @@ kept:      only update assigns messages,
   <p class="where">Lecture 15 · <span class="today-chip" data-date="2026-11-02">Mon Nov 2</span></p>
   <a class="code-tab" href="#l15-code" target="_blank" rel="noopener">Open the Lecture 15 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>Lecture 15 practice</h1>
-  <div class="prose"><p>The lecture's exercises and one more run. Every count here comes from running the lecture's <code>app.js</code> on a fake page with a fake server.</p></div>
+  <div class="prose"><p>Small made-up programs, one idea each, then the lecture's exercises 1 and 3. Every answer was checked by running the code on a fake page.</p></div>
   <div data-progress-bar></div>
 
-  <h2 class="practice-group">The data and the drawing</h2>
-  <p class="note">Lessons: <a href="#l15-drawing">Removing from the page removes the data</a>, <a href="#l15-variable">Keep the data in a variable</a></p>
+  <h2 class="practice-group">The drawing and the data</h2>
+  <p class="note">Lessons: <a href="#l15-drawing">The page is a drawing</a>, <a href="#l15-variable">Keep the data in a variable</a></p>
+  <article class="task" data-id="cse331-w6-l15-p-names" data-part-checks>
+    <h2>1. Hide a drawn name</h2>
+    <p class="prompt">The names are kept in a variable, and <code>hideBob</code> removes bob's item from the page. <code>show()</code> runs, then <code>hideBob()</code>.</p>
+    <pre class="code" data-not-lecture data-js="Names">let names = ["ada", "bob", "eve"];
 
-  <article class="task" data-id="cse331-w6-l15-p-two" data-part-checks>
-    <h2>1. The two versions, side by side</h2>
-    <p class="prompt">The server holds three messages, in this order: <code>ada: hi</code>, <code>bob: yo</code>, <code>ada: ok</code>. The page loads them, then you type <code>a</code>, then <code>d</code> (the box now holds <code>ad</code>), then clear the box. First, the version whose <code>filter</code> removes items from the page:</p>
-    <pre class="code excerpt" data-file="first"><div class="ln"><span class="no">43</span><span class="src">function filter() {</span></div>
-<div class="ln"><span class="no">44</span><span class="src">  const only = document.getElementById("only").value;</span></div>
-<div class="ln"><span class="no">45</span><span class="src">  const list = document.getElementById("messages");</span></div>
-<div class="ln"><span class="no">46</span><span class="src">  for (const item of list.querySelectorAll("li")) {</span></div>
-<div class="ln"><span class="no">47</span><span class="src">    if (!item.textContent.startsWith(only)) {</span></div>
-<div class="ln"><span class="no">48</span><span class="src">      list.removeChild(item);</span></div>
-<div class="ln"><span class="no">49</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">50</span><span class="src">  }</span></div>
-<div class="ln"><span class="no">51</span><span class="src">}</span></div></pre>
-    <div class="answer-spec" data-part="first" data-label="With <code>filter</code>: items on the page at the end" data-placeholder="a number"></div>
-    <p class="prompt">Now the version that keeps the messages in a variable and redraws on every keystroke:</p>
-    <pre class="code excerpt" data-file="app"><div class="ln"><span class="no">18</span><span class="src">function show() {</span></div>
-<div class="ln"><span class="no">19</span><span class="src">  const only = document.getElementById("only").value;</span></div>
-<div class="ln"><span class="no">20</span><span class="src">  const list = document.getElementById("messages");</span></div>
-<div class="ln"><span class="no">21</span><span class="src">  list.innerHTML = "";</span></div>
-<div class="ln"><span class="no">22</span><span class="src">  for (const message of messages) {</span></div>
-<div class="ln"><span class="no">23</span><span class="src">    if (message.startsWith(only)) {</span></div>
-<div class="ln"><span class="no">24</span><span class="src">      const item = document.createElement("li");</span></div>
-<div class="ln"><span class="no">25</span><span class="src">      item.textContent = message;</span></div>
-<div class="ln"><span class="no">26</span><span class="src">      list.appendChild(item);</span></div>
-<div class="ln"><span class="no">27</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">28</span><span class="src">  }</span></div>
-<div class="ln"><span class="no">29</span><span class="src">}</span></div></pre>
-    <div class="answer-spec" data-part="app" data-label="With the variable: items on the page at the end" data-placeholder="a number"></div>
+function show() {
+  const list = document.getElementById("names");
+  list.innerHTML = "";
+  for (const name of names) {
+    const item = document.createElement("li");
+    item.textContent = name;
+    list.appendChild(item);
+  }
+}
+
+function hideBob() {
+  const list = document.getElementById("names");
+  list.removeChild(list.querySelectorAll("li")[1]);
+}</pre>
+    <div class="answer-spec" data-part="page" data-label="Items on the page" data-placeholder="a number"></div>
+    <div class="answer-spec" data-part="kept" data-label="Names in <code>names</code>" data-placeholder="a number"></div>
+    <div class="answer-spec" data-part="again" data-label="Then <code>show()</code> runs again. Items on the page" data-placeholder="a number"></div>
     <ol class="hints">
-      <li>In the first version, which items does typing <code>a</code> remove? Can clearing the box put any back?</li>
-      <li>In the second, the last <code>show</code> runs with an empty box over the variable.</li>
+      <li>Which of the two does <code>hideBob</code> change: the variable or the drawing?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>First version. <code>a</code>: <code>bob: yo</code> doesn't start with <code>a</code>, so its item comes off. <code>ad</code>: both ada items start with <code>ad</code>; nothing more goes. Clearing removes nothing and restores nothing: 2 items.</li>
-      <li>Second version. Each keystroke redraws from <code>messages</code>, which still holds all three. The empty box keeps all three: 3 items.</li>
-      <li class="answer">2; 3.</li>
+      <li><code>show</code> draws three items. <code>hideBob</code> removes the second, bob's: 2 items.</li>
+      <li><code>hideBob</code> never touches the variable: <code>names</code> still holds 3.</li>
+      <li>The next <code>show</code> draws from the variable again: 3 items. Bob is back, because the page is drawn from the data.</li>
+      <li class="answer">2; 3; 3.</li>
     </ol></div></div>
   </article>
 
-  <article class="task" data-id="cse331-w6-l15-p-redraw" data-part-checks>
-    <h2>2. An assignment without a redraw</h2>
-    <p class="prompt">The lecture's exercise 2. Suppose <code>post</code> assigned <code>messages</code> itself and forgot to redraw, with every other line of <code>app.js</code> as it is. The server's answer to a post is the whole list of messages.</p>
-    <pre class="code excerpt" data-file="app" data-changed="postNoRedraw"><div class="ln"><span class="no">44</span><span class="src">// Sends the name and message typed in, and keeps what comes back.</span></div>
-<div class="ln"><span class="no">45</span><span class="src">async function post() {</span></div>
-<div class="ln"><span class="no">46</span><span class="src">  const fields = new URLSearchParams();</span></div>
-<div class="ln"><span class="no">47</span><span class="src">  fields.append("name", document.getElementById("name").value);</span></div>
-<div class="ln"><span class="no">48</span><span class="src">  fields.append("message", document.getElementById("message").value);</span></div>
-<div class="ln"><span class="no">49</span><span class="src">  const response = await fetch("/api/messages", {</span></div>
-<div class="ln"><span class="no">50</span><span class="src">    method: "POST",</span></div>
-<div class="ln"><span class="no">51</span><span class="src">    body: fields,</span></div>
-<div class="ln"><span class="no">52</span><span class="src">  });</span></div>
-<div class="ln removed"><span class="no">53</span><span class="src">  update(await response.json());</span></div>
-<div class="ln added"><span class="no">53</span><span class="src">  messages = await response.json();</span></div>
-<div class="ln"><span class="no">54</span><span class="src">  document.getElementById("message").value = "";</span></div>
-<div class="ln"><span class="no">55</span><span class="src">}</span></div></pre>
-    <div class="answer-spec" data-part="after" data-label="On a fresh page with no messages, you post <code>ada: hello</code>. Items on the list" data-placeholder="a number"></div>
-    <div class="answer-spec" data-part="key" data-label="Then you type <code>a</code> in the filter box. Items on the list" data-placeholder="a number"></div>
-    <div class="answer-spec" data-part="rule" data-options="update:Only &lt;code&gt;update&lt;/code&gt; may assign &lt;code&gt;messages&lt;/code&gt;|server:The page must ask the server before it draws|box:A keystroke must not redraw the page" data-label="Which rule did the changed line break?"></div>
+  <article class="task" data-id="cse331-w6-l15-p-counter" data-part-checks>
+    <h2>2. A reset that forgets</h2>
+    <p class="prompt">A counter page. The claim: the paragraph shows <code>count: </code> and <code>count</code>. The page has just shown <code>count: 0</code>. You call <code>add()</code> three times, then <code>reset()</code>.</p>
+    <pre class="code" data-not-lecture data-js="Counter">let count = 0;
+
+function show() {
+  document.getElementById("count").textContent = "count: " + count;
+}
+
+function update(n) {
+  count = n;
+  show();
+}
+
+function add() { update(count + 1); }
+
+function reset() { count = 0; }</pre>
+    <div class="answer-spec" data-part="shown" data-label="What the page shows now" data-before="count: " data-placeholder="number"></div>
+    <div class="answer-spec" data-part="next" data-label="Then you call <code>add()</code> once. What the page shows" data-before="count: " data-placeholder="number"></div>
+    <div class="answer-spec" data-part="who" data-options="reset:&lt;code&gt;reset&lt;/code&gt;, which assigns &lt;code&gt;count&lt;/code&gt; without redrawing|add:&lt;code&gt;add&lt;/code&gt;, which calls &lt;code&gt;update&lt;/code&gt;|show:&lt;code&gt;show&lt;/code&gt;, which draws &lt;code&gt;count&lt;/code&gt;" data-label="Which function breaks the rule that only <code>update</code> assigns <code>count</code>?"></div>
     <ol class="hints">
-      <li>Which lines redraw the page? Does the changed <code>post</code> reach one?</li>
-      <li>A keystroke runs <code>show</code>, which reads <code>messages</code>.</li>
+      <li>Which functions redraw the page?</li>
+      <li><code>add</code> reads <code>count</code>, which <code>reset</code> set.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>The server adds the message and sends it back; the changed line keeps it in <code>messages</code>, and nothing redraws: the list shows 0 items, with 1 message in the variable.</li>
-      <li>Typing <code>a</code> runs <code>show</code>, which draws from the variable: <code>ada: hello</code> starts with <code>a</code>, so 1 item.</li>
-      <li>The claim above <code>messages</code> was false from the changed line until the next redraw. Only <code>update</code> may assign <code>messages</code>, because <code>update</code> redraws.</li>
-      <li class="answer">0; 1; only <code>update</code> may assign <code>messages</code>.</li>
+      <li>Each <code>add</code> calls <code>update</code>, which assigns and redraws: <code>count: 3</code>.</li>
+      <li><code>reset</code> sets <code>count</code> to 0 and redraws nothing. The page still says <code>count: 3</code>.</li>
+      <li>The next <code>add</code> calls <code>update(0 + 1)</code>: <code>count: 1</code>. The bug shows late, far from the line that caused it.</li>
+      <li class="answer">3; 1; <code>reset</code>. The fix: <code>reset</code> calls <code>update(0)</code>.</li>
     </ol></div></div>
   </article>
 
@@ -498,12 +738,42 @@ kept:      only update assigns messages,
     <p class="feedback" role="status"></p>
   </div>
 
-  <h2 class="practice-group">Checks in the page and on the server</h2>
-  <p class="note">Lessons: <a href="#l15-invariant">One function changes the data</a>, <a href="#l15-react">A framework keeps it for you</a></p>
+  <h2 class="practice-group">The invariant, named</h2>
+  <p class="note">Lesson: <a href="#l15-invariant">One function changes the data</a></p>
+  <article class="task" data-id="cse331-w6-l15-p-ri" data-part-checks>
+    <h2>3. The claim as a class's invariant</h2>
+    <p class="prompt">The claim on lines 8 to 12 is a representation invariant. The browser runs <code>app.js</code>'s callbacks one at a time: <code>load</code> once when the page opens, <code>post</code> on a click, <code>show</code> on a keystroke. Match each part of a class's invariant to <code>app.js</code>.</p>
+    <pre class="code excerpt" data-file="app"><div class="ln"><span class="no">8</span><span class="src">// The messages the server last sent, oldest first. The list on the</span></div>
+<div class="ln"><span class="no">9</span><span class="src">// page shows exactly the messages that start with the text in the</span></div>
+<div class="ln"><span class="no">10</span><span class="src">// filter box, which is all of them when the box is empty. Only</span></div>
+<div class="ln"><span class="no">11</span><span class="src">// update assigns this variable, and update redraws the page, so the</span></div>
+<div class="ln"><span class="no">12</span><span class="src">// claim is true between one event and the next.</span></div>
+<div class="ln"><span class="no">13</span><span class="src">let messages = [];</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">57</span><span class="src">document.getElementById("post").onclick = post;</span></div>
+<div class="ln"><span class="no">58</span><span class="src">document.getElementById("only").oninput = show;</span></div>
+<div class="ln"><span class="no">59</span><span class="src">load();</span></div></pre>
+    <div class="answer-spec" data-part="fields" data-options="both:&lt;code&gt;messages&lt;/code&gt; and the page's list|var:&lt;code&gt;messages&lt;/code&gt; alone|book:The server's book" data-label="Its fields"></div>
+    <div class="answer-spec" data-part="methods" data-options="callbacks:The callbacks: &lt;code&gt;load&lt;/code&gt;, &lt;code&gt;post&lt;/code&gt;, &lt;code&gt;show&lt;/code&gt;|update:&lt;code&gt;update&lt;/code&gt; alone|lines:Every line of &lt;code&gt;app.js&lt;/code&gt;" data-label="Its methods"></div>
+    <div class="answer-spec" data-part="ctor" data-options="load:&lt;code&gt;load&lt;/code&gt;'s first run|key:The first keystroke in the box|click:Every click of Post" data-label="What does the constructor's job"></div>
+    <div class="answer-spec" data-part="when" data-options="between:Between one event and the next|always:At every instant|after:Only after &lt;code&gt;update&lt;/code&gt; runs" data-label="When it must be true"></div>
+    <ol class="hints">
+      <li>A class's invariant is about its fields, and holds whenever none of its methods is running.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>The claim is about the variable and the page together: those are its fields.</li>
+      <li>The browser's loop runs the callbacks one at a time, as a class's methods are called: <code>load</code>, <code>post</code>, and <code>show</code>.</li>
+      <li><code>load</code>'s first run sets both fields from the server's answer, as a constructor sets a new object's fields.</li>
+      <li>Each callback leaves it true before it returns, so it holds between events, not mid-callback.</li>
+      <li class="answer">The variable and the list; the callbacks; <code>load</code>'s first run; between events.</li>
+    </ol></div></div>
+  </article>
 
+  <h2 class="practice-group">The lecture's exercises</h2>
+  <p class="note">Lessons: <a href="#l15-invariant">One function changes the data</a>, <a href="#l15-drawing">The page is a drawing</a></p>
   <article class="task" data-id="cse331-w6-l15-p-empty" data-part-checks>
-    <h2>3. An empty name</h2>
-    <p class="prompt">The lecture's exercise 1. Add a check to <code>post</code> so that a message with an empty name is not sent, and the boxes are left for the visitor to fill in.</p>
+    <h2>4. An empty name</h2>
+    <p class="prompt">Exercise 1. Add a check to <code>post</code> so that a message with an empty name is not sent.</p>
     <pre class="code excerpt" data-file="app"><div class="ln"><span class="no">44</span><span class="src">// Sends the name and message typed in, and keeps what comes back.</span></div>
 <div class="ln"><span class="no">45</span><span class="src">async function post() {</span></div>
 <div class="ln"><span class="no">46</span><span class="src">  const fields = new URLSearchParams();</span></div>
@@ -517,30 +787,29 @@ kept:      only update assigns messages,
 <div class="ln"><span class="no">54</span><span class="src">  document.getElementById("message").value = "";</span></div>
 <div class="ln"><span class="no">55</span><span class="src">}</span></div></pre>
     <div class="answer-spec" data-part="where" data-options="before:Before the &lt;code&gt;fetch&lt;/code&gt; on line 49: if the name box's value is empty, return|after:After line 53, before clearing the message box|show:In &lt;code&gt;show&lt;/code&gt;, by skipping messages whose name is empty" data-label="Where does the check go?"></div>
-    <div class="answer-spec" data-part="why" data-grader="self" data-long data-label="Why must the server still check for an empty name itself?"></div>
+    <div class="answer-spec" data-part="server" data-options="anyone:Anyone can send the server a request without &lt;code&gt;app.js&lt;/code&gt;, from the console or their own program|late:The page's check runs after the request is sent|slow:The page's check is too slow to run on every post" data-label="Why must the server check for an empty name too?"></div>
     <ol class="hints">
       <li>The point is that nothing is sent. Which line sends?</li>
-      <li>Who can send the server a request without going through <code>app.js</code>?</li>
+      <li>Who can call the server besides this page?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>Read <code>document.getElementById("name").value</code> before the <code>fetch</code>, and if it is <code>""</code>, return without sending. A note beside the box saying why is kinder than silence.</li>
-      <li>The server's user is any program that can send it a request. A visitor can open the console and call <code>fetch</code> with any fields, or replace <code>app.js</code>. The page's check saves an honest visitor a round trip; only the server's check decides what gets into the book.</li>
-      <li class="answer">Before the <code>fetch</code>; the server can assume nothing about who sent a request.</li>
+      <li>Read <code>document.getElementById("name").value</code> before the <code>fetch</code> on line 49, and if it is <code>""</code>, return. A note beside the box saying why is kinder than silence.</li>
+      <li>The server can assume nothing about its user. A visitor can open the console and call <code>fetch</code> with any fields, or replace <code>app.js</code>. The page's check spares an honest visitor a round trip. Only the server's check decides what gets into the book.</li>
+      <li class="answer">Before the <code>fetch</code>; anyone can send the server a request.</li>
     </ol></div></div>
   </article>
 
   <article class="task" data-id="cse331-w6-l15-p-server" data-part-checks>
-    <h2>4. Filtering on the server instead</h2>
-    <p class="prompt">The lecture's exercise 3. The page could send the box's text with each request, as <code>GET /api/messages?only=ada</code>, and the server could answer with only the messages that start with it. The box's <code>input</code> event fires on every keystroke.</p>
+    <h2>5. Filter on the server instead</h2>
+    <p class="prompt">Exercise 3. The page sends the box's text with each request, as <code>GET /api/messages?only=ada</code>, and the server answers with only the messages that start with it. The box's <code>input</code> event fires on every keystroke.</p>
     <div class="answer-spec" data-part="requests" data-label="Requests sent while you type <code>ada</code> into an empty box, one letter at a time" data-placeholder="a number"></div>
     <div class="answer-spec" data-part="gets" data-options="nocopy:No copy in the page, so no claim to keep between a variable and the page|faster:The list changes faster|offline:The filter works with no network" data-label="What does the page get in return?"></div>
     <ol class="hints">
-      <li>Each keystroke is one event, and each event would send one request.</li>
-      <li>What did the variable cost <code>app.js</code>?</li>
+      <li>Each keystroke is one event, and each event sends one request.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>Three keystrokes, three events, three requests, each with a wait before the list changes. <code>app.js</code> answered each from the variable at once.</li>
-      <li>In return the page keeps nothing the server doesn't have, so there is no claim about a variable and the page, and no way for the two to disagree. Which is better depends on how much data there is and how often the visitor asks.</li>
+      <li>Three keystrokes, three requests, each with a wait before the list changes. <code>app.js</code> answered each from the variable at once.</li>
+      <li>In return the page keeps nothing the server doesn't have: no variable, no claim to keep, no way for the two to disagree. Which is better depends on how much data there is and how often the visitor asks.</li>
       <li class="answer">3; no copy, so no claim to keep.</li>
     </ol></div></div>
   </article>
