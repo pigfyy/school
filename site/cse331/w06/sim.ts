@@ -3,12 +3,11 @@
      VARIANTS   changed copies of the lectures' files, as line edits: blank (lines left empty) and replace (line -> new
                 text; a "\n" in it puts in more lines under the same number). A pre.code.excerpt[data-changed] names one;
                 verify.ts builds each copy from the real file, compiles it, and runs it for the answer its page states.
-     TRACES     the code steppers. Each walks one real run, a line or a few lines per step, and states the values after
-                the step: state [[name, value]], cmp (a comparison), out (a line the program prints), threw. inner lists
-                lines of a called method that the step also lights (Duration's equals, hashCode and seconds). week.js
-                shows the lines `show` of `file`, rows copied from that lecture's code page. verify.ts runs the Java
-                under the debugger (checks/cse331/w06/java/Tracer.java) and the JavaScript with a line hook, and matches
-                every step's lines and every stated value.
+     TRACES     real runs, shown in core's debugger view (api.trace). Each step lists the lines it runs and states what
+                holds after it: stack (the call stack, top first, as "step at 66"), state [[name, value]], cmp (a
+                comparison), out (a line the program prints), threw. week.js shows the lines `show` of `file`, rows
+                copied from that session's code page. verify.ts runs the Java under the debugger
+                (checks/cse331/w06/java/Tracer.java) and matches every step's lines and every stated value.
      VERSIONS   the home page's four versions of Duration: which copy, and the four lines its main prints. */
 import type { Variant } from "../../core/content.ts";
 /* ------------------------------------------------------------ changed copies */
@@ -53,27 +52,14 @@ function applyVariant(lines: string[], v: string) {
 }
 
 /* ------------------------------------------------------------ code steppers: one real run each */
-/** One step: the lines it runs (inner: lines of a method it calls), the values after it, and a note. */
-export type StepperStep = { line: string; inner?: string; stack?: string[]; state?: [name: string, value: string][]; cmp?: string; out?: string; threw?: string; note: string };
+/** One step: the lines it runs, the call stack and values after it, and a note. */
+export type StepperStep = { line: string; stack?: string[]; state?: [name: string, value: string][]; cmp?: string; out?: string; threw?: string; note: string };
 /** One run of `file`, shown as the lines `show`. run, fn, input, methods and paths tell verify.ts how to rerun it. */
 export type Stepper = {
   file: string; show: string; lang: "js" | "java"; fn?: string; run?: string; input?: string; methods?: string[];
   paths?: Record<string, string>; start: string; cmd?: string; steps: StepperStep[];
 };
 const TRACES: Record<string, Stepper> = {
-  durationMain: {
-    file: "Duration", show: "27-56", lang: "java", run: "durationMain",
-    start: "Duration with equals(Object) and hashCode, both written from the length in seconds. Lines inside equals, hashCode and seconds light up when a call runs them.",
-    steps: [
-      { line: "47-48", state: [["d1.seconds()", "99"], ["d2.seconds()", "99"]], note: "Two objects with different fields, 1 and 39 against 0 and 99. One span: 60 · 1 + 39 = 99 = 60 · 0 + 99." },
-      { line: "49", note: "o is d2 under a second name, declared an Object." },
-      { line: "50-51", inner: "43,29", state: [["d1.hashCode()", "99"]], note: "add asks d1 for its hash code, 99, and files d1 under that number." },
-      { line: "52", out: "d1 == d2: false", note: "== asks whether the two names refer to one object. Two new expressions made two." },
-      { line: "53", inner: "35-36,29", cmp: "99 == 99 is true", out: "d1.equals(d2): true", note: "The override: d2 is a Duration, so line 36 compares the two lengths." },
-      { line: "54", inner: "35-36,29", cmp: "99 == 99 is true", out: "d1.equals(o): true", note: "o is declared an Object, and the same override runs: an override is picked by the object, not the declared type." },
-      { line: "55", inner: "43,35-36,29", state: [["d2.hashCode()", "99"]], out: "set.contains(d2): true", note: "contains asks d2 for its hash code, 99, looks in that bucket only, finds d1 there, and calls d2.equals(d1): true." },
-    ],
-  },
   swap: {
     file: "Calculator", show: "17-39,49-72", lang: "java", input: "6 s p", methods: ["main", "step"], cmd: "$ java Calculator",
     start: "The stack starts empty. You type 6 s p and press Enter.",

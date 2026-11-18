@@ -262,7 +262,7 @@ const lines = (s: string) => s.replace(/\n$/, "").split("\n");
 const with_ = (keysList: string[], over: Record<string, string> = {}): Record<string, string> => Object.fromEntries([...keysList.map((k: string) => [k, textOf(k)]), ...Object.entries(over)]);
 /** What the Java runs found, by name: sections 4 and 5 check the pages and keys against them. */
 type Results = {
-  queues: string[]; fields: Record<string, string>; alias: boolean; declared: boolean; durVals: string; minKeeps: boolean; zeroKeeps: boolean;
+  queues: string[]; fields: Record<string, string>; alias: boolean; declared: boolean; minKeeps: boolean; zeroKeeps: boolean;
   patch: Record<string, string>; composed: string[]; counted: Record<string, string>; same: Record<string, string>; setCalls: string[];
   equalQueues: string[]; lost: string; oneSided: Record<string, string>; 
   ticket: boolean; intWorks: boolean;
@@ -285,14 +285,21 @@ public class FieldsProbe {
         HelpQueue q1 = new FasterQueue(); q1.join("ada"); q1.join("bob"); q1.join("eve"); q1.next();
         for (String f : new String[] {"inbox", "outbox", "members"}) { Field x = FasterQueue.class.getDeclaredField(f); x.setAccessible(true); System.out.println(f + " " + x.get(q1)); }
         HelpQueue q3 = q1; System.out.println("alias " + (q1 == q3));
+        HelpQueue q2 = new LinkedQueue(); q2.join("bob"); q2.join("eve");
+        Field front = LinkedQueue.class.getDeclaredField("front"); front.setAccessible(true);
+        Object node = front.get(q2); StringBuilder chain = new StringBuilder();
+        while (node != null) { Field id = node.getClass().getDeclaredField("netid"); id.setAccessible(true); chain.append(chain.length() > 0 ? "," : "").append(id.get(node)); Field nx = node.getClass().getDeclaredField("next"); nx.setAccessible(true); node = nx.get(node); }
+        System.out.println("chain " + chain);
     }
 }` });
   ok("java", b.ok, `Queues: ${b.err}`);
   R.queues = lines(out(b, "Queues"));
   const f: Record<string, string> = Object.fromEntries(lines(out(b, "FieldsProbe")).map((l: string) => l.split(/ (.*)/).slice(0, 2)));
   R.fields = f;
-  const vb = plain(pageOf("l16-value"));
-  ok("java", vb.includes(`inbox ${f.inbox}, outbox ${f.outbox}, members {${f.members.slice(1, -1)}}`), `#l16-value states q1's fields: ${JSON.stringify(f)}`);
+  const shown = Object.fromEntries([...pageOf("l16-value").matchAll(/<code data-field="(\w+)">([^<]*)<\/code>/g)].map((m) => [m[1], ent(m[2])]));
+  ok("java", shown.inbox === f.inbox && shown.outbox === f.outbox && shown.members === `{${f.members.slice(1, -1)}}`, `#l16-value shows q1's fields ${JSON.stringify(shown)}; Java: ${JSON.stringify(f)}`);
+  const nodes = [...pageOf("l16-value").matchAll(/<span class="node" data-node="\d">([^<]*)<\/span>/g)].map((m) => m[1]).join(",");
+  ok("java", nodes === f.chain, `#l16-value shows q2's chain ${nodes}; Java: ${f.chain}`);
   R.alias = f.alias === "true";
 }
 const term = (id: string, cmd: string) => { const m = new RegExp(`<pre class="code" data-not-lecture>\\$ java ${cmd}\\n([\\s\\S]*?)</pre>`).exec(pageOf(id)); return m ? ent(m[1]).split("\n") : null; };
@@ -308,20 +315,19 @@ ok("java", JSON.stringify(term("l16-value", "Queues")) === JSON.stringify(R.queu
   ok("java", JSON.stringify(term("l16-hash", "Duration")) === JSON.stringify(outOf(ran("durNoHash", "run for #l16-hash"))), "#l16-hash's run is the no-hashCode copy's");
   ran("durOverload", "run for #l16-override");
   const tagged = build({ Duration: textOf("Duration", ran("durOverloadTagged", "compiled for its error")) });
-  const msg = (tagged.err.match(/Duration\.java:\d+: error: [^\n]*/) || [""])[0];
+  const msg = (tagged.err.match(/Duration\.java:\d+: (error: [^\n]*)/) || ["", "(none)"])[1];
   ok("java", !tagged.ok && plain(pageOf("l16-override")).includes(msg), `#l16-override quotes javac's error: ${msg}`);
   // declared type picks the overload: Object x = d1; x.equals(d2)
   const probe = (v: string | null, body: string) => { const b = build({ Duration: textOf("Duration", v), Probe: `public class Probe { public static void main(String[] a) { Duration d1 = new Duration(1, 39); Duration d2 = new Duration(0, 99); ${body} } }` }); return out(b, "Probe").trim(); };
   R.declared = probe("durOverload", "Object x = d1; System.out.println(x.equals(d2));") === "true";
-  const vals = probe(null, 'System.out.println(d1.seconds() + " " + d2.seconds() + " " + d1.hashCode() + " " + d2.hashCode() + " " + (d1.seconds() == d2.seconds()));');
-  R.durVals = vals;
+  ok("java", probe(null, 'System.out.println(d1.seconds() + " " + d2.seconds() + " " + d1.hashCode() + " " + d2.hashCode());') === "99 99 99 99", "d1 and d2: 99 seconds and hash code 99 each");
   // hashCode as min, as 0: equal objects (same seconds) with different hash codes?
   const violates = (h: (min: number, sec: number) => number) => { for (let a = 0; a < 4; a++) for (let s = 0; s < 200; s++) for (let b = 0; b < 4; b++) for (let t = 0; t < 200; t++) if (60 * a + s === 60 * b + t && h(a, s) !== h(b, t)) return true; return false; };
   R.minKeeps = !violates((min) => min); R.zeroKeeps = !violates(() => 0);
   // NanoDuration, the patch, composition, CountedDuration, Same
   const nano = lines(out(build({ Duration: textOf("Duration"), NanoDuration: textOf("NanoDuration") }), "NanoDuration"));
-  ok("java", JSON.stringify(term("l16-subclass", "NanoDuration")) === JSON.stringify(nano), `#l16-subclass's run: ${nano}`);
-  R.patch = Object.fromEntries(lines(out(build({ Duration: textOf("Duration"), NanoDuration: textOf("NanoDuration", ran("nanoSuper", "run for practice 4")) }), "NanoDuration")).map((l: string) => l.split(": ")));
+  ok("java", JSON.stringify(nano) === JSON.stringify(["d.equals(nd): true", "nd.equals(d): false"]), `NanoDuration's run: ${nano}`);
+  R.patch = Object.fromEntries(lines(out(build({ Duration: textOf("Duration"), NanoDuration: textOf("NanoDuration", ran("nanoSuper", "run for #l16-subclass")) }), "NanoDuration")).map((l: string) => l.split(": ")));
   ok("java", JSON.stringify(R.patch) === JSON.stringify({ "d.equals(nd1)": "true", "nd1.equals(d)": "true", "d.equals(nd2)": "true", "nd1.equals(nd2)": "false" }), `the patch's run: ${JSON.stringify(R.patch)}`);
   R.composed = lines(out(build({ Duration: textOf("Duration"), NanoComposed: textOf("NanoComposed") }), "NanoDuration"));
   ok("java", JSON.stringify(R.composed) === JSON.stringify(["d.equals(nd): false", "nd.equals(d): false"]), `composition: ${R.composed}`);
@@ -470,6 +476,111 @@ const made = (src: string, body: string) => {
   ok("java", /for \(int i = 0; i < arr\.length; i\+\+\)/.test(SRC.ArrayUtils[14]) && /for \(int j = 0; j < i; j\+\+\)/.test(SRC.ArrayUtils[17]), "the loops modeled are the method's");
 }
 
+// Lecture 16's walks, each claim a run of the version its step shows, and the made-up classes
+{
+  const fq = readFileSync(join(here, "java/l16/eq/FasterQueue.java"), "utf8");
+  const pairs = (o: string) => Object.fromEntries(lines(o).map((l) => l.split(/: |=/)));
+  const durRun = (v: string | null) => pairs(out(build({ Duration: textOf("Duration", v) }), "Duration"));
+  const mut = build({ ...with_(["HelpQueue", "LinkedQueue", "EqualQueues"]), FasterQueue: fq, MutProbe: `import java.util.*;
+public class MutProbe { public static void main(String[] a) {
+    HelpQueue q1 = new FasterQueue(); q1.join("ada"); q1.join("bob"); q1.join("eve"); q1.next();
+    HelpQueue q2 = new LinkedQueue(); q2.join("bob"); q2.join("eve");
+    Set<HelpQueue> set = new HashSet<HelpQueue>(); set.add(q2);
+    int before = q2.hashCode();
+    System.out.println("same hash=" + (q1.hashCode() == before));
+    System.out.println("set.contains(q1)=" + set.contains(q1));
+    q2.join("dan");
+    System.out.println("new hash=" + (q2.hashCode() != before));
+    System.out.println("set.contains(q2)=" + set.contains(q2));
+    System.out.println("after=" + set.contains(q1)); } }` });
+  const M = pairs(out(mut, "MutProbe"));
+  ok("java", M["same hash"] === "true" && M["new hash"] === "true", `q1 and q2 share a hash code, and q2's changes when dan joins: ${JSON.stringify(M)}`);
+  const VERS: Record<string, Record<string, Record<string, string>>> = {
+    "l16-override": { d2: durRun("durOverload"), o: durRun("durOverload"), override: durRun(null) },
+    "l16-hash": { look1: durRun("durNoHash"), look2: durRun(null) },
+    "l16-mutable": { q1: { "set.contains(q1)": M["set.contains(q1)"] }, lost: { "set.contains(q2)": M["set.contains(q2)"] }, lost1: { "set.contains(q1)": M.after } },
+  };
+  let claims = 0;
+  for (const [page, byKey] of Object.entries(VERS)) {
+    const says = [...pageOf(page).matchAll(/<dd data-when="(\w+)" data-says="([^"]+)">/g)];
+    ok("java", says.length === Object.keys(byKey).length, `#${page}: a stated result for each step that runs something: ${says.length}`);
+    for (const [, key, list] of says) for (const claim of list.split(" ")) {
+      const [call, value] = claim.split("=");
+      claims++;
+      ok("java", byKey[key]?.[call] === value, `#${page} at ${key}: ${call} is ${value}; the run says ${byKey[key]?.[call]}`);
+    }
+  }
+  // the time line: every arc's calls, run on the version it belongs to
+  const arcs = [...pageOf("l16-subclass").matchAll(/<g class="arc [\w ]+" data-k="[\w ]+" data-calls="([^"]+)" data-version="(\w+)">/g)];
+  const nanoFiles: Record<string, Record<string, string>> = {
+    first: { Duration: textOf("Duration"), NanoDuration: textOf("NanoDuration") },
+    patch: { Duration: textOf("Duration"), NanoDuration: textOf("NanoDuration", "nanoSuper") },
+    composed: { Duration: textOf("Duration"), NanoComposed: textOf("NanoComposed") },
+  };
+  const nanoProbe = (version: string, calls: string[]) => pairs(out(build({ ...nanoFiles[version], ArcProbe: `public class ArcProbe { public static void main(String[] a) {
+    Duration d = new Duration(5, 10); var nd1 = new NanoDuration(5, 10, 15); var nd2 = new NanoDuration(5, 10, 30);
+${calls.map((c) => `    System.out.println("${c}=" + ${c});`).join("\n")} } }` }), "ArcProbe"));
+  ok("java", arcs.length === 5, `#l16-subclass draws five arcs: ${arcs.length}`);
+  for (const [, calls, version] of arcs) {
+    const want = Object.fromEntries(calls.split(" ").map((c) => c.split("=")));
+    const got = nanoProbe(version, Object.keys(want));
+    claims += Object.keys(want).length;
+    ok("java", JSON.stringify(got) === JSON.stringify(want), `#l16-subclass, ${version}: the arc says ${calls}; Java: ${JSON.stringify(got)}`);
+  }
+  ok("java", /<text x="\d+" y="\d+" class="sub">5:10<\/text>/.test(pageOf("l16-subclass")) && pageOf("l16-subclass").includes(">+15 ns<") && pageOf("l16-subclass").includes(">+30 ns<"), "the time line's labels are the probe's spans");
+  console.log(`l16: ${claims} stated results on Lecture 16's walks match runs`);
+  keyIs("cse331-w6-l16-qc-composed", nanoProbe("composed", ["new NanoDuration(5, 10, 0).equals(new Duration(5, 10))"])["new NanoDuration(5, 10, 0).equals(new Duration(5, 10))"] === "true" ? "yes" : "no");
+  keyIs("cse331-w6-l16-qc-counted", R.counted["d.equals(cd)"] === "true" && R.counted["cd.equals(d)"] === "true" ? "no" : "yes");
+  keyIs("cse331-w6-l16-qc-alias", R.alias ? "yes" : "no");
+  keyIs("cse331-w6-l16-qc-declared", R.declared ? "yes" : "no");
+  keyIs("cse331-w6-l16-qc-min", R.minKeeps ? "yes" : "no");
+  keyIs("cse331-w6-l16-qc-zero", R.zeroKeeps ? "yes" : "no");
+  keyIs("cse331-w6-l16-qc-onesided", R.oneSided["q2.equals(q1)"] === "true" ? "yes" : "no");
+  ok("java", R.oneSided["q1.equals(q2)"] === "true", "in the one-sided copy, FasterQueue's equals still says yes");
+  const strings = made("", '        System.out.println(("Aa".hashCode() == "BB".hashCode()) + " " + "Aa".equals("BB") + " " + java.lang.reflect.Modifier.isFinal(String.class.getModifiers()));').out;
+  keyIs("cse331-w6-l16-qc-combos", strings.startsWith("true false") ? "yes" : "no");
+  keyIs("cse331-w6-l16-qc-string", strings.endsWith("true") ? "no" : "yes");
+
+  // the made-up classes
+  const yn = (s: string) => (s === "true" ? "yes" : s === "false" ? "no" : s);
+  const mainOf = (name: string) => ent(new RegExp(`<pre class="code" data-not-lecture data-java-main="${name}">([\\s\\S]*?)</pre>`).exec(html)![1]);
+  const ind = (t: string) => t.split("\n").map((l) => `        ${l}`).join("\n");
+  const A = made("", `${ind(mainOf("Arrays3"))}\n        System.out.println((a == b) + "\\n" + (a == c) + "\\n" + a.equals(c) + "\\n" + Arrays.equals(a, c));`).out.split("\n");
+  ["ab", "ac", "eq", "arrays"].forEach((part, i) => keyIs(`cse331-w6-l16-p-arrays.${part}`, yn(A[i])));
+  const uses = (stmts: string) => ok("java", html.includes(`<pre class="code" data-not-lecture>${stmts.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</pre>`), `the page shows the statements ${stmts.split("\n")[0]} …`);
+  const moneyUse = "Money a = new Money(5);\nMoney b = new Money(5);\nObject o = b;";
+  uses(moneyUse);
+  const Mo = made(classes("Money"), `${ind(moneyUse)}\n        System.out.println(a.equals(b) + "\\n" + a.equals(o));`).out.split("\n");
+  keyIs("cse331-w6-l16-p-money.b", yn(Mo[0]));
+  keyIs("cse331-w6-l16-p-money.o", yn(Mo[1]));
+  keyIs("cse331-w6-l16-p-money.tag", made(classes("Money").replace("    public boolean equals", "    @Override\n    public boolean equals"), "").ok ? "yes" : "no");
+  const HASH: Record<string, string> = { plain: "name.hashCode()", length: "name.length()", lower: "name.toLowerCase().hashCode()" };
+  const tagPage = pageOf("l16-practice");
+  const tags = made(classes("Tag"), `        String[] al = {"a", "A", "b", "B"};
+        List<String> all = new ArrayList<>(List.of(""));
+        for (int n = 0; n < 3; n++) { List<String> more = new ArrayList<>(); for (String s : all) if (s.length() == n) for (String c : al) more.add(s + c); all.addAll(more); }
+${Object.entries(HASH).map(([k, e]) => `        { java.util.function.ToIntFunction<String> h = name -> ${e}; boolean keeps = true;
+          for (String s : all) for (String t : all) if (new Tag(s).equals(new Tag(t)) && h.applyAsInt(s) != h.applyAsInt(t)) keeps = false;
+          System.out.println("${k}=" + keeps); }`).join("\n")}`);
+  const T = pairs(tags.out);
+  for (const [k, e] of Object.entries(HASH)) {
+    ok("java", tagPage.includes(`data-part="${k}" data-label="<code>return ${e};</code>"`), `p-tag.${k} shows return ${e};`);
+    keyIs(`cse331-w6-l16-p-tag.${k}`, yn(T[k]));
+  }
+  const pointUse = 'Point p = new Point(1, 2);\nPoint cp = new ColorPoint(1, 2, "red");';
+  uses(pointUse);
+  const P = made(classes("Point"), `${ind(pointUse)}\n        System.out.println(p.equals(cp) + "\\n" + cp.equals(p));`).out.split("\n");
+  keyIs("cse331-w6-l16-p-point.pcp", yn(P[0]));
+  keyIs("cse331-w6-l16-p-point.cpp", yn(P[1]));
+  keyIs("cse331-w6-l16-p-point.broken", P[0] !== P[1] ? "sym" : "?");
+  const boxUse = "Set<Box> set = new HashSet<Box>();\nBox b = new Box(1);\nset.add(b);\nb.n = 2;";
+  uses(boxUse);
+  const B = made(classes("Box"), `${ind(boxUse)}\n        System.out.println(set.contains(b) + "\\n" + set.contains(new Box(1)) + "\\n" + set.size());`).out.split("\n");
+  keyIs("cse331-w6-l16-p-box.b", yn(B[0]));
+  keyIs("cse331-w6-l16-p-box.one", yn(B[1]));
+  keyIs("cse331-w6-l16-p-box.size", B[2]);
+}
+
 // Lecture 17
 const L17 = (k: string, v?: string, extra: Record<string, string> = {}) => build({ Product: textOf("Product"), [k]: textOf(k, v), ...extra });
 const errLine = (b: ReturnType<typeof build>, file: string) => { const m = new RegExp(`${file}\\.java:(\\d+): error: ([^\\n]*)`).exec(b.err); return m ? { line: Number(m[1]), msg: m[2] } : null; };
@@ -579,7 +690,7 @@ function fitSteps<Ev extends { line: number }, After>(name: string, T: Stepper, 
   ok("narration", fit(0, 0), `stepper ${name} doesn't match the run from step ${reached + 1} (${JSON.stringify(T.steps[Math.min(reached, T.steps.length - 1)].line)}): ${why}`);
 }
 let traceFacts = 0;
-const countFacts = (T: Stepper) => T.steps.forEach((s) => { traceFacts += (s.state || []).length + (s.cmp ? 1 : 0) + (s.threw ? 1 : 0) + (s.out !== undefined ? 1 : 0) + (s.inner ? 1 : 0); });
+const countFacts = (T: Stepper) => T.steps.forEach((s) => { traceFacts += (s.state || []).length + (s.cmp ? 1 : 0) + (s.threw ? 1 : 0) + (s.out !== undefined ? 1 : 0) + (s.stack ? 1 : 0); });
 const tracerDir = (() => { const d = join(work, "tracer"); mkdirSync(d); copyFileSync(join(here, "java/Tracer.java"), join(d, "Tracer.java")); const r = javac(d, ["Tracer.java"]); ok("narration", r.status === 0, `Tracer: ${r.stderr}`); return d; })();
 function trace(files: Record<string, string>, cls: string, method: string, input = "") {
   const b = build(files, ["-g", "-XDstringConcat=inline"]);
@@ -623,47 +734,11 @@ for (const [name, files, cls] of [["swap", CALC(), "Calculator"], ["objectQueue"
   ok("narration", JSON.stringify(T.steps.filter((s) => s.out !== undefined).map((s) => s.out)) === JSON.stringify(printed), `${name}: the steps print what the program prints: ${printed}`);
   countFacts(T);
 }
-// Duration: main's lines in order, the values from the run, and the lines inside equals and hashCode traced
-{
-  const T = W.TRACES.durationMain, src = SRC.Duration;
-  const mainLines = range(47, 56).filter((n) => !isBrace(src, n) && src[n - 1].trim());
-  const stepped = T.steps.flatMap((s) => W.lineList(s.line));
-  ok("narration", JSON.stringify(stepped) === JSON.stringify(mainLines), `durationMain steps main's statement lines in order: ${stepped} vs ${mainLines}`);
-  const eqRows = trace({ Duration: textOf("Duration") }, "Duration", "equals");
-  const hashRows = trace({ Duration: textOf("Duration") }, "Duration", "hashCode");
-  const linesOf = (rows: TraceRow[]) => [...new Set(rows.filter((r): r is TraceState => "line" in r && !isBrace(src, r.line!)).map((r) => r.line))].sort((a, b) => a - b);
-  const eqL = linesOf(eqRows), hashL = linesOf(hashRows);
-  ok("narration", eqRows.at(-1)!.return === true && hashRows.at(-1)!.return === 99, `equals returns ${JSON.stringify(eqRows.at(-1))}; hashCode ${JSON.stringify(hashRows.at(-1))}`);
-  const sameSet = (a: Iterable<number>, b: Iterable<number>) => JSON.stringify([...new Set(a)].sort((x, y) => x - y)) === JSON.stringify([...new Set(b)].sort((x, y) => x - y));
-  const [v1, v2, h1, h2, eq] = R.durVals.split(" ");
-  const STATE: Record<string, string> = { "d1.seconds()": v1, "d2.seconds()": v2, "d1.hashCode()": h1, "d2.hashCode()": h2 };
-  const prints = lines(out(build({ Duration: textOf("Duration") }), "Duration"));
-  let p = 0;
-  for (const s of T.steps) {
-    for (const [label, value] of s.state || []) ok("narration", STATE[label] === value, `durationMain: ${label} = ${value}; Java: ${STATE[label]}`);
-    if (s.cmp) ok("narration", s.cmp === `${v1} == ${v2} is ${eq}`, `durationMain: "${s.cmp}"`);
-    if (s.out !== undefined) ok("narration", prints[p++] === s.out && src[Number(s.line) - 1].includes(s.out.split(": ")[0]), `durationMain: line ${s.line} prints ${s.out}; Java: ${prints[p - 1]}`);
-    if (s.inner) {
-      const want = W.lineList(s.inner), calls = src[W.lineList(s.line).at(-1)! - 1];
-      const expect = [...(/set\.(add|contains)/.test(calls) ? hashL : []), ...(/equals|contains/.test(calls) ? eqL : [])];
-      ok("narration", sameSet(want, expect), `durationMain: line ${s.line} lights ${s.inner}; the calls it makes run lines ${expect}`);
-    }
-  }
-  ok("narration", p === prints.length, "durationMain prints every line main prints");
-  countFacts(T);
-}
 console.log(`narration: ${Object.keys(W.TRACES).length} code steppers, ${traceFacts} stated facts matched to real runs`);
 
 /* ---------------------------------------------------------------- 5. answer keys */
 const yn = (b: unknown) => (b ? "yes" : "no");
 const EXPECT = {
-  "cse331-w6-l16-qc-alias": yn(R.alias), "cse331-w6-l16-qc-declared": yn(R.declared), "cse331-w6-l16-qc-min": yn(R.minKeeps), "cse331-w6-l16-qc-zero": yn(R.zeroKeeps),
-  "cse331-w6-l16-p-same.ab": yn(R.same["same(a, b)"] === "true"), "cse331-w6-l16-p-same.ac": yn(R.same["same(a, c)"] === "true"), "cse331-w6-l16-p-same.first": Number(R.same["a[0]"]),
-  "cse331-w6-l16-p-same.eq": yn(R.same["a.equals(c)"] === "true"), "cse331-w6-l16-p-same.arrays": yn(R.same["Arrays.equals(a, c)"] === "true"),
-  "cse331-w6-l16-p-counted.dcd": yn(R.counted["d.equals(cd)"] === "true"), "cse331-w6-l16-p-counted.cdd": yn(R.counted["cd.equals(d)"] === "true"), "cse331-w6-l16-p-counted.count": Number(R.counted["CountedDuration.created()"]),
-  "cse331-w6-l16-p-patch.dnd2": yn(R.patch["d.equals(nd2)"] === "true"), "cse331-w6-l16-p-patch.nd12": yn(R.patch["nd1.equals(nd2)"] === "true"),
-  "cse331-w6-l16-p-onesided.q1q2": yn(R.oneSided["q1.equals(q2)"] === "true"), "cse331-w6-l16-p-onesided.q2q1": yn(R.oneSided["q2.equals(q1)"] === "true"),
-  "cse331-w6-l16-p-lost.q2": yn(R.lost.split(" ")[0] === "true"), "cse331-w6-l16-p-lost.q1": yn(R.lost.split(" ")[1] === "true"),
   "cse331-w6-l17-qc-late": R.lateLine, "cse331-w6-l17-qc-printed": R.latePrinted, "cse331-w6-l17-qc-ticket": yn(R.ticket), "cse331-w6-l17-qc-object": yn(R.cheapObject),
   "cse331-w6-l17-qc-name": yn(R.cheapName), "cse331-w6-l17-qc-objlist": yn(R.objlist), "cse331-w6-l17-qc-null": yn(R.tableNull), "cse331-w6-l17-qc-same": yn(R.sameClass),
   "cse331-w6-l17-qc-store": R.store ? "store" : "?", "cse331-w6-l17-qc-printall": R.printAll.extends ? "extends" : "?",
@@ -807,21 +882,17 @@ const SHOWS: Record<string, string[]> = {
   "cse331-w6-s5-qc-abc-p": ["Calculator:79-86"],
   "cse331-w6-s5-qc-pop": ["Calculator:64-68"],
   "cse331-w6-s5-p-coverage": ["ArrayUtils:4-29"],
+  "l16-value:example": ["Queues:24-41"],
   "cse331-w6-l16-qc-alias": ["Queues:24-28"],
-  "l16-value": ["Queues:24-41"],
+  "l16-override:example": ["durOverload@Duration:32-44", "Duration:32-39,47-55"],
   "cse331-w6-l16-qc-declared": ["durOverload@Duration:34-36"],
-  "l16-override": ["durOverload@Duration:32-44"],
-  "l16-hash:example": ["Duration:27-56"],
-  "l16-hash": ["durNoHash@Duration:40-44"],
-  "l16-subclass": ["NanoDuration:2-3,25-27,30-44", "NanoComposed:2-4"],
-  "cse331-w6-l16-qc-instanceof": ["LinkedQueue:71-73"],
-  "l16-mutable:example": ["EqualQueues:37-38,41-43,47-49"],
+  "l16-hash:example": ["durNoHash@Duration:40-44", "Duration:41-44,47-51,55"],
+  "l16-subclass:example": ["Duration:32-39", "NanoDuration:2-3,25-28,30-37", "nanoSuper@NanoDuration:30-37", "NanoComposed:2-4"],
+  "cse331-w6-l16-qc-composed": ["NanoComposed:31-38"],
   "l16-mutable": ["HelpQueue:31-38", "LinkedQueue:70-81"],
-  "cse331-w6-l16-p-same": ["Same:5-26"],
-  "cse331-w6-l16-p-counted": ["CountedDuration:2,5,11-14,21-27"],
-  "cse331-w6-l16-p-patch": ["nanoSuper@NanoDuration:30-44"],
-  "cse331-w6-l16-p-onesided": ["linkedNoEq@LinkedQueue:69-81"],
-  "cse331-w6-l16-p-lost": ["EqualQueues:41-42,47"],
+  "l16-mutable:example": ["EqualQueues:41-43,47-49"],
+  "cse331-w6-l16-qc-instanceof": ["LinkedQueue:71-73"],
+  "cse331-w6-l16-qc-onesided": ["linkedNoEq@LinkedQueue:70-81"],
   "cse331-w6-l17-qc-late": ["oqLate@ObjectQueue:22-30"],
   "cse331-w6-l17-qc-printed": ["oqLate@ObjectQueue:24-30"],
   "l17-cast:example": ["ObjectQueue:20-32"],
@@ -935,7 +1006,7 @@ const SESSIONS: Record<string, { code: string; pages: string[] }> = {
     const T = W.TRACES[m[1]];
     const shown = new Set(ranges(T.show));
     ok("excerpts", codeOf[sess][T.file] && [...shown].every((n) => codeOf[sess][T.file].has(n)), `#${id}: stepper ${m[1]} shows ${T.file} lines ${T.show}, which aren't all on #${SESSIONS[sess].code}`);
-    for (const s of T.steps) for (const l of [...W.lineList(s.line), ...(s.inner ? W.lineList(s.inner) : [])]) ok("excerpts", shown.has(l), `stepper ${m[1]}: step "${s.line}" lights line ${l}, which it doesn't show`);
+    for (const s of T.steps) for (const l of W.lineList(s.line)) ok("excerpts", shown.has(l), `stepper ${m[1]}: step "${s.line}" lights line ${l}, which it doesn't show`);
   }
   console.log(`excerpts: ${excerpts} excerpts and ${changed} changed copies on the sessions' pages are slices of their code pages; ${other} listings aren't course files`);
 

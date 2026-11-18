@@ -66,11 +66,11 @@
       <ol class="modules">
         <li><a href="#l16-code" target="_blank" rel="noopener">Lecture 16 code ↗</a></li>
         <li><a href="#l16-goals">What this lecture is for</a></li>
-        <li><a href="#l16-value">Equal means the same value</a></li>
+        <li><a href="#l16-value">Same queue, two objects</a></li>
         <li><a href="#l16-override">An overload is not an override</a></li>
         <li><a href="#l16-hash">Equal objects, equal hash codes</a></li>
         <li><a href="#l16-subclass">When no answer exists</a></li>
-        <li><a href="#l16-mutable">A value that changes</a></li>
+        <li><a href="#l16-mutable">A queue lost in its set</a></li>
         <li><a href="#l16-practice">Practice</a></li>
       </ol>
     </div>
@@ -1337,28 +1337,39 @@ class Reader {
   <p class="where">Lecture 16 · <span class="today-chip" data-date="2026-11-04">Wed Nov 4</span> · Equality</p>
   <a class="code-tab" href="#l16-code" target="_blank" rel="noopener">Open the Lecture 16 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>What this lecture is for</h1>
-  <div class="rule">
-    <p><strong>The point.</strong> Two objects of an abstract data type are equal when they stand for the same abstract value. So write <code>equals(Object)</code> to compare abstract values, and <code>hashCode</code> from the same value. Three traps come with it: an overload that passes for an override, a subclass that adds to the value, and a set that loses an element whose value changes.</p>
-  </div>
-  <h2>Five short pages</h2>
+  <p class="lede">1 minute 39 seconds and 0 minutes 99 seconds are one span of time. What must a class write so that Java, and a <code>HashSet</code>, agree that two such objects are equal?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>Equal means the same abstract value.</strong> Not the same fields, and not the same object. <code>==</code> asks about the object.</li>
+    <li><strong><code>equals</code> takes an <code>Object</code>.</strong> An <code>equals(Duration d)</code> is a second method, an overload, and a call through <code>Object</code>, like a <code>HashSet</code>'s, never reaches it. <code>@Override</code> catches it.</li>
+    <li><strong>Equal objects, equal hash codes.</strong> Write <code>hashCode</code> from the same value as <code>equals</code>, or a <code>HashSet</code> looks in the wrong bucket.</li>
+    <li><strong>A subclass can't add to the value.</strong> A NanoDuration breaks symmetry or transitivity, whatever its <code>equals</code> says. Hold a Duration in a field instead.</li>
+    <li><strong>A changing value gets lost in a set.</strong> Don't change an object while it sits in a <code>HashSet</code>.</li>
+  </ul>
+
+  <h2>Pages</h2>
   <ol class="goals">
-    <li>Two queues that hold the same students, and why Java says they differ. <a href="#l16-value">Equal means the same value</a></li>
-    <li>An <code>equals</code> that takes a <code>Duration</code>, and the call it misses. <a href="#l16-override">An overload is not an override</a></li>
-    <li>Why a <code>HashSet</code> needs <code>hashCode</code> too, stepped through one run. <a href="#l16-hash">Equal objects, equal hash codes</a></li>
-    <li>A subclass with nanoseconds, and why no <code>equals</code> can be right. <a href="#l16-subclass">When no answer exists</a></li>
-    <li>Equality across two classes, and a queue lost inside a set. <a href="#l16-mutable">A value that changes</a></li>
+    <li><a href="#l16-value">Same queue, two objects</a></li>
+    <li><a href="#l16-override">An overload is not an override</a></li>
+    <li><a href="#l16-hash">Equal objects, equal hash codes</a></li>
+    <li><a href="#l16-subclass">When no answer exists</a></li>
+    <li><a href="#l16-mutable">A queue lost in its set</a></li>
   </ol>
   <p class="line">Then <a href="#l16-practice">Lecture 16 practice</a>.</p>
   <nav class="pager"></nav>
 </section>
 
 <!-- ================================================================ L16: VALUE -->
-<section class="page" id="l16-value" data-title="Equal means the same value">
+<section class="page" id="l16-value" data-title="Same queue, two objects">
   <p class="where">Lecture 16 · <span class="today-chip" data-date="2026-11-04">Wed Nov 4</span></p>
   <a class="code-tab" href="#l16-code" target="_blank" rel="noopener">Open the Lecture 16 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Equal means the same value</h1>
-  <div class="prose"><p>The office hours queue, <code>HelpQueue</code>: the students waiting, in the order they joined. <code>FasterQueue</code> keeps them in two lists and a set; <code>LinkedQueue</code> in a chain of nodes. Neither class declares <code>equals</code>.</p></div>
-  <pre class="code excerpt" data-file="Queues"><div class="ln"><span class="no">24</span><span class="src">HelpQueue q1 = new FasterQueue();</span></div>
+  <h1>Same queue, two objects</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: two queues for office hours</p>
+    <p class="example-q">q1 and q2 hold the same students, bob then eve. Java says they aren't equal. Should they be?</p>
+    <pre class="code excerpt" data-file="Queues"><div class="ln"><span class="no">24</span><span class="src">HelpQueue q1 = new FasterQueue();</span></div>
 <div class="ln"><span class="no">25</span><span class="src">q1.join("ada");</span></div>
 <div class="ln"><span class="no">26</span><span class="src">q1.join("bob");</span></div>
 <div class="ln"><span class="no">27</span><span class="src">q1.join("eve");</span></div>
@@ -1376,24 +1387,59 @@ class Reader {
 <div class="ln"><span class="no">39</span><span class="src">// Are the two queues the same?</span></div>
 <div class="ln"><span class="no">40</span><span class="src">System.out.println("q1 == q2: " + (q1 == q2));</span></div>
 <div class="ln"><span class="no">41</span><span class="src">System.out.println("q1.equals(q2): " + q1.equals(q2));</span></div></pre>
-  <pre class="code" data-not-lecture>$ java Queues
+    <pre class="code" data-not-lecture>$ java Queues
 q1.waiting(): [bob, eve]
 q2.waiting(): [bob, eve]
 q1 == q2: false
 q1.equals(q2): false</pre>
-  <div class="example">
-    <p class="example-head">Worked example: what each object stands for</p>
-    <div class="steps board"><ol>
-      <li><span class="lab">q1's fields</span><span class="mth">inbox <code>[]</code>, outbox <code>[eve, bob]</code>, members <code>{bob, eve}</code></span><span class="note">The outbox keeps the front of the queue last.</span></li>
-      <li><span class="lab">q1's abstract value</span><span class="mth">bob, eve</span><span class="note">FasterQueue's abstraction function reads the outbox back to front, then the inbox.</span></li>
-      <li><span class="lab">q2's fields</span><span class="mth">a chain: bob's node, then eve's</span><span class="note">Different fields entirely.</span></li>
-      <li><span class="lab">q2's abstract value</span><span class="mth">bob, eve</span><span class="note">The same queue. A client calling <code>HelpQueue</code>'s methods can't tell them apart.</span></li>
-      <li><span class="lab">Why <code>false</code></span><span class="mth"><code>return (this == obj);</code></span><span class="note">Neither class declares <code>equals</code>, so both inherit <code>Object</code>'s, which only asks whether the two are one object.</span></li>
+    <div class="walk" data-start="A <code>FasterQueue</code> keeps its students in two lists and a set; a <code>LinkedQueue</code> in a chain of nodes. Neither class declares <code>equals</code>. Left, each object's fields. Right, the queue its abstraction function says they stand for. Press Start.">
+      <div class="walk-pic stack-pic">
+        <div class="af-pic">
+          <p class="pic-head af-h1">The objects and their fields</p>
+          <p class="pic-head af-h3">The queue each stands for</p>
+          <div class="af-obj af-q1" data-k="q1 same objeq">
+            <p class="af-name">q1, a <code>FasterQueue</code></p>
+            <p class="fld"><span>inbox</span> <code data-field="inbox">[]</code></p>
+            <p class="fld"><span>outbox</span> <code data-field="outbox">[eve, bob]</code></p>
+            <p class="fld"><span>members</span> <code data-field="members">{bob, eve}</code></p>
+          </div>
+          <div class="af-arrow af-a1" data-k="q1 value">AF →</div>
+          <div class="af-obj af-q2" data-k="q2 same objeq">
+            <p class="af-name">q2, a <code>LinkedQueue</code></p>
+            <p class="fld"><span>front</span> <span class="chain"><span class="node" data-node="0">bob</span> → <span class="node" data-node="1">eve</span></span></p>
+          </div>
+          <div class="af-arrow af-a2" data-k="q2 value">AF →</div>
+          <div class="af-val" data-k="q1 q2 value"><p class="af-name">the queue</p><p class="af-queue">bob, eve</p><p class="af-note">front first</p></div>
+          <p class="af-flag af-f1" data-when="same objeq">two objects: <code>q1 == q2</code> is false</p>
+          <p class="af-flag ok af-f2" data-when="value">one value: they should be equal</p>
+        </div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="q1">q1: ada, bob and eve joined, and <code>next</code> served ada. Its fields are an empty inbox, an outbox holding eve, bob (the front of the queue last), and a set of members. FasterQueue's abstraction function reads them as the queue bob, eve.</li>
+        <li data-on="q2">q2: bob and eve joined. Its field is a chain of two nodes, bob's, then eve's. That chain stands for the same queue, bob, eve.</li>
+        <li data-on="same"><code>q1 == q2</code> asks whether the two names refer to one object: the left side. Two <code>new</code> expressions made two objects, so it's false. That's not what we meant to ask.</li>
+        <li data-on="objeq"><code>q1.equals(q2)</code> ran <code>Object</code>'s <code>equals</code>, since neither class declares one: <code>return (this == obj);</code>. The same question, the same false.</li>
+        <li data-on="value">The question we meant is on the right: do they stand for the same queue? They do. A client calling the queue's methods can't tell them apart. So <code>equals</code> should say true.</li>
+      </ol>
+    </div>
+    <div class="steps"><ol>
+      <li data-ask="Why didn't Object do this for us?"><code>Object</code> can't know what its subclasses stand for. Some classes stand for things, not values: two windows with the same size and title are still two windows, and <code>==</code> is right for them. Only the class knows which kind it is, and what its fields mean.</li>
+      <li data-ask="What must any equals promise?"><code>Object</code>'s specification, the five promises below. Every class is a subtype of <code>Object</code>, so every <code>equals</code> must keep them. One that compares abstract values keeps all five for free: <code>=</code> on values is reflexive, symmetric and transitive.</li>
     </ol></div>
   </div>
-  <div class="rule"><p><strong>Definition: equality for an abstract data type.</strong> Two objects are equal when they stand for the same abstract value. <code>equals</code> decides it: its specification is about abstract values, and its body works on the fields.</p></div>
-  <div class="rule"><p><strong><code>Object</code>'s specification of <code>equals</code></strong>, which every <code>equals</code> must keep, since every class is a subtype of <code>Object</code>: it is <strong>reflexive</strong> (<code>x.equals(x)</code>), <strong>symmetric</strong> (<code>x.equals(y)</code> exactly when <code>y.equals(x)</code>), <strong>transitive</strong> (<code>x.equals(y)</code> and <code>y.equals(z)</code> give <code>x.equals(z)</code>), <strong>consistent</strong> (the same answer each time, while neither object changes), and <code>x.equals(null)</code> is false. An <code>equals</code> that compares abstract values gets all five free, since = on values has them.</p></div>
-  <div class="rule warn"><p><strong>Not every class should.</strong> A class whose objects are particular things, like a window on the screen, keeps <code>Object</code>'s <code>equals</code>: two windows with the same title are still two windows. Only the class knows which kind it is.</p></div>
+
+  <div class="rule"><p><strong>Equality for an abstract data type.</strong> Two objects are equal when they stand for the same abstract value. <code>equals</code> decides it: its specification is about the values, and its body works on the fields.</p></div>
+
+  <h2>The five promises of <code>equals</code></h2>
+  <div class="words promises">
+    <div class="word"><h3>Reflexive</h3><pre class="code" data-not-lecture>x.equals(x)  // true</pre></div>
+    <div class="word"><h3>Symmetric</h3><pre class="code" data-not-lecture>x.equals(y) == y.equals(x)</pre></div>
+    <div class="word"><h3>Transitive</h3><pre class="code" data-not-lecture>x.equals(y) &amp;&amp; y.equals(z)
+  // then x.equals(z)</pre></div>
+    <div class="word"><h3>Consistent</h3><pre class="code" data-not-lecture>x.equals(y)  // same answer each time,
+             // while neither changes</pre></div>
+    <div class="word"><h3>Never <code>null</code></h3><pre class="code" data-not-lecture>x.equals(null)  // false</pre></div>
+  </div>
 
   <div class="check" data-id="cse331-w6-l16-qc-alias">
     <p>Quick check: right after line 28, the program adds <code>HelpQueue q3 = q1;</code>. Is <code>q1 == q3</code> true?</p>
@@ -1406,7 +1452,7 @@ q1.equals(q2): false</pre>
     <p class="feedback" role="status"></p>
   </div>
   <div class="check" data-id="cse331-w6-l16-qc-spec">
-    <p>Quick check: <code>Object</code>'s <code>equals</code> computes <code>this == obj</code>. Does <code>Object</code>'s specification of <code>equals</code> (the five promises above) require every <code>equals</code> to compute <code>==</code>?</p>
+    <p>Quick check: <code>Object</code>'s <code>equals</code> computes <code>this == obj</code>. Does <code>Object</code>'s specification, the five promises, require every <code>equals</code> to compute <code>==</code>?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -1418,8 +1464,20 @@ q1.equals(q2): false</pre>
   <p class="where">Lecture 16 · <span class="today-chip" data-date="2026-11-04">Wed Nov 4</span></p>
   <a class="code-tab" href="#l16-code" target="_blank" rel="noopener">Open the Lecture 16 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>An overload is not an override</h1>
-  <div class="prose"><p><code>Duration</code> is a span of time made from minutes and seconds. Its representation invariant lets the seconds run past 59, like a microwave's 0 minutes 99 seconds, so <code>new Duration(1, 39)</code> and <code>new Duration(0, 99)</code> are one span. A first try at <code>equals</code> compares lengths and takes a <code>Duration</code>:</p></div>
-  <pre class="code excerpt" data-file="Duration" data-changed="durOverload"><div class="ln removed"><span class="no">32</span><span class="src">/** @return whether o is a Duration of the same length as this */</span></div>
+  <div class="prose"><p><code>Duration</code> is a span of time made from minutes and seconds, and its seconds may run past 59, as a microwave's do. So <code>new Duration(1, 39)</code> and <code>new Duration(0, 99)</code> are one span: <code>seconds()</code> gives 99 for each.</p></div>
+
+  <div class="example">
+    <p class="example-head">Worked example: one object, two answers</p>
+    <p class="example-q">A first <code>equals</code> takes a Duration and compares lengths. Then <code>d1.equals(d2)</code> is true, and <code>d1.equals(o)</code> is false, though <code>o</code> is <code>d2</code>. Same two objects, two answers. Why?</p>
+    <pre class="code" data-not-lecture>$ java Duration
+d1 == d2: false
+d1.equals(d2): true
+d1.equals(o): false
+set.contains(d2): false</pre>
+    <div class="walk" data-start="Duration now has two methods named <code>equals</code>, since Java tells methods apart by their names and parameter types. javac picks one for each call when it compiles the program. Press Start.">
+      <div class="walk-pic">
+        <div class="walk-code">
+          <div data-when="start d2 o set"><pre class="code excerpt" data-file="Duration" data-changed="durOverload"><div class="ln removed"><span class="no">32</span><span class="src">/** @return whether o is a Duration of the same length as this */</span></div>
 <div class="ln added"><span class="no">32</span><span class="src">/** @return whether d is the same length as this */</span></div>
 <div class="ln removed"><span class="no">33</span><span class="src">@Override</span></div>
 <div class="ln removed"><span class="no">34</span><span class="src">public boolean equals(Object o) {</span></div>
@@ -1435,27 +1493,71 @@ q1.equals(q2): false</pre>
 <div class="ln removed"><span class="no">41</span><span class="src">@Override</span></div>
 <div class="ln removed"><span class="no">42</span><span class="src">public int hashCode() {</span></div>
 <div class="ln removed"><span class="no">43</span><span class="src">    return seconds();</span></div>
-<div class="ln removed"><span class="no">44</span><span class="src">}</span></div></pre>
-  <pre class="code" data-not-lecture>$ java Duration
-d1 == d2: false
-d1.equals(d2): true
-d1.equals(o): false
-set.contains(d2): false</pre>
-  <div class="example">
-    <p class="example-head">Worked example: why the same object gets two answers</p>
-    <p class="example-q"><code>o</code> is <code>d2</code> under a second name, declared an <code>Object</code>. <code>Duration</code> now has two methods named <code>equals</code>: <code>Object</code>'s, which takes an <code>Object</code>, and this one, which takes a <code>Duration</code>. That is an <strong>overload</strong>.</p>
-    <div class="steps board"><ol>
-      <li><span class="lab"><code>d1.equals(d2)</code></span><span class="mth">true</span><span class="note"><code>d2</code> is declared a <code>Duration</code>, so javac picks the new method. 99 seconds against 99.</span></li>
-      <li><span class="lab"><code>d1.equals(o)</code></span><span class="mth">false</span><span class="note"><code>o</code> is declared an <code>Object</code>, so javac picks <code>Object</code>'s method, which asks <code>==</code>.</span></li>
-      <li><span class="lab"><code>set.contains(d2)</code></span><span class="mth">false</span><span class="note">Inside <code>HashSet</code> an element is an <code>Object</code>, so the set can only call <code>equals(Object)</code>. The new method never runs.</span></li>
+<div class="ln removed"><span class="no">44</span><span class="src">}</span></div></pre></div>
+          <div data-when="override"><pre class="code excerpt" data-file="Duration"><div class="ln"><span class="no">32</span><span class="src">/** @return whether o is a Duration of the same length as this */</span></div>
+<div class="ln"><span class="no">33</span><span class="src">@Override</span></div>
+<div class="ln"><span class="no">34</span><span class="src">public boolean equals(Object o) {</span></div>
+<div class="ln"><span class="no">35</span><span class="src">    if (o instanceof Duration d) {</span></div>
+<div class="ln"><span class="no">36</span><span class="src">        return seconds() == d.seconds();</span></div>
+<div class="ln"><span class="no">37</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">38</span><span class="src">    return false;</span></div>
+<div class="ln"><span class="no">39</span><span class="src">}</span></div></pre></div>
+          <pre class="code excerpt" data-file="Duration"><div class="ln"><span class="no">47</span><span class="src">Duration d1 = new Duration(1, 39);</span></div>
+<div class="ln"><span class="no">48</span><span class="src">Duration d2 = new Duration(0, 99);</span></div>
+<div class="ln"><span class="no">49</span><span class="src">Object o = d2;</span></div>
+<div class="ln"><span class="no">50</span><span class="src">Set&lt;Duration&gt; set = new HashSet&lt;Duration&gt;();</span></div>
+<div class="ln"><span class="no">51</span><span class="src">set.add(d1);</span></div>
+<div class="ln"><span class="no">52</span><span class="src">System.out.println("d1 == d2: " + (d1 == d2));</span></div>
+<div class="ln"><span class="no">53</span><span class="src">System.out.println("d1.equals(d2): " + d1.equals(d2));</span></div>
+<div class="ln"><span class="no">54</span><span class="src">System.out.println("d1.equals(o): " + d1.equals(o));</span></div>
+<div class="ln"><span class="no">55</span><span class="src">System.out.println("set.contains(d2): " + set.contains(d2));</span></div></pre>
+        </div>
+        <div class="obj">
+          <p class="obj-head">Duration's methods named <code>equals</code></p>
+          <table class="obj-tab">
+            <tr data-k="o set" data-when="start d2 o set"><td><code>equals(Object o)</code></td><td>Object's <span class="tag inh">inherited</span><br><code>this == o</code></td></tr>
+            <tr data-k="d2" data-when="start d2 o set"><td><code>equals(Duration d)</code></td><td>Duration's <span class="tag over">overload</span><br>compares <code>seconds()</code></td></tr>
+            <tr data-k="override" data-when="override"><td><code>equals(Object o)</code></td><td>Duration's <span class="tag over">overrides</span><br>compares <code>seconds()</code></td></tr>
+          </table>
+          <dl class="call-box">
+            <dt>the call</dt>
+            <dd data-when="start">press Start</dd>
+            <dd data-when="d2"><code>d1.equals(d2)</code>: <code>d2</code> is declared a <code>Duration</code></dd>
+            <dd data-when="o"><code>d1.equals(o)</code>: <code>o</code> is declared an <code>Object</code></dd>
+            <dd data-when="set">inside <code>set.contains(d2)</code>: an element is an <code>Object</code></dd>
+            <dd data-when="override"><code>d1.equals(d2)</code> and <code>d1.equals(o)</code></dd>
+            <dt>returns</dt>
+            <dd data-when="start">…</dd>
+            <dd data-when="d2" data-says="d1.equals(d2)=true"><code>true</code></dd>
+            <dd data-when="o" data-says="d1.equals(o)=false"><code>false</code></dd>
+            <dd data-when="set">our method never runs</dd>
+            <dd data-when="override" data-says="d1.equals(d2)=true d1.equals(o)=true"><code>true</code>, both</dd>
+          </dl>
+        </div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="d2" data-ln="53 34 35"><code>d1.equals(d2)</code> on line 53. <code>d2</code> is declared a Duration, so javac picks the method that takes a Duration: 99 against 99, true.</li>
+        <li data-on="o" data-ln="54"><code>d1.equals(o)</code> on line 54. <code>o</code> is declared an Object, so javac picks the method that takes an Object: <code>Object</code>'s, which asks <code>d1 == o</code>. False. The object is the same; only the declared type changed.</li>
+        <li data-on="set" data-ln="55">A <code>HashSet</code>'s code was written for any element, so inside it an element has the type Object, and the one <code>equals</code> it can call is <code>equals(Object)</code>. Ours never runs.</li>
+        <li data-on="override" data-ln="32 33 34 35 36 53 54">The fix: take an Object, and say <code>@Override</code>. Now Duration's method takes the place of Object's, and every call reaches it, whatever the argument's declared type.</li>
+      </ol>
+    </div>
+    <div class="steps"><ol>
+      <li data-ask="How do you catch this before the program runs?">Put <code>@Override</code> above every <code>equals</code>. Above the method that takes a Duration, javac refuses the file: <code>error: method does not override or implement a method from a supertype</code>.</li>
     </ol></div>
   </div>
-  <div class="prose"><p>Put <code>@Override</code> above the method, and javac refuses the file before it runs, since this <code>equals</code> overrides nothing:</p></div>
-  <pre class="code" data-not-lecture>Duration.java:33: error: method does not override or implement a method from a supertype</pre>
-  <div class="rule"><p><strong>The rule.</strong> An <strong>overload</strong> is picked by the declared types of the arguments, when javac compiles the call. An <strong>override</strong> (same name, same parameter types) is picked by the class of the object the call is made on, when the program runs: dynamic dispatch. <code>equals</code> needs the override, so its parameter is <code>Object</code>, and <code>@Override</code> goes above every <code>equals</code>.</p></div>
+
+  <div class="rule">
+    <p><strong>An overload is not an override.</strong></p>
+    <ul>
+      <li>An <strong>overload</strong> is another method with the same name and other parameter types. javac picks it by the declared types of the arguments, when it compiles the call.</li>
+      <li>An <strong>override</strong> has the same name and parameter types, and takes the inherited method's place. The object's class picks it, when the program runs: dynamic dispatch.</li>
+      <li>So <code>equals</code> takes an <code>Object</code>, with <code>@Override</code> above it.</li>
+    </ul>
+  </div>
 
   <div class="check" data-id="cse331-w6-l16-qc-declared">
-    <p>Quick check: with the overload copy above, a program writes <code>Object x = d1;</code> and calls <code>x.equals(d2)</code>, where <code>d1</code> and <code>d2</code> are both 99 seconds long. Does it return true?</p>
+    <p>Quick check: with the overload, a program writes <code>Object x = d1;</code> and calls <code>x.equals(d2)</code>, where <code>d1</code> and <code>d2</code> are both 99 seconds long. Does it return true?</p>
     <pre class="code excerpt" data-file="Duration" data-changed="durOverload"><div class="ln removed"><span class="no">34</span><span class="src">public boolean equals(Object o) {</span></div>
 <div class="ln added"><span class="no">34</span><span class="src">public boolean equals(Duration d) {</span></div>
 <div class="ln removed"><span class="no">35</span><span class="src">    if (o instanceof Duration d) {</span></div>
@@ -1483,31 +1585,79 @@ set.contains(d2): false</pre>
   <p class="where">Lecture 16 · <span class="today-chip" data-date="2026-11-04">Wed Nov 4</span></p>
   <a class="code-tab" href="#l16-code" target="_blank" rel="noopener">Open the Lecture 16 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>Equal objects, equal hash codes</h1>
-  <div class="prose"><p>With <code>equals(Object)</code> written as an override but no <code>hashCode</code>, three lines come out right and the set still says no:</p></div>
-  <pre class="code excerpt" data-file="Duration" data-changed="durNoHash"><div class="ln removed"><span class="no">40</span><span class="src"> </span></div>
-<div class="ln removed"><span class="no">41</span><span class="src">@Override</span></div>
-<div class="ln removed"><span class="no">42</span><span class="src">public int hashCode() {</span></div>
-<div class="ln removed"><span class="no">43</span><span class="src">    return seconds();</span></div>
-<div class="ln removed"><span class="no">44</span><span class="src">}</span></div></pre>
-  <pre class="code" data-not-lecture>$ java Duration
+
+  <div class="example">
+    <p class="example-head">Worked example: a set that can't find an equal span</p>
+    <p class="example-q">Now <code>equals</code> takes an Object and overrides Object's, so <code>d1.equals(o)</code> is true. But the set holds <code>d1</code>, <code>d1</code> equals <code>d2</code>, and <code>set.contains(d2)</code> is still false. Why can't the set find it?</p>
+    <pre class="code" data-not-lecture>$ java Duration
 d1 == d2: false
 d1.equals(d2): true
 d1.equals(o): true
 set.contains(d2): false</pre>
-  <div class="prose"><p>A <code>HashSet</code> keeps its elements in buckets, chosen by each element's <strong>hash code</strong>, the <code>int</code> its <code>hashCode</code> returns. <code>contains</code> looks in its argument's bucket only, and calls <code>equals</code> on what it finds there. <code>Object</code>'s <code>hashCode</code> gives distinct objects distinct numbers where it can, so the set looked for <code>d2</code> in a bucket <code>d1</code> was never in. <code>Object</code>'s specification of <code>hashCode</code>: if two objects are equal by <code>equals</code>, their hash codes must be the same.</p></div>
-  <div class="example">
-    <p class="example-head">Worked example: the class with both methods</p>
-    <div class="code-step" data-trace="durationMain"></div>
+    <div class="walk" data-start="A <code>HashSet</code> keeps its elements in buckets. It picks an element's bucket by a number the element reports, its <strong>hash code</strong>, from the <code>hashCode</code> method every class inherits from <code>Object</code>. <code>contains</code> looks in one bucket only. Press Start.">
+      <div class="walk-pic">
+        <div class="walk-code">
+          <div data-when="start add1 look1"><pre class="code excerpt" data-file="Duration" data-changed="durNoHash"><div class="ln removed"><span class="no">40</span><span class="src"> </span></div>
+<div class="ln removed"><span class="no">41</span><span class="src">@Override</span></div>
+<div class="ln removed"><span class="no">42</span><span class="src">public int hashCode() {</span></div>
+<div class="ln removed"><span class="no">43</span><span class="src">    return seconds();</span></div>
+<div class="ln removed"><span class="no">44</span><span class="src">}</span></div></pre></div>
+          <div data-when="add2 look2"><pre class="code excerpt" data-file="Duration"><div class="ln"><span class="no">41</span><span class="src">@Override</span></div>
+<div class="ln"><span class="no">42</span><span class="src">public int hashCode() {</span></div>
+<div class="ln"><span class="no">43</span><span class="src">    return seconds();</span></div>
+<div class="ln"><span class="no">44</span><span class="src">}</span></div></pre></div>
+          <pre class="code excerpt" data-file="Duration"><div class="ln"><span class="no">47</span><span class="src">Duration d1 = new Duration(1, 39);</span></div>
+<div class="ln"><span class="no">48</span><span class="src">Duration d2 = new Duration(0, 99);</span></div>
+<div class="ln"><span class="no">49</span><span class="src">Object o = d2;</span></div>
+<div class="ln"><span class="no">50</span><span class="src">Set&lt;Duration&gt; set = new HashSet&lt;Duration&gt;();</span></div>
+<div class="ln"><span class="no">51</span><span class="src">set.add(d1);</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">55</span><span class="src">System.out.println("set.contains(d2): " + set.contains(d2));</span></div></pre>
+        </div>
+        <div class="bucket-side">
+          <p class="pic-head">The set's buckets</p>
+          <div class="buckets">
+            <div class="bucket" data-k="add1"><p class="b-label">d1's own number</p><div class="b-items"><span class="b-item" data-when="add1 look1">d1</span></div></div>
+            <div class="bucket" data-k="look1"><p class="b-label">d2's own number</p><div class="b-items"><span class="b-empty" data-when="look1">empty</span></div></div>
+            <div class="bucket" data-k="add2 look2"><p class="b-label">99</p><div class="b-items"><span class="b-item" data-when="add2 look2">d1</span></div></div>
+          </div>
+          <dl class="call-box">
+            <dt><code>hashCode</code></dt>
+            <dd data-when="start">…</dd>
+            <dd data-when="add1 look1"><code>Object</code>'s: a number for the object itself</dd>
+            <dd data-when="add2 look2"><code>seconds()</code>: 99 for both</dd>
+            <dt><code>contains(d2)</code></dt>
+            <dd data-when="start add1 add2">…</dd>
+            <dd data-when="look1" data-says="set.contains(d2)=false"><code>false</code>: <code>equals</code> never runs</dd>
+            <dd data-when="look2" data-says="set.contains(d2)=true"><code>true</code></dd>
+          </dl>
+        </div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="add1" data-ln="51"><code>set.add(d1)</code> asks <code>d1</code> for its hash code. With no <code>hashCode</code> of its own, Duration has Object's, which gives each object its own number as far as it can. <code>d1</code> is filed under its number.</li>
+        <li data-on="look1" data-ln="55"><code>set.contains(d2)</code> asks <code>d2</code> for its hash code: another object, another number. The set looks in that bucket only, finds nothing, and says false. It never got as far as <code>equals</code>.</li>
+        <li data-on="add2" data-ln="41 42 43 51">Give Duration a <code>hashCode</code> from the same value <code>equals</code> compares: the length. <code>d1</code>'s is 99, so it is filed under 99.</li>
+        <li data-on="look2" data-ln="55 41 42 43"><code>d2</code>'s hash code is 99 too. The set looks in that bucket, finds <code>d1</code>, and calls <code>d2.equals(d1)</code>: 99 against 99, true.</li>
+      </ol>
+    </div>
   </div>
-  <div class="rule"><p><strong>The rule: <code>equals</code> and <code>hashCode</code> together.</strong> Write <code>equals(Object)</code> to compare abstract values, and <code>hashCode</code> from the same abstract value, in the same class. Any number computed from the value alone keeps the rule; the length itself is the simplest. An <code>equals</code> without a <code>hashCode</code> compiles and runs, and a <code>HashSet</code> loses track of things.</p></div>
+
+  <div class="rule">
+    <p><strong><code>equals</code> and <code>hashCode</code> together.</strong></p>
+    <ul>
+      <li><code>Object</code>'s specification: if two objects are equal by <code>equals</code>, their hash codes must be the same.</li>
+      <li>So write <code>hashCode</code> from the same abstract value as <code>equals</code>, in the same class. Any number computed from that value alone keeps the rule.</li>
+      <li>An <code>equals</code> without a <code>hashCode</code> compiles and runs, and a <code>HashSet</code> loses track of things.</li>
+    </ul>
+  </div>
 
   <div class="check" data-id="cse331-w6-l16-qc-min">
-    <p>Quick check: a copy of <code>Duration</code> writes <code>hashCode</code> as <code>return min;</code>, with <code>equals</code>, which compares lengths in seconds, as before. Does it keep <code>hashCode</code>'s rule (equal objects, equal hash codes)? Try <code>new Duration(1, 39)</code> and <code>new Duration(0, 99)</code>.</p>
+    <p>Quick check: a copy of Duration writes <code>hashCode</code> as <code>return min;</code>, with <code>equals</code>, which compares lengths in seconds, as before. Does it keep the rule? Try <code>new Duration(1, 39)</code> and <code>new Duration(0, 99)</code>.</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <div class="check" data-id="cse331-w6-l16-qc-zero">
-    <p>Quick check: another copy writes <code>hashCode</code> as <code>return 0;</code> for every <code>Duration</code>. Does it keep the rule?</p>
+    <p>Quick check: another copy writes <code>hashCode</code> as <code>return 0;</code> for every Duration. Does it keep the rule?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -1519,66 +1669,124 @@ set.contains(d2): false</pre>
   <p class="where">Lecture 16 · <span class="today-chip" data-date="2026-11-04">Wed Nov 4</span></p>
   <a class="code-tab" href="#l16-code" target="_blank" rel="noopener">Open the Lecture 16 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>When no answer exists</h1>
-  <div class="prose"><p>A <code>NanoDuration</code> is a <code>Duration</code> with nanoseconds added, written as a subclass. Its <code>equals</code> compares lengths in nanoseconds, as <code>Duration</code>'s compares seconds. <code>Duration</code>'s <code>equals</code> asks <code>o instanceof Duration</code> and compares <code>seconds()</code>.</p></div>
-  <pre class="code excerpt" data-file="NanoDuration"><div class="ln"><span class="no">2</span><span class="src">public class NanoDuration extends Duration {</span></div>
+
+  <div class="example">
+    <p class="example-head">Worked example: a Duration with nanoseconds</p>
+    <p class="example-q">A NanoDuration is a Duration with a count of nanoseconds added, written as a subclass. Write its <code>equals</code> so that all five promises hold.</p>
+    <div class="walk" data-start="Three spans: <code>d</code> is 5 minutes 10 seconds, a plain Duration. <code>nd1</code> and <code>nd2</code> are NanoDurations 15 and 30 nanoseconds longer. An arc joins two spans when <code>equals</code> calls them equal. Press Start.">
+      <div class="walk-pic stack-pic">
+        <div class="line-side">
+          <svg class="tline" viewBox="0 0 600 230" role="img" aria-label="Three spans on a time line, and which pairs equals calls equal">
+            <line x1="40" y1="170" x2="560" y2="170" class="axis"/>
+            <g class="arc oneway" data-k="try1" data-calls="d.equals(nd1)=true nd1.equals(d)=false" data-version="first">
+              <path d="M100 160 Q200 60 300 160"/><text x="200" y="98">d says yes, nd1 says no</text></g>
+            <g class="arc yes" data-k="patch why" data-calls="d.equals(nd1)=true nd1.equals(d)=true" data-version="patch">
+              <path d="M100 160 Q200 60 300 160"/><text x="200" y="98">equal</text></g>
+            <g class="arc yes" data-k="patch why" data-calls="d.equals(nd2)=true nd2.equals(d)=true" data-version="patch">
+              <path d="M100 160 Q300 -60 500 160"/><text x="300" y="40">equal</text></g>
+            <g class="arc no" data-k="patch why" data-calls="nd1.equals(nd2)=false nd2.equals(nd1)=false" data-version="patch">
+              <path d="M300 160 Q400 60 500 160"/><text x="400" y="98">not equal</text></g>
+            <g class="arc none" data-k="comp" data-calls="d.equals(nd1)=false nd1.equals(d)=false" data-version="composed">
+              <text x="300" y="98">never equal, either way</text></g>
+            <g class="pt"><circle cx="100" cy="170" r="7"/><text x="100" y="200">d</text><text x="100" y="222" class="sub">5:10</text></g>
+            <g class="pt"><circle cx="300" cy="170" r="7"/><text x="300" y="200">nd1</text><text x="300" y="222" class="sub">+15 ns</text></g>
+            <g class="pt pt-nd2" data-k="patch why"><circle cx="500" cy="170" r="7"/><text x="500" y="200">nd2</text><text x="500" y="222" class="sub">+30 ns</text></g>
+          </svg>
+          <p class="line-say" data-when="try1">Symmetry is broken.</p>
+          <p class="line-say" data-when="patch">Transitivity is broken.</p>
+          <p class="line-say" data-when="why">No <code>equals</code> keeps all five.</p>
+          <p class="line-say ok" data-when="comp">Two separate types.</p>
+        </div>
+        <div class="walk-code">
+          <pre class="code excerpt" data-file="Duration"><div class="ln"><span class="no">32</span><span class="src">/** @return whether o is a Duration of the same length as this */</span></div>
+<div class="ln"><span class="no">33</span><span class="src">@Override</span></div>
+<div class="ln"><span class="no">34</span><span class="src">public boolean equals(Object o) {</span></div>
+<div class="ln"><span class="no">35</span><span class="src">    if (o instanceof Duration d) {</span></div>
+<div class="ln"><span class="no">36</span><span class="src">        return seconds() == d.seconds();</span></div>
+<div class="ln"><span class="no">37</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">38</span><span class="src">    return false;</span></div>
+<div class="ln"><span class="no">39</span><span class="src">}</span></div></pre>
+          <pre class="code excerpt" data-file="NanoDuration"><div class="ln"><span class="no">2</span><span class="src">public class NanoDuration extends Duration {</span></div>
 <div class="ln"><span class="no">3</span><span class="src">    private final int nano;</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
 <div class="ln"><span class="no">25</span><span class="src">/** @return the length of this span, in nanoseconds */</span></div>
 <div class="ln"><span class="no">26</span><span class="src">public long nanos() {</span></div>
 <div class="ln"><span class="no">27</span><span class="src">    return 1_000_000_000L * seconds() + nano;</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">30</span><span class="src">/** @return whether o is a NanoDuration of the same length as this */</span></div>
+<div class="ln"><span class="no">28</span><span class="src">}</span></div></pre>
+          <div data-when="start try1"><pre class="code excerpt" data-file="NanoDuration"><div class="ln"><span class="no">30</span><span class="src">/** @return whether o is a NanoDuration of the same length as this */</span></div>
 <div class="ln"><span class="no">31</span><span class="src">@Override</span></div>
 <div class="ln"><span class="no">32</span><span class="src">public boolean equals(Object o) {</span></div>
 <div class="ln"><span class="no">33</span><span class="src">    if (o instanceof NanoDuration n) {</span></div>
 <div class="ln"><span class="no">34</span><span class="src">        return nanos() == n.nanos();</span></div>
 <div class="ln"><span class="no">35</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">36</span><span class="src">    return false;</span></div>
-<div class="ln"><span class="no">37</span><span class="src">}</span></div>
-<div class="ln"><span class="no">38</span><span class="src"> </span></div>
-<div class="ln"><span class="no">39</span><span class="src">public static void main(String[] args) {</span></div>
-<div class="ln"><span class="no">40</span><span class="src">    Duration d = new Duration(5, 10);</span></div>
-<div class="ln"><span class="no">41</span><span class="src">    Duration nd = new NanoDuration(5, 10, 15);</span></div>
-<div class="ln"><span class="no">42</span><span class="src">    System.out.println("d.equals(nd): " + d.equals(nd));</span></div>
-<div class="ln"><span class="no">43</span><span class="src">    System.out.println("nd.equals(d): " + nd.equals(d));</span></div>
-<div class="ln"><span class="no">44</span><span class="src">}</span></div></pre>
-  <pre class="code" data-not-lecture>$ java NanoDuration
-d.equals(nd): true
-nd.equals(d): false</pre>
-  <div class="example">
-    <p class="example-head">Worked example: two calls, two classes' methods</p>
-    <div class="steps board"><ol>
-      <li><span class="lab"><code>d.equals(nd)</code></span><span class="mth">true</span><span class="note">Runs <code>Duration</code>'s <code>equals</code>. A <code>NanoDuration</code> is a <code>Duration</code>, and both are 310 whole seconds.</span></li>
-      <li><span class="lab"><code>nd.equals(d)</code></span><span class="mth">false</span><span class="note"><code>nd</code> is declared a <code>Duration</code>, but dynamic dispatch runs the object's own class's <code>equals</code>: <code>NanoDuration</code>'s. <code>d</code> is not a <code>NanoDuration</code>.</span></li>
-      <li><span class="lab">Broken</span><span class="mth">symmetry</span><span class="note">One says yes, the other no.</span></li>
-    </ol></div>
-    <p class="example-q">The usual patch hands a plain <code>Duration</code> to <code>Duration</code>'s <code>equals</code>, with <code>super.equals(o)</code>. Then symmetry holds and transitivity breaks: with <code>nd1</code> 15 nanoseconds past 5 minutes 10 seconds and <code>nd2</code> 30 past, <code>nd1</code> equals <code>d</code>, <code>d</code> equals <code>nd2</code>, and <code>nd1</code> doesn't equal <code>nd2</code>. (Practice problem 4 runs it.)</p>
-  </div>
-  <div class="rule"><p><strong>The rule.</strong> The trouble isn't in the method. A <code>Duration</code> stands for whole seconds, a <code>NanoDuration</code> for nanoseconds, and "the same abstract value" has no answer between them: if <code>d</code> were the same value as both <code>nd1</code> and <code>nd2</code>, those two would be the same value, and they differ by 15 nanoseconds. So <code>NanoDuration</code> is not a behavioral subtype of <code>Duration</code>, and shouldn't say <code>extends Duration</code>. The way out is composition: hold a <code>Duration</code> in a field.</p></div>
-  <pre class="code excerpt" data-file="NanoComposed"><div class="ln"><span class="no">2</span><span class="src">public class NanoDuration {</span></div>
+<div class="ln"><span class="no">37</span><span class="src">}</span></div></pre></div>
+          <div data-when="patch why"><pre class="code excerpt" data-file="NanoDuration" data-changed="nanoSuper"><div class="ln removed"><span class="no">30</span><span class="src">/** @return whether o is a NanoDuration of the same length as this */</span></div>
+<div class="ln added"><span class="no">30</span><span class="src">/**</span></div>
+<div class="ln added"><span class="no">30</span><span class="src"> * @return whether o is a NanoDuration of the same length as this,</span></div>
+<div class="ln added"><span class="no">30</span><span class="src"> *     or a Duration of the same length in whole seconds</span></div>
+<div class="ln added"><span class="no">30</span><span class="src"> */</span></div>
+<div class="ln"><span class="no">31</span><span class="src">@Override</span></div>
+<div class="ln"><span class="no">32</span><span class="src">public boolean equals(Object o) {</span></div>
+<div class="ln"><span class="no">33</span><span class="src">    if (o instanceof NanoDuration n) {</span></div>
+<div class="ln"><span class="no">34</span><span class="src">        return nanos() == n.nanos();</span></div>
+<div class="ln"><span class="no">35</span><span class="src">    }</span></div>
+<div class="ln removed"><span class="no">36</span><span class="src">    return false;</span></div>
+<div class="ln added"><span class="no">36</span><span class="src">    return super.equals(o);</span></div>
+<div class="ln"><span class="no">37</span><span class="src">}</span></div></pre></div>
+          <div data-when="comp"><pre class="code excerpt" data-file="NanoComposed"><div class="ln"><span class="no">2</span><span class="src">public class NanoDuration {</span></div>
 <div class="ln"><span class="no">3</span><span class="src">    private final Duration whole;</span></div>
-<div class="ln"><span class="no">4</span><span class="src">    private final int nano;</span></div></pre>
-  <div class="prose"><p>Written that way, with <code>equals</code> and <code>hashCode</code> from nanoseconds, a <code>Duration</code> and a <code>NanoDuration</code> never compare equal, in either order. (Comparing <code>getClass()</code> instead of using <code>instanceof</code> is another way out the lecture does not use: it would make even a subclass that adds nothing unequal to its superclass.)</p></div>
-
-  <div class="check" data-id="cse331-w6-l16-qc-dispatch">
-    <p>Quick check: in the subclass version above, <code>Duration nd = new NanoDuration(5, 10, 15);</code>. Whose <code>equals</code> runs for <code>nd.equals(d)</code>?</p>
-    <div class="opts">
-      <label data-option="nano"><input type="radio" name="cse331-w6-l16-qc-dispatch"> <code>NanoDuration</code>'s: the class of the object</label>
-      <label data-option="dur"><input type="radio" name="cse331-w6-l16-qc-dispatch"> <code>Duration</code>'s: the declared type of <code>nd</code></label>
-      <label data-option="obj"><input type="radio" name="cse331-w6-l16-qc-dispatch"> <code>Object</code>'s: the declared type of the parameter</label>
+<div class="ln"><span class="no">4</span><span class="src">    private final int nano;</span></div></pre></div>
+        </div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="try1" data-ln="Duration:35-36 NanoDuration:33-34">First try: compare nanoseconds with another NanoDuration. <code>d.equals(nd1)</code> runs Duration's <code>equals</code>: <code>nd1</code> is a Duration, by <code>extends</code>, with the same whole seconds, so yes. <code>nd1.equals(d)</code> runs NanoDuration's, by dynamic dispatch: <code>d</code> isn't a NanoDuration, so no.</li>
+        <li data-on="patch" data-ln="NanoDuration:36 Duration:35-36">The usual patch: hand a plain Duration to Duration's <code>equals</code>, with <code>super.equals(o)</code>. Now <code>d</code> and <code>nd1</code> agree, and so do <code>d</code> and <code>nd2</code>. But <code>nd1</code> and <code>nd2</code> differ by 15 nanoseconds, so they aren't equal.</li>
+        <li data-on="why">Ask what each stands for. <code>d</code> is a span of whole seconds; <code>nd1</code> and <code>nd2</code> are spans of nanoseconds. If <code>d</code> were the same value as both, then <code>nd1</code> and <code>nd2</code> would be the same value as each other. They aren't. "The same abstract value" has no answer between the two classes.</li>
+        <li data-on="comp">The way out: NanoDuration holds a Duration in a field, and isn't one. It writes <code>equals</code> and <code>hashCode</code> from nanoseconds, and a Duration and a NanoDuration never compare equal.</li>
+      </ol>
     </div>
-    <div class="row"><button class="btn primary">Check</button></div>
+    <div class="steps"><ol>
+      <li data-ask="Is NanoDuration's equals wrong?">Every version breaks a promise, so the trouble isn't in the method.</li>
+      <li data-ask="Then what is?"><code>extends Duration</code>. Duration's <code>equals</code> promises symmetry and transitivity to every client. A NanoDuration handed to that client breaks one or the other, so it isn't a behavioral subtype.</li>
+    </ol></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>A subclass can't add to the abstract value and keep the promises of <code>equals</code>.</strong></p>
+    <ul>
+      <li>Hold the class in a field instead, and write <code>equals</code> and <code>hashCode</code> from the new value.</li>
+      <li>A subclass that adds nothing to the value, such as one that only counts its objects, can keep the inherited <code>equals</code>.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse331-w6-l16-qc-composed">
+    <p>Quick check: with NanoDuration holding a Duration in a field, does <code>new NanoDuration(5, 10, 0).equals(new Duration(5, 10))</code> return true?</p>
+    <pre class="code excerpt" data-file="NanoComposed"><div class="ln"><span class="no">31</span><span class="src">/** @return whether o is a NanoDuration of the same length as this */</span></div>
+<div class="ln"><span class="no">32</span><span class="src">@Override</span></div>
+<div class="ln"><span class="no">33</span><span class="src">public boolean equals(Object o) {</span></div>
+<div class="ln"><span class="no">34</span><span class="src">    if (o instanceof NanoDuration n) {</span></div>
+<div class="ln"><span class="no">35</span><span class="src">        return nanos() == n.nanos();</span></div>
+<div class="ln"><span class="no">36</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">37</span><span class="src">    return false;</span></div>
+<div class="ln"><span class="no">38</span><span class="src">}</span></div></pre>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w6-l16-qc-counted">
+    <p>Quick check: a subclass of Duration adds only a <code>static</code> count of the objects it has made, which belongs to the class, not to any span. Must it override <code>equals</code>, which compares lengths in seconds?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
 </section>
 
 <!-- ================================================================ L16: MUTABLE -->
-<section class="page" id="l16-mutable" data-title="A value that changes">
+<section class="page" id="l16-mutable" data-title="A queue lost in its set">
   <p class="where">Lecture 16 · <span class="today-chip" data-date="2026-11-04">Wed Nov 4</span></p>
   <a class="code-tab" href="#l16-code" target="_blank" rel="noopener">Open the Lecture 16 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>A value that changes</h1>
-  <div class="prose"><p>Back to the queues. A <code>LinkedQueue</code> and a <code>FasterQueue</code> holding bob, eve stand for the same queue, so they must agree with each other. The promise goes where every implementation sees it, in the interface:</p></div>
+  <h1>A queue lost in its set</h1>
+  <div class="prose"><p>Back to the queues. A LinkedQueue and a FasterQueue holding bob, eve stand for the same queue, so the promise goes where every implementation sees it, in the interface:</p></div>
   <pre class="code excerpt" data-file="HelpQueue"><div class="ln"><span class="no">31</span><span class="src">/**</span></div>
 <div class="ln"><span class="no">32</span><span class="src"> * @return whether o is a HelpQueue with the same students</span></div>
 <div class="ln"><span class="no">33</span><span class="src"> *     waiting, in the same order</span></div>
@@ -1587,7 +1795,7 @@ nd.equals(d): false</pre>
 <div class="ln"><span class="no">36</span><span class="src"> </span></div>
 <div class="ln"><span class="no">37</span><span class="src">/** @return the hash code of the list waiting returns */</span></div>
 <div class="ln"><span class="no">38</span><span class="src">int hashCode();</span></div></pre>
-  <div class="prose"><p>Each class writes both methods. Here are <code>LinkedQueue</code>'s; <code>FasterQueue</code>'s are the same, line for line:</p></div>
+  <div class="prose"><p>Each class writes both methods from <code>waiting()</code>, the list of students front first. Here are LinkedQueue's; FasterQueue's are the same, line for line:</p></div>
   <pre class="code excerpt" data-file="LinkedQueue"><div class="ln"><span class="no">70</span><span class="src">@Override</span></div>
 <div class="ln"><span class="no">71</span><span class="src">public boolean equals(Object o) {</span></div>
 <div class="ln"><span class="no">72</span><span class="src">    if (o instanceof HelpQueue q) {</span></div>
@@ -1600,47 +1808,77 @@ nd.equals(d): false</pre>
 <div class="ln"><span class="no">79</span><span class="src">public int hashCode() {</span></div>
 <div class="ln"><span class="no">80</span><span class="src">    return waiting().hashCode();</span></div>
 <div class="ln"><span class="no">81</span><span class="src">}</span></div></pre>
-  <div class="prose"><p><code>instanceof HelpQueue</code>, not <code>LinkedQueue</code>: any queue counts. <code>waiting()</code> is the list of students front first, a Java value that stands in for the abstract value, so <code>List</code>'s <code>equals</code> and <code>hashCode</code> do the comparing.</p></div>
 
   <div class="example">
-    <p class="example-head">Worked example: a queue lost inside a set</p>
-    <p class="example-q">q1 is the <code>FasterQueue</code> and q2 the <code>LinkedQueue</code> from before, both holding bob, eve.</p>
-    <pre class="code excerpt" data-file="EqualQueues"><div class="ln"><span class="no">37</span><span class="src">System.out.println("q1.equals(q2): " + q1.equals(q2));</span></div>
-<div class="ln"><span class="no">38</span><span class="src">System.out.println("q2.equals(q1): " + q2.equals(q1));</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">41</span><span class="src">Set&lt;HelpQueue&gt; set = new HashSet&lt;HelpQueue&gt;();</span></div>
-<div class="ln"><span class="no">42</span><span class="src">set.add(q2);</span></div>
-<div class="ln"><span class="no">43</span><span class="src">System.out.println("set.contains(q1): " + set.contains(q1));</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">47</span><span class="src">q2.join("dan");</span></div>
-<div class="ln"><span class="no">48</span><span class="src">System.out.println("q1.equals(q2): " + q1.equals(q2));</span></div>
-<div class="ln"><span class="no">49</span><span class="src">System.out.println("set.contains(q2): " + set.contains(q2));</span></div></pre>
+    <p class="example-head">Worked example: dan joins</p>
+    <p class="example-q">q1 is a FasterQueue and q2 a LinkedQueue, both holding bob, eve. A set holds q2 alone. After dan joins q2, <code>set.contains(q2)</code> is false. Where did q2 go?</p>
     <pre class="code" data-not-lecture>$ java EqualQueues
 q1.equals(q2): true
 q2.equals(q1): true
 set.contains(q1): true
 q1.equals(q2): false
 set.contains(q2): false</pre>
-    <div class="steps board"><ol>
-      <li><span class="lab">Line 42</span><span class="mth">filed under the hash code of <code>[bob, eve]</code></span><span class="note"><code>add</code> asks q2 for its hash code once.</span></li>
-      <li><span class="lab">Line 47</span><span class="mth">q2 is bob, eve, dan</span><span class="note">The set isn't told, and doesn't ask again.</span></li>
-      <li><span class="lab">Line 49</span><span class="mth">looks under the hash code of <code>[bob, eve, dan]</code></span><span class="note">A different number, an empty bucket: <code>false</code>, though q2 is the only element.</span></li>
-    </ol></div>
+    <div class="walk" data-start="The set files q2 under the hash code q2 reports when it is added. Press Start.">
+      <div class="walk-pic">
+        <div class="walk-code"><pre class="code excerpt" data-file="EqualQueues"><div class="ln"><span class="no">41</span><span class="src">Set&lt;HelpQueue&gt; set = new HashSet&lt;HelpQueue&gt;();</span></div>
+<div class="ln"><span class="no">42</span><span class="src">set.add(q2);</span></div>
+<div class="ln"><span class="no">43</span><span class="src">System.out.println("set.contains(q1): " + set.contains(q1));</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">47</span><span class="src">q2.join("dan");</span></div>
+<div class="ln"><span class="no">48</span><span class="src">System.out.println("q1.equals(q2): " + q1.equals(q2));</span></div>
+<div class="ln"><span class="no">49</span><span class="src">System.out.println("set.contains(q2): " + set.contains(q2));</span></div></pre></div>
+        <div class="bucket-side">
+          <p class="pic-head">The set's buckets</p>
+          <div class="buckets two">
+            <div class="bucket" data-k="add q1 lost1"><p class="b-label">hash of <code>[bob, eve]</code></p><div class="b-items"><span class="b-item" data-when="add q1">q2: bob, eve</span><span class="b-item changed" data-when="dan lost lost1">q2: bob, eve, dan</span></div></div>
+            <div class="bucket" data-k="lost"><p class="b-label">hash of <code>[bob, eve, dan]</code></p><div class="b-items"><span class="b-empty" data-when="lost">empty</span></div></div>
+          </div>
+          <dl class="call-box">
+            <dt>the question</dt>
+            <dd data-when="start">…</dd>
+            <dd data-when="add"><code>set.add(q2)</code></dd>
+            <dd data-when="q1" data-says="set.contains(q1)=true"><code>set.contains(q1)</code>: <code>true</code></dd>
+            <dd data-when="dan"><code>q2.join("dan")</code></dd>
+            <dd data-when="lost" data-says="set.contains(q2)=false"><code>set.contains(q2)</code>: <code>false</code></dd>
+            <dd data-when="lost1" data-says="set.contains(q1)=false"><code>set.contains(q1)</code>: <code>false</code></dd>
+          </dl>
+        </div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="add" data-ln="42">The set asks q2 for its hash code: the hash code of the list bob, eve. It files q2 there.</li>
+        <li data-on="q1" data-ln="43">q1 is a FasterQueue holding bob, eve: the same list, the same hash code. The set finds q2 in that bucket and asks <code>q1.equals(q2)</code>. q2 is a HelpQueue (any class counts) with the same list: true, across two classes.</li>
+        <li data-on="dan" data-ln="47">dan joins q2, which now stands for bob, eve, dan. The set isn't told, and doesn't ask again: q2 stays filed under the old number.</li>
+        <li data-on="lost" data-ln="49"><code>set.contains(q2)</code> asks q2 for its hash code now: the hash code of bob, eve, dan, another number. That bucket is empty: false, though q2 is the only element.</li>
+        <li data-on="lost1">And q1? Its hash code leads to q2's bucket, but <code>q1.equals(q2)</code> compares bob, eve with bob, eve, dan: false. The set holds one queue and finds it under neither name.</li>
+      </ol>
+    </div>
   </div>
-  <div class="rule"><p><strong>The rule.</strong> An <code>equals</code> written from the abstract value has a cost when the value can change: <code>Set</code>'s documentation says its behavior is not specified if an element's value changes in a way that affects <code>equals</code> while it is in the set. Immutable classes like <code>String</code> and <code>Duration</code> never hit it. A mutable class either keeps <code>Object</code>'s <code>equals</code> (as <code>StringBuilder</code> does) or, like <code>List</code> and the help queue, compares values and must not change while in a set.</p></div>
-  <div class="rule warn"><p><strong>Every class must keep the interface's promise.</strong> javac doesn't check it. If <code>LinkedQueue</code> forgot its two methods, it would keep <code>Object</code>'s, and <code>q1.equals(q2)</code> and <code>q2.equals(q1)</code> would disagree (practice problem 5).</p></div>
+
+  <div class="rule">
+    <p><strong>A value that changes doesn't belong in a set.</strong></p>
+    <ul>
+      <li>An <code>equals</code> written from the abstract value costs something when the value can change: don't change an object while it sits in a <code>HashSet</code>.</li>
+      <li>Values that never change, such as <code>String</code> and Duration, never get lost this way.</li>
+    </ul>
+  </div>
+  <div class="rule warn"><p><strong>Every class must keep the interface's promise.</strong> javac doesn't check. A LinkedQueue that kept Object's <code>equals</code> would break symmetry with every FasterQueue.</p></div>
 
   <div class="check" data-id="cse331-w6-l16-qc-instanceof">
-    <p>Quick check: why does <code>LinkedQueue</code>'s <code>equals</code> ask <code>o instanceof HelpQueue q</code> rather than <code>o instanceof LinkedQueue q</code>?</p>
+    <p>Quick check: why does LinkedQueue's <code>equals</code> ask <code>o instanceof HelpQueue q</code>, not <code>o instanceof LinkedQueue q</code>?</p>
     <pre class="code excerpt" data-file="LinkedQueue"><div class="ln"><span class="no">71</span><span class="src">public boolean equals(Object o) {</span></div>
 <div class="ln"><span class="no">72</span><span class="src">    if (o instanceof HelpQueue q) {</span></div>
 <div class="ln"><span class="no">73</span><span class="src">        return waiting().equals(q.waiting());</span></div></pre>
     <div class="opts">
-      <label data-option="spec"><input type="radio" name="cse331-w6-l16-qc-instanceof"> <code>HelpQueue</code>'s specification says any queue with the same students waiting is equal, so a <code>FasterQueue</code> must count</label>
-      <label data-option="compile"><input type="radio" name="cse331-w6-l16-qc-instanceof"> <code>instanceof LinkedQueue</code> would not compile inside <code>LinkedQueue</code></label>
+      <label data-option="spec"><input type="radio" name="cse331-w6-l16-qc-instanceof"> HelpQueue's specification says any queue with the same students waiting is equal, so a FasterQueue must count</label>
+      <label data-option="compile"><input type="radio" name="cse331-w6-l16-qc-instanceof"> <code>instanceof LinkedQueue</code> would not compile inside LinkedQueue</label>
       <label data-option="null"><input type="radio" name="cse331-w6-l16-qc-instanceof"> Only <code>instanceof HelpQueue</code> is false for <code>null</code></label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w6-l16-qc-string">
+    <p>Quick check: a <code>HashSet&lt;String&gt;</code> holds <code>"bob"</code>. Can any later line make <code>set.contains("bob")</code> false while <code>"bob"</code> is still in the set?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -1651,163 +1889,182 @@ set.contains(q2): false</pre>
   <p class="where">Lecture 16 · <span class="today-chip" data-date="2026-11-04">Wed Nov 4</span></p>
   <a class="code-tab" href="#l16-code" target="_blank" rel="noopener">Open the Lecture 16 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>Lecture 16 practice</h1>
-  <div class="prose"><p>The lecture's exercises and its runs. Every answer was checked by compiling and running the lecture's classes and copies.</p></div>
+  <div class="prose"><p>Small made-up classes, one idea each. Every answer was checked by compiling and running the code, or by trying every small case.</p></div>
   <div data-progress-bar></div>
 
   <h2 class="practice-group">Same object, same value</h2>
-  <p class="note">Lessons: <a href="#l16-value">Equal means the same value</a>, <a href="#l16-hash">Equal objects, equal hash codes</a></p>
-  <article class="task" data-id="cse331-w6-l16-p-same" data-part-checks>
-    <h2>1. One array or two?</h2>
-    <p class="prompt">The lecture's exercise 1. You may not write <code>==</code> between two arrays, so <code>same</code> writes into one and looks at the other. (The <code>==</code> on line 12 compares two <code>int</code>s.) An array's <code>equals</code> is <code>Object</code>'s; <code>Arrays.equals</code> compares elements in order.</p>
-    <pre class="code excerpt" data-file="Same"><div class="ln"><span class="no">5</span><span class="src">/**</span></div>
-<div class="ln"><span class="no">6</span><span class="src"> * @requires a and b each have at least one element</span></div>
-<div class="ln"><span class="no">7</span><span class="src"> * @return whether a and b are the same array</span></div>
-<div class="ln"><span class="no">8</span><span class="src"> */</span></div>
-<div class="ln"><span class="no">9</span><span class="src">static boolean same(int[] a, int[] b) {</span></div>
-<div class="ln"><span class="no">10</span><span class="src">    int saved = a[0];</span></div>
-<div class="ln"><span class="no">11</span><span class="src">    a[0] = b[0] + 1;</span></div>
-<div class="ln"><span class="no">12</span><span class="src">    boolean same = b[0] == a[0];</span></div>
-<div class="ln"><span class="no">13</span><span class="src">    a[0] = saved;</span></div>
-<div class="ln"><span class="no">14</span><span class="src">    return same;</span></div>
-<div class="ln"><span class="no">15</span><span class="src">}</span></div>
-<div class="ln"><span class="no">16</span><span class="src"> </span></div>
-<div class="ln"><span class="no">17</span><span class="src">public static void main(String[] args) {</span></div>
-<div class="ln"><span class="no">18</span><span class="src">    int[] a = {1, 2, 3};</span></div>
-<div class="ln"><span class="no">19</span><span class="src">    int[] b = a;</span></div>
-<div class="ln"><span class="no">20</span><span class="src">    int[] c = {1, 2, 3};</span></div>
-<div class="ln"><span class="no">21</span><span class="src">    System.out.println("same(a, b): " + same(a, b));</span></div>
-<div class="ln"><span class="no">22</span><span class="src">    System.out.println("same(a, c): " + same(a, c));</span></div>
-<div class="ln"><span class="no">23</span><span class="src">    System.out.println("a[0]: " + a[0]);</span></div>
-<div class="ln"><span class="no">24</span><span class="src">    System.out.println("a.equals(c): " + a.equals(c));</span></div>
-<div class="ln"><span class="no">25</span><span class="src">    System.out.println("Arrays.equals(a, c): " + Arrays.equals(a, c));</span></div>
-<div class="ln"><span class="no">26</span><span class="src">}</span></div></pre>
-    <div class="answer-spec" data-part="ab" data-label="Does <code>same(a, b)</code> return true?"></div>
-    <div class="answer-spec" data-part="ac" data-label="Does <code>same(a, c)</code> return true?"></div>
-    <div class="answer-spec" data-part="first" data-label="What does the third line print after <code>a[0]: </code>?" data-placeholder="a number"></div>
-    <div class="answer-spec" data-part="eq" data-label="Does <code>a.equals(c)</code> return true?"></div>
-    <div class="answer-spec" data-part="arrays" data-label="Does <code>Arrays.equals(a, c)</code> return true?"></div>
+  <p class="note">Lesson: <a href="#l16-value">Same queue, two objects</a></p>
+  <article class="task" data-id="cse331-w6-l16-p-arrays" data-part-checks>
+    <h2>1. Three arrays</h2>
+    <p class="prompt">An array's <code>equals</code> is Object's. <code>Arrays.equals</code> compares the elements in order. Is each true?</p>
+    <pre class="code" data-not-lecture data-java-main="Arrays3">int[] a = {1, 2, 3};
+int[] b = a;
+int[] c = {1, 2, 3};</pre>
+    <div class="answer-spec" data-part="ab" data-label="<code>a == b</code>"></div>
+    <div class="answer-spec" data-part="ac" data-label="<code>a == c</code>"></div>
+    <div class="answer-spec" data-part="eq" data-label="<code>a.equals(c)</code>"></div>
+    <div class="answer-spec" data-part="arrays" data-label="<code>Arrays.equals(a, c)</code>"></div>
     <ol class="hints">
-      <li><code>b = a</code> makes a second name for one array; <code>c</code> is a second array with the same elements.</li>
-      <li><code>same</code> puts <code>a[0]</code> back before it returns.</li>
+      <li>How many arrays did <code>new</code> or an initializer make? <code>b = a</code> makes none.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>same(a, b)</code>: writing <code>a[0] = 2</code> shows up as <code>b[0] = 2</code>: one array, true. <code>same(a, c)</code>: <code>c[0]</code> stays 1: two arrays, false.</li>
-      <li>Line 13 restores <code>a[0]</code>, so the third line is <code>a[0]: 1</code>.</li>
-      <li><code>a.equals(c)</code> is <code>Object</code>'s: false. <code>Arrays.equals(a, c)</code> compares 1, 2, 3 against 1, 2, 3: true.</li>
-      <li>The lesson: two objects that can change can be told apart by changing one, so a changing class may keep <code>Object</code>'s <code>equals</code>. The specification requires an element in each array because two empty arrays have nothing to change.</li>
-      <li class="answer">Yes; no; 1; no; yes.</li>
+      <li><code>b = a</code> gives the one array a second name: <code>a == b</code>.</li>
+      <li><code>c</code> is a second array with the same elements: not <code>==</code>, and Object's <code>equals</code> asks the same question.</li>
+      <li><code>Arrays.equals</code> compares 1, 2, 3 with 1, 2, 3: true.</li>
+      <li class="answer">Yes; no; no; yes.</li>
     </ol></div></div>
   </article>
 
-  <article class="task" data-id="cse331-w6-l16-p-combos" data-part-checks>
-    <h2>2. Four combinations</h2>
-    <p class="prompt">The lecture's exercise 2. Two objects of a class that keeps <code>Object</code>'s specification (equal objects have equal hash codes). Can a program observe each combination?</p>
-    <div class="answer-spec" data-part="tt" data-label="equals true, hash codes equal"></div>
-    <div class="answer-spec" data-part="tf" data-label="equals true, hash codes different"></div>
-    <div class="answer-spec" data-part="ft" data-label="equals false, hash codes equal"></div>
-    <div class="answer-spec" data-part="ff" data-label="equals false, hash codes different"></div>
+  <h2 class="practice-group">Overload or override</h2>
+  <p class="note">Lesson: <a href="#l16-override">An overload is not an override</a></p>
+  <article class="task" data-id="cse331-w6-l16-p-money" data-part-checks>
+    <h2>2. Money</h2>
+    <p class="prompt">The Duration bug, in new code.</p>
+    <pre class="code" data-not-lecture data-java="Money">class Money {
+    int cents;
+    Money(int cents) { this.cents = cents; }
+
+    public boolean equals(Money m) {
+        return cents == m.cents;
+    }
+}</pre>
+    <pre class="code" data-not-lecture>Money a = new Money(5);
+Money b = new Money(5);
+Object o = b;</pre>
+    <div class="answer-spec" data-part="b" data-label="Is <code>a.equals(b)</code> true?"></div>
+    <div class="answer-spec" data-part="o" data-label="Is <code>a.equals(o)</code> true?"></div>
+    <div class="answer-spec" data-part="tag" data-label="With <code>@Override</code> above <code>equals</code>, does Money compile?"></div>
     <ol class="hints">
-      <li>The rule runs one way only: from equal objects to equal hash codes.</li>
-      <li>A hash code is one <code>int</code>. Are there more <code>Duration</code> values than <code>int</code>s?</li>
+      <li>Which method named <code>equals</code> takes an Object?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>True with equal hash codes: <code>d1</code> and <code>d2</code>, 99 and 99.</li>
-      <li>True with different hash codes is what the rule forbids: the bug where the set lost <code>d2</code>.</li>
-      <li>False with equal hash codes is allowed: the rule never asks unequal objects for different numbers, and it couldn't. The set handles it by calling <code>equals</code>, which compares values, inside the bucket.</li>
-      <li>False with different hash codes is the usual case.</li>
-      <li class="answer">Yes; no; yes; yes.</li>
+      <li><code>b</code> is declared a Money, so javac picks <code>equals(Money)</code>: 5 against 5, true.</li>
+      <li><code>o</code> is declared an Object, so javac picks Object's <code>equals</code>, which asks <code>a == o</code>: false.</li>
+      <li><code>equals(Money)</code> overrides nothing, so <code>@Override</code> makes javac refuse it.</li>
+      <li class="answer">Yes; no; no.</li>
     </ol></div></div>
   </article>
+
+  <h2 class="practice-group">Hash codes</h2>
+  <p class="note">Lesson: <a href="#l16-hash">Equal objects, equal hash codes</a></p>
+  <article class="task" data-id="cse331-w6-l16-p-tag" data-part-checks>
+    <h2>3. Tags that ignore case</h2>
+    <p class="prompt">Two tags are equal when their names match, upper or lower case aside: <code>"Java"</code> and <code>"JAVA"</code>. Which <code>hashCode</code> keeps the rule, equal objects, equal hash codes?</p>
+    <pre class="code" data-not-lecture data-java="Tag">class Tag {
+    String name;
+    Tag(String name) { this.name = name; }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o instanceof Tag t) {
+            return name.equalsIgnoreCase(t.name);
+        }
+        return false;
+    }
+}</pre>
+    <div class="answer-spec" data-part="plain" data-label="<code>return name.hashCode();</code>"></div>
+    <div class="answer-spec" data-part="length" data-label="<code>return name.length();</code>"></div>
+    <div class="answer-spec" data-part="lower" data-label="<code>return name.toLowerCase().hashCode();</code>"></div>
+    <ol class="hints">
+      <li>Try <code>"Java"</code> and <code>"JAVA"</code>: equal tags. Do they get the same number?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><code>"Java".hashCode()</code> and <code>"JAVA".hashCode()</code> differ: the String's hash code sees case. No.</li>
+      <li>Equal tags have names of the same length: yes. (Many unequal tags share a length too, which the rule allows.)</li>
+      <li>Lower-casing first makes equal tags' names the same String: yes.</li>
+      <li class="answer">No; yes; yes.</li>
+    </ol></div></div>
+  </article>
+
+  <div class="check" data-id="cse331-w6-l16-qc-combos">
+    <p>Quick check: in a class that keeps Object's specification, can two unequal objects have the same hash code?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
 
   <h2 class="practice-group">Subclasses</h2>
   <p class="note">Lesson: <a href="#l16-subclass">When no answer exists</a></p>
-  <article class="task" data-id="cse331-w6-l16-p-counted" data-part-checks>
-    <h2>3. A subclass that adds nothing to the value</h2>
-    <p class="prompt">The lecture's exercise 3. <code>Duration</code>'s <code>equals</code> asks <code>o instanceof Duration</code> and compares <code>seconds()</code>, the length in seconds; its <code>hashCode</code> returns that length. This subclass counts how many of its objects have been made, in a <code>static</code> field: a fact about the class, not about any object.</p>
-    <pre class="code excerpt" data-file="CountedDuration"><div class="ln"><span class="no">2</span><span class="src">public class CountedDuration extends Duration {</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">5</span><span class="src">private static int created = 0;</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">11</span><span class="src">public CountedDuration(int min, int sec) {</span></div>
-<div class="ln"><span class="no">12</span><span class="src">    super(min, sec);</span></div>
-<div class="ln"><span class="no">13</span><span class="src">    created++;</span></div>
-<div class="ln"><span class="no">14</span><span class="src">}</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">21</span><span class="src">public static void main(String[] args) {</span></div>
-<div class="ln"><span class="no">22</span><span class="src">    Duration d = new Duration(5, 10);</span></div>
-<div class="ln"><span class="no">23</span><span class="src">    CountedDuration cd = new CountedDuration(5, 10);</span></div>
-<div class="ln"><span class="no">24</span><span class="src">    System.out.println("d.equals(cd): " + d.equals(cd));</span></div>
-<div class="ln"><span class="no">25</span><span class="src">    System.out.println("cd.equals(d): " + cd.equals(d));</span></div>
-<div class="ln"><span class="no">26</span><span class="src">    System.out.println("CountedDuration.created(): " + created());</span></div>
-<div class="ln"><span class="no">27</span><span class="src">}</span></div></pre>
-    <div class="answer-spec" data-part="dcd" data-label="Does <code>d.equals(cd)</code> return true?"></div>
-    <div class="answer-spec" data-part="cdd" data-label="Does <code>cd.equals(d)</code> return true?"></div>
-    <div class="answer-spec" data-part="count" data-label="What does the third line print after <code>CountedDuration.created(): </code>?" data-placeholder="a number"></div>
-    <div class="answer-spec" data-part="override" data-label="Should <code>CountedDuration</code> override <code>equals</code>?"></div>
+  <article class="task" data-id="cse331-w6-l16-p-point" data-part-checks>
+    <h2>4. A point with a color</h2>
+    <p class="prompt">The NanoDuration bug, in new code.</p>
+    <pre class="code" data-not-lecture data-java="Point">class Point {
+    int x, y;
+    Point(int x, int y) { this.x = x; this.y = y; }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o instanceof Point p) {
+            return x == p.x &amp;&amp; y == p.y;
+        }
+        return false;
+    }
+}
+
+class ColorPoint extends Point {
+    String color;
+    ColorPoint(int x, int y, String color) { super(x, y); this.color = color; }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o instanceof ColorPoint c) {
+            return x == c.x &amp;&amp; y == c.y &amp;&amp; color.equals(c.color);
+        }
+        return false;
+    }
+}</pre>
+    <pre class="code" data-not-lecture>Point p = new Point(1, 2);
+Point cp = new ColorPoint(1, 2, "red");</pre>
+    <div class="answer-spec" data-part="pcp" data-label="Is <code>p.equals(cp)</code> true?"></div>
+    <div class="answer-spec" data-part="cpp" data-label="Is <code>cp.equals(p)</code> true?"></div>
+    <div class="answer-spec" data-part="broken" data-options="sym:Symmetric|trans:Transitive|refl:Reflexive" data-label="Which promise breaks?"></div>
     <ol class="hints">
-      <li>Both calls run <code>Duration</code>'s <code>equals</code>, since the subclass declares none.</li>
-      <li>Which objects did the constructor on lines 11 to 14 run for?</li>
+      <li>Which class's <code>equals</code> runs for each call?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>Both calls run <code>Duration</code>'s <code>equals</code>: a <code>CountedDuration</code> is a <code>Duration</code>, and both are 310 seconds. True both ways.</li>
-      <li><code>d</code> is a plain <code>Duration</code>, so only <code>cd</code> was counted: 1.</li>
-      <li>No override: a <code>CountedDuration</code> stands for whole seconds, like a <code>Duration</code>, and the count belongs to the class. It is a behavioral subtype: it overrides nothing, so every promise is <code>Duration</code>'s word for word.</li>
-      <li class="answer">Yes; yes; 1; no.</li>
+      <li><code>p.equals(cp)</code> runs Point's: a ColorPoint is a Point, at 1, 2. True.</li>
+      <li><code>cp.equals(p)</code> runs ColorPoint's, by dynamic dispatch: <code>p</code> isn't a ColorPoint. False.</li>
+      <li class="answer">Yes; no; symmetric.</li>
     </ol></div></div>
   </article>
 
-  <article class="task" data-id="cse331-w6-l16-p-patch" data-part-checks>
-    <h2>4. The usual patch</h2>
-    <p class="prompt">A copy of the subclass version of <code>NanoDuration</code> hands anything that isn't a <code>NanoDuration</code> to <code>Duration</code>'s <code>equals</code>, which compares whole seconds. <code>nd1</code> and <code>nd2</code> are 5 minutes 10 seconds plus 15 and 30 nanoseconds.</p>
-    <pre class="code excerpt" data-file="NanoDuration" data-changed="nanoSuper"><div class="ln removed"><span class="no">30</span><span class="src">/** @return whether o is a NanoDuration of the same length as this */</span></div>
-<div class="ln added"><span class="no">30</span><span class="src">/**</span></div>
-<div class="ln added"><span class="no">30</span><span class="src"> * @return whether o is a NanoDuration of the same length as this,</span></div>
-<div class="ln added"><span class="no">30</span><span class="src"> *     or a Duration of the same length in whole seconds</span></div>
-<div class="ln added"><span class="no">30</span><span class="src"> */</span></div>
-<div class="ln"><span class="no">31</span><span class="src">@Override</span></div>
-<div class="ln"><span class="no">32</span><span class="src">public boolean equals(Object o) {</span></div>
-<div class="ln"><span class="no">33</span><span class="src">    if (o instanceof NanoDuration n) {</span></div>
-<div class="ln"><span class="no">34</span><span class="src">        return nanos() == n.nanos();</span></div>
-<div class="ln"><span class="no">35</span><span class="src">    }</span></div>
-<div class="ln removed"><span class="no">36</span><span class="src">    return false;</span></div>
-<div class="ln added"><span class="no">36</span><span class="src">    return super.equals(o);</span></div>
-<div class="ln"><span class="no">37</span><span class="src">}</span></div>
-<div class="ln"><span class="no">38</span><span class="src"> </span></div>
-<div class="ln"><span class="no">39</span><span class="src">public static void main(String[] args) {</span></div>
-<div class="ln removed"><span class="no">40</span><span class="src">    Duration d = new Duration(5, 10);</span></div>
-<div class="ln added"><span class="no">40</span><span class="src">    Duration nd1 = new NanoDuration(5, 10, 15);</span></div>
-<div class="ln removed"><span class="no">41</span><span class="src">    Duration nd = new NanoDuration(5, 10, 15);</span></div>
-<div class="ln added"><span class="no">41</span><span class="src">    Duration d = new Duration(5, 10);</span></div>
-<div class="ln added"><span class="no">41</span><span class="src">    Duration nd2 = new NanoDuration(5, 10, 30);</span></div>
-<div class="ln removed"><span class="no">42</span><span class="src">    System.out.println("d.equals(nd): " + d.equals(nd));</span></div>
-<div class="ln added"><span class="no">42</span><span class="src">    System.out.println("d.equals(nd1): " + d.equals(nd1));</span></div>
-<div class="ln added"><span class="no">42</span><span class="src">    System.out.println("nd1.equals(d): " + nd1.equals(d));</span></div>
-<div class="ln removed"><span class="no">43</span><span class="src">    System.out.println("nd.equals(d): " + nd.equals(d));</span></div>
-<div class="ln added"><span class="no">43</span><span class="src">    System.out.println("d.equals(nd2): " + d.equals(nd2));</span></div>
-<div class="ln added"><span class="no">43</span><span class="src">    System.out.println("nd1.equals(nd2): " + nd1.equals(nd2));</span></div>
-<div class="ln"><span class="no">44</span><span class="src">}</span></div></pre>
-    <div class="answer-spec" data-part="dnd2" data-label="Does <code>d.equals(nd2)</code> return true?"></div>
-    <div class="answer-spec" data-part="nd12" data-label="Does <code>nd1.equals(nd2)</code> return true?"></div>
-    <div class="answer-spec" data-part="broken" data-options="trans:Transitive|sym:Symmetric|refl:Reflexive" data-label="Given that <code>nd1.equals(d)</code> is true, which of <code>Object</code>'s promises does this copy break?"></div>
+  <h2 class="practice-group">Changing values</h2>
+  <p class="note">Lesson: <a href="#l16-mutable">A queue lost in its set</a></p>
+  <article class="task" data-id="cse331-w6-l16-p-box" data-part-checks>
+    <h2>5. A box that changes</h2>
+    <p class="prompt">A box is added to a set, then changed.</p>
+    <pre class="code" data-not-lecture data-java="Box">class Box {
+    int n;
+    Box(int n) { this.n = n; }
+
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof Box b &amp;&amp; n == b.n;
+    }
+
+    @Override
+    public int hashCode() { return n; }
+}</pre>
+    <pre class="code" data-not-lecture>Set&lt;Box&gt; set = new HashSet&lt;Box&gt;();
+Box b = new Box(1);
+set.add(b);
+b.n = 2;</pre>
+    <div class="answer-spec" data-part="b" data-label="Is <code>set.contains(b)</code> true?"></div>
+    <div class="answer-spec" data-part="one" data-label="Is <code>set.contains(new Box(1))</code> true?"></div>
+    <div class="answer-spec" data-part="size" data-label="<code>set.size()</code>" data-placeholder="a number"></div>
     <ol class="hints">
-      <li><code>d.equals(…)</code> runs <code>Duration</code>'s method: whole seconds only.</li>
-      <li><code>nd1.equals(nd2)</code> takes the first branch.</li>
+      <li>The set filed <code>b</code> under the hash code it had when it was added.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>d.equals(nd2)</code>: both 310 whole seconds, true.</li>
-      <li><code>nd1.equals(nd2)</code>: both <code>NanoDuration</code>s, compared in nanoseconds, 15 against 30: false.</li>
-      <li><code>nd1</code> equals <code>d</code> and <code>d</code> equals <code>nd2</code>, but <code>nd1</code> doesn't equal <code>nd2</code>: transitivity is broken.</li>
-      <li class="answer">Yes; no; transitive.</li>
+      <li><code>b</code> was filed under 1. Now its hash code is 2, and that bucket is empty: false.</li>
+      <li><code>new Box(1)</code> leads to bucket 1, which holds <code>b</code>, but 1 isn't 2: false.</li>
+      <li>The set still holds one element, the box it can't find: 1.</li>
+      <li class="answer">No; no; 1.</li>
     </ol></div></div>
   </article>
 
-  <h2 class="practice-group">Queues and sets</h2>
-  <p class="note">Lesson: <a href="#l16-mutable">A value that changes</a></p>
-  <article class="task" data-id="cse331-w6-l16-p-onesided" data-part-checks>
-    <h2>5. One class forgets</h2>
-    <p class="prompt">A copy in which <code>LinkedQueue</code> declares no <code>equals</code> and no <code>hashCode</code>, so it keeps <code>Object</code>'s, while <code>HelpQueue</code> still specifies both and <code>FasterQueue</code> still writes them as above. javac accepts it. q1 is a <code>FasterQueue</code> and q2 a <code>LinkedQueue</code>, both holding bob, eve.</p>
-    <pre class="code excerpt" data-file="LinkedQueue" data-changed="linkedNoEq"><div class="ln removed"><span class="no">69</span><span class="src"> </span></div>
-<div class="ln removed"><span class="no">70</span><span class="src">@Override</span></div>
+  <div class="check" data-id="cse331-w6-l16-qc-onesided">
+    <p>Quick check: in a copy, LinkedQueue's <code>equals</code> and <code>hashCode</code> are taken out, so it keeps Object's. FasterQueue keeps the same two methods, which ask <code>o instanceof HelpQueue</code> and compare the <code>waiting()</code> lists. q1 is a FasterQueue and q2 a LinkedQueue, both holding bob, eve. Is <code>q2.equals(q1)</code> true?</p>
+    <pre class="code excerpt" data-file="LinkedQueue" data-changed="linkedNoEq"><div class="ln removed"><span class="no">70</span><span class="src">@Override</span></div>
 <div class="ln removed"><span class="no">71</span><span class="src">public boolean equals(Object o) {</span></div>
 <div class="ln removed"><span class="no">72</span><span class="src">    if (o instanceof HelpQueue q) {</span></div>
 <div class="ln removed"><span class="no">73</span><span class="src">        return waiting().equals(q.waiting());</span></div>
@@ -1819,38 +2076,9 @@ set.contains(q2): false</pre>
 <div class="ln removed"><span class="no">79</span><span class="src">public int hashCode() {</span></div>
 <div class="ln removed"><span class="no">80</span><span class="src">    return waiting().hashCode();</span></div>
 <div class="ln removed"><span class="no">81</span><span class="src">}</span></div></pre>
-    <div class="answer-spec" data-part="q1q2" data-label="Does <code>q1.equals(q2)</code> return true?"></div>
-    <div class="answer-spec" data-part="q2q1" data-label="Does <code>q2.equals(q1)</code> return true?"></div>
-    <div class="answer-spec" data-part="broken" data-options="sym:Symmetric|trans:Transitive|null:x.equals(null) is false" data-label="Which promise is broken?"></div>
-    <ol class="hints">
-      <li>Which class's <code>equals</code> runs for each call?</li>
-    </ol>
-    <div class="solution"><div class="steps"><ol>
-      <li><code>q1.equals(q2)</code> runs <code>FasterQueue</code>'s: q2 is a <code>HelpQueue</code> with the same list. True.</li>
-      <li><code>q2.equals(q1)</code> runs <code>Object</code>'s: two objects. False.</li>
-      <li class="answer">Yes; no; symmetric. The interface's promise rests on every class that implements it, and javac doesn't check it.</li>
-    </ol></div></div>
-  </article>
-
-  <article class="task" data-id="cse331-w6-l16-p-lost" data-part-checks>
-    <h2>6. Lost in the set</h2>
-    <p class="prompt">q1 (a <code>FasterQueue</code>) and q2 (a <code>LinkedQueue</code>) both hold bob, eve, and both classes write <code>equals</code>, which compares the two <code>waiting()</code> lists, and <code>hashCode</code>, which returns the hash code of <code>waiting()</code>, the list of students waiting, front first. A <code>HashSet</code> files an element under the hash code it reports when added, and <code>contains(x)</code> looks only under <code>x</code>'s hash code now, calling <code>x.equals</code> on what it finds there.</p>
-    <pre class="code excerpt" data-file="EqualQueues"><div class="ln"><span class="no">41</span><span class="src">Set&lt;HelpQueue&gt; set = new HashSet&lt;HelpQueue&gt;();</span></div>
-<div class="ln"><span class="no">42</span><span class="src">set.add(q2);</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">47</span><span class="src">q2.join("dan");</span></div></pre>
-    <div class="answer-spec" data-part="q2" data-label="After line 47, does <code>set.contains(q2)</code> return true?"></div>
-    <div class="answer-spec" data-part="q1" data-label="After line 47, does <code>set.contains(q1)</code> return true?"></div>
-    <ol class="hints">
-      <li>q2 was filed under the hash code of <code>[bob, eve]</code>. What is each queue's list now?</li>
-      <li>For q1, the bucket is the right one. Then it calls <code>q1.equals(q2)</code>.</li>
-    </ol>
-    <div class="solution"><div class="steps"><ol>
-      <li>q2 now reports the hash code of <code>[bob, eve, dan]</code>; the set looks in that bucket and finds nothing: false.</li>
-      <li>q1 reports the hash code of <code>[bob, eve]</code>, the bucket q2 was filed in. The set finds q2 there and asks <code>q1.equals(q2)</code>: <code>[bob, eve]</code> against <code>[bob, eve, dan]</code>, false.</li>
-      <li class="answer">No; no. The set holds one queue and finds it under neither name.</li>
-    </ol></div></div>
-  </article>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
   <nav class="pager"></nav>
 </section>
 
