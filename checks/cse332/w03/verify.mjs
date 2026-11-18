@@ -11,7 +11,8 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const here = new URL(".", import.meta.url).pathname;
 const G = require("../../../site/core/grader.ts").Grader;
-const Sim = require("../../../site/cse332/w03/sim.js");
+const Sim = require("../../../site/cse332/w03/sim.ts").Cse332W3Sim;
+import { weekConfig } from "../../week-config.ts";
 
 let pass = 0, fail = 0;
 const ok = (cond, msg) => { if (cond) pass++; else { fail++; console.log("FAIL", msg); } };
@@ -736,7 +737,7 @@ ok(del(parse(S22), 3)[2] === 1 && d3.out[2][1] === 0, "deleting 3 first pulls up
     }
   }
   {
-    const WEEK = ((window) => (new Function("window", readFileSync(`${here}../../../site/cse332/w03/week.js`, "utf8"))(window), window.WEEK))({});
+    const WEEK = weekConfig(`${here}../../../site/cse332/w03/week.ts`);
     const ORDERS = { pre, in: ino, post }, TAG = { pre: "pre", in: "inorder", post: "post" };
     const boxes = [["cse332-w3-l7-traversals", "pre", parse(S12)], ["cse332-w3-l7-traversals", "in", parse(S12)], ["cse332-w3-l7-traversals", "post", parse(S12)], ["cse332-w3-l7-delete", "pre", d3.t]];
     for (const [task, want, t] of boxes) {

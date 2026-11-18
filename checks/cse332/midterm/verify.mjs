@@ -9,6 +9,7 @@ import { createRequire } from "node:module";
 import vm from "node:vm";
 const require = createRequire(import.meta.url);
 const G = require("../../../site/core/grader.ts").Grader;
+import { weekConfig } from "../../week-config.ts";
 const SITE = new URL("../../../site/cse332/midterm/", import.meta.url);
 const html = readFileSync(new URL("index.html", SITE), "utf8");
 
@@ -16,9 +17,8 @@ let pass = 0, fail = 0;
 const ok = (cond, msg) => { if (cond) pass++; else { fail++; console.log("FAIL", msg); } };
 
 /* ---------------------------------------------------------------- the page's answer specs */
-const ctx = { window: {}, document: { querySelectorAll: () => [] } };
-vm.runInNewContext(readFileSync(new URL("week.js", SITE), "utf8"), ctx);
-const KEYS = ctx.window.WEEK.keys;
+const WEEK = weekConfig(new URL("week.ts", SITE), { document: { querySelectorAll: () => [] } });
+const KEYS = WEEK.keys;
 const attr = (tag, name) => { const m = new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)')`).exec(tag); return m ? (m[1] ?? m[2]).replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&") : undefined; };
 const SPECS = new Map();
 for (const task of html.split(/<article class="task[^"]*" data-id="/).slice(1)) {
@@ -3224,7 +3224,7 @@ for (const [pid, spec] of SPECS) {
   const own = String(spec.answer).split("|")[0];
   ok(G.grade(spec, own).status === "correct", `${pid}: its own key ${own} is not accepted`);
   for (const wrong of Object.keys(spec.miscon || {})) ok(G.grade(spec, wrong).status === "incorrect", `${pid}: misconception value ${wrong} is accepted`);
-  for (const tag of Object.values(spec.miscon || {})) ok(tag in ctx.window.WEEK.messages, `${pid}: misconception tag ${tag} has no message`);
+  for (const tag of Object.values(spec.miscon || {})) ok(tag in WEEK.messages, `${pid}: misconception tag ${tag} has no message`);
 }
 for (const pid of Object.keys(EXPECT)) ok(SPECS.has(pid), `${pid}: expected here but not on the page`);
 

@@ -43,9 +43,11 @@
 import type { AnswerSpec, AnswerType, BoundResult, BoundSpec, GradeResult, JavaPart } from "./grader.ts";
 import type { AttemptFields, ItemFields, ItemRecord, PartState, StoreNotice } from "./store.ts";
 
+/** Answer specs by item id; a problem's parts are "<problem id>.<part>". */
+export type Keys = Record<string, AnswerSpec>;
 /** What a week's week.ts and keys.ts put on window.WEEK before this file runs. */
 export type WeekConfig = {
-  keys?: Record<string, AnswerSpec>;
+  keys?: Keys;
   messages?: Record<string, string>;
   widgets?: (api: StudyApi) => void;
 };

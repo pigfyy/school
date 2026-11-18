@@ -10,7 +10,7 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url); // CommonJS site modules
 const here = new URL(".", import.meta.url).pathname;
 const G = require("../../../site/core/grader.ts").Grader;
-const Sim = require("../../../site/cse332/w01/sim.js");
+const Sim = require("../../../site/cse332/w01/sim.ts").Cse332W1Sim;
 
 let pass = 0, fail = 0;
 const ok = (cond, msg) => { if (cond) pass++; else { fail++; console.log("FAIL", msg); } };

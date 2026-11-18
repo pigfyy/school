@@ -27,7 +27,7 @@ import { createRequire } from "node:module";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const req = createRequire(import.meta.url);
-const S = req("../../../site/cse331/w02/sum-sim.js");
+const S = req("../../../site/cse331/w02/sum-sim.ts").W2SumSim;
 
 let checks = 0, fails = 0;
 const counts = {};
@@ -287,7 +287,7 @@ for (const stdin of ["3 4 5", "1 2 three 4", "2147483647 1", "", "2147483648", "
 
 
 /* ---------------------------------------------------------------- 7. the small methods: Methods.java vs methods-sim.js */
-const M = req("../../../site/cse331/w02/methods-sim.js");
+const M = req("../../../site/cse331/w02/methods-sim.ts").MethodsSim;
 compile(join(here, "java", "Methods.java"), join(work, "methods"));
 const javaRun = (calls) => execFileSync("java", [...JOPTS, "-cp", join(work, "methods"), "Methods"], { input: calls.join("\n") + "\n", encoding: "utf8", maxBuffer: 1 << 26 }).trimEnd().split("\n");
 {
@@ -319,7 +319,7 @@ const javaRun = (calls) => execFileSync("java", [...JOPTS, "-cp", join(work, "me
 /* ---------------------------------------------------------------- 8. the page: every key, stepper and claimed run */
 {
   const html = readFileSync(join(here, "../../../site/cse331/w02/index.html"), "utf8");
-  const keys = (req("../../../site/cse331/w02/keys.js").WEEK || globalThis.WEEK).keys;
+  const keys = req("../../../site/cse331/w02/keys.ts").keys;
   const key = (id) => { const k = keys[id]; ok("keys", k !== undefined, `key ${id} exists`); return k ? String(k.answer) : undefined; };
   // a key may list other accepted spellings after "|"; its first answer must be the computed one
   const keyIs = (id, want, why) => ok("keys", String(key(id)).split("|")[0] === String(want), `${id}: key ${key(id)} vs ${why || "computed"} ${want}`);
@@ -759,8 +759,8 @@ const javaRun = (calls) => execFileSync("java", [...JOPTS, "-cp", join(work, "me
 // plus a number only where the same unit says what it stands for. NAMES lists those units; each name means one thing.
 {
   const html = readFileSync(join(here, "../../../site/cse331/w02/index.html"), "utf8");
-  const keys = (req("../../../site/cse331/w02/keys.js").WEEK || globalThis.WEEK).keys;
-  const weekJs = readFileSync(join(here, "../../../site/cse331/w02/week.js"), "utf8");
+  const keys = req("../../../site/cse331/w02/keys.ts").keys;
+  const weekJs = readFileSync(join(here, "../../../site/cse331/w02/week.ts"), "utf8");
   const ent = (t) => t.replace(/&nbsp;/g, " ").replace(/&#10;/g, "\n").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
   const rendered = (h) => {
     const attrs = [...h.matchAll(/\b(?:data-label|data-template|data-placeholder|aria-label|title)="([^"]*)"/g)].map((m) => ent(m[1]));

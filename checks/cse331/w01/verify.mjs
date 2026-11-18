@@ -14,8 +14,8 @@ import { createRequire } from "node:module";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const req = createRequire(import.meta.url);
-const SumSim = req("../../../site/cse331/w01/sum-sim.js");
-const SpecSim = req("../../../site/cse331/w01/spec-sim.js");
+const SumSim = req("../../../site/cse331/w01/sum-sim.ts").W1SumSim;
+const SpecSim = req("../../../site/cse331/w01/spec-sim.ts").SpecSim;
 
 let checks = 0, fails = 0;
 const ok = (cond, msg) => { checks++; if (!cond) { fails++; if (fails <= 25) console.log("MISMATCH:", msg); } };

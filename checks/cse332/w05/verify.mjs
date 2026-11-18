@@ -11,9 +11,9 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const here = new URL(".", import.meta.url).pathname;
 const G = require("../../../site/core/grader.ts").Grader;
-const Sim = require("../../../site/cse332/w05/sim.js");
+const Sim = require("../../../site/cse332/w05/sim.ts").Cse332W5Sim;
 const html = readFileSync(`${here}../../../site/cse332/w05/index.html`, "utf8");
-const weekJs = readFileSync(`${here}../../../site/cse332/w05/week.js`, "utf8");
+const weekJs = readFileSync(`${here}../../../site/cse332/w05/week.ts`, "utf8");
 
 let pass = 0, fail = 0;
 const ok = (cond, msg) => { if (cond) pass++; else { fail++; console.log("FAIL", msg); } };

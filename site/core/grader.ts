@@ -36,7 +36,7 @@ export type MisconTable = Record<string, string>;
 /** A "find c and n0" part: polynomials f and g, lowest degree first, and whether c·g bounds f from above or below. */
 export type BoundSpec = { f: (string | number)[]; g: (string | number)[]; rel: "O" | "Omega" };
 /** Which counterexample a witness answer is: an int x for sign, an array and x for count, a whole call for indexOf. */
-export type WitnessKind = "sign" | "count" | "call";
+export type WitnessKind = "sign" | "count" | "indexOf";
 /* An answer key. A week's keys (keys.ts or WEEK.keys) give some fields and the markup's data- attributes the rest
    (core/app.ts specFor), so every field is optional here; each type reads the ones it needs. */
 export interface AnswerSpec {
@@ -794,7 +794,7 @@ function normalizeSet(raw: unknown, tokens: string[], aliases: Record<string, st
 
 /* witness: a counterexample call, judged by running the lecture's code (CSE 331 week 1, self.SpecSim) */
 /** What a run of Java code ended with: a value, or an exception with its message. */
-export type Outcome = { value: number } | { exception: string; message: string | null };
+export type Outcome = { value: number; exception?: never } | { exception: string; message: string | null };
 type ParsedCall = { a: number[]; lo: number; hi: number; x: number; normalized: string };
 type ParsedArrayX = { a: number[]; x: number; normalized: string };
 /** The part of CSE 331 week 1's SpecSim (site/cse331/w01/spec-sim.ts) that grades witness answers. */

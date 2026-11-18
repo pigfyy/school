@@ -33,7 +33,7 @@ import { createRequire } from "node:module";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const req = createRequire(import.meta.url);
-const C = req("../../../site/cse331/w03/calc-sim.js");
+const C = req("../../../site/cse331/w03/calc-sim.ts").CalcSim;
 const html = (() => { try { return readFileSync(join(here, "../../../site/cse331/w03/index.html"), "utf8"); } catch { return ""; } })();
 // Lecture 6's pages: the code page (#l6-code) and the pages whose excerpts must be slices of it
 const L6_PAGES = ["home", "l6-goals", "l6-calc", "l6-six", "l6-forget", "l6-choose", "l6-practice"];
@@ -181,9 +181,9 @@ ok("notes", crash("checked-declared", "1 -\n").endsWith("StackException: need tw
 ok("notes", C.run("special-integer", ".\n").stdout === "> null\n> ", "special value with Integer kept prints null");
 
 /* ---------------------------------------------------------------- 3. W03.java: the page's listings, run for real */
-const W = req("../../../site/cse331/w03/sim.js");
+const W = req("../../../site/cse331/w03/sim.ts").W3Sim;
 const G = req("../../../site/core/grader.ts").Grader;
-const keys = (() => { const g = {}; new Function("self", readFileSync(join(here, "../../../site/cse331/w03/keys.js"), "utf8"))(g); return g.WEEK.keys; })();
+const keys = req("../../../site/cse331/w03/keys.ts").keys;
 const wdir = join(work, "w03");
 mkdirSync(wdir);
 {

@@ -12,7 +12,8 @@ import { createRequire } from "node:module";
 const require = createRequire(import.meta.url); // CommonJS site modules
 const here = new URL(".", import.meta.url).pathname;
 const G = require("../../../site/core/grader.ts").Grader;
-const Sim = require("../../../site/cse332/w02/sim.js");
+const Sim = require("../../../site/cse332/w02/sim.ts").Cse332W2Sim;
+import { weekConfig } from "../../week-config.ts";
 
 let pass = 0, fail = 0;
 const ok = (cond, msg) => { if (cond) pass++; else { fail++; console.log("FAIL", msg); } };
@@ -535,7 +536,7 @@ for (const id of [...Object.keys(TRUTH), ...Object.keys(BIGO_TRUTH), ...Object.k
 ok(keys >= 90, `found ${keys} auto-graded keys`);
 // every misconception tag has a message
 {
-  const W = {}; const ctx = { window: W }; (new Function("window", readFileSync(`${here}../../../site/cse332/w02/week.js`, "utf8").split('"use strict";')[0]))(W);
+  const W = { WEEK: weekConfig(`${here}../../../site/cse332/w02/week.ts`) };
   const tags = new Set([...html.matchAll(/data-miscon='([^']+)'/g)].flatMap((m) => Object.values(JSON.parse(m[1]))));
   for (const t of tags) ok(W.WEEK.messages[t], `misconception tag "${t}" has a message`);
 }
