@@ -55,7 +55,8 @@ with a name no other week uses.
 
 ## 4. Content
 
-- Stay faithful to the course: its notation, wording and examples. Use its official answers, lightly condensed.
+- Stay faithful to the course: its notation, wording and worked examples. Use its official answers, lightly
+  condensed. Vocabulary cards and practice may use tiny made-up code (see below).
 - Plain voice: short sentences, no filler.
 - **Never point at the slides.** No "slide 14", "the slide's code" or "start from the slide". The student may not
   have the slides open, so every question and explanation carries its own picture or full starting state (draw the
@@ -85,12 +86,39 @@ with a name no other week uses.
 - **No instructor-facing notes** ("ask the room…", `<details class="notes">`). Anything worth knowing, like a common
   mistake or an edge case, is said to the student on the page, for example in a `.rule.warn` "Common mistakes" box.
 - **Teach through one worked example per idea, with little text.** The student learns by seeing a problem solved,
-  and loses focus in long prose. A lecture opens with a short "What this lecture is for" page: the point in one or two
-  sentences and a linked list of its pages. Then one page per big idea, with no idea taught twice: one worked example
-  (whiteboard lines in `.steps.board`, a `table.vals`, or a stepper), one picture or graph when it helps, then the
-  rule in a box. When the course has a template (a proof shape, an algorithm's pseudocode), show the template, then
-  fill it in on the example. Optional depth goes in `details.more`. Pages must still work for someone who never saw
-  the lecture: define every term before using it.
+  and loses focus in long prose. CSE 331 w05's Lecture 14 (`#l14-goals` to `#l14-practice`) is the reference: read it
+  before writing a lecture.
+  - **The goals page** asks the one question the lecture answers, in a sentence (`p.lede`), then 3 to 5 short "what
+    to come out knowing" cards (`ul.takeaways`: a bold name, one sentence), then the linked list of its pages. No
+    "The point" paragraph that packs the whole lecture into one box.
+  - **Each idea page opens on a problem.** The worked example's first line is the problem it solves ("The receipt
+    prints the m&ms at full price, the total at half. Find the bug."), then the example solves it. Without the problem
+    up front the student can't tell what the steps are working toward.
+  - **One thread per page.** Ask the questions a student would ask, in order, as reveal buttons (`.steps` with
+    `li[data-ask]`: "Is contains wrong?" "Is ScanAssuming wrong?" "Then what is?"). Don't give a template, a second
+    example and a long example that never connect. The rule comes once, after the example, as a short list. Never
+    restate it at the bottom.
+  - **Vocabulary gets tiny code, one card per term.** When a lecture defines several related words (inheritance,
+    Java subtyping, dispatch), give each its own card (`.words > .word`): the definition in one sentence and two or
+    three lines of made-up code that show it. Never several definitions inlined in one paragraph or box; put each on
+    its own line at least.
+  - **Each example draws its own picture.** A step-through shows the thing the idea is about (an object with whose
+    code each method runs, a square drawn as it is widened, the page's tree, hash buckets). Week 5's `.walk` lights
+    parts of any picture per step. Don't force every example into one template; `api.trace` is for runs with a call
+    stack.
+  - **Say it once, plainly.** "Does it compile?", not "Does javac accept it?". No sentence that repeats the one
+    before it. When the course has a template (a proof shape, pseudocode), fill it in on the example itself.
+  - Optional depth goes in `details.more`. Pages must still work for someone who never saw the lecture: define
+    every term before using it.
+- **Quick checks are quick.** Tap an option, yes/no, or fill a blank inside printed text (`span.gap` in a quick
+  check; `data-before`/`data-after` on an `.answer-spec`: `"pay $[   ]"` asks only for the number). Never make the
+  student type a whole output line.
+- **Practice tests the idea, not reading stamina.** Prefer small made-up programs, one concept each (a 10-line
+  Ticket/ChildTicket instead of the lecture's 80-line Products.java with "..." gaps), with one-line prompts. The lecture
+  code page is the reference for the lecture's own code; a problem uses lecture code only when it is short and the
+  point. Answers must not need long tracing or careful rereading of instructions. Made-up classes go in
+  `pre.code[data-not-lecture][data-java="Name"]`, and `verify.ts` reads them off the page and compiles or runs them
+  for every key (w05's "made-up programs" block).
 - **A code page per lecture.** When a lecture works from code, give it one reference page (`#lN-code`, after the
   cheat sheet) with the lecture's files, line-numbered as the lecture numbers them (`pre.code.listing[data-file]`),
   short headings and an index, its specs and tests, and any shape the student must keep in mind (an HTTP request).
