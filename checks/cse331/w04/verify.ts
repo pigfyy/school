@@ -817,7 +817,7 @@ console.log(`keys: ${counts.keys} checks; feedback: ${counts.feedback} checks`);
         continue;
       }
       ok("code-page", b.cls.includes("listing") && b.file! in SRC, `#${code}: a listing that isn't a lecture file: ${label(b)}`);
-      const seen = codeOf[lec].files[b.file!] ||= new Map();
+      const seen = codeOf[lec].files[b.file!] ||= new Map<number, string>();
       for (const r of b.rows) {
         ok("code-page", r.n && !r.kind && !seen.has(r.n), `#${code} ${b.file}: row ${r.n} (${r.kind || "plain"}) is numbered once and unmarked`);
         seen.set(r.n!, r.src);
@@ -858,7 +858,7 @@ console.log(`keys: ${counts.keys} checks; feedback: ${counts.feedback} checks`);
     ok("excerpts", !v || (W.VARIANTS[v] && W.VARIANTS[v].file === b.file), `#${id} ${label(b)}: data-changed="${v}" names no copy of ${b.file} in sim.js`);
     if (v) ok("excerpts", ranFor.has(v), `#${id} ${label(b)}: no check runs the ${v} copy for the answer its unit states`);
     if (v) changed++; else excerpts++;
-    const listing = codeOf[lec].files[b.file!] || new Map();
+    const listing = codeOf[lec].files[b.file!] || new Map<number, string>();
     const crow = v ? copyRows(v) : null;
     let dedent: number | null = null, last: ReturnType<typeof blocks>[number]["rows"][number] | null = null, skipped = false, added = 0;
     for (const r of b.rows) {

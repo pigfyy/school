@@ -251,8 +251,8 @@ const EXPECT: Record<string, string> = {};
   Object.assign(EXPECT, Object.fromEntries([["a", "always"], ["b", "always"], ["c", "sometimes"], ["d", "never"], ["e", "sometimes"], ["f", "sometimes"], ["g", "never"], ["h", "always"], ["i", "sometimes"]].map(([k, v]) => [`${P}-q3.${k}`, v])));
 
   // Q4: run fun; count its calls by branch
-  { let elseRuns = 0, calls = 0; const memo = new Map();
-    const fun = (n: number): number => { calls++; if (n < 5) return n; if (memo.has(n)) return memo.get(n); let r; if (fun(Math.trunc(n / 2)) < 10) { fun(n - 3); r = fun(Math.trunc(n / 2)); } else { elseRuns++; r = fun(n - 7); } memo.set(n, r); return r; };
+  { let elseRuns = 0, calls = 0; const memo = new Map<number, number>();
+    const fun = (n: number): number => { calls++; if (n < 5) return n; if (memo.has(n)) return memo.get(n)!; let r; if (fun(Math.trunc(n / 2)) < 10) { fun(n - 3); r = fun(Math.trunc(n / 2)); } else { elseRuns++; r = fun(n - 7); } memo.set(n, r); return r; };
     const outs = Array.from({ length: 300 }, (_, n) => fun(n));
     ok(outs.every((v) => v < 5) && elseRuns === 0, "25wi Q4: fun always returns less than 5, so the loop branch never runs: T(n) = 2T(n/2) + T(n-3) + c1");
     ok(fun(5) < 5 && calls > 0, "25wi Q4: n = 5 already takes the recursive branch (the exam's line says n > 5)"); }
@@ -1103,7 +1103,7 @@ const P = "cse332-mt-mock";
   // smallest AVL tree of each height: M(0) = 1, M(1) = 2, M(h) = M(h-1) + M(h-2) + 1
   const M = [1, 2]; while (M.length < 40) M.push(M[M.length - 1] + M[M.length - 2] + 1);
   // can(n, h): some AVL tree has exactly n nodes and height h; build gives one, on the keys lo, lo + 1, …
-  const memo = new Map();
+  const memo = new Map<string, boolean>();
   const can = (n: number, h: number) => {
     if (n === 0) return h === -1;
     if (h < 0 || n < M[h] || n > 2 ** (h + 1) - 1) return false;
@@ -2254,9 +2254,9 @@ const P = "cse332-mt-mock";
   { const f = (N: number) => { let s = 0; for (let t = N; t >= 1; t /= 2) s += t; return s; };
     ok([1, 2, 64, 2 ** 20].every((N) => f(N) === 2 * N - 1), "m11 Q1b: N + N/2 + … + 1 is 2N − 1"); }
   { // c) children in a 1-indexed heap: walk a complete tree level by level
-    const kids = new Map(); let next = 2; for (let i = 1; next <= 40; i++) { kids.set(i, [next, next + 1]); next += 2; }
-    ok(kids.get(13).join(" ") === "26 27" && Math.floor(13 / 2) === 6 && [2 * 13 + 1, 2 * 13 + 2].join(" ") === "27 28", "m11 Q1c: index 13's children are 26 and 27 when the root is 1; the 0-indexed formula gives 27, 28; its parent is 6");
-    EXPECT[`${P}-q1.c`] = kids.get(13).join(", ");
+    const kids = new Map<number, number[]>(); let next = 2; for (let i = 1; next <= 40; i++) { kids.set(i, [next, next + 1]); next += 2; }
+    ok(kids.get(13)!.join(" ") === "26 27" && Math.floor(13 / 2) === 6 && [2 * 13 + 1, 2 * 13 + 2].join(" ") === "27 28", "m11 Q1c: index 13's children are 26 and 27 when the root is 1; the 0-indexed formula gives 27, 28; its parent is 6");
+    EXPECT[`${P}-q1.c`] = kids.get(13)!.join(", ");
     ok(right(`${P}-q1.c`, "27, 26") && right(`${P}-q1.c`, "26 and 27") && !right(`${P}-q1.c`, "27 28"), "m11 Q1c: either order accepted, the 0-indexed pair not");
   }
   { const f = (N: number) => Math.sqrt(N) * (N + Math.log2(N)) + N * Math.log2(N) ** 2, ns = [2 ** 40, 2 ** 50, 2 ** 60, 2 ** 70];
@@ -2759,14 +2759,14 @@ const P = "cse332-mt-mock";
   const build = (n: number, fixed: Record<number, number>) => { const a = Array(n).fill(0), used = new Set(Object.values(fixed)); let v = 1; for (const i of idx(n)) { if (i in fixed) { a[i] = fixed[i]; continue; } while (used.has(v)) v++; a[i] = v++; } return a; };
   const NMIN = [1, 2]; for (let h = 2; h <= 8; h++) NMIN[h] = NMIN[h - 1] + NMIN[h - 2] + 1;
   // every AVL shape as (nodes, height) → { leafMin: shallowest leaf depth set, bottom: nodes-at-depth-h set }
-  const memo = new Map();
+  const memo = new Map<string, { leaf: Set<number>; bottom: Set<number>; } | null>();
   const shapes = (n: number, h: number) => {
     const key = `${n},${h}`; if (memo.has(key)) return memo.get(key);
     let r = null;
     if (n === 0 && h === -1) r = { leaf: new Set([Infinity]), bottom: new Set([0]) };
     else if (n === 1 && h === 0) r = { leaf: new Set([0]), bottom: new Set([1]) };
     else if (n >= 2 && h >= 1) {
-      const leaf = new Set(), bottom = new Set();
+      const leaf = new Set<number>(), bottom = new Set<number>();
       for (let nl = 0; nl <= n - 1; nl++) for (const [hl, hr] of [[h - 1, h - 1], [h - 1, h - 2], [h - 2, h - 1]]) {
         const L = shapes(nl, hl), R = shapes(n - 1 - nl, hr); if (!L || !R) continue;
         for (const a of L.leaf) for (const b of R.leaf) leaf.add(1 + Math.min(a, b));
@@ -2788,7 +2788,7 @@ const P = "cse332-mt-mock";
   { const can = idx(12).filter((i) => { const a = idx(12).map((j) => 13 - (j + 1)); const at = a.indexOf(1); [a[i], a[at]] = [a[at], a[i]]; return isMax(a); });
     ok(can.join() === "6,7,8,9,10,11" && idx(12).filter((i) => 2 * i + 1 >= 12).join() === can.join(), "m14 Q1c: in a 12-element max heap the smallest can be at the 6 leaves, indices 6 to 11");
     EXPECT[`${P}-q1.c`] = String(can.length); }
-  { const all6 = new Set<number>(); for (let n = NMIN[6]; n <= 127; n++) if (shapes(n, 6)) for (const d of shapes(n, 6).leaf) all6.add(d);
+  { const all6 = new Set<number>(); for (let n = NMIN[6]; n <= 127; n++) if (shapes(n, 6)) for (const d of shapes(n, 6)!.leaf) all6.add(d);
     ok(Math.min(...all6) === 3, `m14 Q1d: over every AVL tree of height 6, the shallowest leaf is at depth ${Math.min(...all6)}`);
     EXPECT[`${P}-q1.d`] = String(Math.min(...all6)); }
   { let rots = 0;
@@ -2827,7 +2827,7 @@ const P = "cse332-mt-mock";
     let worst = 0; for (let t = 0; t < 3000; t++) { const vals = idx(32).map((i) => i + 1).sort(() => Math.random() - 0.5); const a = []; for (const v of vals) { a.push(v); up(a); } worst = Math.max(worst, down(a)); }
     ok(ins === 5 && worst <= 4 && depth(30) === 4, `m14 Q1i: a new minimum climbs 5 from index 31; deleteMin on 32 sinks at most to depth 4 (random worst ${worst})`);
     EXPECT[`${P}-q1.i1`] = String(ins); EXPECT[`${P}-q1.i2`] = String(depth(30)); }
-  { const s = shapes(20, 5); ok(NMIN[5] === 20 && [...s.bottom].join() === "1", "m14 Q1j: every AVL tree of 20 nodes and height 5 has exactly 1 node at depth 5");
+  { const s = shapes(20, 5)!; ok(NMIN[5] === 20 && [...s.bottom].join() === "1", "m14 Q1j: every AVL tree of 20 nodes and height 5 has exactly 1 node at depth 5");
     EXPECT[`${P}-q1.j`] = String([...s.bottom][0]); }
 
   /* Q2: the code with a step counter */
@@ -2873,7 +2873,7 @@ const P = "cse332-mt-mock";
   const fl = Math.floor;
 
   /* Q1 */
-  { const T = new Map(); const t = (N: number): number => { if (N <= 1) return 1; if (T.has(N)) return T.get(N); const v = t(fl(N / 2)) + t(fl(N / 4)) + N; T.set(N, v); return v; };
+  { const T = new Map<number, number>(); const t = (N: number): number => { if (N <= 1) return 1; if (T.has(N)) return T.get(N)!; const v = t(fl(N / 2)) + t(fl(N / 4)) + N; T.set(N, v); return v; };
     const ns = [2 ** 12, 2 ** 18, 2 ** 24, 2 ** 30];
     ok(flat(t, (N) => N, ns, 1.1) && !flat(t, (N: number) => N * Math.log2(N), ns, 1.5) && ns.every((N) => t(N) <= 4 * N + 2), "m15 Q1a: T(N/2) + T(N/4) + N stays under 4N + 2 and is Θ(N)");
     EXPECT[`${P}-q1.a`] = "N"; }
@@ -2882,7 +2882,7 @@ const P = "cse332-mt-mock";
     const worst = (N: number) => { const q = make(); let enq = 0; for (let i = 0; i < N; i++) enq = Math.max(enq, q.enq(i)); const first = q.deq(); let rest = 0; for (let i = 1; i < N; i++) rest = Math.max(rest, q.deq().cost); return { enq, first: first.cost, firstV: first.v, rest }; };
     ok([10, 1000, 100000].every((N) => { const w = worst(N); return w.enq === 1 && w.first === 2 * N + 1 && w.firstV === 0 && w.rest === 1; }), "m15 Q1b: with all N in In, one dequeue costs 2N + 1 stack operations (FIFO order kept); enqueue is always 1");
     EXPECT[`${P}-q1.b1`] = "N"; EXPECT[`${P}-q1.b2`] = "1"; }
-  { const T = new Map(); const t = (N: number): number => { if (N <= 1) return 1; if (T.has(N)) return T.get(N); const v = 2 * t(fl(N / 2)) + Math.sqrt(N); T.set(N, v); return v; };
+  { const T = new Map<number, number>(); const t = (N: number): number => { if (N <= 1) return 1; if (T.has(N)) return T.get(N)!; const v = 2 * t(fl(N / 2)) + Math.sqrt(N); T.set(N, v); return v; };
     const ns = [2 ** 12, 2 ** 18, 2 ** 24, 2 ** 30];
     ok(flat(t, (N) => N, ns, 1.1) && !flat(t, (N: number) => Math.sqrt(N) * Math.log2(N), ns, 1.5) && !flat(t, (N: number) => N * Math.log2(N), ns, 1.5), "m15 Q1c: 2T(N/2) + √N is Θ(N), not √N log N or N log N");
     EXPECT[`${P}-q1.c`] = "N"; }
@@ -2909,11 +2909,11 @@ const P = "cse332-mt-mock";
     const N = 500, L1 = build(N), d = deq(L1), L2 = build(N), p = pop(L2);
     ok(d.v === 0 && L1.next.v === 1 && p.v === N - 1 && p.newLast.v === N - 2 && p.hops === N - 2, "m15 Q1g: dequeue unlinks last.next in no hops; pop walks N − 2 hops to the node before last");
     EXPECT[`${P}-q1.g1`] = "1"; EXPECT[`${P}-q1.g2`] = "N"; }
-  { const T = new Map(); const t = (N: number): number => { if (N <= 1) return 1; if (T.has(N)) return T.get(N); const v = 3 * t(fl(N / 2)) + N ** 2; T.set(N, v); return v; };
+  { const T = new Map<number, number>(); const t = (N: number): number => { if (N <= 1) return 1; if (T.has(N)) return T.get(N)!; const v = 3 * t(fl(N / 2)) + N ** 2; T.set(N, v); return v; };
     const ns = [2 ** 10, 2 ** 16, 2 ** 22, 2 ** 28];
     ok(flat(t, (N: number) => N ** 2, ns, 1.1) && !flat(t, (N: number) => N ** 2 * Math.log2(N), ns, 1.5) && ns.every((N) => t(N) <= 4 * N ** 2), "m15 Q1h: 3T(N/2) + N² stays under 4N² and is Θ(N²), not N² log N");
     EXPECT[`${P}-q1.h`] = "N^2"; }
-  { const T = new Map(); const t = (N: number): number => { if (N <= 1) return 1; if (T.has(N)) return T.get(N); const v = 16 * t(fl(N / 4)) + N; T.set(N, v); return v; };
+  { const T = new Map<number, number>(); const t = (N: number): number => { if (N <= 1) return 1; if (T.has(N)) return T.get(N)!; const v = 16 * t(fl(N / 4)) + N; T.set(N, v); return v; };
     const ns = [4 ** 5, 4 ** 8, 4 ** 11, 4 ** 14];
     ok(flat(t, (N: number) => N ** 2, ns, 1.1) && !flat(t, (N: number) => N * Math.log2(N), ns, 1.5) && !flat(t, (N: number) => N ** 4, ns, 1.5), "m15 Q1i: 16T(N/4) + N is Θ(N²), not N log N or N⁴");
     EXPECT[`${P}-q1.i`] = "N^2"; }
@@ -3064,12 +3064,12 @@ const P = "cse332-mt-mock";
   /* Q2 */
   {
     const bits = (m: number) => { let c = 0; while (m > 1) { m = Math.trunc(m / 2); c++; } return c; };
-    const memoA = new Map();
+    const memoA = new Map<number, { steps: number; helper: number; inner: number; }>();
     const mixA = (n: number) => memoA.get(n) || memoA.set(n, mixA0(n)).get(n);
     const mixA0 = (n: number) => { let steps = 0, helper = 0, inner = 0; for (let i = 1; i <= n; i++) { const b = bits(i * i); helper += b; steps += b + 1; for (let j = 1; j * j <= i; j++) { inner++; steps++; } } return { steps, helper, inner }; };
     const nsA = [2 ** 12, 2 ** 16, 2 ** 20];
-    ok(flat((n: number) => mixA(n).steps, (n: number) => n ** 1.5, nsA, 2) && !flat((n: number) => mixA(n).steps, (n: number) => n * Math.log2(n), nsA, 2), "m16 Q2a: mixA is Θ(n^1.5), not n log n");
-    ok(mixA(2 ** 20).inner > 10 * mixA(2 ** 20).helper, "m16 Q2a: the j loop is over 10 times bits' work at n = 2^20, so it dominates");
+    ok(flat((n: number) => mixA(n)!.steps, (n: number) => n ** 1.5, nsA, 2) && !flat((n: number) => mixA(n)!.steps, (n: number) => n * Math.log2(n), nsA, 2), "m16 Q2a: mixA is Θ(n^1.5), not n log n");
+    ok(mixA(2 ** 20)!.inner > 10 * mixA(2 ** 20)!.helper, "m16 Q2a: the j loop is over 10 times bits' work at n = 2^20, so it dominates");
     let loops = 0;
     const mixB = (n: number): number => { if (n <= 1) { loops++; return 1; } for (let i = 0; i * i < n; i++) loops++; return mixB(Math.trunc(n / 8)) + mixB(Math.trunc(n / 8)); };
     const runB = (n: number) => { loops = 0; mixB(n); return loops; };

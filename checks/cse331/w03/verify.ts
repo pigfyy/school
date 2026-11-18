@@ -1000,13 +1000,13 @@ console.log(`keys: ${counts.keys || 0} checks`);
   // the code page against Calculator.java
   const LISTING_DIFFS: Record<number, [text: string, why: string]> = {}; // line number -> [the page's text, why it differs from Calculator.java]. None.
   const code = blocks(pageOf("l6-code"));
-  const listing = new Map();
+  const listing = new Map<number, string>();
   let prev = 0;
   ok("l6-code", code.length === 3 && code.every((b) => b.cls.includes("listing")), `#l6-code has its three listings (main, CalcStack, the exceptions): ${code.length}`);
   for (const b of code) for (const r of b.rows) {
     ok("l6-code", r.n! > prev && !r.kind, `#l6-code: row ${r.n} after ${prev} (${r.kind || "plain"})`);
     prev = r.n ?? prev;
-    listing.set(r.n, r.src);
+    listing.set(r.n!, r.src);
   }
   for (let n = 1; n <= 238; n++) {
     const want = calcSrc[n - 1], got = listing.get(n);

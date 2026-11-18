@@ -763,7 +763,7 @@ for (const name of ["plain", "finally"]) {
   for (const u of units) u.text = `${rendered(u.html)}\n${narration(u.html)}\n${feedback(u.id)}`;
   const REF_NEXT = /^(?:\s*(?:$|[.,;:)!?])|\s+(?:and|or|vs\.?|is|are|to|than|has|promises|only|implies|with|holds|must|keeps|may|reaches|extends|implements|that|was|of)\b)/;
   const namesIn = (t: string) => {
-    const out = new Map();
+    const out = new Map<string, string>();
     const add = (nm: string, i: number) => { if (!out.has(nm)) out.set(nm, t.slice(Math.max(0, i - 40), i + 40).replace(/\s+/g, " ")); };
     for (const m of t.matchAll(/(?<![\w'’.\-\/[=⌃$])([A-Z])(?![\w'’\-\]])/g)) if (!"A".includes(m[1]) || REF_NEXT.test(t.slice(m.index + 1))) add(m[1], m.index);
     for (const m of t.matchAll(/(?<![\w-])([A-Z]\d)(?![\w-])/g)) add(m[1], m.index);
@@ -839,7 +839,7 @@ for (const name of ["plain", "finally"]) {
     for (const b of blocks(pageOf(code))) {
       if (/data-not-lecture/.test(b.attrs)) continue;
       ok("code-page", b.cls.includes("listing") && b.file! in SRC, `#${code}: a listing that isn't a lecture file: ${label(b)}`);
-      const seen = codeOf[lec][b.file!] ||= new Map();
+      const seen = codeOf[lec][b.file!] ||= new Map<number, string>();
       let last = null;
       for (const r of b.rows) {
         if (r.n === null) { ok("code-page", r.kind === "elide" && last !== null, `#${code} ${b.file}: an unnumbered row is "..." after a numbered one`); continue; }
@@ -871,7 +871,7 @@ for (const name of ["plain", "finally"]) {
     const v = b.changed;
     ok("excerpts", !v || (W.VARIANTS[v] && W.VARIANTS[v].file === b.file), `#${id} ${label(b)}: data-changed="${v}" names no copy of ${b.file} in sim.js`);
     if (v) changed++; else excerpts++;
-    const listing = codeOf[lec][b.file!] || new Map();
+    const listing = codeOf[lec][b.file!] || new Map<number, string>();
     const crow = v ? copyRows(v) : null;
     let dedentBy = null, last = null, skipped = false, added = 0;
     for (const r of b.rows) {

@@ -777,7 +777,7 @@ const SESSIONS: Record<string, { code: string; pages: string[] }> = {
     for (const b of blocks(pageOf(code))) {
       if (/data-not-lecture/.test(b.attrs)) continue;
       ok("code-page", b.cls.includes("listing") && b.file! in SRC, `#${code}: a listing that isn't a course file: ${label(b)}`);
-      const seen = codeOf[sess][b.file!] ||= new Map();
+      const seen = codeOf[sess][b.file!] ||= new Map<number, string>();
       const want = b.rows.map((r) => SRC[b.file!][r.n! - 1] ?? "");
       const d = Math.min(...want.filter((l) => l.trim()).map((l) => l.length - l.trimStart().length));
       b.rows.forEach((r, i) => {
@@ -788,7 +788,7 @@ const SESSIONS: Record<string, { code: string; pages: string[] }> = {
       });
     }
     for (const [f, rs] of Object.entries(CODE[code])) {
-      const want = ranges(rs), got = [...(codeOf[sess][f] || new Map()).keys()].sort((a, b) => a - b);
+      const want = ranges(rs), got = [...(codeOf[sess][f] || new Map<number, string>()).keys()].sort((a, b) => a - b);
       ok("code-page", JSON.stringify(want) === JSON.stringify(got), `#${code} shows lines ${rs} of ${f}: ${got.length} lines shown`);
     }
     ok("code-page", Object.keys(codeOf[sess]).every((f) => f in CODE[code]), `#${code} shows only the files CODE lists`);
