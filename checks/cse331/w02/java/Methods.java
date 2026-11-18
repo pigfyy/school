@@ -3,7 +3,7 @@ import java.io.InputStreamReader;
 import java.util.Arrays;
 
 /**
- * The small methods of Section 1 and Lectures 4 and 5, as the site shows them. verify.mjs checks that each method
+ * The small methods of Section 1 and Lectures 4 and 5, as the site shows them. verify.ts checks that each method
  * text in site/cse331/w02/methods-sim.js appears here word for word, then runs both on the same calls.
  * Reads one call per line on standard input ("pow 2 3", "indexOf 3,0,7 0 3 7") and prints one result per line.
  */

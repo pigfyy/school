@@ -170,7 +170,7 @@ function treeSteps(s: Rec, n: number | bigint) {
   const work = (l: Level) => (l.leaf ? `the base case, T(${l.size}) = ${l.each}` : s.f === "1" ? "1" : s.f === "n" ? `${l.size}` : `${l.size}² = ${l.each}`);
   const steps = L.map((l, i) => {
     if (i === 0) return `Level 0 is the first call: 1 call on n = ${l.size}. Work per call: ${work(l)}. Level work: 1 × ${l.each} = ${l.total}.`;
-    const up = L[i - 1]!;
+    const up = L[i - 1];
     const calls = `Each of the ${up.nodes} calls above makes ${s.a}: ${up.nodes} × ${s.a} = ${l.nodes} calls, each on ${up.size}/${s.b} = ${l.size}.`;
     return `Level ${i}. ${calls} Work per call: ${work(l)}. Level work: ${l.nodes} × ${l.each} = ${l.total}.`;
   });
@@ -227,7 +227,7 @@ function traverseSteps(t: TreeNode<Key>) {
     snap(n.key, [7], ["post"], n.right ? `Back up at ${n.key}: both subtrees are done. Post-order writes ${n.key}.` : `${n.key} has no right subtree. Post-order writes ${n.key}.`);
   };
   walk(t, "");
-  steps[steps.length - 1]!.say += ` Done: every node was written once by each order.`;
+  steps[steps.length - 1].say += ` Done: every node was written once by each order.`;
   return steps;
 }
 
@@ -329,7 +329,7 @@ function deleteSteps(t: Tree, key: number) {
   const kids = [cur.left, cur.right].filter(Boolean) as TreeNode[];
   const after = bstDelete(clone(t), key).root;
   if (kids.length === 0) { steps.push({ shape: shape(after), line: [9, 10], marks: marks(), vars: { key }, say: `${key} has no children: its parent now points to Null.` }); return steps; }
-  if (kids.length === 1) { const c = kids[0]!.key; steps.push({ shape: shape(after), line: [11, 12], marks: marks({ [c]: "new" }), vars: { key }, say: `${key} has one child, ${c}: its parent now points to ${c}, and ${c}'s subtree moves up with it.` }); return steps; }
+  if (kids.length === 1) { const c = kids[0].key; steps.push({ shape: shape(after), line: [11, 12], marks: marks({ [c]: "new" }), vars: { key }, say: `${key} has one child, ${c}: its parent now points to ${c}, and ${c}'s subtree moves up with it.` }); return steps; }
   steps.push({ shape: shape(t), line: [13], marks: marks({ [key]: "cmp" }), vars: { key },
     say: `${key} has two children, ${cur.left!.key} and ${cur.right!.key}. Its place needs a key bigger than everything on its left and smaller than everything on its right: the largest key on its left.` });
   let m: TreeNode = cur.left!;
@@ -375,7 +375,7 @@ type AvlFacts = {
 export type AvlStep = AvlFacts & { shape: string; heights: Record<number, number>; marks: Record<number, string>; line: number | number[] | null; say: string };
 function avlInsertSteps(startShape: string, key: number, recipe = "full") {
   let root = parseShape(startShape);
-  const L = AVL_LINE[recipe]!, steps: AvlStep[] = [];
+  const L = AVL_LINE[recipe], steps: AvlStep[] = [];
   const heights = () => { const m: Record<number, number> = {}; const w = (n: Tree) => { if (n) { m[n.key] = n.height; w(n.left); w(n.right); } }; w(root); return m; };
   const before = heights();
   const marks: Record<number, string> = {};
@@ -427,7 +427,7 @@ function avlInsertSteps(startShape: string, key: number, recipe = "full") {
     } else {
       const fixSay = { LL: `One rotation: rotate right at ${kf(a.key)}.`, RR: `One rotation: rotate left at ${kf(a.key)}.`,
         LR: `Two rotations: rotate left at ${kf(c1.key)}, then right at ${kf(a.key)}.`, RL: `Two rotations: rotate right at ${kf(c1.key)}, then left at ${kf(a.key)}.` }[kase];
-      snap([L.case!, L.fix[kase]!], `From ${kf(a.key)}, ${kf(key)} went ${SIDE[d1]} (to ${kf(c1.key)}), then ${SIDE[d2]} (to ${kf(c2.key)}): case ${kase}. ${fixSay}`, { kind: "case", case: kase });
+      snap([L.case!, L.fix[kase]], `From ${kf(a.key)}, ${kf(key)} went ${SIDE[d1]} (to ${kf(c1.key)}), then ${SIDE[d2]} (to ${kf(c2.key)}): case ${kase}. ${fixSay}`, { kind: "case", case: kase });
     }
     let top: TreeNode;
     if (d1 === d2) {

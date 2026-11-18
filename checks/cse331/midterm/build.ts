@@ -1,13 +1,14 @@
 // Builds site/cse331/midterm/index.html from the course's six official practice units.
 // Every item's answer boxes and key come from the unit's own answer table; its worked answer becomes the solution.
-// Run: bun checks/cse331/midterm/build.mjs
+// Run: bun checks/cse331/midterm/build.ts
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT, UNITS, parseUnit } from "./units.mjs";
+import { ROOT, UNITS, parseUnit } from "./units.ts";
+import type { Item, Question, Unit } from "./units.ts";
 
 const COURSE_URL = "https://courses.cs.washington.edu/courses/cse331/26au/practice";
 
-const OPTIONS = {
+const OPTIONS: Record<string, Record<string, string>> = {
   hoare: { T: "T, valid", F: "F, not valid" },
   loops: { Y: "Y, passes", N: "N, fails" },
   adts: { T: "T, always true", F: "F, not always" },
@@ -17,7 +18,7 @@ const OPTIONS = {
   subtyping: { Y: "Y, subtype", N: "N, not a subtype" },
 };
 
-const BLURB = {
+const BLURB: Record<string, string> = {
   hoare: "Is each triple valid? Forward and backward reasoning through assignments, sequences, conditionals and a loop.",
   loops: "For each candidate invariant, which of the three loop checks pass?",
   adts: "Which claims are representation invariants of Tally and IntSet, and which is the abstraction function?",
@@ -29,7 +30,7 @@ const BLURB = {
 const LOOP_COV = "Loop coverage: the body runs zero times, once, and more than once, in some test each, counting only the numbers of runs that some allowed input gives.";
 
 // Hints by page ("unit-qN") or by part ("unit-qN-pK"). They name the approach and never the answer.
-const HINTS = {
+const HINTS: Record<string, string[]> = {
   "hoare-q1": [
     "Reason backward: in the postcondition, put the assigned expression in place of the assigned variable, last line first. Then ask whether the precondition implies what you get.",
     "Suspect F? Find one state the precondition allows that ends outside the postcondition. Try boundary values like 0. If no state satisfies the precondition at all, the triple is valid.",
@@ -88,11 +89,11 @@ const HINTS = {
   ],
 };
 
-const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-const qTitle = (q) => q.title.replace(/^Question \d+:\s*/, "").replace(/^Hoare Triples$/, "Hoare triples");
+const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const qTitle = (q: Question) => q.title.replace(/^Question \d+:\s*/, "").replace(/^Hoare Triples$/, "Hoare triples");
 
 // The course's code listings become the site's dark code blocks; links to the course open in a new tab.
-function adapt(html) {
+function adapt(html: string) {
   return html
     .replace(/<div class="(?:stepper )?(?:backward )?highlight"><pre><code>/g, '<pre class="code"><code>')
     .replace(/<\/code><\/pre><\/div>/g, "</code></pre>")
@@ -101,19 +102,19 @@ function adapt(html) {
     .replace(/<p><strong>(Part \d+)<\/strong><\/p>/g, '<h3 class="part-head">$1</h3>');
 }
 
-function optionsFor(unit, item) {
+function optionsFor(unit: Unit, item: Item) {
   if (unit.id === "adts" && item.label === "g") return OPTIONS.adtsAF;
   return OPTIONS[unit.id];
 }
 
 // The three loop checks are named by what they ask, so a box reads on its own after the definitions scroll away.
-const LOOP_CHECKS = {
+const LOOP_CHECKS: Record<string, string> = {
   "Check (1)": "(1) <code>P</code> implies <code>I</code>",
   "Check (2)": "(2) the body keeps <code>I</code>",
   "Check (3)": "(3) <code>I</code> at exit implies <code>Q</code>",
 };
 
-function boxLabel(unit, item, head) {
+function boxLabel(unit: Unit, item: Item, head: string) {
   if (unit.id === "loops") return LOOP_CHECKS[head];
   if (head !== "Answer") return head;
   if (unit.id === "adts") return item.label === "g" ? "AF(this) = option" : "True of every object?";
@@ -121,7 +122,7 @@ function boxLabel(unit, item, head) {
   return head;
 }
 
-function taskHeading(unit, item) {
+function taskHeading(unit: Unit, item: Item) {
   const h = item.heading.replace(/<br\/?>/g, " ");
   switch (unit.id) {
     case "hoare": return `Triple ${item.label}`;
@@ -132,10 +133,10 @@ function taskHeading(unit, item) {
   }
 }
 
-function task(unit, q, item) {
+function task(unit: Unit, q: Question, item: Item) {
   const id = `cse331-mt-${unit.id}-q${q.n}-${item.label.toLowerCase()}`;
   const opts = optionsFor(unit, item);
-  const specs = item.keys.map((k, i) => {
+  const specs = item.keys.map((k, i: number) => {
     if (!(k.value in opts)) throw new Error(`${id}: key ${k.value} is not an option`);
     const optStr = Object.entries(opts).map(([v, l]) => `${v}:${l}`).join("|");
     return `    <div class="answer-spec" data-part="p${i + 1}" data-type="choice" data-answer="${k.value}" data-options="${esc(optStr)}" data-label="${esc(boxLabel(unit, item, k.head))}"></div>`;
@@ -146,7 +147,7 @@ function task(unit, q, item) {
     <h2>${taskHeading(unit, item)}</h2>
 ${item.prompt ? `    ${adapt(item.prompt)}\n` : ""}${specs.join("\n")}
     <div class="solution"><div class="steps"><ol>
-${item.steps.map((s) => `      <li>${adapt(s)}</li>`).join("\n")}
+${item.steps.map((s: string) => `      <li>${adapt(s)}</li>`).join("\n")}
       <li class="answer"><p>${keyLine}</p>${adapt(item.summary)}</li>
     </ol></div></div>
   </article>`;
@@ -155,17 +156,17 @@ ${item.steps.map((s) => `      <li>${adapt(s)}</li>`).join("\n")}
 // The first part's listing (and the sentences that introduce it) is what every item reads, so it becomes the sheet's
 // reference column. A "Part 1" heading inside it moves over to the items.
 const PART_HEAD = /<h3 class="part-head">[^<]*<\/h3>/g;
-function splitListing(intro) {
+function splitListing(intro: string): [listing: string | null, rest: string] {
   const end = intro.lastIndexOf("</pre>");
   if (end < 0) return [null, intro];
   const listing = intro.slice(0, end + 6);
   return [listing.replace(PART_HEAD, "").trim(), ((listing.match(PART_HEAD) || []).join("\n") + intro.slice(end + 6)).trim()];
 }
 
-function page(unit, q, qCount) {
+function page(unit: Unit, q: Question, qCount: number) {
   const id = `${unit.id}-q${q.n}`;
-  let listing = null;
-  const body = q.parts.map((part, pi) => {
+  let listing: string | null = null;
+  const body = q.parts.map((part, pi: number) => {
     let intro = adapt(part.intro);
     if (pi === 0) [listing, intro] = splitListing(intro);
     const hints = HINTS[`${id}-p${pi}`] || (pi === 0 ? HINTS[id] : null);

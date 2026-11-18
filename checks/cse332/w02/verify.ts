@@ -8,15 +8,15 @@
 // 3. Checks each misconception key is actually WRONG and has a message, and that numbers stated in prose match.
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url); // CommonJS site modules
+import { Grader as G } from "../../../site/core/grader.ts";
+import { Cse332W2Sim as Sim } from "../../../site/cse332/w02/sim.ts";
 const here = new URL(".", import.meta.url).pathname;
-const G = require("../../../site/core/grader.ts").Grader;
-const Sim = require("../../../site/cse332/w02/sim.ts").Cse332W2Sim;
 import { weekConfig } from "../../week-config.ts";
+import type { BoundSpec } from "../../../site/core/grader.ts";
+import type { HeapStep } from "../../../site/cse332/w02/sim.ts";
 
 let pass = 0, fail = 0;
-const ok = (cond, msg) => { if (cond) pass++; else { fail++; console.log("FAIL", msg); } };
+const ok = (cond: unknown, msg: string) => { if (cond) pass++; else { fail++; console.log("FAIL", msg); } };
 
 /* ---------------------------------------------------------------- 1. Java vs simulator */
 const JDIR = `${here}java/lecture3`;
@@ -26,8 +26,8 @@ execFileSync("java", ["-m", "jdk.compiler/com.sun.tools.javac.Main", "-d", "out"
 const raw = execFileSync("java", ["-cp", "out", "Lecture3"], { cwd: JDIR }).toString();
 writeFileSync(`${JDIR}/lecture3-output.jsonl`, raw);
 const lines = raw.trim().split("\n").map((l) => JSON.parse(l));
-const J = (t) => lines.filter((l) => l.t === t);
-const J1 = (t, pred = () => true) => J(t).find(pred);
+const J = (t: string) => lines.filter((l) => l.t === t);
+const J1 = (t: string, pred: (r: (typeof lines)[number]) => boolean = () => true) => J(t).find(pred);
 
 for (const r of J("search")) {
   const tr = Sim.binarySearchTrace(Sim.SLIDE_SORTED, r.k);
@@ -58,9 +58,9 @@ for (const r of J("binaryWorst")) {
 }
 // smallest n0 from the exact grader vs Java's scans
 {
-  const ex1 = { f: ["100", "10"], g: ["0", "0", "1"], rel: "O" };
-  const ex2 = { f: ["0", "-50", "13"], g: ["0", "0", "1"], rel: "Omega" };
-  const sq17 = { f: ["17", "0", "3"], g: ["0", "0", "1"], rel: "O" };
+  const ex1: BoundSpec = { f: ["100", "10"], g: ["0", "0", "1"], rel: "O" };
+  const ex2: BoundSpec = { f: ["0", "-50", "13"], g: ["0", "0", "1"], rel: "Omega" };
+  const sq17: BoundSpec = { f: ["17", "0", "3"], g: ["0", "0", "1"], rel: "O" };
   ok(Number(G.smallestN0(ex1, "10").n0) === J1("ex1").smallestN0 && J1("ex1").holdsAt10, "Example 1: smallest n0 (c=10) matches Java; slide's n0 = 10 holds");
   for (const r of J("ex2")) ok(Number(G.smallestN0(ex2, String(r.c)).n0) === r.smallestN0, `Example 2 c=${r.c}: n0 ${r.smallestN0}`);
   ok(G.smallestN0(ex2, "13").n0 === null && J1("ex2c13").anyN === false, "Example 2 c=13 never works (Java: no n up to 100,000)");
@@ -75,26 +75,26 @@ execFileSync("java", ["-m", "jdk.compiler/com.sun.tools.javac.Main", "-d", "out"
 const hraw = execFileSync("java", ["-cp", "out", "Heap"], { cwd: HDIR }).toString();
 writeFileSync(`${HDIR}/heap-output.jsonl`, hraw);
 const H = hraw.trim().split("\n").map((l) => JSON.parse(l));
-const HJ = (name) => H.find((r) => r.name === name);
-const liveOf = (st) => st.arr.slice(1, st.size + 1);
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const HJ = (name: string) => H.find((r) => r.name === name);
+const liveOf = (st: HeapStep) => st.arr.slice(1, st.size + 1);
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 // every stepper, on every Java case: same end state, same swaps, same returned value
 for (const r of H) {
-  const swapsSaid = (say) => Number((/(\d+) swaps?\b(?![\s\S]*\d+ swaps?\b)/.exec(say) || [])[1]);
+  const swapsSaid = (say: string) => Number((/(\d+) swaps?\b(?![\s\S]*\d+ swaps?\b)/.exec(say) || [])[1]);
   if (r.t === "insert") for (const gen of [Sim.insertIdeaSteps, Sim.insertCodeSteps]) {
-    const end = gen(r.start, r.x).at(-1);
+    const end = gen(r.start, r.x).at(-1)!;
     ok(same(liveOf(end), r.after) && end.swaps === r.swaps && end.done && swapsSaid(end.say) === r.swaps, `${gen.name} ${r.name}: ${liveOf(end)} vs Java ${r.after}`);
   }
   if (r.t === "extract") for (const gen of [Sim.extractIdeaSteps, Sim.extractCodeSteps]) {
-    const end = gen(r.start).at(-1);
+    const end = gen(r.start).at(-1)!;
     ok(same(liveOf(end), r.after) && end.swaps === r.swaps && end.returned === r.min && swapsSaid(end.say) === r.swaps, `${gen.name} ${r.name}: ${liveOf(end)} vs Java ${r.after}`);
   }
   if (r.t === "build") {
-    const steps = Sim.buildSteps(r.start), end = steps.at(-1);
+    const steps = Sim.buildSteps(r.start), end = steps.at(-1)!;
     ok(same(liveOf(end), r.after) && end.swaps === r.swaps && r.heap && swapsSaid(end.say) === r.swaps, `buildSteps ${r.name}`);
     // each "percolateDown(i)" step shows Java's array after percolateDown(i), and says how many swaps that call made
-    const after = Object.fromEntries(r.trace.map(([i, a]) => [i, a]));
+    const after = Object.fromEntries(r.trace.map(([i, a]: [number, number[]]) => [i, a]));
     let calls = 0, said = 0;
     steps.forEach((st) => {
       const m = /^percolateDown\((\d+)\)/.exec(st.say);
@@ -102,7 +102,7 @@ for (const r of H) {
       calls++;
       const k = (st.say.match(/is true, so swap\./g) || []).length;
       said += k;
-      ok(same(liveOf(st), after[Number(m[1])]) && swapsSaid(st.say) === k && st.mark.swap.length === k + 1, `buildSteps ${r.name}: state and swaps after percolateDown(${m[1]})`);
+      ok(same(liveOf(st), after[Number(m[1])]) && swapsSaid(st.say) === k && st.mark.swap!.length === k + 1, `buildSteps ${r.name}: state and swaps after percolateDown(${m[1]})`);
     });
     ok(calls === Math.floor(r.start.length / 2) && said === r.swaps, `buildSteps ${r.name}: one step per non-leaf call, ${said} swaps narrated`);
     const h = Sim.heapOf(r.start); const tr = Sim.buildHeap(h);
@@ -111,10 +111,10 @@ for (const r of H) {
   if (r.t === "seq") {
     const h = Sim.heapOf([]), out = [];
     for (const op of r.ops) { if (op < 0) out.push(Sim.heapExtract(h).min); else Sim.heapInsert(h, op); }
-    ok(same(out, r.out) && same(Sim.live(h), r.after) && Sim.isMinHeap(Sim.live(h)), `sequence ${r.name}`);
+    ok(same(out, r.out) && same(Sim.live(h), r.after) && Sim.isMinHeap(Sim.live(h) as number[]), `sequence ${r.name}`);
   }
   if (r.t === "numUnique") {
-    const end = Sim.numUniqueSteps(r.values).at(-1);
+    const end = Sim.numUniqueSteps(r.values).at(-1)!;
     ok(end.out === r.out && end.inner === r.inner && end.first === r.first, `numUnique ${r.values.join("")}: out ${end.out} inner ${end.inner}`);
   }
 }
@@ -122,11 +122,12 @@ for (const r of H) {
 for (const [kind, list] of Object.entries(Sim.HEAP_SCENARIOS)) for (const sc of list) {
   const r = HJ(sc.name);
   ok(r && r.t === kind && same(r.start, sc.start) && (sc.x === undefined || r.x === sc.x), `scenario ${kind}/${sc.name} is checked by Heap.java`);
-  const gens = { insert: [Sim.insertIdeaSteps, Sim.insertCodeSteps], extract: [Sim.extractIdeaSteps, Sim.extractCodeSteps], build: [Sim.buildSteps] }[kind];
+  // an insert generator also takes the item to insert
+  const gens = ({ insert: [Sim.insertIdeaSteps, Sim.insertCodeSteps], extract: [Sim.extractIdeaSteps, Sim.extractCodeSteps], build: [Sim.buildSteps] } as Record<string, ((levelOrder: number[], x?: number) => HeapStep[])[]>)[kind];
   for (const gen of gens) {
     const steps = kind === "insert" ? gen(sc.start, sc.x) : gen(sc.start);
-    const code = Sim.CODE[{ insertIdeaSteps: "insertIdea", insertCodeSteps: "insert", extractIdeaSteps: "extractIdea", extractCodeSteps: "extract", buildSteps: "build" }[gen.name]];
-    ok(steps.every((s) => s.line === null || [].concat(s.line).every((l) => code[l] !== undefined && code[l] !== "")), `${gen.name} ${sc.name}: every highlighted line exists`);
+    const code = Sim.CODE[({ insertIdeaSteps: "insertIdea", insertCodeSteps: "insert", extractIdeaSteps: "extractIdea", extractCodeSteps: "extract", buildSteps: "build" } as Record<string, keyof typeof Sim.CODE>)[gen.name]];
+    ok(steps.every((s) => s.line === null || ([] as number[]).concat(s.line).every((l) => code[l] !== undefined && code[l] !== "")), `${gen.name} ${sc.name}: every highlighted line exists`);
     ok(steps.every((s) => s.say && !/slide/i.test(s.say)), `${gen.name} ${sc.name}: narration has no slide references`);
     // the narrated arithmetic and comparisons are right
     for (const s of steps) {
@@ -172,8 +173,8 @@ for (const r of H.filter((x) => x.t === "build")) { const n = r.start.length, ca
 // function the supposition allows satisfies it, "never" if none does. The test functions run past the page's
 // ladder (n³, 3ⁿ) because Ω leaves f unbounded above.
 const TEST_FS = ["1", "log n", "n", "n log n", "n^2", "n^3", "2^n", "3^n"];
-const rel3 = (f, h, rel) => { const r = G.relate(f, h); return rel === "O" ? r.o : rel === "Omega" ? r.omega : r.theta; };
-const verdict = (sup, g, rel, h) => {
+const rel3 = (f: string, h: string, rel: string) => { const r = G.relate(f, h); return rel === "O" ? r.o : rel === "Omega" ? r.omega : r.theta; };
+const verdict = (sup: string, g: string, rel: string, h: string) => {
   const holds = TEST_FS.filter((f) => rel3(f, g, sup)).map((f) => rel3(f, h, rel));
   return holds.every(Boolean) ? "always" : holds.some(Boolean) ? "sometimes" : "never";
 };
@@ -184,7 +185,7 @@ const verdict = (sup, g, rel, h) => {
 // the c / n0 explorer's claims
 for (const cl of Sim.CLAIMS) ok(cl.cs.includes(cl.c0) && cl.n00 >= 1 && cl.n00 <= cl.N, `explorer claim ${cl.id} starts on a listed c`);
 {
-  const lin10 = { f: ["10", "2"], g: ["0", "1"], rel: "O" };
+  const lin10: BoundSpec = { f: ["10", "2"], g: ["0", "1"], rel: "O" };
   ok(G.smallestN0(lin10, "2").n0 === null && Number(G.smallestN0(lin10, "3").n0) === 10 && G.checkBound(lin10, "3", "10").holds && !G.checkBound(lin10, "3", "9").holds, "2n + 10 <= c n: c = 2 never, c = 3 exactly from n = 10");
   ok(G.checkBound({ f: ["10", "2"], g: ["0", "1"], rel: "Omega" }, "2", "1").holds, "2n + 10 >= 2n from n = 1");
 }
@@ -192,19 +193,19 @@ ok(G.smallestN0({ f: ["0", "-50", "13"], g: ["0", "0", "1"], rel: "Omega" }, "13
 
 /* ---------------------------------------------------------------- 2. answer keys in the HTML */
 const html = readFileSync(`${here}../../../site/cse332/w02/index.html`, "utf8");
-const attr = (tag, name) => { const m = new RegExp(`${name}='([^']*)'|${name}="([^"]*)"`).exec(tag); return m ? (m[1] ?? m[2]).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"') : null; };
-const taskOf = (idx) => { const before = html.slice(0, idx); const m = [...before.matchAll(/<article class="task" data-id="([^"]+)"/g)]; return m.length ? m[m.length - 1][1] : null; };
-const S = (n) => String(n);
-const worst = (n) => J1("binaryWorst", (r) => r.n === n).worst;
-const yn = (b) => (b ? "yes" : "no");
+const attr = (tag: string, name: string) => { const m = new RegExp(`${name}='([^']*)'|${name}="([^"]*)"`).exec(tag); return m ? (m[1] ?? m[2]).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"') : null; };
+const taskOf = (idx: number) => { const before = html.slice(0, idx); const m = [...before.matchAll(/<article class="task" data-id="([^"]+)"/g)]; return m.length ? m[m.length - 1][1] : null; };
+const S = (n: unknown) => String(n);
+const worst = (n: number) => J1("binaryWorst", (r) => r.n === n).worst;
+const yn = (b: unknown) => (b ? "yes" : "no");
 // an independent percolate (not sim.js) on a 1-based array h (h[0] unused), recording the live array after every swap
-const upT = (h, i) => { const states = []; while (i > 1 && h[i] < h[i >> 1]) { [h[i], h[i >> 1]] = [h[i >> 1], h[i]]; i >>= 1; states.push(h.slice(1).join(",")); } return { at: i, states }; };
-const downT = (h, i, size = h.length - 1) => { const states = []; while (i * 2 <= size) { let c = i * 2; if (c + 1 <= size && !(h[c] < h[c + 1])) c++; if (!(h[c] < h[i])) break; [h[c], h[i]] = [h[i], h[c]]; i = c; states.push(h.slice(1, size + 1).join(",")); } return { at: i, states }; };
-const heightI = (n) => { let h = 0; while (2 ** (h + 1) - 1 < n) h++; return h; };
+const upT = (h: (number | null)[], i: number) => { const states: string[] = []; while (i > 1 && h[i]! < h[i >> 1]!) { [h[i], h[i >> 1]] = [h[i >> 1], h[i]]; i >>= 1; states.push(h.slice(1).join(",")); } return { at: i, states }; };
+const downT = (h: (number | null)[], i: number, size = h.length - 1) => { const states: string[] = []; while (i * 2 <= size) { let c = i * 2; if (c + 1 <= size && !(h[c]! < h[c + 1]!)) c++; if (!(h[c]! < h[i]!)) break; [h[c], h[i]] = [h[i], h[c]]; i = c; states.push(h.slice(1, size + 1).join(",")); } return { at: i, states }; };
+const heightI = (n: number) => { let h = 0; while (2 ** (h + 1) - 1 < n) h++; return h; };
 
-const TRUTH = {};
-const BIGO_TRUTH = {};
-const FORMULA_TRUTH = {};
+const TRUTH: Record<string, string> = {};
+const BIGO_TRUTH: Record<string, string> = {};
+const FORMULA_TRUTH: Record<string, string> = {};
 /* Lecture 3 */
 Object.assign(TRUTH, {
   "cse332-w2-l3-search-double-n": (() => { const d = new Set(); for (let n = 1; n <= 5000; n++) d.add(Sim.worstGaps(2 * n).length - Sim.worstGaps(n).length); return d.size === 1 ? S([...d][0]) : "varies"; })(),
@@ -237,9 +238,9 @@ const l4Text = () => html.slice(html.indexOf('id="l4-goals"'), html.indexOf('id=
   const ins4 = HJ("qc-l4-insert-4"), at4 = (ins4.start.length + 1) >> ins4.swaps;
   const ext6 = HJ("qc-l4-extract"), at6 = ext6.after.indexOf(6) + 1;
   const pIns = HJ("p-l4-insert-4"), pExt = HJ("p-l4-extract"), at8 = pExt.after.indexOf(8) + 1;
-  const wrong = [null, 1, 3, 5, 7, 8, 9]; wrong[1] = wrong.pop(); { const big = wrong[2] > wrong[3] ? 2 : 3; [wrong[1], wrong[big]] = [wrong[big], wrong[1]]; }
+  const wrong = [null, 1, 3, 5, 7, 8, 9]; wrong[1] = wrong.pop()!; { const big = wrong[2]! > wrong[3]! ? 2 : 3; [wrong[1], wrong[big]] = [wrong[big], wrong[1]]; }
   const trace = HJ("p-l4-trace").out, ex2 = HJ("l4-trace-example2").out;
-  const pqRun = (ops) => { const w = [], out = []; for (const op of ops) { if (op < 0) { w.sort((a, b) => a - b); out.push(w.shift()); } else w.push(op); } return out; };
+  const pqRun = (ops: number[]) => { const w = [], out = []; for (const op of ops) { if (op < 0) { w.sort((a, b) => a - b); out.push(w.shift()); } else w.push(op); } return out; };
   const minNodes5 = (() => { let n = 1; while (heightI(n) < 5) n++; return n; })();
   Object.assign(TRUTH, {
     "cse332-w2-l4-pq-new-trace": S(pqRun([4, 2, 7, -1, 1, -1, -1])[2]),
@@ -250,18 +251,18 @@ const l4Text = () => html.slice(html.indexOf('id="l4-goals"'), html.indexOf('id=
     "cse332-w2-l4-height.h-10": S(heightI(10)), "cse332-w2-l4-height.h-15": S(heightI(15)), "cse332-w2-l4-height.h-16": S(heightI(16)),
     "cse332-w2-l4-insert-tree.swaps": S(pIns.swaps), "cse332-w2-l4-insert-tree.root-left": S(pIns.after[1]), "cse332-w2-l4-insert-tree.bottom-left": S(pIns.after[7]),
     "cse332-w2-l4-extract-tree.returned": S(pExt.min), "cse332-w2-l4-extract-tree.swaps": S(pExt.swaps), "cse332-w2-l4-extract-tree.new-root": S(pExt.after[0]), "cse332-w2-l4-extract-tree.parent-of-8": S(pExt.after[(at8 >> 1) - 1]),
-    "cse332-w2-l4-larger-child.valid-after-wrong": yn(Sim.isMinHeap(wrong.slice(1))),
+    "cse332-w2-l4-larger-child.valid-after-wrong": yn(Sim.isMinHeap(wrong.slice(1) as number[])),
     "cse332-w2-l4-larger-child.correct-root": S(HJ("p-l4-larger-child").after[0]), "cse332-w2-l4-larger-child.correct-swaps": S(HJ("p-l4-larger-child").swaps),
   });
   ok(same(ex2, [3, 1, 5, 6, 8]) && same(HJ("l4-trace-example1").out, [1, 3, 5, 6, 8]), "the lecture's two PQ examples print 3,1,5,6,8 and 1,3,5,6,8");
   ok(same(pIns.after, [2, 4, 3, 5, 6, 4, 8, 9]) && same(pExt.after, [3, 5, 4, 9, 6, 8]) && same(HJ("p-l4-larger-child").after, [3, 7, 5, 9, 8]), "L4 problem solutions' level orders");
   // every heap drawn on the page as a starting state is a valid min-heap, except the ones asked about
-  const drawn = [...html.matchAll(/<svg[^>]*>/g)].map((m) => m[0]).filter((t) => !/\bdata-step\b/.test(t)).map((t) => /data-tree="([^"]+)"/.exec(t)?.[1]).filter(Boolean);
+  const drawn = [...html.matchAll(/<svg[^>]*>/g)].map((m) => m[0]).filter((t) => !/\bdata-step\b/.test(t)).map((t) => /data-tree="([^"]+)"/.exec(t)?.[1]).filter(Boolean) as string[];
   // solution pictures (data-step) are the states the real percolate passes through, in order
   {
-    const task = (tid) => html.slice(html.indexOf(`data-id="${tid}"`), html.indexOf("</article>", html.indexOf(`data-id="${tid}"`)));
-    const steps = (tid) => [...task(tid).matchAll(/<svg[^>]*\bdata-step\b[^>]*data-tree="([^"]+)"/g)].map((m) => m[1]);
-    const statesOf = (gen) => { const seen = []; for (const st of gen) { const t = st.arr.slice(1, st.size + 1).join(","); if (seen.at(-1) !== t) seen.push(t); } return seen; };
+    const task = (tid: string) => html.slice(html.indexOf(`data-id="${tid}"`), html.indexOf("</article>", html.indexOf(`data-id="${tid}"`)));
+    const steps = (tid: string) => [...task(tid).matchAll(/<svg[^>]*\bdata-step\b[^>]*data-tree="([^"]+)"/g)].map((m) => m[1]);
+    const statesOf = (gen: HeapStep[]) => { const seen: string[] = []; for (const st of gen) { const t = st.arr.slice(1, st.size + 1).join(","); if (seen.at(-1) !== t) seen.push(t); } return seen; };
     const ins = statesOf(Sim.insertIdeaSteps([2, 5, 3, 9, 6, 4, 8], 4)).slice(1);
     ok(same(steps("cse332-w2-l4-insert-tree"), ins), `insert 4 pictures: ${steps("cse332-w2-l4-insert-tree").join(" | ")} vs ${ins.join(" | ")}`);
     const ext = statesOf(Sim.extractIdeaSteps([2, 5, 3, 9, 6, 4, 8])).slice(1);
@@ -281,7 +282,7 @@ const l4Text = () => html.slice(html.indexOf('id="l4-goals"'), html.indexOf('id=
   });
   {
     const out = pqRun([5, 6, 3, -1, 1, -1, -1, 8, -1, -1]);
-    const script = /id="pqvis" data-script="([^"]+)"/.exec(html)[1];
+    const script = /id="pqvis" data-script="([^"]+)"/.exec(html)![1];
     const ops = script.trim().split(/\s+/).flatMap((t) => (t === "-" ? [-1] : t.slice(1).split(",").map(Number)));
     ok(same(out, [3, 1, 5, 6, 8]) && same(pqRun(ops), out), `PQ worked example (${script}) prints ${pqRun(ops)}`);
     ok(same(pqRun([4, 2, 7, -1, 1, -1, -1]), [2, 1, 4]), "new trace prints 2, 1, 4 (a queue would print 4, 2, 7)");
@@ -295,18 +296,18 @@ const l4Text = () => html.slice(html.indexOf('id="l4-goals"'), html.indexOf('id=
 }
 /* Exercise 1 redo: count every arithmetic op and comparison, then read the growth class off doubling n */
 {
-  const q1 = (arr, denom) => { let ops = 1; if (denom === 0) return ops; let count = 0; for (let i = 0; ; i++) { ops++; if (!(i < arr.length)) break; ops += 2; if (arr[i] % denom === 0) { count++; ops++; } ops++; } return ops; };
-  const q2 = (n) => { let ops = 1, count = 0; if (n < 150) { for (let i = 0; ; i++) { ops++; if (!(i < n)) break; for (let j = i; ; j++) { ops++; if (!(j < n)) break; count++; ops += 2; } ops++; } } else { for (let i = 0; ; i++) { ops++; if (!(i < n)) break; count += n; ops += 2; } } return ops; };
-  const q3 = (n) => { let ops = 0; for (let i = 0; ; i++) { ops++; if (!(i < n)) break; for (let j = 0; ; j++) { ops += 2; if (!(j < i * i)) break; ops += 2; } ops++; } return ops; };
-  const f = (size) => 2 * size + (size + 1);
-  const q4 = (n, first) => { let ops = 1; const x = Math.min(first, n); for (let i = 0; ; i++) { ops++; if (!(i < x)) break; ops += f(n) + 1; } return ops; };
-  const fit = (T) => { const k = Math.round(Math.log2(T(600) / T(300))); return k === 0 ? "1" : k === 1 ? "n" : `n^${k}`; };
-  const arrs = (n) => [Array(n).fill(0), Array(n).fill(1), Array.from({ length: n }, (_, i) => i)];
-  const best1 = (n) => Math.min(...arrs(n).flatMap((a) => [0, 1, 2, 7].map((d) => q1(a, d))));
-  const worst1 = (n) => Math.max(...arrs(n).flatMap((a) => [0, 1, 2, 7].map((d) => q1(a, d))));
-  const firsts = (n) => [-5, 0, 1, Math.floor(n / 2), n, 2 * n];
+  const q1 = (arr: number[], denom: number) => { let ops = 1; if (denom === 0) return ops; let count = 0; for (let i = 0; ; i++) { ops++; if (!(i < arr.length)) break; ops += 2; if (arr[i] % denom === 0) { count++; ops++; } ops++; } return ops; };
+  const q2 = (n: number) => { let ops = 1, count = 0; if (n < 150) { for (let i = 0; ; i++) { ops++; if (!(i < n)) break; for (let j = i; ; j++) { ops++; if (!(j < n)) break; count++; ops += 2; } ops++; } } else { for (let i = 0; ; i++) { ops++; if (!(i < n)) break; count += n; ops += 2; } } return ops; };
+  const q3 = (n: number) => { let ops = 0; for (let i = 0; ; i++) { ops++; if (!(i < n)) break; for (let j = 0; ; j++) { ops += 2; if (!(j < i * i)) break; ops += 2; } ops++; } return ops; };
+  const f = (size: number) => 2 * size + (size + 1);
+  const q4 = (n: number, first: number) => { let ops = 1; const x = Math.min(first, n); for (let i = 0; ; i++) { ops++; if (!(i < x)) break; ops += f(n) + 1; } return ops; };
+  const fit = (T: (n: number) => number) => { const k = Math.round(Math.log2(T(600) / T(300))); return k === 0 ? "1" : k === 1 ? "n" : `n^${k}`; };
+  const arrs = (n: number) => [Array(n).fill(0), Array(n).fill(1), Array.from({ length: n }, (_, i) => i)];
+  const best1 = (n: number) => Math.min(...arrs(n).flatMap((a) => [0, 1, 2, 7].map((d) => q1(a, d))));
+  const worst1 = (n: number) => Math.max(...arrs(n).flatMap((a) => [0, 1, 2, 7].map((d) => q1(a, d))));
+  const firsts = (n: number) => [-5, 0, 1, Math.floor(n / 2), n, 2 * n];
   const got = { "q1.best": fit(best1), "q1.worst": fit(worst1), "q2.best": fit(q2), "q2.worst": fit(q2), "q3.best": fit(q3), "q3.worst": fit(q3),
-    "q4.best": fit((n) => Math.min(...firsts(n).map((x) => q4(n, x)))), "q4.worst": fit((n) => Math.max(...firsts(n).map((x) => q4(n, x)))) };
+    "q4.best": fit((n: number) => Math.min(...firsts(n).map((x) => q4(n, x)))), "q4.worst": fit((n: number) => Math.max(...firsts(n).map((x) => q4(n, x)))) };
   ok(q2(149) > 149 * 149 / 2 && q2(150) < 4 * 150, "doStuff: the n^2 branch stops at n = 150");
   for (const [k, cls] of Object.entries(got)) BIGO_TRUTH[`cse332-w2-ex1-${k}`] = cls;
   // 5.1: c = 2, n0 = 2 holds (and n0 = 1 fails); 5.2: equality with c = 16; 5.3: log2(10) < 4
@@ -320,14 +321,14 @@ const l4Text = () => html.slice(html.indexOf('id="l4-goals"'), html.indexOf('id=
   // the row-by-row numUnique stepper counts the same inner-loop steps as the line-by-line one (which Java checks)
   const arrays = [["a", "b", "c", "d", "e"], ["a", "a", "a", "a", "a"], ["a", "b", "a", "b"], ["a", "a", "b", "b", "c"], ["x"], ["p", "q", "p", "r", "q", "p"]];
   for (const a of arrays) {
-    const rows = Sim.numUniqueRows(a), steps = Sim.numUniqueSteps(a), end = steps.at(-1);
+    const rows = Sim.numUniqueRows(a), steps = Sim.numUniqueSteps(a), end = steps.at(-1)!;
     const sum = rows.reduce((t, r) => t + r.js.length, 0);
-    ok(sum === end.inner && rows.at(-1).inner === end.inner && rows.at(-1).out === end.out && rows.filter((r) => !r.skipped).length === end.out, `numUniqueRows ${a.join("")}: ${sum} inner steps, ${rows.at(-1).out} unique`);
+    ok(sum === end.inner && rows.at(-1)!.inner === end.inner && rows.at(-1)!.out === end.out && rows.filter((r) => !r.skipped).length === end.out, `numUniqueRows ${a.join("")}: ${sum} inner steps, ${rows.at(-1)!.out} unique`);
   }
   ok(Sim.numUniqueRows(["a", "b", "c", "d", "e"]).every((r) => !r.skipped) && Sim.numUniqueRows(["a", "a", "a", "a", "a"]).filter((r) => r.skipped).length === 4, "presets: all rows run vs. rows 1-4 skipped");
 }
 // numUnique written again here, apart from sim.js: per-i inner-loop runs and the (i, j) of every inner iteration
-const numUniqueRef = (vals) => {
+const numUniqueRef = (vals: string[]) => {
   const n = vals.length, seen = Array(n).fill(false), runs = Array(n).fill(0), pairs = [];
   let out = 0;
   for (let i = 0; i < n; i++) {
@@ -338,12 +339,12 @@ const numUniqueRef = (vals) => {
   return { out, runs, pairs, inner: pairs.length };
 };
 // the first n from which pred holds at every n checked after it
-const fromN = (pred, top = 20000) => { let start = null; for (let n = 1; n <= top; n++) { if (!pred(n)) start = null; else if (start === null) start = n; } return start; };
-const sliceOf = (marker, end) => { const a = html.indexOf(marker); return html.slice(a, html.indexOf(end, a)); };
-const pageOf = (id) => sliceOf(`<section class="page" id="${id}"`, "</section>");
-const taskHtml = (id) => sliceOf(`data-id="${id}"`, "</article>");
-const O_ = (f, g) => ({ f, g, rel: "O" }), W_ = (f, g) => ({ f, g, rel: "Omega" });
-const holdsFrom = (spec, c) => { const r = G.smallestN0(spec, c); return r.n0 === null ? null : Number(r.n0); };
+const fromN = (pred: (n: number) => boolean, top = 20000) => { let start: number | null = null; for (let n = 1; n <= top; n++) { if (!pred(n)) start = null; else if (start === null) start = n; } return start; };
+const sliceOf = (marker: string, end: string) => { const a = html.indexOf(marker); return html.slice(a, html.indexOf(end, a)); };
+const pageOf = (id: string) => sliceOf(`<section class="page" id="${id}"`, "</section>");
+const taskHtml = (id: string) => sliceOf(`data-id="${id}"`, "</article>");
+const O_ = (f: string[], g: string[]): BoundSpec => ({ f, g, rel: "O" }), W_ = (f: string[], g: string[]): BoundSpec => ({ f, g, rel: "Omega" });
+const holdsFrom = (spec: BoundSpec, c: string) => { const r = G.smallestN0(spec, c); return r.n0 === null ? null : Number(r.n0); };
 {
   for (const r of H.filter((x) => x.t === "numUnique")) {
     const ref = numUniqueRef(r.values);
@@ -351,7 +352,7 @@ const holdsFrom = (spec, c) => { const r = G.smallestN0(spec, c); return r.n0 ==
     const steps = Sim.numUniqueSteps(r.values);
     const rows = Sim.numUniqueRows(r.values);
     ok(same(rows.flatMap((x) => x.js.map((j) => [x.i, j])), ref.pairs), `stepper dots for ${r.values.join("")} are the real inner-loop (i, j)s`);
-    ok(rows.every((x, k) => x.inner === rows.slice(0, k + 1).reduce((t, y) => t + y.js.length, 0)), `${r.values.join("")}: each row's running count = dots drawn so far`);
+    ok(rows.every((x, k: number) => x.inner === rows.slice(0, k + 1).reduce((t, y) => t + y.js.length, 0)), `${r.values.join("")}: each row's running count = dots drawn so far`);
     for (const st of steps) for (const m of st.say.matchAll(/(\d+) \(first loop\) \+ (\d+) \(inner loop\) = (\d+)/g)) ok(Number(m[1]) === r.first && Number(m[2]) === r.inner && Number(m[1]) + Number(m[2]) === Number(m[3]), `${r.values.join("")}: "${m[0]}"`);
   }
   const abab = numUniqueRef(["a", "b", "a", "b"]), aabbc = ["a", "a", "b", "b", "c"];
@@ -360,10 +361,10 @@ const holdsFrom = (spec, c) => { const r = G.smallestN0(spec, c); return r.n0 ==
   const c2a = G.div(G.Q(7n), G.Q(1n, 10n)); // 7n = c·(n/10)
   const lin = O_(["0", "7"], ["0", "1/10"]), linW = W_(["0", "7"], ["0", "1/10"]);
   ok(G.checkBound(lin, "70", "1").holds && G.checkBound(linW, "70", "1").holds && holdsFrom(lin, "69") === null && holdsFrom(linW, "71") === null, "7n ∈ Θ(n/10): c = 70 works both ways, and only 70 does");
-  const v = (rel, h) => verdict("Omega", "n log n", rel, h);
+  const v = (rel: string, h: string) => verdict("Omega", "n log n", rel, h);
   Object.assign(TRUTH, {
     "cse332-w2-s2-parts-c": S(5 + 2),
-    "cse332-w2-s2-parts-n0": S(Math.max(fromN((n) => 3 * n * n <= 3 * n * n), fromN((n) => 9 <= n * n))),
+    "cse332-w2-s2-parts-n0": S(Math.max(fromN((n: number) => 3 * n * n <= 3 * n * n)!, fromN((n: number) => 9 <= n * n)!)),
     "cse332-w2-s2-squeeze-n0": S(Math.max(2, 5)),
     "cse332-w2-s2-theta-c1-omega": yn(holdsFrom(W_(["5", "0", "2"], ["0", "0", "4"]), "1") !== null),
     "cse332-w2-s2-numunique-abab": S(abab.inner),
@@ -371,11 +372,11 @@ const holdsFrom = (spec, c) => { const r = G.smallestN0(spec, c); return r.n0 ==
     "cse332-w2-s2-theta-2a-c": G.qToPlain(c2a),
     "cse332-w2-s2-q0-omega.o-n2": v("O", "n^2"), "cse332-w2-s2-q0-omega.omega-n": v("Omega", "n"), "cse332-w2-s2-q0-omega.o-n": v("O", "n"), "cse332-w2-s2-q0-omega.theta-nlogn": v("Theta", "n log n"),
   });
-  ok(fromN((n) => 5 * n ** 3 <= 5 * n ** 3 && 2 * n <= 2 * n ** 3) === 1 && G.checkBound(O_(["0", "2", "0", "5"], ["0", "0", "0", "1"]), "7", "1").holds && !G.checkBound(O_(["0", "2", "0", "5"], ["0", "0", "0", "1"]), "6", "1").holds, "by parts: 5n³ ≤ 5n³ and 2n ≤ 2n³ from n = 1, so c = 7; 6 isn't enough at n = 1");
+  ok(fromN((n: number) => 5 * n ** 3 <= 5 * n ** 3 && 2 * n <= 2 * n ** 3) === 1 && G.checkBound(O_(["0", "2", "0", "5"], ["0", "0", "0", "1"]), "7", "1").holds && !G.checkBound(O_(["0", "2", "0", "5"], ["0", "0", "0", "1"]), "6", "1").holds, "by parts: 5n³ ≤ 5n³ and 2n ≤ 2n³ from n = 1, so c = 7; 6 isn't enough at n = 1");
   ok(G.checkBound(O_(["9", "0", "3"], ["0", "0", "1"]), "4", "3").holds && !G.checkBound(O_(["9", "0", "3"], ["0", "0", "1"]), "4", "2").holds, "3n² + 9 ≤ 4n² exactly from n = 3");
   // numUnique formulas: worst n + n(n+1)/2, best 2n, against Java for n = 1..30
-  const counts = (n, kind) => H.find((r) => r.t === "numUnique" && r.values.length === n && r.values.every((x) => (kind === "d" ? x.startsWith("v") : x === "s")));
-  const at = (expr, n) => G.qToNumber(G.evalExact(expr, { n: G.Q(BigInt(n)) }));
+  const counts = (n: number, kind: string) => H.find((r) => r.t === "numUnique" && r.values.length === n && r.values.every((x: string) => (kind === "d" ? x.startsWith("v") : x === "s")));
+  const at = (expr: string, n: number) => G.qToNumber(G.evalExact(expr, { n: G.Q(BigInt(n)) }));
   for (let n = 1; n <= 30; n++) { const d = counts(n, "d"), s = counts(n, "s"); ok(at("n + n(n+1)/2", n) === d.first + d.inner && at("2n", n) === s.first + s.inner, `numUnique n=${n} formulas`); }
   Object.assign(FORMULA_TRUTH, { "cse332-w2-s2-numunique-model.worst": "n + n(n+1)/2", "cse332-w2-s2-numunique-model.best": "2n" });
   Object.assign(BIGO_TRUTH, { "cse332-w2-s2-numunique-model.worst-theta": "n + n(n+1)/2", "cse332-w2-s2-numunique-model.best-theta": "2n" });
@@ -385,16 +386,16 @@ const holdsFrom = (spec, c) => { const r = G.smallestN0(spec, c); return r.n0 ==
   const LEC = [1, 3, 2, 4, 7, 5, 6, 5, 9];
   const text = html.replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, " ");
   const fresh = () => [null, ...LEC];
-  const lv = (h) => h.slice(1).join(",");
-  const blockOf = (open, close) => { const at = html.indexOf(open); return html.slice(at, html.indexOf(close, at)); };
-  const picsIn = (block) => [...block.matchAll(/<svg[^>]*\bdata-step\b[^>]*data-tree="([^"]+)"/g)].map((m) => m[1]);
-  const pics5 = (tid) => picsIn(blockOf(`data-id="${tid}"`, "</article>"));
-  const sameList = (got, want, what) => ok(same(got, want), `${what}: ${got.join(" | ")} vs ${want.join(" | ")}`);
-  const dirOf = (h, i) => (upT(h.slice(), i).states.length ? "up" : downT(h.slice(), i).states.length ? "down" : "none");
+  const lv = (h: (number | null)[]) => h.slice(1).join(",");
+  const blockOf = (open: string, close: string) => { const at = html.indexOf(open); return html.slice(at, html.indexOf(close, at)); };
+  const picsIn = (block: string) => [...block.matchAll(/<svg[^>]*\bdata-step\b[^>]*data-tree="([^"]+)"/g)].map((m) => m[1]);
+  const pics5 = (tid: string) => picsIn(blockOf(`data-id="${tid}"`, "</article>"));
+  const sameList = (got: string[], want: string[], what: string) => ok(same(got, want), `${what}: ${got.join(" | ")} vs ${want.join(" | ")}`);
+  const dirOf = (h: (number | null)[], i: number) => (upT(h.slice(), i).states.length ? "up" : downT(h.slice(), i).states.length ? "down" : "none");
   ok(same(Sim.LECTURE_HEAP, LEC) && Sim.isMinHeap(LEC), "the lecture's heap is the min-heap 1, 3, 2, 4, 7, 5, 6, 5, 9");
 
   // quick checks on the lesson pages
-  const firstLeaf = (n) => { let i = 1; while (2 * i <= n) i++; return i; };
+  const firstLeaf = (n: number) => { let i = 1; while (2 * i <= n) i++; return i; };
   Object.assign(TRUTH, {
     "cse332-w2-l5-array-parent-of-11": S(Math.floor(11 / 2)),
     "cse332-w2-l5-array-children-of-5": S([2 * 5, 2 * 5 + 1].filter((c) => c <= 10).length),
@@ -403,10 +404,10 @@ const holdsFrom = (spec, c) => { const r = G.smallestN0(spec, c); return r.n0 ==
   });
 
   // problem 1: the lecture's four trees. Shape: no empty spot before the last node. Then order.
-  const classify = (t) => {
-    const v = t.split(",").map((x) => (x === "_" ? null : Number(x)));
+  const classify = (t: string) => {
+    const v = t.split(",").map((x: string) => (x === "_" ? null : Number(x)));
     if (v.slice(0, v.findLastIndex((x) => x !== null)).includes(null)) return "shape";
-    return v.every((x, k) => k === 0 || v[((k + 1) >> 1) - 1] <= x) ? "heap" : "order";
+    return v.every((x, k: number) => k === 0 || v[((k + 1) >> 1) - 1]! <= x!) ? "heap" : "order";
   };
   const four = [...blockOf('data-id="cse332-w2-l5-four-trees"', "</article>").matchAll(/<figcaption>([A-D])<\/figcaption><svg[^>]*data-tree="([^"]+)"/g)];
   sameList(four.map((m) => m[2]), ["3,4,5", "5,4,6", "3,4,10,5,6", "5,7,6,8,_,9"], "problem 1 draws the lecture's four trees");
@@ -420,15 +421,15 @@ const holdsFrom = (spec, c) => { const r = G.smallestN0(spec, c); return r.n0 ==
 
   // problem 3: the lecture's example, with a picture after every swap
   {
-    const h = [null], want = [];
-    const ins = (x) => { h.push(x); return upT(h, h.length - 1); };
-    const quiet = (xs) => xs.every((x) => ins(x).states.length === 0);
+    const h: (number | null)[] = [null], want: string[] = [];
+    const ins = (x: number) => { h.push(x); return upT(h, h.length - 1); };
+    const quiet = (xs: number[]) => xs.every((x) => ins(x).states.length === 0);
     ok(quiet([16, 32]), "16 and 32 go in with no swaps"); want.push(lv(h));
     want.push(...ins(4).states);
     ok(quiet([57, 80, 43]), "57, 80, 43 go in with no swaps"); want.push(lv(h));
     const r2 = ins(2); want.push(...r2.states);
     const inserted = h.slice();
-    const min = h[1]; h[1] = h.pop(); want.push(lv(h));
+    const min = h[1]; h[1] = h.pop()!; want.push(lv(h));
     want.push(...downT(h, 1).states);
     sameList(pics5("cse332-w2-l5-lecture-sequence"), want, "problem 3 pictures");
     const seq = HJ("p-l5-sequence");
@@ -446,7 +447,7 @@ const holdsFrom = (spec, c) => { const r = G.smallestN0(spec, c); return r.n0 ==
     const a = fresh(); a[5] = 0; const wantA = [lv(a)], dirA = dirOf(a, 5); const ra = upT(a, 5); wantA.push(...ra.states);
     const b = fresh(); b[3] = 8; const wantB = [lv(b)], dirB = dirOf(b, 3); const rb = downT(b, 3); wantB.push(...rb.states);
     sameList(pics5("cse332-w2-l5-change-key"), [...wantA, ...wantB], "problem 4 pictures");
-    ok(Sim.isMinHeap(a.slice(1)) && Sim.isMinHeap(b.slice(1)), "both changed keys end in a min-heap");
+    ok(Sim.isMinHeap(a.slice(1) as number[]) && Sim.isMinHeap(b.slice(1) as number[]), "both changed keys end in a min-heap");
     Object.assign(TRUTH, { "cse332-w2-l5-change-key.dir-a": dirA, "cse332-w2-l5-change-key.at-a": S(ra.at), "cse332-w2-l5-change-key.dir-b": dirB, "cse332-w2-l5-change-key.at-b": S(rb.at) });
     const u = fresh(); u[2] = 10; const wantU = [lv(u)], dirU = dirOf(u, 2); const ru = downT(u, 2); wantU.push(...ru.states);
     sameList(picsIn(blockOf('id="l5-update"', "</section>")), wantU, "changing-a-priority example pictures");
@@ -455,7 +456,7 @@ const holdsFrom = (spec, c) => { const r = G.smallestN0(spec, c); return r.n0 ==
 
   // problem 5: buildHeap on 7..1, a picture after every swap
   {
-    const h = [null, 7, 6, 5, 4, 3, 2, 1], want = [], per = {};
+    const h = [null, 7, 6, 5, 4, 3, 2, 1], want: string[] = [], per: Record<number, number> = {};
     for (let i = 7; i >= 1; i--) { const r = downT(h, i); per[i] = r.states.length; want.push(...r.states); }
     sameList(pics5("cse332-w2-l5-build7"), want, "problem 5 pictures");
     const java = HJ("p-l5-build7");
@@ -464,14 +465,14 @@ const holdsFrom = (spec, c) => { const r = G.smallestN0(spec, c); return r.n0 ==
       "cse332-w2-l5-build7.first-i": S(Math.max(...Object.keys(per).map(Number).filter((i) => per[i] > 0))),
       "cse332-w2-l5-build7.swaps-1": S(per[1]), "cse332-w2-l5-build7.total": S(want.length), "cse332-w2-l5-build7.at-7": S(h.indexOf(7)),
     });
-    const one = [null]; let byInsert = 0; for (const x of [7, 6, 5, 4, 3, 2, 1]) { one.push(x); byInsert += upT(one, one.length - 1).states.length; }
+    const one: (number | null)[] = [null]; let byInsert = 0; for (const x of [7, 6, 5, 4, 3, 2, 1]) { one.push(x); byInsert += upT(one, one.length - 1).states.length; }
     ok(byInsert === HJ("p-l5-build7-insert").swaps && text.includes(`Inserting the same values one at a time makes ${byInsert} swaps.`), `inserting 7..1 one at a time: ${byInsert} swaps`);
   }
 
   // problem 6 and the Θ(n) page: the most swaps a node can make is the number of levels below it
-  const below = (i, n) => { let d = 0; while (2 * i <= n) { i *= 2; d++; } return d; };
-  const sinks = (n) => Array.from({ length: n }, (_, k) => below(k + 1, n));
-  const total = (n) => sinks(n).reduce((s, d) => s + d, 0);
+  const below = (i: number, n: number) => { let d = 0; while (2 * i <= n) { i *= 2; d++; } return d; };
+  const sinks = (n: number) => Array.from({ length: n }, (_, k) => below(k + 1, n));
+  const total = (n: number) => sinks(n).reduce((s, d) => s + d, 0);
   {
     const s = sinks(31);
     Object.assign(TRUTH, { "cse332-w2-l5-sink-31.sink-1": S(s.filter((d) => d === 1).length), "cse332-w2-l5-sink-31.root": S(s[0]), "cse332-w2-l5-sink-31.total": S(total(31)) });
@@ -479,7 +480,7 @@ const holdsFrom = (spec, c) => { const r = G.smallestN0(spec, c); return r.n0 ==
     for (let d = 0; d <= 4; d++) { const k = s.filter((x) => x === d).length; ok(text.includes(`\\(${k} \\cdot ${d} = ${k * d}\\)`), `problem 6 board: ${k} nodes × ${d}`); }
     const s15 = sinks(15);
     ok(html.includes(`data-tree="${s15.join(",")}"`), "the 15-node picture shows the levels below each node");
-    const rows = [["leaves", 0], ["nodes", 1], ["nodes", 2], ["root", 3]].map(([name, d]) => { const k = s15.filter((x) => x === d).length; return `<tr><th>${k} ${name} × ${d}</th><td>${k * d}</td></tr>`; });
+    const rows = ([["leaves", 0], ["nodes", 1], ["nodes", 2], ["root", 3]] as [string, number][]).map(([name, d]) => { const k = s15.filter((x) => x === d).length; return `<tr><th>${k} ${name} × ${d}</th><td>${k * d}</td></tr>`; });
     ok(rows.every((r) => html.includes(r)) && html.includes(`<tr><th>Total</th><td class="best">${total(15)}</td></tr>`), "the 15-node table");
     ok(text.includes(`At most ${total(15)} swaps for 15 nodes. "15 calls × 3 swaps" would say ${15 * 3}`), "15 nodes: 11 swaps vs 45");
     const sizes = Array.from({ length: 5000 }, (_, k) => k + 1);
@@ -496,13 +497,13 @@ const seen = new Set();
 for (const m of html.matchAll(/<(div|li)\s[^>]*(data-answer|data-grader|data-bound)[^>]*>/g)) {
   const tag = m[0];
   const grader = attr(tag, "data-grader") || (attr(tag, "data-kind") === "num" ? "exact" : attr(tag, "data-kind") === "bigo" ? "bigo" : null);
-  const answer = attr(tag, "data-answer");
+  const answer = attr(tag, "data-answer")!;
   const part = attr(tag, "data-part");
-  const id = part ? `${taskOf(m.index)}.${part}` : attr(tag, "data-id");
+  const id = part ? `${taskOf(m.index)}.${part}` : attr(tag, "data-id")!;
   if (!grader || grader === "self" || grader === "mc" || grader === "bound") continue;
   keys++; seen.add(id);
-  const choices = attr(tag, "data-choices") ? JSON.parse(attr(tag, "data-choices")) : attr(tag, "data-options") ? attr(tag, "data-options").split("|").map((o) => o.split(":")[0]) : null;
-  const points = attr(tag, "data-points") ? JSON.parse(attr(tag, "data-points")) : null;
+  const choices = attr(tag, "data-choices") ? JSON.parse(attr(tag, "data-choices")!) : attr(tag, "data-options") ? attr(tag, "data-options")!.split("|").map((o) => o.split(":")[0]) : null;
+  const points = attr(tag, "data-points") ? JSON.parse(attr(tag, "data-points")!) : null;
   if (grader === "exact" || grader === "yesno" || grader === "choice") {
     const want = TRUTH[id];
     ok(want !== undefined, `${id}: no independent truth registered`);
@@ -512,7 +513,7 @@ for (const m of html.matchAll(/<(div|li)\s[^>]*(data-answer|data-grader|data-bou
     if (grader === "choice") ok(choices && choices.includes(answer), `${id}: the key is one of the options`);
   } else if (grader === "bigo") {
     const src = BIGO_TRUTH[id];
-    ok(src !== undefined && G.clsCmp(G.parseAsym(answer).cls, G.parseAsym(src).cls) === 0, `${id}: bigo key ${answer} is the class of ${src}`);
+    ok(src !== undefined && G.clsCmp(G.parseAsym(answer).cls!, G.parseAsym(src).cls!) === 0, `${id}: bigo key ${answer} is the class of ${src}`);
     ok(G.checkBigO(answer, answer).ok === true && !G.checkBigO(answer, answer).tag, `${id}: key is already simplified`);
   } else if (grader === "formula") {
     const src = FORMULA_TRUTH[id];
@@ -537,8 +538,8 @@ ok(keys >= 90, `found ${keys} auto-graded keys`);
 // every misconception tag has a message
 {
   const W = { WEEK: weekConfig(`${here}../../../site/cse332/w02/week.ts`) };
-  const tags = new Set([...html.matchAll(/data-miscon='([^']+)'/g)].flatMap((m) => Object.values(JSON.parse(m[1]))));
-  for (const t of tags) ok(W.WEEK.messages[t], `misconception tag "${t}" has a message`);
+  const tags = new Set([...html.matchAll(/data-miscon='([^']+)'/g)].flatMap((m) => Object.values(JSON.parse(m[1]) as Record<string, string>)));
+  for (const t of tags) ok(W.WEEK.messages![t], `misconception tag "${t}" has a message`);
 }
 
 // c/n0 problems: the solution's pairs hold, near misses fail (decision procedure vs brute force over a window)
@@ -548,9 +549,9 @@ const BOUND_SOLUTIONS = [
 ];
 for (const [tid, part, good, bad] of BOUND_SOLUTIONS) {
   const at = html.indexOf(`data-id="${tid}"`);
-  const tag = new RegExp(`<div class="answer-spec" data-part="${part}"[^>]*data-bound='([^']+)'`).exec(html.slice(at))[1];
+  const tag = new RegExp(`<div class="answer-spec" data-part="${part}"[^>]*data-bound='([^']+)'`).exec(html.slice(at))![1];
   const spec = JSON.parse(tag);
-  const brute = (c, n0) => {
+  const brute = (c: string, n0: string) => {
     const F = G.parsePoly(spec.f), Gp = G.parsePoly(spec.g), cc = G.evalExact(c);
     for (let n = BigInt(n0); n < BigInt(n0) + 20000n; n++) {
       const k = G.cmp(G.polyEval(F, n), G.mul(cc, G.polyEval(Gp, n)));
@@ -564,7 +565,7 @@ for (const [tid, part, good, bad] of BOUND_SOLUTIONS) {
 
 /* ---------------------------------------------------------------- 3. numbers stated in prose, and no slide references */
 const text = html.replace(/<!--[\s\S]*?-->/g, "").replace(/\s+/g, " ");
-const has = (s, why) => ok(text.includes(s), `page states "${s}" (${why})`);
+const has = (s: string, why: string) => ok(text.includes(s), `page states "${s}" (${why})`);
 has("4{,}402", "n^50 crossover"); has("between 4,401 and 4,402", "home prose");
 {
   const rows = [16, 1024, 1000000].map((n) => [n, Sim.binaryWorstExhaustive(n), Sim.worstGaps(n).length]);
@@ -575,7 +576,7 @@ ok(Math.abs(Math.log2(5) - 2.32) < 0.005, "log2 5 ≈ 2.32");
 {
   const ns = [1, 5, 10, 20, 100];
   const cells = html.replace(/<td class="best">/g, "<td>");
-  for (const [name, F] of [["10n", (n) => 10 * n], ["n^2", (n) => n * n]]) ok(cells.includes(ns.map((n) => `<td>${F(n).toLocaleString("en-US")}</td>`).join("")), `table row ${name} at n = ${ns}`);
+  for (const [name, F] of [["10n", (n: number) => 10 * n], ["n^2", (n: number) => n * n]] as [string, (n: number) => number][]) ok(cells.includes(ns.map((n) => `<td>${F(n).toLocaleString("en-US")}</td>`).join("")), `table row ${name} at n = ${ns}`);
   const bestA = ns.filter((n) => 10 * n < n * n).map((n) => `<td class="best">${(10 * n).toLocaleString("en-US")}</td>`).join("");
   const bestB = ns.filter((n) => n * n < 10 * n).map((n) => `<td class="best">${n * n}</td>`).join("");
   ok(html.includes(bestA) && html.includes(bestB), "cheaper cell highlighted, ties left plain");
@@ -584,7 +585,7 @@ ok(Math.abs(Math.log2(5) - 2.32) < 0.005, "log2 5 ≈ 2.32");
 }
 for (const [f, g] of [["3n + 5", "n"], ["n^2 + 100n", "n^2"], ["4 log n + 7", "log n"], ["2^n + n^3", "2^n"]]) ok(G.relate(f, g).theta, `bucket of ${f} is ${g}`);
 {
-  const say = { "O(n^2)": "o", "O(n)": "o", "O(\\log n)": "o", "\\Omega(n)": "omega", "\\Omega(n^2)": "omega", "\\Theta(n)": "theta" };
+  const say: Record<string, "o" | "omega" | "theta"> = { "O(n^2)": "o", "O(n)": "o", "O(\\log n)": "o", "\\Omega(n)": "omega", "\\Omega(n^2)": "omega", "\\Theta(n)": "theta" };
   const board = html.slice(html.indexOf("Which claims about \\(f(n) = 2n + 10\\) are true?"));
   for (const [claim, key] of Object.entries(say)) {
     const g = claim.replace(/^\\?\w+\((.*)\)$/, "$1").replace(/\\/g, "");
@@ -605,11 +606,11 @@ ok(heightI(9) === 3, "the lecture's 9-node heap has height 3");
 {
   const s2 = ["s2-goals", "s2-sometimes", "s2-parts", "s2-squeeze", "s2-theta", "s2-numunique", "s2-problems"].map(pageOf).join("");
   const s2text = s2.replace(/\s+/g, " ");
-  const says = (s, why) => ok(s2text.includes(s), `Section 2 states "${s}" (${why})`);
+  const says = (s: string, why: string) => ok(s2text.includes(s), `Section 2 states "${s}" (${why})`);
   // always / sometimes / never tables: ✓ and ✗ from the class engine, the verdict from the brute force over test functions
-  const tex2g = (t) => t.replace(/\\log\s*/g, " log ").replace(/\s+/g, " ").trim();
-  const WORD = { always: "always", sometimes: "sometimes", never: "never" };
-  const verdictTable = (where, src, sup, g, ends) => {
+  const tex2g = (t: string) => t.replace(/\\log\s*/g, " log ").replace(/\s+/g, " ").trim();
+  const WORD: Record<string, string> = { always: "always", sometimes: "sometimes", never: "never" };
+  const verdictTable = (where: string, src: string, sup: string, g: string, ends: [string, string]) => {
     const rows = [...src.matchAll(/<tr><th>\\\((?:f \\in )?(O|\\Omega|\\Theta)\(([^)]*)\)\\\)<\/th><td class="(yes|no)">[✓✗]<\/td><td class="(yes|no)">[✓✗]<\/td><td class="said">(always|sometimes|never)<span class="reason">([\s\S]*?)<\/span><\/td><\/tr>/g)];
     ok(rows.length === 4, `${where}: 4 verdict rows, each with a reason (found ${rows.length})`);
     for (const [, relTex, hTex, a, b, word, reason] of rows) {
@@ -625,16 +626,16 @@ ok(heightI(9) === 3, "the lecture's 9-node heap has height 3");
   verdictTable("s2-sometimes worked example", pageOf("s2-sometimes"), "O", "n", ["1", "n"]);
   verdictTable("practice 1 solution", taskHtml("cse332-w2-s2-q0-omega"), "Omega", "n log n", ["n log n", "2^n"]);
   ok(TEST_FS.filter((f) => rel3(f, "n", "O")).join() === "1,log n,n" && /<li class="band end"><b>1<\/b>[\s\S]*<li class="band"><b>log n<\/b>[\s\S]*<li class="band end"><b>n<\/b>[\s\S]*<li><b>n log n<\/b>/.test(pageOf("s2-sometimes")), "the ladder shades the listed buckets in O(n), slowest and fastest circled");
-  ok(fromN((n) => Math.sqrt(n) <= n) === 1 && fromN((n) => Math.log2(n) <= Math.sqrt(n)) === 16, "√n sits between log n (from n = 16) and n, inside O(n)");
+  ok(fromN((n: number) => Math.sqrt(n) <= n) === 1 && fromN((n: number) => Math.log2(n) <= Math.sqrt(n)) === 16, "√n sits between log n (from n = 16) and n, inside O(n)");
   says("Growth rates in between, like \\(\\sqrt n\\), are possible too.", "the shaded buckets are only examples");
   ok(!rel3("1", "log n", "Theta") && !rel3("n", "log n", "Theta") && rel3("log n", "log n", "Theta") && verdict("O", "n", "Theta", "log n") === "sometimes", "f ∈ O(n), f ∈ Θ(log n)?: 1 and n fail, log n passes, so sometimes");
   says("\\(f = 1\\) fails and \\(f = n\\) fails. But \\(f = \\log n\\) is allowed, and it passes.", "why examples can't prove never");
   ok(!/Both pass: always true|Why two tests are enough/.test(s2), "the old two-ends rule is gone");
-  ok(fromN((n) => n * Math.log2(n) >= n) === 2, "n log n ≥ n exactly from n = 2 (practice 1's always reason)");
+  ok(fromN((n: number) => n * Math.log2(n) >= n) === 2, "n log n ≥ n exactly from n = 2 (practice 1's always reason)");
   says("once \\(n \\ge 2\\), \\(\\log n \\ge 1\\)", "practice 1's always reason");
 
   // multiple-choice quick checks: the marked option is the computed truth
-  const mcRight = (id) => { const blk = sliceOf(`data-id="${id}"`, '<div class="row">'); const m = /<label data-correct>([\s\S]*?)<span class="why"/.exec(blk); return m ? m[1].replace(/<[^>]+>/g, "").trim() : null; };
+  const mcRight = (id: string) => { const blk = sliceOf(`data-id="${id}"`, '<div class="row">'); const m = /<label data-correct>([\s\S]*?)<span class="why"/.exec(blk); return m ? m[1].replace(/<[^>]+>/g, "").trim() : null; };
   const ASN = { always: "Always true", sometimes: "Sometimes true", never: "Always false" };
   let twoLinear = true;
   for (let n = 2; n <= 40; n++) for (let s = 0; s < 20; s++) {
@@ -653,51 +654,51 @@ ok(heightI(9) === 3, "the lecture's 9-node heap has height 3");
   const mcIds = [...s2.matchAll(/class="check" data-id="([^"]+)" data-grader="mc"/g)].map((m) => m[1]);
   ok(same(mcIds.sort(), Object.keys(MC).sort()), `every Section 2 multiple-choice check has a computed truth (${mcIds.join(", ")})`);
   for (const [id, want] of Object.entries(MC)) ok(mcRight(id)?.startsWith(want), `${id}: marked "${mcRight(id)}", truth "${want}"`);
-  ok(holdsFrom(W_(["0", "-8", "4"], ["0", "0", "1"]), "3") === 8 && fromN((n) => 8 * n <= n * n) === 8, "drop-negative fix: 8n ≤ n² and 4n² − 8n ≥ 3n² exactly from n = 8");
+  ok(holdsFrom(W_(["0", "-8", "4"], ["0", "0", "1"]), "3") === 8 && fromN((n: number) => 8 * n <= n * n) === 8, "drop-negative fix: 8n ≤ n² and 4n² − 8n ≥ 3n² exactly from n = 8");
   says("for n ≥ 8, 8n ≤ n², so 4n² − 8n ≥ 3n². That's c = 3, n₀ = 8.", "drop-negative fix");
 
   // Proof by parts: 4n² + 3n + 5 ≤ 12n² from n = 1, term by term
-  ok(fromN((n) => 4 * n * n <= 4 * n * n && 3 * n <= 3 * n * n && 5 <= 5 * n * n) === 1 && 4 + 3 + 5 === 12 && G.checkBound(O_(["5", "3", "4"], ["0", "0", "1"]), "12", "1").holds, "by parts: each term from n = 1, c = 12");
+  ok(fromN((n: number) => 4 * n * n <= 4 * n * n && 3 * n <= 3 * n * n && 5 <= 5 * n * n) === 1 && 4 + 3 + 5 === 12 && G.checkBound(O_(["5", "3", "4"], ["0", "0", "1"]), "12", "1").holds, "by parts: each term from n = 1, c = 12");
   says("\\(c = 4 + 3 + 5 = 12\\); every step holds from \\(n = 1\\), so \\(n_0 = 1\\)", "by-parts sum");
   says("\\(9 \\le n^2\\) (true for \\(n \\ge 3\\))", "parts-n0 premise");
-  ok(fromN((n) => 9 <= n * n) === 3, "9 ≤ n² exactly from n = 3");
+  ok(fromN((n: number) => 9 <= n * n) === 3, "9 ≤ n² exactly from n = 3");
 
   // The squeeze: n² + 4 ≤ 2n² from n = 2, 2n² ≤ 2n³ from n = 1, and the table of values
-  ok(fromN((n) => n * n + 4 <= 2 * n * n) === 2 && fromN((n) => 2 * n * n <= 2 * n ** 3) === 1 && G.checkBound(O_(["4", "0", "1"], ["0", "0", "0", "1"]), "2", "2").holds && !G.checkBound(O_(["4", "0", "1"], ["0", "0", "0", "1"]), "2", "1").holds, "squeeze example: f ≤ f' from n = 2, f' ≤ 2n³ from n = 1, so (c, n₀) = (2, 2) and n₀ = 1 fails");
+  ok(fromN((n: number) => n * n + 4 <= 2 * n * n) === 2 && fromN((n: number) => 2 * n * n <= 2 * n ** 3) === 1 && G.checkBound(O_(["4", "0", "1"], ["0", "0", "0", "1"]), "2", "2").holds && !G.checkBound(O_(["4", "0", "1"], ["0", "0", "0", "1"]), "2", "1").holds, "squeeze example: f ≤ f' from n = 2, f' ≤ 2n³ from n = 1, so (c, n₀) = (2, 2) and n₀ = 1 fails");
   {
-    const tr = (label, F) => `<tr><th>${label}</th>${[1, 2, 3, 4].map((n) => `<td${n === 1 && label.startsWith("\\(f =") ? ' class="no"' : ""}>${F(n)}</td>`).join("")}</tr>`;
-    const rows = [tr("\\(f = n^2 + 4\\)", (n) => n * n + 4), tr("\\(f' = 2n^2\\)", (n) => 2 * n * n), tr("\\(c\\cdot g = 2n^3\\)", (n) => 2 * n ** 3)];
+    const tr = (label: string, F: (n: number) => number | string) => `<tr><th>${label}</th>${[1, 2, 3, 4].map((n) => `<td${n === 1 && label.startsWith("\\(f =") ? ' class="no"' : ""}>${F(n)}</td>`).join("")}</tr>`;
+    const rows = [tr("\\(f = n^2 + 4\\)", (n: number) => n * n + 4), tr("\\(f' = 2n^2\\)", (n: number) => 2 * n * n), tr("\\(c\\cdot g = 2n^3\\)", (n: number) => 2 * n ** 3)];
     ok(rows.every((r) => pageOf("s2-squeeze").includes(r)), "squeeze table values");
     ok([2, 3, 4].every((n) => n * n + 4 <= 2 * n * n && 2 * n * n <= 2 * n ** 3) && 1 + 4 > 2 * 1, "squeeze table: rows ordered from n = 2, f on top at n = 1");
   }
   says("same as \\(4 \\le n^2\\): true from \\(n = 2\\)", "squeeze n₀");
-  ok(fromN((n) => n <= n * Math.log2(n)) === 2 && 1 * Math.log2(1) === 0, "n ≤ n log n from n = 2; log 1 = 0 (practice problem 3)");
+  ok(fromN((n: number) => n <= n * Math.log2(n)) === 2 && 1 * Math.log2(1) === 0, "n ≤ n log n from n = 2; log 1 = 0 (practice problem 3)");
   says("your first comparison, \\(f \\le f'\\), holds for \\(n \\ge 2\\). Your second, \\(f' \\le c\\cdot g\\), holds for \\(n \\ge 5\\).", "squeeze quick check's two starts");
   ok(!/n \\le n\\log_2 n/.test(pageOf("s2-squeeze")), "the squeeze quick check doesn't ask practice problem 3's key step");
 
   // Θ proofs: 2n² + 5 ∈ Θ(4n²) with (1, 3) and (1/2, 1), and no single c works for both parts
   const t2 = O_(["5", "0", "2"], ["0", "0", "4"]), t2w = W_(["5", "0", "2"], ["0", "0", "4"]);
-  ok(fromN((n) => 5 <= n * n) === 3 && 3 ** 2 === 9 && G.checkBound(t2, "1", "3").holds && G.checkBound(t2w, "1/2", "1").holds, "Θ example: 5 ≤ n² from n = 3; (1, 3) and (½, 1) hold");
+  ok(fromN((n: number) => 5 <= n * n) === 3 && 3 ** 2 === 9 && G.checkBound(t2, "1", "3").holds && G.checkBound(t2w, "1/2", "1").holds, "Θ example: 5 ≤ n² from n = 3; (1, 3) and (½, 1) hold");
   ok(Array.from({ length: 400 }, (_, k) => `${k + 1}/40`).every((c) => holdsFrom(t2, c) === null || holdsFrom(t2w, c) === null), "Θ example: no single c works for both parts (they have to differ)");
   says("true from \\(n = 3\\), since \\(3^2 = 9\\)", "Θ example n₀");
 
   // numUnique's worked example, from the reference implementation (and Java ran the same two arrays)
   {
-    const row = (name, vals) => { const r = numUniqueRef(vals); return `<li><span class="lab">${name}</span><span class="mth">\\(${r.runs.join("+")} = ${r.inner}\\)</span><span class="note">${r.runs.filter(Boolean).length === 1 ? "only \\(i = 0\\) runs it" : `inner loop for \\(i = 0\\) to \\(${vals.length - 1}\\)`}; plus the first loop's ${vals.length} makes ${vals.length + r.inner}</span></li>`; };
+    const row = (name: string, vals: string[]) => { const r = numUniqueRef(vals); return `<li><span class="lab">${name}</span><span class="mth">\\(${r.runs.join("+")} = ${r.inner}\\)</span><span class="note">${r.runs.filter(Boolean).length === 1 ? "only \\(i = 0\\) runs it" : `inner loop for \\(i = 0\\) to \\(${vals.length - 1}\\)`}; plus the first loop's ${vals.length} makes ${vals.length + r.inner}</span></li>`; };
     ok(pageOf("s2-numunique").includes(row("all different", ["a", "b", "c", "d", "e"])) && pageOf("s2-numunique").includes(row("all the same", ["a", "a", "a", "a", "a"])), "numUnique worked-example lines");
     ok(["abcde", "aaaaa"].every((v) => H.some((r) => r.t === "numUnique" && r.values.join("") === v)) && s2.includes('data-nu="distinct" aria-pressed="false">all different: a b c d e') && s2.includes('data-nu="same" aria-pressed="false">all the same: a a a a a'), "the stepper's two arrays are the table's, and Java ran both");
   }
 
   // practice solutions: the pairs each written proof states
   {
-    const big = (n) => BigInt(n);
+    const big = (n: number) => BigInt(n);
     let d1 = true, d13 = true;
     for (let n = 1n; n <= 3000n; n++) { if (!(7n * n * n <= 7n * n ** 4n && 3n * n <= 3n * n ** 4n && 7n * n * n + 3n * n <= 10n * n ** 4n)) d1 = false; if (n >= 3n && 7n * n * n + 3n * n > n ** 4n) d13 = false; }
     ok(d1 && d13 && 7n * big(2) ** 2n + 3n * big(2) > big(2) ** 4n, "1d: (10, 1) by parts and (1, 3) hold; (1, 2) fails at n = 2");
     let e = true; for (let n = 2; n <= 100000; n++) if (n + 2 * n * Math.log2(n) > 3 * n * Math.log2(n) + 1e-9) e = false;
     ok(e && 1 + 2 * Math.log2(1) > 3 * Math.log2(1), "1e: n + 2n log n ≤ 3n log n from n = 2; fails at n = 1 (1 vs 0)");
-    ok(fromN((n) => 10 <= n * n) === 4 && G.checkBound(O_(["0", "10", "0", "1"], ["0", "0", "0", "3"]), "1", "4").holds && G.checkBound(W_(["0", "10", "0", "1"], ["0", "0", "0", "3"]), "1/3", "1").holds, "2b: 10 ≤ n² from n = 4; (1, 4) and (⅓, 1) hold");
-    const t = (id) => taskHtml(id).replace(/\s+/g, " ");
+    ok(fromN((n: number) => 10 <= n * n) === 4 && G.checkBound(O_(["0", "10", "0", "1"], ["0", "0", "0", "3"]), "1", "4").holds && G.checkBound(W_(["0", "10", "0", "1"], ["0", "0", "0", "3"]), "1/3", "1").holds, "2b: 10 ≤ n² from n = 4; (1, 4) and (⅓, 1) hold");
+    const t = (id: string) => taskHtml(id).replace(/\s+/g, " ");
     ok(t("cse332-w2-s2-parts-1d").includes("Let \\(c = 10\\) and \\(n_0 = 1\\)") && t("cse332-w2-s2-parts-1d").includes("\\(c = 1\\), \\(n_0 = 3\\)"), "1d solution states (10, 1) and (1, 3)");
     ok(t("cse332-w2-s2-squeeze-1e").includes("Let \\(c = 3\\) and \\(n_0 = 2\\)"), "1e solution states (3, 2)");
     ok(t("cse332-w2-s2-write-theta-2b").includes("Let \\(c = 1\\) and \\(n_0 = 4\\)") && t("cse332-w2-s2-write-theta-2b").includes("Let \\(c = \\tfrac13\\) and \\(n_0 = 1\\)"), "2b solution states (1, 4) and (⅓, 1)");

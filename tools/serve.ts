@@ -52,5 +52,5 @@ if (import.meta.main) {
   const server = serve({ port, db });
   console.log(local
     ? `http://localhost:${server.port}/   answers in local PGlite (${LOCAL_DIR})${seeded ? "; sign in as dev / dev" : ""}; to add a user, stop this and run bun tools/db.ts --local add-user <name>`
-    : `http://localhost:${server.port}/   answers in the REAL Neon database (${new URL(url!).host}), the one the live site and Dot use; bun dev --local for a scratch one`);
+    : `http://localhost:${server.port}/   answers in the REAL Neon database (${new URL(url).host}), the one the live site and Dot use; bun dev --local for a scratch one`);
 }

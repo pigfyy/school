@@ -253,7 +253,7 @@ function run(args: string[], opts: SumOptions = {}): SumRun {
       return fail(`could not read input: ${shown} (${r.dir ? "Is a directory" : r.error})`, 69);
     }
     res.source = { kind: "file", name: r.file };
-    text = files[r.file]!;
+    text = files[r.file];
   }
 
   let sum = 0n, count = 0n;
@@ -520,12 +520,12 @@ function execLine(sh: Shell, line: string, keyboard: string | null): ExecResult 
         continue;
       }
       const stdinText = () => {
-        const f = fds[0]!;
+        const f = fds[0];
         if (f.kind === "tty") return readTerminal();
         return f.text == null ? "" : f.text;
       };
-      const out = (t: string) => writeTo(fds[1]!, t, 1);
-      const err = (t: string) => writeTo(fds[2]!, t, 2);
+      const out = (t: string) => writeTo(fds[1], t, 1);
+      const err = (t: string) => writeTo(fds[2], t, 2);
       status = runCommand(sh, cmd.argv, { stdinText, out, err, note: (t: string) => entries.push({ kind: "note", text: t }), result });
       if (status === "clear") { entries.length = 0; result.cleared = true; status = 0; }
       input = pipeOut.buf.join("");
@@ -568,7 +568,7 @@ function runCommand(sh: Shell, argv: string[], io: IO): number | "clear" {
       for (const f of list) {
         if (f === "-") { io.out(io.stdinText()); continue; }
         const t = resolve(f, sh.files, { strictSlash: true });
-        if (t.file) io.out(sh.files[t.file]!);
+        if (t.file) io.out(sh.files[t.file]);
         else { io.err(`cat: ${f}: ${t.dir ? "Is a directory" : t.error}\n`); st = 1; }
       }
       return st;

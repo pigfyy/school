@@ -21,7 +21,7 @@ export async function importWeeks(db: Db, name: string, rows: WeekRow[]) {
 }
 
 async function readPassword(): Promise<string> {
-  if (!process.stdin.isTTY) return (await Bun.stdin.text()).split(/\r?\n/)[0]!;
+  if (!process.stdin.isTTY) return (await Bun.stdin.text()).split(/\r?\n/)[0];
   process.stderr.write("Password (hidden): ");
   process.stdin.setRawMode(true);
   let password = "";

@@ -6,7 +6,7 @@ import java.util.*;
       right child, exactly as the pseudocode's "arr[left] < arr[right]" test does.
    2. numUnique from the Section 2 worksheet, instrumented to count loop iterations.
    Runs every scenario the site uses (and many generated ones) and prints one JSON object per line.
-   checks/cse332/w02/verify.mjs compares site/cse332/w02/sim.js with this output. */
+   checks/cse332/w02/verify.ts compares site/cse332/w02/sim.js with this output. */
 public class Heap {
     double[] arr;
     int size;

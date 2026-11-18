@@ -4,7 +4,7 @@ import type { Week } from "./courses.ts";
 
 const { term, courses } = window.COURSES;
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" };
-const esc = (s: string | undefined) => String(s ?? "").replace(/[&<>"]/g, (c) => ESCAPES[c]!);
+const esc = (s: string | undefined) => String(s ?? "").replace(/[&<>"]/g, (c) => ESCAPES[c]);
 const num = (w: Week) => w.id.replace(/^w0?/, "");
 const isWeek = (w: Week) => /^w\d+$/.test(w.id); // other ids (cse332's "midterm") are extra pages, listed by title
 document.getElementById("term")!.textContent = term;

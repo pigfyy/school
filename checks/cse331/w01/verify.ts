@@ -4,30 +4,29 @@
 //      both must print the same thing (the lecture's claim) and match the simulator.
 //   3. Lecture 2 indexOf impls, count, sign, maxList (SpecMany) vs site/js/spec-sim.js, call by call,
 //      plus the lecture's "which implementations meet which specs" table.
-// Usage: bun checks/cse331/w01/verify.mjs   (needs java 17+; uses javac from PATH, else `java -m jdk.compiler`)
+// Usage: bun checks/cse331/w01/verify.ts   (needs java 17+; uses javac from PATH, else `java -m jdk.compiler`)
 import { execFileSync, spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
+import { W1SumSim as SumSim } from "../../../site/cse331/w01/sum-sim.ts";
+import { SpecSim } from "../../../site/cse331/w01/spec-sim.ts";
+import type { Outcome } from "../../../site/core/grader.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const req = createRequire(import.meta.url);
-const SumSim = req("../../../site/cse331/w01/sum-sim.ts").W1SumSim;
-const SpecSim = req("../../../site/cse331/w01/spec-sim.ts").SpecSim;
 
 let checks = 0, fails = 0;
-const ok = (cond, msg) => { checks++; if (!cond) { fails++; if (fails <= 25) console.log("MISMATCH:", msg); } };
+const ok = (cond: unknown, msg: string) => { checks++; if (!cond) { fails++; if (fails <= 25) console.log("MISMATCH:", msg); } };
 
 /* ---------- compile */
 const classes = mkdtempSync(join(tmpdir(), "cse331-classes-"));
 const sources = ["Sum.java", "SumHasNext.java", "SumMany.java", "SumPieces.java", "SpecMany.java"].map((f) => join(here, "java", f));
 const hasJavac = spawnSync("javac", ["-version"]).status === 0;
-const javac = hasJavac ? ["javac", ["-d", classes, ...sources]] : ["java", ["-m", "jdk.compiler/com.sun.tools.javac.Main", "-d", classes, ...sources]];
+const javac: [string, string[]] = hasJavac ? ["javac", ["-d", classes, ...sources]] : ["java", ["-m", "jdk.compiler/com.sun.tools.javac.Main", "-d", classes, ...sources]];
 execFileSync(javac[0], javac[1], { stdio: "inherit" });
 console.log(`compiled ${sources.length} files with ${hasJavac ? "javac" : "java -m jdk.compiler/com.sun.tools.javac.Main (no javac binary on PATH)"}; ${spawnSync("java", ["-version"], { encoding: "utf8" }).stderr.split("\n")[0]}`);
-const java = (cls, opts = {}) => execFileSync("java", ["-XX:-OmitStackTraceInFastThrow", "-cp", classes, cls, ...(opts.args || [])], { encoding: "utf8", maxBuffer: 1 << 28, input: opts.input });
+const java = (cls: string, opts: { args?: string[]; input?: string } = {}) => execFileSync("java", ["-XX:-OmitStackTraceInFastThrow", "-cp", classes, cls, ...(opts.args || [])], { encoding: "utf8", maxBuffer: 1 << 28, input: opts.input });
 
 /* ---------- 1. Sum, four versions, in one JVM */
 const curated = [
@@ -41,9 +40,9 @@ const curated = [
   Array.from({ length: 60 }, (_, i) => String(i * 1000003)).join(" "),
   Array.from({ length: 25 }, () => "100000").join(" "),
 ];
-function rand(seed) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32); }
+function rand(seed: number) { let s = seed >>> 0; return () => ((s = (Math.imul(s, 1664525) + 1013904223) >>> 0) / 2 ** 32); }
 const r = rand(331);
-const pick = (a) => a[Math.floor(r() * a.length)];
+const pick = <T>(a: T[]) => a[Math.floor(r() * a.length)];
 const piece = () => pick([
   () => String(Math.floor(r() * 200) - 100),
   () => String(2147483647 - Math.floor(r() * 3)),
@@ -83,13 +82,13 @@ ok(hn.stderr.startsWith('Exception in thread "main" java.util.InputMismatchExcep
 const procChecks = checks - sumChecks;
 
 /* ---------- 3. Lecture 2 */
-const toOutcome = (s) => {
+const toOutcome = (s: string) => {
   if (s.startsWith("EX ")) { const [, ex, ...msg] = s.split(" "); const m = msg.join(" "); return { exception: ex, message: m === "null" ? null : m }; }
   return { value: Number(s) };
 };
-const same = (o, p) => ("value" in o ? "value" in p && o.value === p.value : o.exception === p.exception && (o.message ?? null) === (p.message ?? null));
-const parseArr = (s) => (s === "[]" ? [] : s.slice(1, -1).split(",").map(Number));
-const javaIdx = new Map();
+const same = (o: Outcome, p: Outcome) => ("value" in o ? "value" in p && o.value === p.value : o.exception === p.exception && (o.message ?? null) === (p.message ?? null));
+const parseArr = (s: string) => (s === "[]" ? [] : s.slice(1, -1).split(",").map(Number));
+const javaIdx = new Map<string, Outcome>();
 let nI = 0, nC = 0, nS = 0, nM = 0, nB = 0;
 for (const line of java("SpecMany").trim().split("\n")) {
   const [lhs, rhs] = line.split(" => ");
@@ -121,8 +120,8 @@ for (const line of java("SpecMany").trim().split("\n")) {
 }
 
 // The lecture's table, computed from the REAL Java outcomes (not the simulator).
-const TABLE = { 1: "yes yes no yes no", 2: "yes no no no yes", 3: "yes no no no no", 4: "yes no yes yes no" };
-const runJava = (impl, a, lo, hi, x) => javaIdx.get(`${impl} [${a.join(",")}] ${lo} ${hi} ${x}`);
+const TABLE: Record<number, string> = { 1: "yes yes no yes no", 2: "yes no no no yes", 3: "yes no no no no", 4: "yes no yes yes no" };
+const runJava = (impl: number, a: number[], lo: number, hi: number, x: number) => javaIdx.get(`${impl} [${a.join(",")}] ${lo} ${hi} ${x}`)!;
 for (const impl of [1, 2, 3, 4]) {
   const t = SpecSim.meetsTable(impl, runJava);
   const row = "ABCDE".split("").map((s) => (t[s].meets ? "yes" : "no")).join(" ");
@@ -131,11 +130,11 @@ for (const impl of [1, 2, 3, 4]) {
   ok("ABCDE".split("").every((s) => ts[s].meets === t[s].meets), `simulator's meets table for impl ${impl} matches Java's`);
 }
 // count on [5, 1, 5, 2, 5]: 3 with implementation 1, 1 with implementation 4 (lecture slide)
-ok(SpecSim.count(1, [5, 1, 5, 2, 5], 5).result.value === 3 && SpecSim.count(4, [5, 1, 5, 2, 5], 5).result.value === 1, "count on [5,1,5,2,5]: 3 and 1");
+ok((SpecSim.count(1, [5, 1, 5, 2, 5], 5).result as { value: number }).value === 3 && (SpecSim.count(4, [5, 1, 5, 2, 5], 5).result as { value: number }).value === 1, "count on [5,1,5,2,5]: 3 and 1");
 // sign table from the exercises: impl 1 meets S1 S2 S3, impl 2 meets S2 only, impl 3 meets none (MIN_VALUE)
-const signMeets = (impl) => ["S1", "S2", "S3"].filter((s) => SpecSim.SIGN_DOMAIN.every((x) => !SpecSim.SIGN_SPECS[s].pre(x) || SpecSim.SIGN_SPECS[s].ok(x, SpecSim.sign(impl, x)))).join(",");
+const signMeets = (impl: number) => ["S1", "S2", "S3"].filter((s) => SpecSim.SIGN_DOMAIN.every((x) => !SpecSim.SIGN_SPECS[s].pre(x) || SpecSim.SIGN_SPECS[s].ok(x, SpecSim.sign(impl, x)))).join(",");
 ok(signMeets(1) === "S1,S2,S3" && signMeets(2) === "S2" && signMeets(3) === "", `sign meets: ${signMeets(1)} | ${signMeets(2)} | ${signMeets(3) || "none"}`);
-ok(SpecSim.sign(3, -2147483648).value === 1, "sign impl 3 on Integer.MIN_VALUE returns 1 (Math.abs overflow)");
+ok((SpecSim.sign(3, -2147483648) as { value: number }).value === 1, "sign impl 3 on Integer.MIN_VALUE returns 1 (Math.abs overflow)");
 
 console.log(`Sum: ${inputs.length} inputs x 4 versions = ${sumChecks} comparisons; processes: ${procChecks}; Lecture 2: ${nI} indexOf calls, ${nC} count runs, ${nS} sign calls, ${nM} maxList/middle calls, ${nB} sumList front-vs-back lists + tables`);
 console.log(`${checks - fails}/${checks} checks match real Java`);

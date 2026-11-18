@@ -84,7 +84,7 @@ function avlSeqSteps(keys: number[]) {
     const walk: string[] = [];
     let at: number | null = null;
     for (let i = path.length - 1; i >= 0 && at === null; i--) {
-      const n = path[i]!, lh = h(n.left), rh = h(n.right), diff = Math.abs(lh - rh);
+      const n = path[i], lh = h(n.left), rh = h(n.right), diff = Math.abs(lh - rh);
       if (diff <= 1) walk.push(`${kf(n.key)} has children ${kf(lh)} and ${kf(rh)}, fine`);
       else { walk.push(`${kf(n.key)} has children ${kf(lh)} and ${kf(rh)}, which differ by ${diff}: ${kf(n.key)} is the first unbalanced node`); at = i; }
     }
@@ -97,7 +97,7 @@ function avlSeqSteps(keys: number[]) {
       snap("insert", `${intro} No rotation.`, marks, { ...card, problem: "none", path: "none", kase: "none", fix: "none" }, { key, problems: probs, at: null, kase: null });
       continue;
     }
-    const a = path[at]!, par = at > 0 ? path[at - 1]! : null;
+    const a = path[at], par = at > 0 ? path[at - 1] : null;
     const d1: Dir = key < a.key ? "L" : "R", c1 = (d1 === "L" ? a.left : a.right)!;
     const d2: Dir = key < c1.key ? "L" : "R", c2 = d2 === "L" ? c1.left : c1.right, kase = (d1 + d2) as `${Dir}${Dir}`;
     const fixSay = { LL: `rotate right at ${kf(a.key)}`, RR: `rotate left at ${kf(a.key)}`,
@@ -215,7 +215,7 @@ function hashRun({ size, mode, R = 0, ops }: HashScenario) {
 
   // the probe sequence for k, one entry per slot looked at, stopping where stop(v) says
   function walk(k: number, stop: (v: Slot) => boolean) {
-    const h = mod(k, size), s = mode === "double" ? R - mod(k, R) : 0, P = PROBE[mode]!, probes: (Probe & { v: Slot })[] = [];
+    const h = mod(k, size), s = mode === "double" ? R - mod(k, R) : 0, P = PROBE[mode], probes: (Probe & { v: Slot })[] = [];
     for (let i = 0; i < size; i++) {
       const at = P.at(h, i, size, s), v = slots[at]!;
       probes.push({ i, at, v });
@@ -247,7 +247,7 @@ function hashRun({ size, mode, R = 0, ops }: HashScenario) {
     const w = walk(k, (v) => v === null || v === k);
     const last = w.probes.at(-1)!, probes = w.probes.map(({ i, at }) => ({ i, at }));
     const tail = last.v === k ? `: found after ${w.probes.length} probe${w.probes.length > 1 ? "s" : ""}.` : last.v === null ? `: ${k} is not in the table.` : `. From i = ${size} on the indices repeat: ${k} is not in the table.`;
-    const lines = w.lines.map((l, j) => (j < w.lines.length - 1 && w.probes[j]!.v === TOMB ? `${l}: keep going` : l));
+    const lines = w.lines.map((l, j) => (j < w.lines.length - 1 && w.probes[j].v === TOMB ? `${l}: keep going` : l));
     return { probes, at: last.v === k ? last.at : -1, result: last.v === k ? "found" : "missing", say: `find ${k}: ${w.head} ${sentences(lines.slice(0, -1))} ${lines.at(-1)}${tail}`.replace(/ {2}/g, " ") };
   }
   function chainOp(kind: HashKind, k: number, verb: string): HashResult {

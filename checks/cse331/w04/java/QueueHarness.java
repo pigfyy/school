@@ -3,7 +3,7 @@ import java.util.*;
 
 /**
  * Runs operations on one HelpQueue class (whichever copy is on the classpath) and prints, after each, the result
- * and the fields, read by reflection. verify.mjs compares the output with site/cse331/w04/queue-sim.js.
+ * and the fields, read by reflection. verify.ts compares the output with site/cse331/w04/queue-sim.js.
  * usage: java QueueHarness ClassName < ops    (one op per line: "join ada", "next", "size", "waiting";
  *        a line "new" starts a fresh queue)
  */

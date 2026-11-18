@@ -6,21 +6,20 @@
 // 3. Checks each misconception key is actually WRONG (so it can't mark a right answer as a misconception).
 import { execFileSync } from "node:child_process";
 import { readFileSync, mkdirSync } from "node:fs";
-import { createRequire } from "node:module";
-const require = createRequire(import.meta.url); // CommonJS site modules
+import { Grader as G } from "../../../site/core/grader.ts";
+import { Cse332W1Sim as Sim } from "../../../site/cse332/w01/sim.ts";
+import type { QueueOp } from "../../../site/cse332/w01/sim.ts";
 const here = new URL(".", import.meta.url).pathname;
-const G = require("../../../site/core/grader.ts").Grader;
-const Sim = require("../../../site/cse332/w01/sim.ts").Cse332W1Sim;
 
 let pass = 0, fail = 0;
-const ok = (cond, msg) => { if (cond) pass++; else { fail++; console.log("FAIL", msg); } };
+const ok = (cond: unknown, msg: string) => { if (cond) pass++; else { fail++; console.log("FAIL", msg); } };
 
 /* ---------------------------------------------------------------- 1. Java vs simulator */
-const javac = (args, cwd) => execFileSync("java", ["-m", "jdk.compiler/com.sun.tools.javac.Main", ...args], { cwd, stdio: "pipe" });
+const javac = (args: string[], cwd: string) => execFileSync("java", ["-m", "jdk.compiler/com.sun.tools.javac.Main", ...args], { cwd, stdio: "pipe" });
 mkdirSync(`${here}java/counts/out`, { recursive: true });
 javac(["-d", "out", "Lecture.java"], `${here}java/counts`);
 const lines = execFileSync("java", ["-cp", "out", "Lecture"], { cwd: `${here}java/counts` }).toString().trim().split("\n").map((l) => JSON.parse(l));
-const J = (t) => lines.filter((l) => l.t === t);
+const J = (t: string) => lines.filter((l) => l.t === t);
 for (const r of J("myFunction")) ok(Sim.myFunctionCount(r.n) === r.ops, `myFunction n=${r.n}: sim ${Sim.myFunctionCount(r.n)} java ${r.ops}`);
 for (const r of J("myFunction")) {
   if (r.n === 0) ok(r.ops === 5, "n=0: 5 ops (the site says the slide's 4n+4 is for n >= 1)");
@@ -51,32 +50,32 @@ const circ1 = J("circ1")[0], circ2 = J("circ2")[0], circ3 = J("circ3")[0], circ4
   ok(s2 === lk.second && l.frontValue === lk.front && l.backValue === lk.back, "linked1");
   const sr = Sim.runAdt("stack", [["add", 5], ["add", 8], ["add", 3], ["remove"], ["add", 4], ["remove"]]);
   ok(sr.removed[1] === st.secondPop, "stack second pop");
-  const A = (n) => Sim.algValue("A", n), B = (n) => Sim.algValue("B", n), C = (n) => Sim.algValue("C", n);
+  const A = (n: bigint) => Sim.algValue("A", n), B = (n: bigint) => Sim.algValue("B", n), C = (n: bigint) => Sim.algValue("C", n);
   ok(Sim.firstN((n) => A(n) < B(n)) === cross.aBelowB && Sim.firstN((n) => C(n) > A(n)) === cross.cAboveA, "crossovers sim vs java");
 }
 
 /* Lecture 1 line steppers: every walk ends in the same state as running the operation on the simulator
    (which is checked against javac above), and every arithmetic line it narrates is right. */
 {
-  const L = (init, op, x) => { const q = Sim.linkedQueue(init); const r = op === "enqueue" ? q.enqueue(x) : q.dequeue(); return { q, r }; };
-  for (const [init, op, x] of [[[5, 8, 3, 4, 7], "enqueue", 9], [[5, 8, 3, 4, 7], "dequeue"], [[7], "dequeue"]]) {
-    const steps = Sim.linkedSteps(op, init, x), end = steps.at(-1), { q, r } = L(init, op, x);
+  const L = (init: number[], op: QueueOp, x?: number) => { const q = Sim.linkedQueue(init); const r = op === "enqueue" ? q.enqueue(x!) : q.dequeue(); return { q, r }; };
+  for (const [init, op, x] of [[[5, 8, 3, 4, 7], "enqueue", 9], [[5, 8, 3, 4, 7], "dequeue"], [[7], "dequeue"]] as [number[], QueueOp, number?][]) {
+    const steps = Sim.linkedSteps(op, init, x), end = steps.at(-1)!, { q, r } = L(init, op, x);
     const live = end.nodes.filter((n) => !n.gone && !n.loose).map((n) => n.v);
     ok(live.join() === q.values().join(), `linked stepper ${op} ${init}: chain ${live} vs ${q.values()}`);
     ok((end.front === null ? null : end.nodes[end.front].v) === q.frontValue && (end.back === null ? null : end.nodes[end.back].v) === q.backValue, `linked stepper ${op} ${init}: front/back`);
     if (op === "dequeue") ok(end.vars.first === r, `linked stepper dequeue returns ${r}`);
     ok(steps.every((s) => s.line === null || Sim.LINKED_CODE[op][s.line]), "linked stepper lines exist");
   }
-  ok(Sim.linkedSteps("enqueue", [], 9).at(-1).crash === true && Sim.linkedSteps("enqueue", [], 9).at(-1).line === 2, "empty enqueue crashes on back.next");
+  ok(Sim.linkedSteps("enqueue", [], 9).at(-1)!.crash === true && Sim.linkedSteps("enqueue", [], 9).at(-1)!.line === 2, "empty enqueue crashes on back.next");
   const starts = { slide: () => Sim.circularQueue(), late: () => { const q = Sim.circularQueue(); for (let i = 0; i < 3; i++) q.dequeue(); [1, 2, 3, 4].forEach((v) => q.enqueue(v)); return q; } };
-  for (const [st, op, x] of [["slide", "enqueue", 9], ["slide", "dequeue"], ["late", "enqueue", 5]]) {
-    const steps = Sim.circularSteps(op, starts[st](), x), end = steps.at(-1), q = starts[st]();
-    const r = op === "enqueue" ? q.enqueue(x) : q.dequeue();
+  for (const [st, op, x] of [["slide", "enqueue", 9], ["slide", "dequeue"], ["late", "enqueue", 5]] as [keyof typeof starts, QueueOp, number?][]) {
+    const steps = Sim.circularSteps(op, starts[st](), x), end = steps.at(-1)!, q = starts[st]();
+    const r = op === "enqueue" ? q.enqueue(x!) : q.dequeue();
     ok(end.front === q.front && end.back === q.back && end.size === q.size && end.cells.join() === q.queue.join(), `circular stepper ${st} ${op}`);
     if (op === "dequeue") ok(end.vars.first === r, "circular stepper dequeue value");
     for (const s of steps) for (const m of s.say.matchAll(/\((\d+) \+ 1\) % (\d+) = (\d+)/g)) ok((Number(m[1]) + 1) % Number(m[2]) === Number(m[3]), `stepper arithmetic: ${m[0]}`);
   }
-  ok(Sim.circularSteps("enqueue", starts.late(), 5).at(-1).back === 0, "the late enqueue wraps back to 0");
+  ok(Sim.circularSteps("enqueue", starts.late(), 5).at(-1)!.back === 0, "the late enqueue wraps back to 0");
 }
 
 /* Section 1 generics: the posted solutions compile and behave; the "does it compile" quick checks match javac. */
@@ -85,7 +84,7 @@ javac(["-Xlint:unchecked", "-d", "out", "Section1.java"], `${here}java/generics`
 const genOut = execFileSync("java", ["-cp", "out", "Section1"], { cwd: `${here}java/generics` }).toString();
 ok(/solution \(1,z\) vs \(2,a\): -1/.test(genOut), "posted ComparablePair orders (1,z) before (2,a)");
 ok(/worksheet \(1,z\) vs \(2,a\): 1/.test(genOut), "worksheet's == line orders (1,z) after (2,a)  -> worksheet-line answer 'no'");
-const compiles = (files) => { try { javac(["-d", "out", ...files], `${here}java/compile`); return true; } catch { return false; } };
+const compiles = (files: string[]) => { try { javac(["-d", "out", ...files], `${here}java/compile`); return true; } catch { return false; } };
 const compileTruth = {
   "cse332-w1-s1-generics-new-t-array": compiles(["Bad1.java"]) ? "yes" : "no",
   "cse332-w1-s1-generics-animal-pair-mixed": compiles(["Animals.java", "Ok1.java"]) ? "yes" : "no",
@@ -94,12 +93,12 @@ const compileTruth = {
 
 /* ---------------------------------------------------------------- 2. answer keys in the HTML */
 const html = readFileSync(`${here}../../../site/cse332/w01/index.html`, "utf8");
-const attr = (tag, name) => { const m = new RegExp(`${name}='([^']*)'|${name}="([^"]*)"`).exec(tag); return m ? (m[1] ?? m[2]).replace(/&lt;/g, "<").replace(/&gt;/g, ">") : null; };
-const taskOf = (idx) => { const before = html.slice(0, idx); const m = [...before.matchAll(/<article class="task" data-id="([^"]+)"/g)]; return m.length ? m[m.length - 1][1] : null; };
+const attr = (tag: string, name: string) => { const m = new RegExp(`${name}='([^']*)'|${name}="([^"]*)"`).exec(tag); return m ? (m[1] ?? m[2]).replace(/&lt;/g, "<").replace(/&gt;/g, ">") : null; };
+const taskOf = (idx: number) => { const before = html.slice(0, idx); const m = [...before.matchAll(/<article class="task" data-id="([^"]+)"/g)]; return m.length ? m[m.length - 1][1] : null; };
 
 // independent ground truth keyed by id (quick checks / quiz) or task-id.part
-const S = (n) => String(n);
-const TRUTH = {
+const S = (n: unknown) => String(n);
+const TRUTH: Record<string, string> = {
   "cse332-w1-l1-queues-back-after-two": S(circ1.back),
   "cse332-w1-l1-queues-back-wrap": S(circ3.back),
   "cse332-w1-l1-stacks-second-pop": S(st.secondPop),
@@ -128,7 +127,7 @@ const TRUTH = {
   "cse332-w1-l2-linear-vs-binary.linear-million": S(Sim.linearSearch(Array.from({ length: 1000000 }, (_, i) => i), -1).comparisons),
   "cse332-w1-l2-linear-vs-binary.binary-million": S(Sim.binaryWorstExhaustive(1000000)),
   "cse332-w1-l2-compare-abc.a-below-b": S(cross.aBelowB),
-  "cse332-w1-l2-compare-abc.c-above-10n": S(Sim.firstN((n) => Sim.algValue("C", n) > 10n * n * 100n)),
+  "cse332-w1-l2-compare-abc.c-above-10n": S(Sim.firstN((n: bigint) => Sim.algValue("C", n) > 10n * n * 100n)),
   "cse332-w1-l2-cyu-myfunction-n5": S(J("myFunction").find((r) => r.n === 5).ops),
   "cse332-w1-l2-cyu-beannoying-n7": S(J("beAnnoying").find((r) => r.n === 7).prints),
   "cse332-w1-l2-cyu-arraylist-c2": S(J("arrayList").find((r) => r.c === 2 && r.adds === 14).total),
@@ -139,12 +138,12 @@ const TRUTH = {
   "cse332-w1-l2-parking.cheaper": 25 / 3 < 10 ? "yes" : "no",
 };
 // formulas: compare with Java at every n the Java run covered
-const FORMULA_TRUTH = {
+const FORMULA_TRUTH: Record<string, (f: string) => boolean> = {
   "cse332-w1-l2-myfunction.count": (f) => J("myFunction").filter((r) => r.n % 2 === 1).every((r) => G.eq(G.evalExact(f, { n: G.Q(BigInt(r.n)) }), G.Q(BigInt(r.ops)))),
   "cse332-w1-l2-beannoying.prints": (f) => J("beAnnoying").every((r) => G.eq(G.evalExact(f, { n: G.Q(BigInt(r.n)) }), G.Q(BigInt(r.prints)))),
   "cse332-w1-l2-arraylist-amortized.total": (f) => J("arrayList").filter((r) => r.adds === 7 * r.c).every((r) => G.eq(G.evalExact(f, { c: G.Q(BigInt(r.c)) }), G.Q(BigInt(r.total)))),
 };
-const BIGO_TRUTH = { // the bucket of the verified count
+const BIGO_TRUTH: Record<string, string> = { // the bucket of the verified count
   "cse332-w1-l2-myfunction.bucket": "n", "cse332-w1-l2-beannoying.bucket": "n^2", "cse332-w1-l2-arraylist-worst.bucket": "n",
   "cse332-w1-l2-counting-myfunction-bucket": "n", "cse332-w1-l2-asymptotic-c-bucket": "n^2", "cse332-w1-l2-cyu-bucket-triangle": "n^2",
 };
@@ -153,9 +152,9 @@ let keys = 0;
 for (const m of html.matchAll(/<(div|li)\s[^>]*(data-answer|data-grader|data-bound)[^>]*>/g)) {
   const tag = m[0];
   const grader = attr(tag, "data-grader") || (attr(tag, "data-kind") === "num" ? "exact" : attr(tag, "data-kind") === "bigo" ? "bigo" : null);
-  const answer = attr(tag, "data-answer");
+  const answer = attr(tag, "data-answer")!;
   const part = attr(tag, "data-part");
-  const id = part ? `${taskOf(m.index)}.${part}` : attr(tag, "data-id");
+  const id = part ? `${taskOf(m.index)}.${part}` : attr(tag, "data-id")!;
   if (!grader || grader === "self" || grader === "mc" || grader === "java" || grader === "bound") continue;
   keys++;
   if (grader === "exact" || grader === "yesno" || grader === "choice") {
@@ -179,8 +178,8 @@ for (const m of html.matchAll(/<(div|li)\s[^>]*(data-answer|data-grader|data-bou
       let r;
       if (grader === "exact") r = G.checkExact(k, answer);
       else if (grader === "decimal") r = G.checkDecimal(k, answer, attr(tag, "data-tol"));
-      else if (grader === "formula") r = G.checkFormula(k, answer, JSON.parse(attr(tag, "data-points")));
-      else if (grader === "choice") r = G.checkChoice(k, answer, JSON.parse(attr(tag, "data-choices")));
+      else if (grader === "formula") r = G.checkFormula(k, answer, JSON.parse(attr(tag, "data-points")!));
+      else if (grader === "choice") r = G.checkChoice(k, answer, JSON.parse(attr(tag, "data-choices")!));
       ok(r && r.ok === false, `${id}: misconception key "${k}" must be wrong`);
     }
   }
@@ -194,11 +193,11 @@ const BOUND_SOLUTIONS = [
   ["cse332-w1-l2-bigo-prove-summary-quadratic", [["14", "1"], ["5", "1"], ["7", "1"]], [["2", "1"]]],
   ["cse332-w1-l2-omega-prove-summary-quadratic", [["1", "8"], ["1", "3"]], [["2", "1"]]],
 ];
-for (const [tid, good, bad] of BOUND_SOLUTIONS) {
+for (const [tid, good, bad] of BOUND_SOLUTIONS as [string, [c: string, n0: string][], [c: string, n0: string][]][]) {
   const at = html.indexOf(`data-id="${tid}"`);
-  const tag = /<div class="answer-spec"[^>]*data-bound='([^']+)'/.exec(html.slice(at))[1];
+  const tag = /<div class="answer-spec"[^>]*data-bound='([^']+)'/.exec(html.slice(at))![1];
   const spec = JSON.parse(tag);
-  const brute = (c, n0) => {
+  const brute = (c: string, n0: string) => {
     const F = G.parsePoly(spec.f), Gp = G.parsePoly(spec.g), cc = G.evalExact(c);
     for (let n = BigInt(n0); n < BigInt(n0) + 20000n; n++) {
       const k = G.cmp(G.polyEval(F, n), G.mul(cc, G.polyEval(Gp, n)));

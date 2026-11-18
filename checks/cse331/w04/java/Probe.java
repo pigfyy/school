@@ -6,7 +6,7 @@ import java.util.function.Supplier;
 /**
  * Runs the lectures' seven HelpQueue tests (Lecture 10's five spec tests, A to E, and ListQueueImplTest's two, F and
  * G) as plain Java on whichever copy of a class is on the classpath, and prints the letters that fail. Also runs a
- * few one-off probes for verify.mjs. usage: java Probe tests ClassName | java Probe ctor ClassName | java Probe misc
+ * few one-off probes for verify.ts. usage: java Probe tests ClassName | java Probe ctor ClassName | java Probe misc
  */
 public class Probe {
     static boolean eq(Object a, Object b) { return Objects.equals(a, b); }

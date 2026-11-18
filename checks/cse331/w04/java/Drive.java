@@ -4,8 +4,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 
 /**
- * The runs that week 4's steppers walk through, for Tracer (verify.mjs runs each under the debugger) and for the
- * call-by-call tables (verify.mjs compares their printed fields with the page).
+ * The runs that week 4's steppers walk through, for Tracer (verify.ts runs each under the debugger) and for the
+ * call-by-call tables (verify.ts compares their printed fields with the page).
  *
  *   java Drive gb PORT          starts Guestbook, sends each request on standard input ("POST / name=Ada&..."),
  *                               prints each status and length, and exits

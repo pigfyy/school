@@ -19,31 +19,29 @@
 //   7. The code pages (#l12-code, #l13-code, #l14-code) are the files line for line. Every other listing on a
 //      lecture's pages is a slice of its code page (excerpts, changed copies, steppers), and each unit shows exactly
 //      the lines SHOWS lists, once.
-// Usage: bun checks/cse331/w05/verify.mjs   (java 17+; uses javac, else `java -m jdk.compiler`)
+// Usage: bun checks/cse331/w05/verify.ts   (java 17+; uses javac, else `java -m jdk.compiler`)
 import { spawnSync, execFileSync } from "node:child_process";
 import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, rmSync, copyFileSync, existsSync } from "node:fs";
 import { tmpdir, homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createRequire } from "node:module";
 import vm from "node:vm";
+import { W5Sim as W } from "../../../site/cse331/w05/sim.ts";
+import { Grader as G } from "../../../site/core/grader.ts";
+import { keys } from "../../../site/cse331/w05/keys.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const req = createRequire(import.meta.url);
-const W = req("../../../site/cse331/w05/sim.ts").W5Sim;
-const G = req("../../../site/core/grader.ts").Grader;
-const keys = req("../../../site/cse331/w05/keys.ts").keys;
 const html = readFileSync(join(here, "../../../site/cse331/w05/index.html"), "utf8");
-const text = (f) => readFileSync(join(here, `../../../materials/cse331/w05/text/${f}.txt`), "utf8").split("\n");
-const ent = (t) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&#10;/g, "\n").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
-const pageOf = (id) => new RegExp(`<section class="page" id="${id}"[^>]*>([\\s\\S]*?)(?=<section class="page"|</main>)`).exec(html)?.[1] ?? "";
-const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
-const ranges = (spec) => String(spec).split(",").flatMap((r) => { const [a, b = a] = r.split("-").map(Number); return range(a, b); });
+const text = (f: string) => readFileSync(join(here, `../../../materials/cse331/w05/text/${f}.txt`), "utf8").split("\n");
+const ent = (t: string) => t.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&#10;/g, "\n").replace(/&nbsp;/g, " ").replace(/&amp;/g, "&");
+const pageOf = (id: string) => new RegExp(`<section class="page" id="${id}"[^>]*>([\\s\\S]*?)(?=<section class="page"|</main>)`).exec(html)?.[1] ?? "";
+const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+const ranges = (spec: string) => String(spec).split(",").flatMap((r) => { const [a, b = a] = r.split("-").map(Number); return range(a, b); });
 
 // What each unit of a lecture's pages must show, and nothing else: "File:ranges", "copy@File:ranges" for the rows of
 // a changed copy (sim.js VARIANTS). Units: a problem or quick check by its id, "<page>:example" for a page's worked
 // example, "<page>:<case>" for a row of a case table, "<page>" for the rest. A stepper shows the lines of its trace.
-const SHOWS = {
+const SHOWS: Record<string, string[]> = {
   home: ["app:19-23"],
   "l12-dom": ["page:6-14"],
   "l12-dom:example": ["app:8-16"],
@@ -88,33 +86,33 @@ const SHOWS = {
   "cse331-w5-l14-qc-immutable": ["ImmutableShapes:49-55"],
   "cse331-w5-l14-p-widen": ["Shapes:14-23,86-90"],
 };
-const LECTURES = {
+const LECTURES: Record<string, { code: string; pages: string[] }> = {
   l12: { code: "l12-code", pages: ["home", "l12-goals", "l12-dom", "l12-fetch", "l12-loop", "l12-client", "l12-practice"] },
   l13: { code: "l13-code", pages: ["l13-goals", "l13-stack", "l13-catch", "l13-class", "l13-claim", "l13-practice"] },
   l14: { code: "l14-code", pages: ["l14-goals", "l14-words", "l14-dispatch", "l14-behavioral", "l14-compiler", "l14-square", "l14-practice"] },
 };
 
 let checks = 0, fails = 0;
-const counts = {};
-const ok = (group, cond, msg) => { checks++; counts[group] = (counts[group] || 0) + 1; if (!cond) { fails++; if (fails <= 60) console.log(`MISMATCH [${group}]:`, msg); } };
-const ranFor = new Map();
-const ran = (v, what) => { ranFor.set(v, what); return v; };
+const counts: Record<string, number> = {};
+const ok = (group: string, cond: unknown, msg: string) => { checks++; counts[group] = (counts[group] || 0) + 1; if (!cond) { fails++; if (fails <= 60) console.log(`MISMATCH [${group}]:`, msg); } };
+const ranFor = new Map<string, string>();
+const ran = (v: string, what: string) => { ranFor.set(v, what); return v; };
 
 const work = mkdtempSync(join(tmpdir(), "cse331-w5-"));
 const hasJavac = spawnSync("javac", ["-version"]).status === 0;
-function javac(dir, files, debug = false) {
+function javac(dir: string, files: string[], debug = false) {
   const flags = [...(debug ? ["-g"] : []), "-nowarn", "-d", dir];
-  const [cmd, args] = hasJavac ? ["javac", [...flags, ...files]] : ["java", ["-m", "jdk.compiler/com.sun.tools.javac.Main", ...flags, ...files]];
+  const [cmd, args]: [string, string[]] = hasJavac ? ["javac", [...flags, ...files]] : ["java", ["-m", "jdk.compiler/com.sun.tools.javac.Main", ...flags, ...files]];
   return spawnSync(cmd, args, { encoding: "utf8", cwd: dir });
 }
 const JAVA = ["Trace", "TraceCatch", "TraceFinally", "TraceSwallow", "CalcStack", "ListStack", "DraftStack", "Calculator", "CalcStackTest", "Products", "IndexOf", "Checks", "Shapes", "ImmutableShapes", "ComposedSquare"];
 const SRC = Object.fromEntries(JAVA.map((f) => [f, readFileSync(join(here, "java", `${f}.java`), "utf8").replace(/\n$/, "").split("\n")]));
 SRC.app = readFileSync(join(here, "js", "app.js"), "utf8").replace(/\n$/, "").split("\n");
 SRC.page = readFileSync(join(here, "js", "index.html"), "utf8").replace(/\n$/, "").split("\n");
-const copyLines = (v) => W.applyVariant(SRC[W.VARIANTS[v].file], v);
+const copyLines = (v: string) => W.applyVariant(SRC[W.VARIANTS[v].file], v);
 let dirs = 0;
 // A directory with the given files (name -> text), compiled; extra names files from java/ to copy in as they are.
-function build(files, extra = [], debug = false) {
+function build(files: Record<string, string>, extra: string[] = [], debug = false) {
   const dir = join(work, `b${dirs++}`);
   mkdirSync(dir);
   for (const [name, t] of Object.entries(files)) writeFileSync(join(dir, `${name}.java`), t + "\n");
@@ -122,16 +120,18 @@ function build(files, extra = [], debug = false) {
   const r = javac(dir, [...Object.keys(files), ...extra].map((n) => `${n}.java`), debug);
   return { dir, ok: r.status === 0, err: r.stderr };
 }
-const file = (f) => ({ [f]: SRC[f].join("\n") });
-const copy = (v) => ({ [W.VARIANTS[v].file]: copyLines(v).join("\n") });
-const jrun = (dir, args, input = "") => spawnSync("java", ["-cp", dir, ...args], { input, encoding: "utf8", maxBuffer: 1 << 26 });
-const dedent = (lines) => { const ind = Math.min(...lines.filter((l) => l.trim()).map((l) => /^ */.exec(l)[0].length)); return lines.map((l) => (l.trim() ? l.slice(ind) : "")); };
-const same = (a, b) => JSON.stringify(dedent(a)) === JSON.stringify(dedent(b));
+const file = (f: string) => ({ [f]: SRC[f].join("\n") });
+const copy = (v: string) => ({ [W.VARIANTS[v].file]: copyLines(v).join("\n") });
+const jrun = (dir: string, args: string[], input = "") => spawnSync("java", ["-cp", dir, ...args], { input, encoding: "utf8", maxBuffer: 1 << 26 });
+const dedent = (lines: string[]) => { const ind = Math.min(...lines.filter((l: string) => l.trim()).map((l: string) => /^ */.exec(l)![0].length)); return lines.map((l: string) => (l.trim() ? l.slice(ind) : "")); };
+const same = (a: string[], b: string[]) => JSON.stringify(dedent(a)) === JSON.stringify(dedent(b));
 
 /* ---------------------------------------------------------------- 1. the files are the notes' listings */
 // The notes print a listing's numbers as a column that runs into its first line: "15", "16", …, "23public static …".
-function notesBlocks(lines) {
-  const out = [];
+/** A numbered listing found in the notes or slides: its first and last line numbers and its lines. */
+type Printed = { start: number; last: number; lines: string[] };
+function notesBlocks(lines: string[]) {
+  const out: Printed[] = [];
   for (let i = 0; i < lines.length; i++) {
     if (!/^\s*\d+$/.test(lines[i]) || (i && /^\s*\d+$/.test(lines[i - 1]))) continue;
     const start = Number(lines[i]);
@@ -144,9 +144,9 @@ function notesBlocks(lines) {
   return out;
 }
 // The slides print each line with its number in front: "96/**", "97 * @modifies this".
-function slideBlocks(lines) {
-  const out = [];
-  let cur = null;
+function slideBlocks(lines: string[]) {
+  const out: Printed[] = [];
+  let cur: Printed | null = null;
   for (const l of lines) {
     const m = /^(\d+)(.*)$/.exec(l);
     if (m && cur && Number(m[1]) === cur.last + 1) { cur.lines.push(m[2]); cur.last++; continue; }
@@ -155,9 +155,9 @@ function slideBlocks(lines) {
   }
   return out;
 }
-const PRINTED = {}; // file -> Set of the line numbers some notes or slides block prints
+const PRINTED: Record<string, Set<number>> = {}; // file -> Set of the line numbers some notes or slides block prints
 {
-  const LEC_FILES = { 12: ["page", "app", "Guestbook"], 13: ["Trace", "TraceCatch", "TraceFinally", "TraceSwallow", "CalcStack", "ListStack", "DraftStack", "Calculator", "CalcStackTest"], 14: ["Products", "IndexOf", "Checks", "Shapes", "ImmutableShapes", "ComposedSquare"] };
+  const LEC_FILES: Record<string, string[]> = { 12: ["page", "app", "Guestbook"], 13: ["Trace", "TraceCatch", "TraceFinally", "TraceSwallow", "CalcStack", "ListStack", "DraftStack", "Calculator", "CalcStackTest"], 14: ["Products", "IndexOf", "Checks", "Shapes", "ImmutableShapes", "ComposedSquare"] };
   // Guestbook.java (Lecture 12) is not in the repo: its lines are the notes' blocks.
   SRC.Guestbook = [];
   for (const b of notesBlocks(text("lecture12-notes"))) if ([15, 40, 87].includes(b.start) && /\* Four kinds|handle\(HttpExchange|@return the strings/.test(b.lines.join("\n"))) b.lines.forEach((t, j) => (SRC.Guestbook[b.start + j - 1] = t));
@@ -194,31 +194,37 @@ const PRINTED = {}; // file -> Set of the line numbers some notes or slides bloc
 /* ---------------------------------------------------------------- 2. app.js in Node */
 // app.js with a probe before every statement line, so the run reports each line as it starts.
 const HIT_LINES = [9, 10, 11, 12, 13, 14, 20, 21, 22, 27, 28, 29, 30, 34, 35, 36, 39, 40];
-function instrumented(lines) { return lines.map((l, i) => (HIT_LINES.includes(i + 1) ? `__hit(${i + 1});${l}` : l)).join("\n"); }
+function instrumented(lines: string[]) { return lines.map((l, i: number) => (HIT_LINES.includes(i + 1) ? `__hit(${i + 1});${l}` : l)).join("\n"); }
+/** A node of the fake page app.js runs against: only what app.js uses. */
+type FakeNode = { tag: string; id?: string; children: FakeNode[]; textContent: string; value: string; onclick: (() => void) | null; appendChild(c: FakeNode): void; innerHTML: string };
 function fakePage(name = "bob", message = "hi") {
-  const node = (tag, id) => ({ tag, id, children: [], textContent: "", value: "", onclick: null, appendChild(c) { this.children.push(c); }, set innerHTML(v) { if (v !== "") throw new Error("this fake only clears"); this.children = []; } });
+  const node = (tag: string, id?: string): FakeNode => ({ tag, id, children: [], textContent: "", value: "", onclick: null, appendChild(c: FakeNode) { this.children.push(c); }, set innerHTML(v: string) { if (v !== "") throw new Error("this fake only clears"); this.children = []; } });
   const nodes = { messages: node("ul", "messages"), name: node("input", "name"), message: node("input", "message"), post: node("button", "post") };
   nodes.name.value = name; nodes.message.value = message;
-  return { nodes, document: { getElementById: (id) => nodes[id], createElement: (t) => node(t) } };
+  return { nodes, document: { getElementById: (id: string) => nodes[id as keyof typeof nodes], createElement: (t: string) => node(t) } };
 }
 const flush = async () => { for (let i = 0; i < 5; i++) await new Promise((r) => setImmediate(r)); };
 // One run of app.js. script: events in order: "load" (the browser runs the file), "click", "serveGet"/"servePost"
 // (the server handles that request; the book changes on a POST), "arriveGet"/"arrivePost" (its answer reaches the
 // browser). Returns every line hit, with a snapshot of the state before it, and the end state.
-async function runApp(lines, script, book0 = ["ada: hello"]) {
+/** The page and the browser after a line or an event: the list, the requests still waiting, those sent, the message box, the answers. */
+type Snap = { list: string[]; waiting: ("load" | "post")[]; sent: string[]; box: string; answers: { get?: string[]; post?: string[] } };
+type Pending = { resolve: (r: unknown) => void; body: URLSearchParams | undefined; arrived: boolean; answer?: string[] };
+type RunEvent = { line: number; ev?: undefined; before: Snap } | { ev: string; line?: undefined; before: Snap };
+async function runApp(lines: string[], script: string[], book0 = ["ada: hello"]) {
   const { nodes, document } = fakePage();
-  const book = [...book0], sent = [], pending = {}, events = [];
-  const snap = () => ({ list: nodes.messages.children.map((c) => c.textContent), waiting: Object.keys(pending).filter((k) => !pending[k].arrived).map((k) => (k === "get" ? "load" : "post")), sent: [...sent], box: nodes.message.value, answers: Object.fromEntries(Object.entries(pending).map(([k, p]) => [k, p.answer])) });
-  const ctx = vm.createContext({ document, URLSearchParams, console, __hit: (n) => events.push({ line: n, before: snap() }),
-    fetch: (path, opts) => new Promise((resolve) => { const kind = opts && opts.method === "POST" ? "post" : "get"; sent.push(`${kind.toUpperCase()} ${path}`); pending[kind] = { resolve, body: opts && opts.body, arrived: false }; }) });
-  let threw = null;
+  const book = [...book0], sent: string[] = [], pending: Partial<Record<"get" | "post", Pending>> = {}, events: RunEvent[] = [];
+  const snap = (): Snap => ({ list: nodes.messages.children.map((c) => c.textContent), waiting: (Object.keys(pending) as ("get" | "post")[]).filter((k) => !pending[k]!.arrived).map((k) => (k === "get" ? "load" : "post")), sent: [...sent], box: nodes.message.value, answers: Object.fromEntries(Object.entries(pending).map(([k, p]) => [k, p.answer])) });
+  const ctx = vm.createContext({ document, URLSearchParams, console, __hit: (n: number) => events.push({ line: n, before: snap() }),
+    fetch: (path: string, opts?: { method?: string; body?: URLSearchParams }) => new Promise((resolve) => { const kind = opts && opts.method === "POST" ? "post" : "get"; sent.push(`${kind.toUpperCase()} ${path}`); pending[kind] = { resolve, body: opts && opts.body, arrived: false }; }) });
+  let threw: unknown = null;
   for (const a of script) {
     events.push({ ev: a, before: snap() });
     if (a === "load") { try { vm.runInContext(lines.join("\n"), ctx); } catch (e) { threw = e; } }
     if (a === "click" && nodes.post.onclick) nodes.post.onclick();
-    if (a === "serveGet") pending.get.answer = [...book];
-    if (a === "servePost") { const f = pending.post.body; book.push(`${f.get("name")}: ${f.get("message")}`); pending.post.answer = [...book]; }
-    if (a === "arriveGet" || a === "arrivePost") { const p = pending[a === "arriveGet" ? "get" : "post"]; p.arrived = true; p.resolve({ status: 200, json: async () => p.answer }); }
+    if (a === "serveGet") pending.get!.answer = [...book];
+    if (a === "servePost") { const f = pending.post!.body!; book.push(`${f.get("name")}: ${f.get("message")}`); pending.post!.answer = [...book]; }
+    if (a === "arriveGet" || a === "arrivePost") { const p = pending[a === "arriveGet" ? "get" : "post"]!; p.arrived = true; p.resolve({ status: 200, json: async () => p.answer }); }
     await flush();
   }
   return { events, end: snap(), book, threw, sent };
@@ -229,28 +235,28 @@ const SLOW = ["load", "click", "serveGet", "servePost", "arriveGet", "arrivePost
   const r = await runApp(instrumented(SRC.app).split("\n"), SLOW);
   const markers = r.events.map((e, i) => ("ev" in e ? i : -1)).filter((i) => i >= 0);
   // the state right after event index j of r.events: the snapshot before the next line, or the end
-  const after = (j) => (j + 1 < r.events.length ? r.events[j + 1].before : r.end);
-  const EV = { "Post is clicked": "click", "load's response arrives": "arriveGet", "post's response arrives": "arrivePost" };
+  const after = (j: number) => (j + 1 < r.events.length ? r.events[j + 1].before : r.end);
+  const EV: Record<string, string> = { "Post is clicked": "click", "load's response arrives": "arriveGet", "post's response arrives": "arrivePost" };
   let at = r.events.findIndex((e) => e.ev === "load");
-  const value = (name, S) => ({
+  const value = (name: string, S: Snap) => ({
     running: () => null, waiting: () => (S.waiting.length ? S.waiting.join(", ") : "nothing"), "requests out": () => S.sent.join(", "),
     list: () => `[${S.list.join(", ")}]`, "message box": () => JSON.stringify(S.box),
     "load's response": () => JSON.stringify(S.answers.get).replace(/","/g, '", "'), "post's response": () => JSON.stringify(S.answers.post).replace(/","/g, '", "'),
-  })[name]?.();
+  } as Record<string, () => string | null>)[name]?.();
   let facts = 0;
   for (const [k, s] of T.steps.entries()) {
-    if (s.ev) { const j = r.events.findIndex((e, i) => i > at && e.ev === EV[s.ev]); ok("narration", j > at && !r.events.slice(at + 1, j).some((e) => "line" in e), `loop step ${k + 1}: "${s.ev}" comes next in the run`); at = j; }
+    if (s.ev) { const j = r.events.findIndex((e, i) => i > at && e.ev === EV[s.ev!]); ok("narration", j > at && !r.events.slice(at + 1, j).some((e) => "line" in e), `loop step ${k + 1}: "${s.ev}" comes next in the run`); at = j; }
     const want = W.lineList(s.line);
-    const got = [];
+    const got: number[] = [];
     let j = at + 1;
-    while (j < r.events.length && "line" in r.events[j] && want.includes(r.events[j].line)) { got.push(r.events[j].line); j++; }
+    while (j < r.events.length && "line" in r.events[j] && want.includes(r.events[j].line!)) { got.push(r.events[j].line!); j++; }
     // a step's lines are the next lines the run starts, and every line it names starts at least once
     ok("narration", got.length > 0 && want.every((n) => got.includes(n)), `loop step ${k + 1} (line ${s.line}): the run starts lines ${got}`);
     const S = after(j - 1);
     for (const [name, v] of s.state || []) {
       facts++;
-      if (name === "running") { const idle = !(j < r.events.length && "line" in r.events[j]); const rest = { "the rest of load": [19, 23], "the rest of post": [26, 37] }[v];
-        ok("narration", v.startsWith("nothing") ? idle : v === "the file" ? r.events[j]?.line === 40 : rest ? !idle && r.events[j].line >= rest[0] && r.events[j].line <= rest[1] : false, `loop step ${k + 1}: running = ${v}`); continue; }
+      if (name === "running") { const idle = !(j < r.events.length && "line" in r.events[j]); const rest = ({ "the rest of load": [19, 23], "the rest of post": [26, 37] } as Record<string, [number, number]>)[v];
+        ok("narration", v.startsWith("nothing") ? idle : v === "the file" ? r.events[j]?.line === 40 : rest ? !idle && r.events[j].line! >= rest[0] && r.events[j].line! <= rest[1] : false, `loop step ${k + 1}: running = ${v}`); continue; }
       ok("narration", value(name, S) === v, `loop step ${k + 1}: ${name} = ${v}; app.js: ${value(name, S)}`);
     }
     at = j - 1;
@@ -260,18 +266,18 @@ const SLOW = ["load", "click", "serveGet", "servePost", "arriveGet", "arrivePost
   console.log(`narration: the event-loop stepper's ${T.steps.length} steps and ${facts} stated values match app.js run in Node`);
 
   // the home page: each order of the two answers, and every order the loop allows
-  for (const first of ["load", "post"]) {
+  for (const first of ["load", "post"] as const) {
     const order = first === "load" ? SLOW : ["load", "click", "serveGet", "servePost", "arrivePost", "arriveGet"];
     const run = await runApp(instrumented(SRC.app).split("\n"), order);
     const H = W.hero(first);
     ok("hero", JSON.stringify(run.end.list) === JSON.stringify(H.list) && JSON.stringify(run.book) === JSON.stringify(H.book), `hero(${first}): page ${JSON.stringify(run.end.list)}, book ${JSON.stringify(run.book)}`);
     // the boxes: which function's lines run after each arrival
-    const lastRest = run.events.filter((e) => "line" in e && [22, 35].includes(e.line)).map((e) => (e.line === 22 ? "the rest of load" : "the rest of post"));
+    const lastRest = run.events.filter((e) => "line" in e && [22, 35].includes(e.line!)).map((e) => (e.line === 22 ? "the rest of load" : "the rest of post"));
     ok("hero", JSON.stringify(lastRest) === JSON.stringify(H.boxes.slice(2)), `hero(${first}): the rests run in the order ${lastRest}`);
   }
   {
     const o = await runApp(instrumented(SRC.app).split("\n"), ["load", "click", "serveGet", "servePost", "arrivePost", "arriveGet"]);
-    const third = o.events.filter((e) => "line" in e && [21, 34].includes(e.line))[0].line === 34 ? "post" : "load";
+    const third = o.events.filter((e) => "line" in e && [21, 34].includes(e.line!))[0].line === 34 ? "post" : "load";
     keyIs("cse331-w5-l12-p-order.third", third);
     keyIs("cse331-w5-l12-p-order.shows", o.end.list.includes("bob: hi") ? "yes" : "no");
     keyIs("cse331-w5-l12-p-order.book", o.book.includes("bob: hi") ? "yes" : "no");
@@ -283,7 +289,7 @@ const SLOW = ["load", "click", "serveGet", "servePost", "arriveGet", "arrivePost
     ok("keys", JSON.stringify(fromApp) === '["GET /api/messages"]', `app.js sends one request at load: ${fromApp}`);
     ok("keys", SRC.page[12].includes('<script src="app.js">'), "the page's line 13 names app.js");
     keyIs("cse331-w5-l12-p-visit.count", 2 + fromApp.length + 1);
-    keyIs("cse331-w5-l12-p-visit.who", { "GET /api/messages": "api" }[fromApp[0]]);
+    keyIs("cse331-w5-l12-p-visit.who", ({ "GET /api/messages": "api" } as Record<string, string>)[fromApp[0]]);
     keyIs("cse331-w5-l12-p-visit.refresh", 0);
     const posts = (await runApp(SRC.app, ["load", "serveGet", "arriveGet"])).sent.filter((s) => s.startsWith("POST")).length;
     ok("keys", posts === 0, "a visit with no click sends no POST");
@@ -291,7 +297,7 @@ const SLOW = ["load", "click", "serveGet", "servePost", "arriveGet", "arrivePost
   // no async: the whole file is refused
   {
     const noAsync = copyLines(ran("noAsync", "app.js without async, run in Node"));
-    let syntax = false; try { new vm.Script(noAsync.join("\n")); } catch (e) { syntax = e.name === "SyntaxError"; }
+    let syntax = false; try { new vm.Script(noAsync.join("\n")); } catch (e) { syntax = (e as Error).name === "SyntaxError"; }
     ok("keys", syntax, "app.js without async on line 19 is a syntax error");
     const n = await runApp(noAsync, ["load", "click"]);
     keyIs("cse331-w5-l12-qc-noasync", n.sent.length);
@@ -300,7 +306,7 @@ const SLOW = ["load", "click", "serveGet", "servePost", "arriveGet", "arrivePost
     keyIs("cse331-w5-l12-p-async.line", SRC.app.findIndex((l) => l.includes(".onclick = post")) + 1);
   }
   // pieces of post: its awaits, plus one
-  keyIs("cse331-w5-l12-qc-pieces", SRC.app.slice(25, 37).join("\n").match(/\bawait\b/g).length + 1);
+  keyIs("cse331-w5-l12-qc-pieces", SRC.app.slice(25, 37).join("\n").match(/\bawait\b/g)!.length + 1);
   // an object, as text; the manual sentence's line; a promise
   {
     const { document, nodes } = fakePage();
@@ -320,7 +326,7 @@ const SLOW = ["load", "click", "serveGet", "servePost", "arriveGet", "arrivePost
   const CHROME = join(homedir(), ".cache/ms-playwright/chromium-1208/chrome-linux64/chrome");
   let facts = null;
   try {
-    const { chromium } = req("playwright-core");
+    const { chromium } = await import("playwright-core");
     const browser = await chromium.launch({ executablePath: existsSync(CHROME) ? CHROME : undefined });
     const pg = await browser.newPage();
     facts = await pg.evaluate(() => {
@@ -329,7 +335,7 @@ const SLOW = ["load", "click", "serveGet", "servePost", "arriveGet", "arrivePost
       return { textBold: !!a.querySelector("b"), textShown: a.textContent, innerBold: !!b.querySelector("b"), innerShown: b.textContent };
     });
     await browser.close();
-  } catch (e) { console.log(`chromium: ${e.message.split("\n")[0]}`); }
+  } catch (e) { console.log(`chromium: ${(e as Error).message.split("\n")[0]}`); }
   ok("keys", facts !== null, "Chromium ran the DOM facts");
   if (facts) {
     ran("innerHtml", "Chromium: innerHTML on line 13");
@@ -339,7 +345,7 @@ const SLOW = ["load", "click", "serveGet", "servePost", "arriveGet", "arrivePost
 }
 
 /* ---------------------------------------------------------------- 3. the Java */
-function keyIs(id, truth) { ok("keys", String(keys[id]?.answer).split("|")[0] === String(truth), `${id}: key ${keys[id]?.answer} vs ${truth}`); }
+function keyIs(id: string, truth: unknown) { ok("keys", String(keys[id]?.answer).split("|")[0] === String(truth), `${id}: key ${keys[id]?.answer} vs ${truth}`); }
 {
   // Lecture 12's json, verbatim from the notes (Guestbook.java 87 to 95), in a probe
   const probe = `import java.util.*;\npublic class JsonProbe {\n${SRC.Guestbook.slice(86, 95).join("\n")}\n    public static void main(String[] a) {\n        System.out.println(json(List.of("Eve: say \\"hi\\"")));\n        System.out.println(json(List.of()));\n    }\n}`;
@@ -352,11 +358,11 @@ function keyIs(id, truth) { ok("keys", String(keys[id]?.answer).split("|")[0] ==
   // handle answers by path: /favicon.ico matches none of the three, so the else sends 404
   const handle = SRC.Guestbook.slice(39, 62).join("\n");
   ok("java", ["/", "/app.js", "/api/messages"].every((p) => handle.includes(`path.equals("${p}")`)) && /else \{\s*send\(exchange, 404/.test(handle), "handle tests three paths, else 404");
-  keyIs("cse331-w5-l12-qc-404", /else \{\s*send\(exchange, (\d+)/.exec(handle)[1]);
+  keyIs("cse331-w5-l12-qc-404", /else \{\s*send\(exchange, (\d+)/.exec(handle)![1]);
 }
 
 // Lecture 13: the four traces, run
-const traceRuns = {};
+const traceRuns: Record<string, ReturnType<typeof jrun>> = {};
 {
   const b = build(Object.assign({}, ...["Trace", "TraceCatch", "TraceFinally", "TraceSwallow"].map(file)));
   ok("java", b.ok, b.err);
@@ -371,15 +377,15 @@ const traceRuns = {};
   keyIs("cse331-w5-l13-qc-lines", T.stdout.trim().split("\n").length);
   ok("java", T.status === 1 && /at Trace\.f\(Trace\.java:21\)/.test(T.stderr) && SRC.Trace[20].includes("g(n);"), "Trace exits 1, and f's frame is at line 21, its call of g");
   keyIs("cse331-w5-l13-qc-frame", "call");
-  keyIs("cse331-w5-l13-qc-finally", traceRuns.TraceFinally.stdout.split("\n").filter((l) => l === "  f: finally").length);
-  keyIs("cse331-w5-l13-qc-fdone", traceRuns.TraceCatch.stdout.split("\n").filter((l) => l === "  f: done").length === 2 ? "yes" : "no");
+  keyIs("cse331-w5-l13-qc-finally", traceRuns.TraceFinally.stdout.split("\n").filter((l: string) => l === "  f: finally").length);
+  keyIs("cse331-w5-l13-qc-fdone", traceRuns.TraceCatch.stdout.split("\n").filter((l: string) => l === "  f: done").length === 2 ? "yes" : "no");
   keyIs("cse331-w5-l13-qc-status", traceRuns.TraceSwallow.status);
   keyIs("cse331-w5-l13-qc-wide", traceRuns.TraceSwallow.stderr === "" && traceRuns.TraceSwallow.stdout.includes("main: done") ? "yes" : "no");
   const C = traceRuns.TraceCatch.stdout.split("\n");
   keyIs("cse331-w5-l13-p-catch.next", C[C.indexOf("  f: calling g(0)") + 1]);
   keyIs("cse331-w5-l13-p-catch.status", traceRuns.TraceCatch.status);
   ok("java", SRC.TraceCatch[25].includes("throw new ArithmeticException") && SRC.TraceCatch[19].includes("g(n);") && SRC.TraceCatch[10].includes("f(0);"), "TraceCatch's throw is line 26, f's call of g line 20, main's f(0) line 11");
-  keyIs("cse331-w5-l13-p-catch.ended", C.filter((l) => l === "  f: done").length === 1 && C.includes("main: done") ? "gf" : "?");
+  keyIs("cse331-w5-l13-p-catch.ended", C.filter((l: string) => l === "  f: done").length === 1 && C.includes("main: done") ? "gf" : "?");
 }
 
 // Trace and TraceFinally under the debugger, against their code steppers. A step marked unwind comes after a throw
@@ -388,12 +394,12 @@ for (const name of ["plain", "finally"]) {
   const T = W.TRACES[name];
   const b = build({ ...file(T.file) }, ["Tracer"], true);
   ok("narration", b.ok, b.err);
-  const rows = execFileSync("java", ["-cp", b.dir, "Tracer", T.tracer[0], T.tracer[1], "-cp", b.dir, T.file], { encoding: "utf8" }).trim().split("\n").map((l) => JSON.parse(l));
+  const rows = execFileSync("java", ["-cp", b.dir, "Tracer", T.tracer![0], T.tracer![1], "-cp", b.dir, T.file], { encoding: "utf8" }).trim().split("\n").map((l) => JSON.parse(l));
   const src = SRC[T.file];
   // handlers: each frame's line inside a try gets the try's catch or finally, in brackets
-  const tries = [];
-  src.forEach((l, i) => { if (/^\s*try \{\s*$/.test(l)) { const ind = /^ */.exec(l)[0]; const close = src.findIndex((x, k) => k > i && x.startsWith(ind + "} ")); const m = /\} (catch \((\w+) e\)|finally) \{/.exec(src[close]); tries.push({ from: i + 2, to: close, tab: m[2] ? `catch ${m[2]}` : "finally" }); } });
-  const frameText = ([m, line, n]) => { const t = tries.find((x) => line >= x.from && line <= x.to); return `${m}${n === null ? "" : `(${n})`} at ${line}${t ? ` [${t.tab}]` : ""}`; };
+  const tries: { from: number; to: number; tab: string }[] = [];
+  src.forEach((l, i) => { if (/^\s*try \{\s*$/.test(l)) { const ind = /^ */.exec(l)![0]; const close = src.findIndex((x, k) => k > i && x.startsWith(ind + "} ")); const m = /\} (catch \((\w+) e\)|finally) \{/.exec(src[close])!; tries.push({ from: i + 2, to: close, tab: m[2] ? `catch ${m[2]}` : "finally" }); } });
+  const frameText = ([m, line, n]: [method: string, line: number, n: number | null]) => { const t = tries.find((x) => line >= x.from && line <= x.to); return `${m}${n === null ? "" : `(${n})`} at ${line}${t ? ` [${t.tab}]` : ""}`; };
   const caught = tries.find((t) => t.tab.startsWith("catch"));
   const E = [];
   let flight = null;
@@ -415,11 +421,11 @@ for (const name of ["plain", "finally"]) {
     const label = `${name} step ${k + 1}`;
     if (s.unwind) {
       // the frame on top ends; the exception lands on the line where the next frame is waiting
-      const want = before.stack.slice(1);
+      const want = before!.stack!.slice(1);
       facts++; ok("narration", JSON.stringify(s.stack) === JSON.stringify(want), `${label}: stack ${JSON.stringify(s.stack)}; one frame off: ${JSON.stringify(want)}`);
-      ok("narration", String(s.line) === (want.length ? /at (\d+)/.exec(want[0])[1] : ""), `${label}: line ${s.line} is where the top frame waits`);
-      facts++; ok("narration", (s.flight || null) === (want.length ? before.flight : null), `${label}: in flight ${s.flight}`);
-      if (!want.length) { facts += s.err.length; ok("narration", JSON.stringify(s.err) === JSON.stringify(stderr), `${label}: prints ${JSON.stringify(s.err)}; Java: ${JSON.stringify(stderr)}`); }
+      ok("narration", String(s.line) === (want.length ? /at (\d+)/.exec(want[0])![1] : ""), `${label}: line ${s.line} is where the top frame waits`);
+      facts++; ok("narration", (s.flight || null) === (want.length ? before!.flight : null), `${label}: in flight ${s.flight}`);
+      if (!want.length) { facts += s.err!.length; ok("narration", JSON.stringify(s.err) === JSON.stringify(stderr), `${label}: prints ${JSON.stringify(s.err)}; Java: ${JSON.stringify(stderr)}`); }
       before = s;
       continue;
     }
@@ -440,11 +446,11 @@ for (const name of ["plain", "finally"]) {
     before = s;
   }
   ok("narration", at === E.length && outAt === printed.length, `the ${name} stepper covers the whole run (${at} of ${E.length} lines, ${outAt} of ${printed.length} printed)`);
-  ok("narration", run.stderr === "" || T.steps.at(-1).err, `the ${name} stepper ends with Java's trace when the run prints one`);
+  ok("narration", run.stderr === "" || T.steps.at(-1)!.err, `the ${name} stepper ends with Java's trace when the run prints one`);
   if (name === "plain") {
     // the trace Java prints is the stack at the throw, frame for frame
-    const thrown = T.steps.find((s) => s.flight).stack.map((f) => /^(\w+)\S* at (\d+)/.exec(f).slice(1).join(":"));
-    const traced = stderr.slice(1).map((l) => /at Trace\.(\w+)\(Trace\.java:(\d+)\)/.exec(l).slice(1).join(":"));
+    const thrown = T.steps.find((s) => s.flight)!.stack!.map((f: string) => /^(\w+)\S* at (\d+)/.exec(f)!.slice(1).join(":"));
+    const traced = stderr.slice(1).map((l: string) => /at Trace\.(\w+)\(Trace\.java:(\d+)\)/.exec(l)!.slice(1).join(":"));
     ok("narration", JSON.stringify(thrown) === JSON.stringify(traced), `plain: the stack at the throw ${thrown} is Java's trace ${traced}`);
   }
   if (name === "finally") ok("narration", rows.some((r) => r.exception && r.line === 30 && r.catch === 23), "the throw at line 30 goes first to f's finally, at line 23");
@@ -456,7 +462,7 @@ for (const name of ["plain", "finally"]) {
   const lec = ["CalcStack", "ListStack", "DraftStack"];
   const base = build({ ...Object.assign({}, ...lec.map(file)), ...file("Calculator") }, ["CalcProbe"]);
   ok("java", base.ok, base.err);
-  const say = (dir, input) => jrun(dir, ["Calculator"], input).stdout.split("> ").map((s) => s.trim()).filter(Boolean);
+  const say = (dir: string, input: string) => jrun(dir, ["Calculator"], input).stdout.split("> ").map((s) => s.trim()).filter(Boolean);
   const s1 = say(base.dir, "6 0 /\np\nq\n");
   ok("java", JSON.stringify(s1) === '["error: cannot divide by zero","[6, 0]"]', `6 0 / then p on ListStack: ${JSON.stringify(s1)}`);
   const five = say(base.dir, "5 /\np\nq\n");
@@ -491,9 +497,9 @@ for (const name of ["plain", "finally"]) {
   const ntr = jrun(nt.dir, ["Calculator"], "6 0 /\n");
   const at = ntr.stderr.split("\n").filter((l) => /^\s+at /.test(l)).map((l) => l.trim());
   ok("java", JSON.stringify(at) === JSON.stringify(["at ListStack.divide(ListStack.java:71)", "at Calculator.step(Calculator.java:89)", "at Calculator.main(Calculator.java:58)"]) && /CalcStack\$DivideByZeroException: cannot divide by zero/.test(ntr.stderr), `no try: ${ntr.stderr}`);
-  keyIs("cse331-w5-l13-p-notry.top", /ListStack\.java:(\d+)/.exec(at[0])[1]);
+  keyIs("cse331-w5-l13-p-notry.top", /ListStack\.java:(\d+)/.exec(at[0])![1]);
   keyIs("cse331-w5-l13-p-notry.frames", at.length);
-  keyIs("cse331-w5-l13-p-notry.main", /Calculator\.java:(\d+)/.exec(at.at(-1))[1]);
+  keyIs("cse331-w5-l13-p-notry.main", /Calculator\.java:(\d+)/.exec(at.at(-1)!)![1]);
 }
 
 // Lecture 14
@@ -526,13 +532,13 @@ for (const name of ["plain", "finally"]) {
 
   // the compiler page: each candidate line 36 of ArraySource, as shown, and javac's verdict on it
   ok("java", build(file("Checks")).ok, "Checks.java compiles");
-  const javacSays = (v) => { const b = build(copy(ran(v, `javac on ${v}`))); return { ok: b.ok, err: b.err }; };
-  const says = { base: { ok: true, err: "" } };
+  const javacSays = (v: string) => { const b = build(copy(ran(v, `javac on ${v}`))); return { ok: b.ok, err: b.err }; };
+  const says: Record<string, { ok: boolean; err: string }> = { base: { ok: true, err: "" } };
   for (const v of ["returnsCollection", "throwsException", "throwsNarrower", "longParam"]) says[v] = javacSays(v);
   ok("java", /return type Collection<Integer> is not compatible with List<Integer>/.test(says.returnsCollection.err), `Collection: ${says.returnsCollection.err}`);
   ok("java", /overridden method does not throw Exception/.test(says.throwsException.err), `Exception: ${says.throwsException.err}`);
   ok("java", /method does not override or implement a method from a supertype/.test(says.longParam.err), `long: ${says.longParam.err}`);
-  const squash = (s) => s.replace(/\s+/g, " ").trim();
+  const squash = (s: string) => s.replace(/\s+/g, " ").trim();
   const decls = [...pageOf("l14-compiler").matchAll(/<li data-variant="(\w+)" data-compiles="(yes|no)"><code>([\s\S]*?)<\/code>([\s\S]*?)<\/li>/g)];
   ok("java", decls.length === 5, `#l14-compiler lists five declarations: ${decls.length}`);
   for (const [, v, verdict, code, rest] of decls) {
@@ -553,7 +559,7 @@ for (const name of ["plain", "finally"]) {
   keyIs("cse331-w5-l14-p-widen.area", area);
   const imm = jrun(build(file("ImmutableShapes")).dir, ["ImmutableShapes"]).stdout;
   ok("java", imm === "rectangle: 2 by 3, withWidth(5) returned 5 by 3\nsquare: 2 by 2, withWidth(5) returned 5 by 2\n", `ImmutableShapes prints the lecture's run: ${imm}`);
-  keyIs("cse331-w5-l14-qc-immutable", /returned (\d+) by (\d+)\n$/.exec(imm).slice(1).join("by"));
+  keyIs("cse331-w5-l14-qc-immutable", /returned (\d+) by (\d+)\n$/.exec(imm)!.slice(1).join("by"));
   const comp = build(file("ComposedSquare"));
   ok("java", comp.ok && jrun(comp.dir, ["ComposedSquare"]).stdout === "square: 5 by 5\n", "ComposedSquare compiles and its square forwards setSide");
   const cw = build({ ComposedSquare: SRC.ComposedSquare.map((l, i) => (i === 26 ? `${l}\n        widen(square, 4);` : l)).join("\n") });
@@ -566,16 +572,16 @@ for (const name of ["plain", "finally"]) {
 // each claim or key is a line compiled or run against them
 {
   const IMPORTS = "import java.io.IOException;\nimport java.util.ArrayList;\nimport java.util.Collection;\nimport java.util.List;\n";
-  const classes = (name) => [...html.matchAll(new RegExp(`<pre class="code[^"]*" data-not-lecture data-java="${name}">([\\s\\S]*?)</pre>`, "g"))].map((m) => ent(m[1])).join("\n\n");
+  const classes = (name: string) => [...html.matchAll(new RegExp(`<pre class="code[^"]*" data-not-lecture data-java="${name}">([\\s\\S]*?)</pre>`, "g"))].map((m) => ent(m[1])).join("\n\n");
   // body: statements for main, after the page's classes; extra: more classes. Returns { ok, err, out }.
   let n = 0;
-  const made = (name, body, extra = "") => {
+  const made = (name: string, body: string, extra = "") => {
     const cls = `Probe${n++}`;
     const b = build({ [cls]: `${IMPORTS}\n${classes(name)}\n\n${extra}\n\npublic class ${cls} {\n    public static void main(String[] args) throws Exception {\n${body}\n    }\n}` });
     return { ok: b.ok, err: b.err, out: b.ok ? jrun(b.dir, [cls]).stdout.trim() : "" };
   };
-  const says = (name, expr, extra) => { const r = made(name, `        System.out.println(${expr});`, extra); ok("made-up", r.ok, `${name}: ${expr}: ${r.err}`); return r.out; };
-  const compiles = (name, body, extra) => made(name, `        ${body}`, extra).ok;
+  const says = (name: string, expr: string, extra?: string) => { const r = made(name, `        System.out.println(${expr});`, extra); ok("made-up", r.ok, `${name}: ${expr}: ${r.err}`); return r.out; };
+  const compiles = (name: string, body: string, extra?: string) => made(name, `        ${body}`, extra).ok;
 
   ok("made-up", says("Words", "new Dog().greet()") === "it says woof", "the inheritance card: Dog has greet, from Animal");
   ok("made-up", compiles("Words", "Animal a = new Dog();") && !compiles("Words", "Dog d = new Animal();"), "the subtyping card: Animal a = new Dog() compiles, Dog d = new Animal() doesn't");
@@ -599,7 +605,7 @@ for (const name of ["plain", "finally"]) {
 
   const reader = classes("Readers").replace(/\n\nclass MemoryReader[\s\S]*$/, "");
   ok("made-up", /^class Reader \{/.test(reader), "Readers: the page's Reader class");
-  const override = (decl) => build({ R: `${IMPORTS}\n${reader}\n\nclass MemoryReader extends Reader {\n    @Override\n    ${decl}\n}\n\npublic class R {}` }).ok;
+  const override = (decl: string) => build({ R: `${IMPORTS}\n${reader}\n\nclass MemoryReader extends Reader {\n    @Override\n    ${decl}\n}\n\npublic class R {}` }).ok;
   const body = "return new ArrayList<>(); }";
   for (const [part, decl] of [["arraylist", "ArrayList<String> lines() {"], ["collection", "Collection<String> lines() {"], ["exception", "List<String> lines() throws Exception {"]]) {
     ok("made-up", ent(new RegExp(`data-part="${part}" data-label="<code>([^"]*)</code>"`).exec(pageOf("l14-practice"))?.[1] ?? "").startsWith(decl.replace(/ \{$/, "")), `p-reader.${part}: the label shows ${decl}`);
@@ -619,10 +625,10 @@ for (const name of ["plain", "finally"]) {
   keyIs("cse331-w5-s4-p-mutators.remove", v.remove);
   const r = jrun(b.dir, ["IntSetProbe", "runs"]).stdout;
   ok("java", /binary \[2, 3, 1\] contains\(1\) false/.test(r), "the page's binary search on [2, 3, 1] for 1 returns false");
-  keyIs("cse331-w5-s4-p-contains.value", /binary \[3, 1, 2\] contains\(3\) (\w+)/.exec(r)[1]);
+  keyIs("cse331-w5-s4-p-contains.value", /binary \[3, 1, 2\] contains\(3\) (\w+)/.exec(r)![1]);
   keyIs("cse331-w5-s4-p-mutators.left", /leaves 4 true/.test(r) ? "yes" : "no");
   keyIs("cse331-w5-s4-p-exposure.ri", /exposed ri false/.test(r) ? "no" : "yes");
-  keyIs("cse331-w5-s4-p-exposure.nine", /contains\(9\) (\w+)/.exec(r)[1]);
+  keyIs("cse331-w5-s4-p-exposure.nine", /contains\(9\) (\w+)/.exec(r)![1]);
   ok("java", /af \[2, 3, 9\]/.test(r), "after a[0] = 9, AF(this) = {2, 3, 9}");
   keyIs("cse331-w5-s4-p-exposure.fix", "copy");
   keyIs("cse331-w5-s4-qc-sorted", /add\(1\) to \[2, 3\] sorted false/.test(r) ? "no" : "yes");
@@ -643,9 +649,9 @@ for (const name of ["plain", "finally"]) {
 {
   const SNACKS = ["Almond Joy", "Mars", "Twix"];
   let runs = 0, visits = 0;
-  const seen = new Set();
-  const stacks = [[]];
-  for (let len = 1; len <= 4; len++) { const rec = (p) => { if (p.length === len) { stacks.push(p); return; } for (const s of SNACKS) rec([...p, s]); }; rec([]); }
+  const seen = new Set<string>();
+  const stacks: string[][] = [[]];
+  for (let len = 1; len <= 4; len++) { const rec = (p: string[]): void => { if (p.length === len) { stacks.push(p); return; } for (const s of SNACKS) rec([...p, s]); }; rec([]); }
   for (const arr of stacks) for (let size = 0; size <= arr.length; size++) {
     runs++;
     const res = W.runRemoveUntil(arr, size, (point, S) => {
@@ -660,7 +666,7 @@ for (const name of ["plain", "finally"]) {
   const sol = text("section04-solution").join("\n");
   const solLines = sol.split("\n").map((l) => l.trim());
   for (const l of W.REMOVE_UNTIL.split("\n")) ok("claims", solLines.includes(l.trim()), `removeUntil's line ${JSON.stringify(l)} is the section's`);
-  const run = (arr) => W.runRemoveUntil(arr, arr.length, () => {});
+  const run = (arr: string[]) => W.runRemoveUntil(arr, arr.length, () => {});
   keyIs("cse331-w5-s4-p-loop.size", run(["Twix", "Almond Joy", "KitKat"]).size);
   keyIs("cse331-w5-s4-p-loop.none", run(["Twix", "Mars"]).size);
   const ex = run(["Twix", "Almond Joy", "KitKat", "Mars"]);
@@ -670,11 +676,11 @@ for (const name of ["plain", "finally"]) {
 
   // Lecture 14: Halver and its three would-be subtypes, over n
   const N = range(-40, 40), R = range(-40, 40);
-  const A = { pre: (n) => n % 2 === 0, post: (n, r) => r === Math.trunc(n / 2) };
+  const A = { pre: (n: number) => n % 2 === 0, post: (n: number, r: number) => r === Math.trunc(n / 2) };
   const B = {
-    any: { pre: () => true, post: (n, r) => r === Math.trunc(n / 2) },
-    positive: { pre: (n) => n % 2 === 0 && n > 0, post: (n, r) => r === Math.trunc(n / 2) },
-    loose: { pre: (n) => n % 2 === 0, post: (n, r) => r === Math.trunc(n / 2) || r === Math.trunc(n / 2) + 1 },
+    any: { pre: () => true, post: (n: number, r: number) => r === Math.trunc(n / 2) },
+    positive: { pre: (n: number) => n % 2 === 0 && n > 0, post: (n: number, r: number) => r === Math.trunc(n / 2) },
+    loose: { pre: (n: number) => n % 2 === 0, post: (n: number, r: number) => r === Math.trunc(n / 2) || r === Math.trunc(n / 2) + 1 },
   };
   for (const [part, b] of Object.entries(B)) {
     const sub = N.every((n) => !A.pre(n) || (b.pre(n) && R.every((r) => !b.post(n, r) || A.post(n, r))));
@@ -683,12 +689,14 @@ for (const name of ["plain", "finally"]) {
   // Lecture 14: indexOf's specs as (pre, post) over every array of length 0 to 3 from {1, 2, 3}, x from 1 to 4, and
   // every result from -1 to 3. B is a behavioral subtype of A when every call A allows, B allows, and every result B
   // allows there, A allows.
-  const arrays = [[]];
+  const arrays: number[][] = [[]];
   for (let len = 1; len <= 3; len++) for (let k = 0; k < 3 ** len; k++) arrays.push(Array.from({ length: len }, (_, j) => 1 + (Math.floor(k / 3 ** j) % 3)));
-  const calls = arrays.flatMap((a) => [1, 2, 3, 4].map((x) => [a, x]));
+  const calls = arrays.flatMap((a) => [1, 2, 3, 4].map((x): [number[], number] => [a, x]));
   const results = range(-1, 3);
-  const occurs = (a, x) => a.includes(x);
-  const SPEC = {
+  const occurs = (a: number[], x: number) => a.includes(x);
+  /** indexOf's specifications: when a call is allowed, and which results it allows. */
+  type IndexSpec = { pre: (a: number[], x: number) => boolean; post: (a: number[], x: number, i: number) => boolean };
+  const SPEC: Record<string, IndexSpec> = {
     any: { pre: occurs, post: (a, x, i) => a[i] === x },
     first: { pre: occurs, post: (a, x, i) => i === a.indexOf(x) },
     finder: { pre: () => true, post: (a, x, i) => i === a.indexOf(x) },
@@ -697,7 +705,7 @@ for (const name of ["plain", "finally"]) {
     anyindex: { pre: occurs, post: (a, x, i) => a[i] === x },
     nonempty: { pre: (a, x) => occurs(a, x) && a.length > 0, post: (a, x, i) => i === a.indexOf(x) },
   };
-  const behaves = (B, A) => calls.every(([a, x]) => !A.pre(a, x) || (B.pre(a, x) && results.every((i) => !B.post(a, x, i) || A.post(a, x, i))));
+  const behaves = (B: IndexSpec, A: IndexSpec) => calls.every(([a, x]) => !A.pre(a, x) || (B.pre(a, x) && results.every((i) => !B.post(a, x, i) || A.post(a, x, i))));
   ok("claims", !behaves(SPEC.present, SPEC.finder) && behaves(SPEC.finder, SPEC.finder), "PresentFinder is not a behavioral subtype of Finder");
   keyIs("cse331-w5-l14-qc-first", behaves(SPEC.first, SPEC.any) ? "yes" : "no");
   const fixes = ["minus1", "anyindex", "nonempty"].filter((o) => behaves(SPEC[o], SPEC.finder));
@@ -719,12 +727,12 @@ for (const name of ["plain", "finally"]) {
     for (const mc of spec.misconceptions || []) for (const w of String(mc.when).split("|")) {
       const g = G.grade(spec, w);
       ok("feedback", g.status === "incorrect" && g.message === mc.message, `${id}: ${JSON.stringify(w)} grades ${g.status} with ${JSON.stringify(g.message)}`);
-      if (!["choice", "yesno"].includes(spec.type)) ok("feedback", !new RegExp(`(^|[\\s(])${first.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[\\s.,;:)?])`).test(mc.message), `${id}: the feedback for ${w} gives the answer away`);
+      if (!["choice", "yesno"].includes(spec.type!)) ok("feedback", !new RegExp(`(^|[\\s(])${first.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[\\s.,;:)?])`).test(mc.message), `${id}: the feedback for ${w} gives the answer away`);
     }
     if (spec.type === "choice") {
-      const block = new RegExp(`data-id="${id.split(".")[0]}"[\\s\\S]*?(?:</article>|<p class="feedback")`).exec(html)[0];
-      const opts = id.includes(".") ? ent(new RegExp(`data-part="${id.split(".")[1]}" data-options="([^"]*)"`).exec(block)?.[1] ?? "").split("|").map((o) => o.split(":")[0]) : [...block.matchAll(/data-option="([^"]+)"/g)].map((x) => x[1]);
-      ok("keys", opts.includes(spec.answer) && (spec.misconceptions || []).every((mc) => opts.includes(mc.when)), `${id}: options ${opts} hold the key ${spec.answer} and every misconception`);
+      const block = new RegExp(`data-id="${id.split(".")[0]}"[\\s\\S]*?(?:</article>|<p class="feedback")`).exec(html)![0];
+      const opts = id.includes(".") ? ent(new RegExp(`data-part="${id.split(".")[1]}" data-options="([^"]*)"`).exec(block)?.[1] ?? "").split("|").map((o: string) => o.split(":")[0]) : [...block.matchAll(/data-option="([^"]+)"/g)].map((x) => x[1]);
+      ok("keys", opts.includes(spec.answer!) && (spec.misconceptions || []).every((mc) => opts.includes(mc.when)), `${id}: options ${opts} hold the key ${spec.answer} and every misconception`);
     }
   }
   console.log(`keys: ${counts.keys} checks; feedback: ${counts.feedback} checks`);
@@ -732,56 +740,56 @@ for (const name of ["plain", "finally"]) {
 
 /* ---------------------------------------------------------------- 6. names, refs, markup */
 {
-  const rendered = (h) => {
+  const rendered = (h: string) => {
     const attrs = [...h.matchAll(/\b(?:data-label|data-template|data-placeholder|aria-label|title)="([^"]*)"/g)].map((m) => ent(m[1]));
     const opts = [...h.matchAll(/data-options="([^"]*)"/g)].flatMap((m) => ent(m[1]).split("|").map((o) => o.slice(o.indexOf(":") + 1)));
-    const inline = (t) => t.replace(/<code>([^<]*)<\/code>/g, " $1 ");
+    const inline = (t: string) => t.replace(/<code>([^<]*)<\/code>/g, " $1 ");
     const body = inline(h.replace(/<pre[\s\S]*?<\/pre>|<kbd[\s\S]*?<\/kbd>/g, " ")).replace(/<[^>]+>/g, " ");
     return [ent(body), ...attrs, ...opts].map((t) => inline(t).replace(/<[^>]+>/g, " ")).join("\n");
   };
-  const narration = (h) => [
+  const narration = (h: string) => [
     ...[...h.matchAll(/data-trace="([^"]+)"/g)].flatMap((m) => [W.TRACES[m[1]].start, ...W.TRACES[m[1]].steps.flatMap((s) => [s.note, s.cmp || "", s.ev || ""])]),
     ...(/class="claim-step"/.test(h) ? W.CLAIMS.flatMap((c) => [c.note]) : []),
   ].join("\n");
-  const feedback = (id) => Object.entries(keys).filter(([k]) => k === id || k.startsWith(id + ".")).flatMap(([, k]) => [...(k.misconceptions || []).map((mc) => mc.message), ...Object.values(k.messages || {})]).join("\n");
-  const units = [];
+  const feedback = (id: string) => Object.entries(keys).filter(([k]) => k === id || k.startsWith(id + ".")).flatMap(([, k]) => [...(k.misconceptions || []).map((mc) => mc.message), ...Object.values(k.messages || {})]).join("\n");
+  const units: { id: string; page: string; html: string; text?: string }[] = [];
   for (const page of html.matchAll(/<section class="page" id="([^"]+)"[^>]*>([\s\S]*?)(?=<section class="page"|<\/main>)/g)) {
     let rest = page[2];
-    const cut = (re) => { for (const u of rest.matchAll(re)) units.push({ id: u[1], page: page[1], html: u[0] }); rest = rest.replace(re, " "); };
+    const cut = (re: RegExp) => { for (const u of rest.matchAll(re)) units.push({ id: u[1], page: page[1], html: u[0] }); rest = rest.replace(re, " "); };
     cut(/<article class="task" data-id="([^"]+)"[^>]*>[\s\S]*?<\/article>/g);
     cut(/<div class="check" data-id="([^"]+)">[\s\S]*?<p class="feedback" role="status"><\/p>\s*<\/div>/g);
     units.push({ id: page[1], page: page[1], html: rest });
   }
   for (const u of units) u.text = `${rendered(u.html)}\n${narration(u.html)}\n${feedback(u.id)}`;
   const REF_NEXT = /^(?:\s*(?:$|[.,;:)!?])|\s+(?:and|or|vs\.?|is|are|to|than|has|promises|only|implies|with|holds|must|keeps|may|reaches|extends|implements|that|was|of)\b)/;
-  const namesIn = (t) => {
+  const namesIn = (t: string) => {
     const out = new Map();
-    const add = (nm, i) => { if (!out.has(nm)) out.set(nm, t.slice(Math.max(0, i - 40), i + 40).replace(/\s+/g, " ")); };
+    const add = (nm: string, i: number) => { if (!out.has(nm)) out.set(nm, t.slice(Math.max(0, i - 40), i + 40).replace(/\s+/g, " ")); };
     for (const m of t.matchAll(/(?<![\w'’.\-\/[=⌃$])([A-Z])(?![\w'’\-\]])/g)) if (!"A".includes(m[1]) || REF_NEXT.test(t.slice(m.index + 1))) add(m[1], m.index);
     for (const m of t.matchAll(/(?<![\w-])([A-Z]\d)(?![\w-])/g)) add(m[1], m.index);
     for (const m of t.matchAll(/\b(?:[Ss]pec|[Tt]est|[Cc]heck|[Ii]mplementation|[Vv]ersion|[Ee]xample)s? ([A-Z]|\d)\b(?! (?:of|to|lines?|times|steps|parts|short|pages))/g)) add(m[0], m.index);
     return out;
   };
   // one meaning each, all week
-  const MEANS = { A: "the supertype (Lecture 14)", B: "the subtype (Lecture 14)", T: "Section 4's set T", P: "the claim before a try (Lecture 13)", Q: "the claim after a try", E: "the claim at a catch", X: "the exception class in the try rule", P0: "removeUntil's claim at entry", P1: "the claim at return true", P2: "the claim after size--", P3: "the claim after the loop" };
-  const DEFINED = {
+  const MEANS: Record<string, string> = { A: "the supertype (Lecture 14)", B: "the subtype (Lecture 14)", T: "Section 4's set T", P: "the claim before a try (Lecture 13)", Q: "the claim after a try", E: "the claim at a catch", X: "the exception class in the try rule", P0: "removeUntil's claim at entry", P1: "the claim at return true", P2: "the claim after size--", P3: "the claim after the loop" };
+  const DEFINED: Record<string, RegExp> = {
     A: /type B is a (?:Java|behavioral) subtype of a type A|Call the type a client was argued against A|Here A is the interface/, B: /type B is a (?:Java|behavioral) subtype of a type A|the type that arrives later B|each part names a B/,
     T: /T is a <code>MutableIntSet<\/code>/, P: /P is the claim before/, Q: /Q the claim after/, E: /E is the claim at the catch/, X: /an X that can reach/,
     P0: /class="claim-step"/, P1: /class="claim-step"/, P2: /class="claim-step"/, P3: /class="claim-step"/,
   };
   let found = 0;
-  for (const u of units) for (const [nm, where] of namesIn(u.text)) {
+  for (const u of units) for (const [nm, where] of namesIn(u.text!)) {
     if (/^(?:Task|Reading|Lecture|Section|Homework|Exercise)s? /i.test(nm)) continue;
     found++;
     ok("names", nm in MEANS, `${u.id} (#${u.page}) uses "${nm}", which names nothing this week: …${where}…`);
     if (nm in MEANS) ok("names", DEFINED[nm].test(u.html), `${u.id} (#${u.page}) uses "${nm}" (${MEANS[nm]}) without defining it there: …${where}…`);
   }
   // a letter keeps one session: A and B only in Lecture 14, T only in Section 4, P/Q/E/X only in Lecture 13
-  const SESSION = { A: "l14", B: "l14", T: "s4", P: "l13", Q: "l13", E: "l13", X: "l13" };
-  for (const u of units) for (const nm of namesIn(u.text).keys()) if (SESSION[nm]) ok("names", u.page.startsWith(SESSION[nm]) || u.page === "cheatsheet", `${u.id} (#${u.page}) uses "${nm}", which this week means ${MEANS[nm]}`);
+  const SESSION: Record<string, string> = { A: "l14", B: "l14", T: "s4", P: "l13", Q: "l13", E: "l13", X: "l13" };
+  for (const u of units) for (const nm of namesIn(u.text!).keys()) if (SESSION[nm]) ok("names", u.page.startsWith(SESSION[nm]) || u.page === "cheatsheet", `${u.id} (#${u.page}) uses "${nm}", which this week means ${MEANS[nm]}`);
   console.log(`names: ${units.length} units searched, ${found} letter names found, each defined where it's used`);
 
-  const listings = (h) => {
+  const listings = (h: string) => {
     const out = [];
     for (const m of h.matchAll(/<pre class="code([^"]*)"([^>]*)>([\s\S]*?)<\/pre>/g)) {
       const nos = [...m[3].matchAll(/<span class="no">(\d+)<\/span>/g)].map((x) => Number(x[1]));
@@ -815,7 +823,7 @@ for (const name of ["plain", "finally"]) {
 
 /* ---------------------------------------------------------------- 7. the code pages and their excerpts */
 {
-  const blocks = (h) => [...h.matchAll(/<pre class="code([^"]*)"([^>]*)>([\s\S]*?)<\/pre>/g)].map((m) => ({
+  const blocks = (h: string) => [...h.matchAll(/<pre class="code([^"]*)"([^>]*)>([\s\S]*?)<\/pre>/g)].map((m) => ({
     cls: m[1].trim().split(/\s+/).filter(Boolean), attrs: m[2], body: m[3],
     file: /data-file="(\w+)"/.exec(m[2])?.[1], changed: /data-changed="(\w+)"/.exec(m[2])?.[1],
     rows: [...m[3].matchAll(/<div class="ln([^"]*)"><span class="no">(\d*)<\/span><span class="src">([\s\S]*?)<\/span><\/div>/g)].map((r) => {
@@ -823,20 +831,20 @@ for (const name of ["plain", "finally"]) {
       return { kind: r[1].trim(), n: r[2] ? Number(r[2]) : null, src: src.trim() ? src : "" };
     }),
   }));
-  const label = (b) => `${b.file || "?"}${b.changed ? `(${b.changed})` : ""} from line ${b.rows.find((r) => r.n)?.n}`;
+  const label = (b: ReturnType<typeof blocks>[number]) => `${b.file || "?"}${b.changed ? `(${b.changed})` : ""} from line ${b.rows.find((r) => r.n)?.n}`;
   const WHOLE = new Set(["Trace", "TraceCatch", "TraceFinally", "TraceSwallow", "CalcStack", "ListStack", "DraftStack", "Calculator", "CalcStackTest", "page"]);
-  const codeOf = {};
+  const codeOf: Record<string, Record<string, Map<number, string>>> = {};
   for (const [lec, { code }] of Object.entries(LECTURES)) {
     codeOf[lec] = {};
     for (const b of blocks(pageOf(code))) {
       if (/data-not-lecture/.test(b.attrs)) continue;
-      ok("code-page", b.cls.includes("listing") && b.file in SRC, `#${code}: a listing that isn't a lecture file: ${label(b)}`);
-      const seen = codeOf[lec][b.file] ||= new Map();
+      ok("code-page", b.cls.includes("listing") && b.file! in SRC, `#${code}: a listing that isn't a lecture file: ${label(b)}`);
+      const seen = codeOf[lec][b.file!] ||= new Map();
       let last = null;
       for (const r of b.rows) {
         if (r.n === null) { ok("code-page", r.kind === "elide" && last !== null, `#${code} ${b.file}: an unnumbered row is "..." after a numbered one`); continue; }
         ok("code-page", !r.kind && !seen.has(r.n), `#${code} ${b.file}: row ${r.n} (${r.kind || "plain"}) is numbered once and unmarked`);
-        ok("code-page", r.src === (SRC[b.file][r.n - 1].trim() ? SRC[b.file][r.n - 1] : ""), `#${code} ${b.file} line ${r.n} is ${JSON.stringify(r.src)}; the file has ${JSON.stringify(SRC[b.file][r.n - 1])}`);
+        ok("code-page", r.src === (SRC[b.file!][r.n - 1].trim() ? SRC[b.file!][r.n - 1] : ""), `#${code} ${b.file} line ${r.n} is ${JSON.stringify(r.src)}; the file has ${JSON.stringify(SRC[b.file!][r.n - 1])}`);
         seen.set(r.n, r.src);
         last = r;
       }
@@ -852,33 +860,33 @@ for (const name of ["plain", "finally"]) {
   ok("code-page", [...PRINTED.Guestbook ?? []].every((n) => codeOf.l12.Guestbook.has(n)), "#l12-code shows every line of Guestbook.java the lecture prints");
   for (const f of ["Products", "IndexOf", "Checks", "Shapes", "ImmutableShapes", "ComposedSquare"]) ok("code-page", [...PRINTED[f]].every((n) => codeOf.l14[f].has(n)), `#l14-code shows every line of ${f}.java the lecture prints`);
 
-  const copyRows = (v) => { const V = W.VARIANTS[v], L = SRC[V.file], out = []; L.forEach((l, i) => { const n = i + 1; if (V.blank.includes(n)) return; if (n in V.replace) V.replace[n].split("\n").forEach((t) => out.push({ n, t })); else out.push({ n, t: l }); }); return out; };
-  const changes = (v, n) => { const V = W.VARIANTS[v]; return V.blank.includes(n) || n in V.replace; };
-  const keeps = (v, n) => { const V = W.VARIANTS[v]; return n in V.replace && V.replace[n].split("\n")[0] === SRC[V.file][n - 1]; };
+  const copyRows = (v: string) => { const V = W.VARIANTS[v], L = SRC[V.file], out: { n: number; t: string }[] = []; L.forEach((l, i) => { const n = i + 1; if (V.blank.includes(n)) return; if (n in V.replace) V.replace[n].split("\n").forEach((t) => out.push({ n, t })); else out.push({ n, t: l }); }); return out; };
+  const changes = (v: string, n: number) => { const V = W.VARIANTS[v]; return V.blank.includes(n) || n in V.replace; };
+  const keeps = (v: string, n: number) => { const V = W.VARIANTS[v]; return n in V.replace && V.replace[n].split("\n")[0] === SRC[V.file][n - 1]; };
   let excerpts = 0, changed = 0, other = 0;
   for (const [lec, { pages }] of Object.entries(LECTURES)) for (const id of pages) for (const b of blocks(pageOf(id))) {
     if (/data-not-lecture/.test(b.attrs)) { other++; continue; }
-    ok("excerpts", b.cls.includes("excerpt") && b.rows.length > 0 && b.file in SRC, `#${id}: a listing that isn't an excerpt of a lecture file (mark it data-not-lecture if it isn't one): ${label(b)}`);
-    ok("excerpts", codeOf[lec][b.file], `#${id}: ${b.file} isn't on #${LECTURES[lec].code}`);
+    ok("excerpts", b.cls.includes("excerpt") && b.rows.length > 0 && b.file! in SRC, `#${id}: a listing that isn't an excerpt of a lecture file (mark it data-not-lecture if it isn't one): ${label(b)}`);
+    ok("excerpts", codeOf[lec][b.file!], `#${id}: ${b.file} isn't on #${LECTURES[lec].code}`);
     const v = b.changed;
     ok("excerpts", !v || (W.VARIANTS[v] && W.VARIANTS[v].file === b.file), `#${id} ${label(b)}: data-changed="${v}" names no copy of ${b.file} in sim.js`);
     if (v) changed++; else excerpts++;
-    const listing = codeOf[lec][b.file] || new Map();
+    const listing = codeOf[lec][b.file!] || new Map();
     const crow = v ? copyRows(v) : null;
     let dedentBy = null, last = null, skipped = false, added = 0;
     for (const r of b.rows) {
       if (r.n === null) { ok("excerpts", r.src.trim() === "..." && last !== null && !skipped, `#${id} ${label(b)}: a row with no number must be "..." between two numbered rows`); skipped = true; dedentBy = null; continue; }
       ok("excerpts", !r.kind || v, `#${id} ${label(b)}: line ${r.n} is marked ${r.kind}, but the excerpt isn't a changed copy`);
       if (last !== null) {
-        const step = r.n - last.n;
-        const sameNo = step === 0 && r.kind === "added" && (last.kind === "removed" || last.kind === "added" || keeps(v, r.n));
+        const step = r.n - last.n!;
+        const sameNo = step === 0 && r.kind === "added" && (last.kind === "removed" || last.kind === "added" || keeps(v!, r.n));
         ok("excerpts", skipped ? step > 1 : step === 1 || sameNo, `#${id} ${label(b)}: line ${r.n} follows line ${last.n}${skipped ? " across a ... that skips nothing" : " with no ... for the lines skipped"}`);
       }
       if (last === null || last.n !== r.n) added = 0;
       last = r; skipped = false;
-      let want;
-      if (r.kind === "removed") { ok("excerpts", v && changes(v, r.n) && !keeps(v, r.n), `#${id} ${label(b)}: line ${r.n} is marked removed, but the ${v} copy keeps it`); want = listing.get(r.n) ?? SRC[b.file][r.n - 1]; }
-      else if (r.kind === "added") { const news = crow.filter((x) => x.n === r.n).map((x) => x.t); const off = keeps(v, r.n) ? 1 : 0; ok("excerpts", changes(v, r.n), `#${id} ${label(b)}: line ${r.n} is marked added, but the ${v} copy doesn't change it`); want = news[off + added++]; }
+      let want: string | undefined;
+      if (r.kind === "removed") { ok("excerpts", v && changes(v, r.n) && !keeps(v, r.n), `#${id} ${label(b)}: line ${r.n} is marked removed, but the ${v} copy keeps it`); want = listing.get(r.n) ?? SRC[b.file!][r.n - 1]; }
+      else if (r.kind === "added") { const news = crow!.filter((x) => x.n === r.n).map((x) => x.t); const off = keeps(v!, r.n) ? 1 : 0; ok("excerpts", changes(v!, r.n), `#${id} ${label(b)}: line ${r.n} is marked added, but the ${v} copy doesn't change it`); want = news[off + added++]; }
       else { if (v) ok("excerpts", !changes(v, r.n) || keeps(v, r.n), `#${id} ${label(b)}: line ${r.n} is shown unmarked, but the ${v} copy changes it`); ok("excerpts", listing.has(r.n), `#${id} ${label(b)}: line ${r.n} isn't on #${LECTURES[lec].code}`); want = listing.get(r.n); }
       want ??= "";
       if (!r.src || !want.trim()) { ok("excerpts", !r.src && !want.trim(), `#${id} ${label(b)}: line ${r.n} is ${JSON.stringify(r.src)}; it should be ${JSON.stringify(want)}`); continue; }
@@ -895,8 +903,8 @@ for (const name of ["plain", "finally"]) {
   }
   console.log(`excerpts: ${excerpts} excerpts and ${changed} changed copies on the lectures' pages are slices of their code pages; ${other} listings aren't lecture files`);
 
-  const examplesOf = (h) => {
-    const out = [];
+  const examplesOf = (h: string) => {
+    const out: string[] = [];
     for (let i = h.indexOf('<div class="example">'); i >= 0; i = h.indexOf('<div class="example">', i + 1)) {
       const tag = /<div\b|<\/div>/g;
       tag.lastIndex = i + 4;
@@ -905,19 +913,19 @@ for (const name of ["plain", "finally"]) {
     }
     return out;
   };
-  const fine = [];
+  const fine: { id: string; page: string; html: string }[] = [];
   for (const { pages } of Object.values(LECTURES)) for (const page of pages) {
     let rest = pageOf(page);
-    const cut = (re, id) => { for (const m of rest.matchAll(re)) fine.push({ id: id(m), page, html: m[0] }); rest = rest.replace(re, " "); };
+    const cut = (re: RegExp, id: (m: RegExpMatchArray) => string) => { for (const m of rest.matchAll(re)) fine.push({ id: id(m), page, html: m[0] }); rest = rest.replace(re, " "); };
     cut(/<article class="task" data-id="([^"]+)"[^>]*>[\s\S]*?<\/article>/g, (m) => m[1]);
     cut(/<div class="check" data-id="([^"]+)">[\s\S]*?<p class="feedback" role="status"><\/p>\s*<\/div>/g, (m) => m[1]);
     cut(/<tr data-case="([^"]+)"[^>]*>[\s\S]*?<\/tr>/g, (m) => `${page}:${m[1]}`);
     examplesOf(rest).forEach((h, k) => { fine.push({ id: `${page}:example${k ? k + 1 : ""}`, page, html: h }); rest = rest.replace(h, " "); });
     fine.push({ id: page, page, html: rest });
   }
-  const shownIn = (h) => {
-    const seen = new Map();
-    const count = (key) => seen.set(key, (seen.get(key) || 0) + 1);
+  const shownIn = (h: string) => {
+    const seen = new Map<string, number>();
+    const count = (key: string) => seen.set(key, (seen.get(key) || 0) + 1);
     for (const b of blocks(h)) {
       if (/data-not-lecture/.test(b.attrs)) continue;
       for (const n of new Set(b.rows.filter((r) => r.n).map((r) => r.n))) count(`${b.changed ? b.changed + "@" : ""}${b.file}:${n}`);
@@ -925,8 +933,8 @@ for (const name of ["plain", "finally"]) {
     for (const m of h.matchAll(/data-trace="(\w+)"/g)) { const T = W.TRACES[m[1]]; ranges(T.show).forEach((n) => count(`${T.file}:${n}`)); }
     return seen;
   };
-  const listed = (specs) => new Set(specs.flatMap((sp) => { const [where, rs] = sp.split(":"); return ranges(rs).map((n) => `${where}:${n}`); }));
-  const brief = (k) => [...k].join(" ") || "none";
+  const listed = (specs: string[]) => new Set(specs.flatMap((sp) => { const [where, rs] = sp.split(":"); return ranges(rs).map((n) => `${where}:${n}`); }));
+  const brief = (k: Iterable<string>) => [...k].join(" ") || "none";
   let shows = 0;
   for (const u of fine) {
     const seen = shownIn(u.html), want = SHOWS[u.id];

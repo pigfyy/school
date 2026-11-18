@@ -466,7 +466,7 @@ function parseAsymExpr(raw: unknown): AsymNode {
   if (v.sign <= 0) throw new Error("not eventually positive");
   return v;
 }
-export type AsymParse = { ok: true; cls: AsymClass; terms: number; lead: Q | null; base: boolean; node: AsymNode } | { ok: false; error: string };
+export type AsymParse = { ok: true; cls: AsymClass; terms: number; lead: Q | null; base: boolean; node: AsymNode } | { ok: false; error: string; cls?: undefined };
 function parseAsym(raw: unknown): AsymParse {
   try { const v = parseAsymExpr(raw); return { ok: true, cls: v.cls, terms: v.terms, lead: v.lead, base: v.base, node: v }; }
   catch (e) { return { ok: false, error: errorText(e) }; }
@@ -690,7 +690,7 @@ function checkBound(spec: BoundSpec, cRaw: string, n0Raw: string): BoundResult {
 /* smallest integer n0 >= 1 for which checkBound holds with this c, or null if no n0 works.
    "holds" is monotone in n0 (holding for all n >= n0 implies holding for all n >= n0+1), so binary search is exact. */
 export type SmallestN0 =
-  | { unreadable: true } | { n0: bigint; lastFail?: bigint }
+  | { unreadable: true; n0?: undefined } | { n0: bigint; lastFail?: bigint }
   | { n0: null; tag: BoundTag | "too-far"; counterexample?: BoundCounterexample };
 function smallestN0(spec: BoundSpec, cRaw: string): SmallestN0 {
   const first = checkBound(spec, cRaw, "1");

@@ -4,11 +4,11 @@ import java.util.Base64;
 
 /**
  * Runs Calculator.main (whichever copy is on the classpath) once per session, inside one JVM, so that
- * verify.mjs can compare thousands of random sessions with the simulator. Sessions arrive on standard input
+ * verify.ts can compare thousands of random sessions with the simulator. Sessions arrive on standard input
  * separated by NUL characters. For each, one line goes to standard output:
  * base64(stdout) TAB base64(stderr) TAB status. An exception that leaves main is reported as the JVM's
  * default handler would: "Exception in thread "main" " and the stack trace, down to the Calculator.main frame.
- * verify.mjs also runs curated sessions as real separate processes, so this stand-in is itself checked.
+ * verify.ts also runs curated sessions as real separate processes, so this stand-in is itself checked.
  */
 public class CalcHarness {
     public static void main(String[] args) throws Exception {

@@ -1,12 +1,14 @@
 // Parses the course's saved practice pages (materials/cse331/midterm/practice/*.html) into questions, parts and items.
-// build.mjs turns them into the site's page; verify.mjs checks the page's keys against them.
+// build.ts turns them into the site's page; verify.ts checks the page's keys against them.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const ROOT = join(import.meta.dir, "../../..");
 export const PRACTICE = join(ROOT, "materials/cse331/midterm/practice");
 
-export const UNITS = [
+/** One of the course's practice units: its id here, its saved page's file name and its title. */
+export type Unit = { id: string; file: string; title: string };
+export const UNITS: Unit[] = [
   { id: "hoare", file: "hoare-triples", title: "Hoare triples" },
   { id: "loops", file: "loop-checks", title: "Loop checks" },
   { id: "adts", file: "adts", title: "ADTs" },
@@ -15,9 +17,15 @@ export const UNITS = [
   { id: "subtyping", file: "subtyping", title: "Subtyping" },
 ];
 
+/** One lettered item: its heading and prompt, its key table (head and value per column), and the worked answer. */
+export type Item = { label: string; heading: string; prompt: string; keys: { head: string; value: string }[]; summary: string; steps: string[] };
+/** A question's items, grouped under the intro text that comes before them. */
+export type Part = { intro: string; items: Item[] };
+export type Question = { n: number; title: string; parts: Part[]; items: Item[] };
+
 const ITEM_LABEL = /<p><strong>([A-Za-z]{1,2})\.<\/strong>/g;
 
-export function parseUnit(unit) {
+export function parseUnit(unit: Unit): Question[] {
   let html = readFileSync(join(PRACTICE, `${unit.file}.html`), "utf8");
   html = html.slice(html.indexOf('<main class="col-md-9"'), html.indexOf("</main>"));
   html = html.replace(/<span[^>]*>|<\/span>/g, "");
@@ -26,8 +34,8 @@ export function parseUnit(unit) {
     const title = chunk.slice(0, chunk.indexOf("</h2>")).trim();
     const body = chunk.slice(chunk.indexOf("</h2>") + 5);
     const details = [...body.matchAll(/<details>([\s\S]*?)<\/details>/g)];
-    const items = [];
-    const parts = [];
+    const items: Item[] = [];
+    const parts: Part[] = [];
     let cursor = 0;
     for (const d of details) {
       const before = body.slice(cursor, d.index);
@@ -46,18 +54,18 @@ export function parseUnit(unit) {
 }
 
 // The worksheet's blank answer table repeats the items below it, so it goes.
-function cleanIntro(s) {
+function cleanIntro(s: string) {
   return s.replace(/<table>[\s\S]*?<\/table>/g, "").replace(/\n{2,}/g, "\n").trim();
 }
 
-function parseItem(label, prompt, answer) {
-  const key = /<table class="key">([\s\S]*?)<\/table>/.exec(answer);
+function parseItem(label: string, prompt: string, answer: string): Item {
+  const key = /<table class="key">([\s\S]*?)<\/table>/.exec(answer)!;
   const heads = [...key[1].matchAll(/<th>([\s\S]*?)<\/th>/g)].map((m) => m[1].trim());
   const values = [...key[1].matchAll(/<td><b>([\s\S]*?)<\/b><\/td>/g)].map((m) => m[1].trim());
   if (heads.length !== values.length) throw new Error(`item ${label}: key table has ${heads.length} heads, ${values.length} values`);
   const rest = answer.slice(key.index + key[0].length);
-  const [summary, ...steps] = rest.split(/<hr\/>/).map((s) => s.trim()).filter(Boolean);
-  const p = /^<p><strong>[A-Za-z]{1,2}\.<\/strong>\s*([\s\S]*?)<\/p>/.exec(prompt);
+  const [summary, ...steps] = rest.split(/<hr\/>/).map((s: string) => s.trim()).filter(Boolean);
+  const p = /^<p><strong>[A-Za-z]{1,2}\.<\/strong>\s*([\s\S]*?)<\/p>/.exec(prompt)!;
   return {
     label,
     heading: p[1].trim(),

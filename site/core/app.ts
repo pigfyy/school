@@ -93,7 +93,7 @@ function glueMath(root: HTMLElement) {
   root.querySelectorAll<HTMLElement>(".katex").forEach((k) => {
     if (k.closest(".katex-display, .math-glue")) return;
     const tex = k.querySelector("annotation");
-    if (!tex || tex.textContent!.length > 16) return;
+    if (!tex || tex.textContent.length > 16) return;
     const parent = k.parentElement!;
     if (parent.tagName === "SPAN" && !parent.className && parent.childNodes.length === 1) k = parent;
     const nx = k.nextSibling, pv = k.previousSibling;
@@ -163,7 +163,7 @@ const REDRAW = new Set<(pageId: string) => void>(); // widgets that need a visib
 const SCROLL = new Map<string, number>(); // page id -> where the reader left it, so coming back doesn't jump to the top
 let shownId: string | null = null;
 function show(id: string) {
-  if (!PAGES.some((p) => p.id === id)) id = PAGES[0]!.id;
+  if (!PAGES.some((p) => p.id === id)) id = PAGES[0].id;
   if (shownId) SCROLL.set(shownId, window.scrollY);
   shownId = id;
   const y = SCROLL.get(id) || 0;
@@ -179,9 +179,9 @@ function show(id: string) {
   requestAnimationFrame(() => window.scrollTo(0, y));
   REDRAW.forEach((fn) => fn(id));
 }
-const currentId = () => location.hash.slice(1) || PAGES[0]!.id;
+const currentId = () => location.hash.slice(1) || PAGES[0].id;
 const currentIndex = () => Math.max(0, PAGES.findIndex((p) => p.id === currentId()));
-function go(delta: number) { const i = currentIndex() + delta; if (i >= 0 && i < PAGES.length) location.hash = PAGES[i]!.id; }
+function go(delta: number) { const i = currentIndex() + delta; if (i >= 0 && i < PAGES.length) location.hash = PAGES[i].id; }
 function buildPagers() {
   $$(".page").forEach((page) => {
     const nav = $(".pager", page);
@@ -267,7 +267,7 @@ function nextHintOnPage() {
   if (!cands.length) return;
   const dist = (t: HTMLElement) => { const r = t.getBoundingClientRect(); return Math.abs((r.top + r.bottom) / 2 - mid); };
   cands.sort((a, b) => dist(a.task) - dist(b.task));
-  cands[0]!.btn.click();
+  cands[0].btn.click();
 }
 document.addEventListener("keydown", (e) => {
   if ((e.target instanceof Element && e.target.closest("input, textarea, select, button, [role=button], [contenteditable], .no-keys")) || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -352,7 +352,7 @@ function trace(box: HTMLElement, { pre, steps, intro, cmd }: TraceOptions) {
   TRACE_NEXT.set(box, () => { if (k === steps.length) return false; next.click(); return true; });
 
   const parts = (s: TraceStep | undefined) => (s?.frames || []).map((f) => f.name);
-  const atOf = (s: Pick<TraceStep, "lines" | "frames">) => s.frames?.length ? s.frames[0]!.at : s.frames ? null : s.lines.at(-1);
+  const atOf = (s: Pick<TraceStep, "lines" | "frames">) => s.frames?.length ? s.frames[0].at : s.frames ? null : s.lines.at(-1);
   let k = 0;
   function paint() {
     const s = steps[k - 1], prev = steps[k - 2];
@@ -433,7 +433,7 @@ type McOption = { label: HTMLElement; input: HTMLInputElement; id: string; corre
 function mcOptions(node: HTMLElement): McOption[] {
   return $$(".opts label", node).map((l, i) => ({
     label: l, input: $<HTMLInputElement>("input", l)!, id: l.dataset.option || String(i), correct: l.hasAttribute("data-correct"),
-    misconception: l.dataset.misconception || null, text: l.textContent!.replace($(".why", l)?.textContent || "", "").trim(),
+    misconception: l.dataset.misconception || null, text: l.textContent.replace($(".why", l)?.textContent || "", "").trim(),
   }));
 }
 function gradeChoice(id: string, opt: McOption): GradeResult {
@@ -807,7 +807,7 @@ const parseList = (json: string): string[] => JSON.parse(json);
 type PartResult = { ok: boolean | null; blank?: boolean; skip?: boolean; normalized?: string | null; tag?: string | null; note?: string };
 function buildTask(task: HTMLElement) {
   const id = task.dataset.id!;
-  const title = $("h2", task)!.textContent!.trim();
+  const title = $("h2", task)!.textContent.trim();
   const specs = $$(".answer-spec", task);
   const parts: Part[] = specs.map((spec) => {
     const part = spec.dataset.part!, pid = `${id}.${part}`;
@@ -939,7 +939,7 @@ function buildTask(task: HTMLElement) {
   // Grade every auto part. c/n0 pairs (type "bound") and Java types (type "java") are graded together.
   function gradeParts() {
     const results = new Map<string, PartResult>();
-    const val = (p: Part) => inputs[parts.indexOf(p)]!.value;
+    const val = (p: Part) => inputs[parts.indexOf(p)].value;
     const java = auto.filter((p) => p.type === "java");
     if (java.some((p) => isBlank(val(p)))) java.forEach((p) => results.set(p.part, { ok: null, blank: true }));
     else if (java.length) {
@@ -979,14 +979,14 @@ function buildTask(task: HTMLElement) {
     const scope = only ? auto.filter((p) => only.includes(p.part)) : auto;
     if (!scope.length) return;
     if (scope.every((p) => isBlank(inputs[parts.indexOf(p)].value))) {
-      const say = only ? scope[scope.length - 1]!.fb : fb; // a part's own Check answers under that part
+      const say = only ? scope[scope.length - 1].fb : fb; // a part's own Check answers under that part
       say.className = only ? "part-fb" : "feedback"; say.textContent = scope.length > 1 ? "Answer at least one part first." : "Type an answer first.";
       return;
     }
     const results = gradeParts();
     const unread = scope.filter((p) => { const r = results.get(p.part)!; return r.ok === null && !r.skip && !r.blank; });
     if (unread.length) {
-      unread.forEach((p) => { p.fb.className = "part-fb bad"; p.fb.textContent = results.get(p.part)!.note || (p.type && G.UNREADABLE[p.type]) || "Couldn't read that."; inputs[parts.indexOf(p)]!.classList.add("bad"); });
+      unread.forEach((p) => { p.fb.className = "part-fb bad"; p.fb.textContent = results.get(p.part)!.note || (p.type && G.UNREADABLE[p.type]) || "Couldn't read that."; inputs[parts.indexOf(p)].classList.add("bad"); });
       if (!only) { fb.className = "feedback bad"; fb.textContent = "Some boxes couldn't be read. See the notes under them."; }
       return;
     }
@@ -995,12 +995,12 @@ function buildTask(task: HTMLElement) {
     const partsOut: Record<string, PartState> = { ...s.parts };
     for (const p of only ? scope : parts) {
       const r = results.get(p.part);
-      const a = { raw: inputs[parts.indexOf(p)]!.value, normalized: r ? r.normalized ?? null : null, correct: r ? r.ok : null, feedback: r && r.ok !== true ? r.tag || null : null };
+      const a = { raw: inputs[parts.indexOf(p)].value, normalized: r ? r.normalized ?? null : null, correct: r ? r.ok : null, feedback: r && r.ok !== true ? r.tag || null : null };
       answer[p.part] = a;
       partsOut[p.part] = { raw: a.raw, normalized: a.normalized, correct: a.correct, note: r ? r.note || null : null, tag: r ? r.tag || null : null };
     }
     const all = auto.every((p) => partsOut[p.part]?.correct === true), anyWrong = auto.some((p) => partsOut[p.part]?.correct === false);
-    store.attempt(id, "problem", { type: "check", answer, correct: only ? scope.every((p) => answer[p.part]!.correct === true) : all, hintsShown: s.hintsRevealed || 0, solutionSeen: Boolean(s.solutionViewed) });
+    store.attempt(id, "problem", { type: "check", answer, correct: only ? scope.every((p) => answer[p.part].correct === true) : all, hintsShown: s.hintsRevealed || 0, solutionSeen: Boolean(s.solutionViewed) });
     store.put(id, "problem", { ...s, title, parts: partsOut, result: all ? "right" : anyWrong ? "wrong" : null });
     restore();
   }
@@ -1019,7 +1019,7 @@ function buildTask(task: HTMLElement) {
     store.event(id, "problem", "hint", { level: k });
     store.put(id, "problem", { ...s, title, hintsRevealed: k });
     render();
-    hintItems[k - 1]!.classList.add("just-shown");
+    hintItems[k - 1].classList.add("just-shown");
   });
   solBtn.addEventListener("click", () => {
     if (solutionOpen) { solutionOpen = false; render(); return; }
@@ -1045,7 +1045,7 @@ function buildTask(task: HTMLElement) {
     const s = store.get(id);
     parts.forEach((p, i) => {
       const r: Partial<PartState> = s?.parts?.[p.part] || {};
-      const input = inputs[i]!;
+      const input = inputs[i];
       if (document.activeElement !== input) input.value = r.raw || p.template;
       if (p.preview) { p.preview.update(); p.fit!(); }
       input.classList.toggle("ok", r.correct === true);
@@ -1094,7 +1094,7 @@ function setupSheets() {
     close.addEventListener("click", () => dlg.close());
     dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
     ref.parentElement!.append(btn, dlg);
-    new IntersectionObserver(([e]) => { btn.hidden = e!.isIntersecting || e!.boundingClientRect.top > 0; }).observe(ref);
+    new IntersectionObserver(([e]) => { btn.hidden = e.isIntersecting || e.boundingClientRect.top > 0; }).observe(ref);
   });
 }
 function setupTasks() {
@@ -1227,7 +1227,7 @@ function codeLines(block: HTMLElement): HTMLElement[] {
   const box = $(":scope > code", block) || block;
   if (!$(":scope > .line", box)) {
     const lines = [el("span", { class: "line" })];
-    const last = () => lines[lines.length - 1]!;
+    const last = () => lines[lines.length - 1];
     for (const node of [...box.childNodes]) {
       if (!(node instanceof Text)) { last().append(node); continue; }
       node.data.split("\n").forEach((part, k) => {
@@ -1256,7 +1256,7 @@ function formatCode(block: HTMLElement) {
   const lex = LEXERS[lang] || LEXERS.text;
   let state: LexState = null;
   for (const line of lines) {
-    const indent = line.textContent!.match(/^[ \t]*/)![0].replace(/\t/g, "    ").length;
+    const indent = line.textContent.match(/^[ \t]*/)![0].replace(/\t/g, "    ").length;
     if (indent) line.style.setProperty("--ind", String(indent));
     const walk = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
     const texts: Text[] = [];

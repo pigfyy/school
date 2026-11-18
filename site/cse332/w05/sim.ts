@@ -111,7 +111,7 @@ function insertionSteps(arr: string | string[], from = 1) {
     ? `The first ${from} items, ${words(a.slice(0, from))}, are already in order: i = 1 to ${from - 1} each made one comparison and no swaps. The sorted prefix is a[0..${from - 1}].`
     : `The sorted prefix is a[0..0], just ${a[0]}. Each step inserts the next item into it.`);
   for (let i = from; i < a.length; i++) {
-    const x = a[i]!, passed: string[] = [];
+    const x = a[i], passed: string[] = [];
     let j = i;
     while (j > 0 && val(a[j]) < val(a[j - 1])) { passed.push(a[j - 1]); [a[j - 1], a[j]] = [a[j], a[j - 1]]; j--; }
     const swaps = passed.length;
@@ -170,7 +170,7 @@ function mergeSteps(arr: string | string[]) {
     if (lo < hi) { const mid = Math.floor((lo + hi) / 2); plan(lo, mid, depth + 1); plan(mid + 1, hi, depth + 1); merges.push({ b, mid }); }
   };
   if (a.length) plan(0, a.length - 1, 0);
-  const sorted = new Map<number, string[]>(blocks.filter((b) => b.lo === b.hi).map((b) => [b.id, [a[b.lo]!]]));
+  const sorted = new Map<number, string[]>(blocks.filter((b) => b.lo === b.hi).map((b) => [b.id, [a[b.lo]]]));
   const view = (now: number): MergeBlock[] => blocks.map((b) => ({ lo: b.lo, hi: b.hi, depth: b.depth, items: sorted.get(b.id) || a.slice(b.lo, b.hi + 1), state: b.id === now ? "now" : sorted.has(b.id) ? "sorted" : "split" }));
   const steps: SortStep[] = [{ a: a.slice(), blocks: view(-1), line: [1], say: `Split until every block has one item. ${a.length === 1 ? "One item" : `Each of the ${a.length} items`} is a base case (low >= high), already sorted.` }];
   let total = 0;
@@ -196,7 +196,7 @@ function mergeSteps(arr: string | string[]) {
 // Lecture 13: the lecture's partition of a[lo..hi] around p = a[lo]. A step is a run of Begin moves, one swap, or
 // the final placement of the pivot. Returns the steps and where the pivot landed.
 function partitionRun(a: string[], lo: number, hi: number) {
-  const p = a[lo]!, steps: SortStep[] = [], comparisons: boolean[] = [];
+  const p = a[lo], steps: SortStep[] = [], comparisons: boolean[] = [];
   let b = lo + 1, e = hi, run: string[] = [];
   const ptrs = () => (b === e ? { [b]: "begin=end" } : { [b]: "begin", [e]: "end" });
   const marks = () => markAll(range(e + 1, hi), "ge", markAll(range(lo + 1, b - 1), "lt", { [lo]: "pivot" }));
@@ -240,7 +240,7 @@ function quickSteps(arr: string | string[]) {
   const qs = (lo: number, hi: number, depth: number): void => {
     if (lo > hi) return;
     if (lo === hi) { done.add(lo); return; }
-    const p = a[lo]!, r = partitionRun(a, lo, hi);
+    const p = a[lo], r = partitionRun(a, lo, hi);
     total += r.comparisons;
     done.add(r.at);
     const sides: string[] = [];
@@ -352,7 +352,7 @@ function hashRun({ size, mode, R = 0, ops }: HashScenario) {
   snap(null, { say: `An empty table of size ${size}.` });
 
   function walk(k: number, stop: (v: Slot) => boolean) {
-    const h = mod(k, size), s = mode === "double" ? 1 + mod(k, R) : 0, P = PROBE[mode]!, probes: (Probe & { v: Slot })[] = [];
+    const h = mod(k, size), s = mode === "double" ? 1 + mod(k, R) : 0, P = PROBE[mode], probes: (Probe & { v: Slot })[] = [];
     for (let i = 0; i < size; i++) {
       const at = P.at(h, i, size, s), v = slots[at]!;
       probes.push({ i, at, v });
@@ -379,7 +379,7 @@ function hashRun({ size, mode, R = 0, ops }: HashScenario) {
     const w = walk(k, (v) => v === null || v === k);
     const last = w.probes.at(-1)!, probes = w.probes.map(({ i, at }) => ({ i, at }));
     const tail = last.v === k ? `: found after ${w.probes.length} probe${w.probes.length > 1 ? "s" : ""}.` : last.v === null ? `: ${k} is not in the table.` : `. From i = ${size} on the indices repeat: ${k} is not in the table.`;
-    const lines = w.lines.map((l, j) => (j < w.lines.length - 1 && w.probes[j]!.v === TOMB ? `${l}: keep going` : l));
+    const lines = w.lines.map((l, j) => (j < w.lines.length - 1 && w.probes[j].v === TOMB ? `${l}: keep going` : l));
     return { probes, at: last.v === k ? last.at : -1, result: last.v === k ? "found" : "missing", say: `${verb} ${k}: ${w.head} ${sentences(lines.slice(0, -1))} ${lines.at(-1)}${tail}`.replace(/ {2}/g, " ") };
   }
   function chainOp(kind: HashKind, k: number): HashResult {

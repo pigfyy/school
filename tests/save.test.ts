@@ -40,7 +40,7 @@ const send = (path: string, { method = "GET", body, cookie, type = "application/
 async function login(name = "u1", password = name.replace("u", "pw")) {
   const res = await send("/api/login", { method: "POST", body: JSON.stringify({ name, password }) });
   expect(res.status).toBe(200);
-  return res.headers.get("set-cookie")!.split(";")[0]!;
+  return res.headers.get("set-cookie")!.split(";")[0];
 }
 let u1: string;
 beforeEach(async () => { u1 = await login(); });
@@ -150,7 +150,7 @@ test("login sets a session cookie that works for GET and PUT", async () => {
   expect(await res.json()).toEqual({ user: "u1" });
   const cookie = res.headers.get("set-cookie");
   expect(cookie).toMatch(/^sid=[0-9a-f]{64}; HttpOnly; SameSite=Lax; Path=\/; Max-Age=31536000$/);
-  const sid = cookie!.split(";")[0]!;
+  const sid = cookie!.split(";")[0];
   expect(await (await send("/api/me", { cookie: sid })).json()).toEqual({ user: "u1" });
   await put(base, url, sid);
   expect(await get(url, sid)).toEqual(base);
@@ -191,7 +191,7 @@ test("an invite link lets that person choose a password once, and signs them in"
   expect((await send(`/api/invite/${token}`, { method: "POST", body: JSON.stringify({ password: "short" }) })).status).toBe(400);
   const res = await send(`/api/invite/${token}`, { method: "POST", body: JSON.stringify({ password: "long enough" }) });
   expect(await res.json()).toEqual({ user: "friend" });
-  const sid = res.headers.get("set-cookie")!.split(";")[0]!;
+  const sid = res.headers.get("set-cookie")!.split(";")[0];
   expect(await (await send("/api/me", { cookie: sid })).json()).toEqual({ user: "friend" });
   expect((await send(`/api/invite/${token}`, { method: "POST", body: JSON.stringify({ password: "another one" }) })).status).toBe(404);
   expect((await send(`/api/invite/${token}`)).status).toBe(404);

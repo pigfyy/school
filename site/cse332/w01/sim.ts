@@ -111,7 +111,7 @@ function linkedSteps(op: QueueOp, initial: number[], x?: number) {
       ? `front moves to the next node, but there isn't one: front is null. The node holding ${vars.first} is no longer reachable from the queue.`
       : `front moves to the next node (${nodes[front].v}). Nothing in the queue points to the ${vars.first} node anymore, so it's gone (Java's garbage collector reclaims it).`);
     if (front === null) { back = null; snap(3, `The queue is now empty. back was still pointing at the removed ${vars.first} node, so set it to null too. Now front and back agree: empty.`); }
-    else snap(3, `front isn't null, so the queue still has items and back is still right (${nodes[back!]!.v}). Skip.`);
+    else snap(3, `front isn't null, so the queue still has items and back is still right (${nodes[back!].v}). Skip.`);
     snap(4, `Return ${vars.first}, the oldest item. First in, first out.`, { done: true });
   }
   return steps;
