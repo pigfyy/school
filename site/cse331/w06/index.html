@@ -79,11 +79,12 @@
       <ol class="modules">
         <li><a href="#l17-code" target="_blank" rel="noopener">Lecture 17 code ↗</a></li>
         <li><a href="#l17-goals">What this lecture is for</a></li>
-        <li><a href="#l17-cast">A cast is checked only when it runs</a></li>
-        <li><a href="#l17-generic">A type parameter</a></li>
-        <li><a href="#l17-bound">Bounds</a></li>
+        <li><a href="#l17-words">Five words, in tiny code</a></li>
+        <li><a href="#l17-cast">A mistake found five lines late</a></li>
+        <li><a href="#l17-generic">Put the claim in the type</a></li>
+        <li><a href="#l17-bound">What a bound lets the code do</a></li>
         <li><a href="#l17-invariant">A list of sale products is not a list of products</a></li>
-        <li><a href="#l17-wildcard">Wildcards</a></li>
+        <li><a href="#l17-wildcard">A wildcard asks for less</a></li>
         <li><a href="#l17-erasure">Gone when it runs</a></li>
         <li><a href="#l17-practice">Practice</a></li>
       </ol>
@@ -2030,34 +2031,34 @@ Point cp = new ColorPoint(1, 2, "red");</pre>
   <h2 class="practice-group">Changing values</h2>
   <p class="note">Lesson: <a href="#l16-mutable">A queue lost in its set</a></p>
   <article class="task" data-id="cse331-w6-l16-p-box" data-part-checks>
-    <h2>5. A box that changes</h2>
-    <p class="prompt">A box is added to a set, then changed.</p>
-    <pre class="code" data-not-lecture data-java="Box">class Box {
+    <h2>5. A cell that changes</h2>
+    <p class="prompt">A cell is added to a set, then changed.</p>
+    <pre class="code" data-not-lecture data-java="Cell">class Cell {
     int n;
-    Box(int n) { this.n = n; }
+    Cell(int n) { this.n = n; }
 
     @Override
     public boolean equals(Object o) {
-        return o instanceof Box b &amp;&amp; n == b.n;
+        return o instanceof Cell c &amp;&amp; n == c.n;
     }
 
     @Override
     public int hashCode() { return n; }
 }</pre>
-    <pre class="code" data-not-lecture>Set&lt;Box&gt; set = new HashSet&lt;Box&gt;();
-Box b = new Box(1);
+    <pre class="code" data-not-lecture>Set&lt;Cell&gt; set = new HashSet&lt;Cell&gt;();
+Cell b = new Cell(1);
 set.add(b);
 b.n = 2;</pre>
     <div class="answer-spec" data-part="b" data-label="Is <code>set.contains(b)</code> true?"></div>
-    <div class="answer-spec" data-part="one" data-label="Is <code>set.contains(new Box(1))</code> true?"></div>
+    <div class="answer-spec" data-part="one" data-label="Is <code>set.contains(new Cell(1))</code> true?"></div>
     <div class="answer-spec" data-part="size" data-label="<code>set.size()</code>" data-placeholder="a number"></div>
     <ol class="hints">
       <li>The set filed <code>b</code> under the hash code it had when it was added.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
       <li><code>b</code> was filed under 1. Now its hash code is 2, and that bucket is empty: false.</li>
-      <li><code>new Box(1)</code> leads to bucket 1, which holds <code>b</code>, but 1 isn't 2: false.</li>
-      <li>The set still holds one element, the box it can't find: 1.</li>
+      <li><code>new Cell(1)</code> leads to bucket 1, which holds <code>b</code>, but 1 isn't 2: false.</li>
+      <li>The set still holds one element, the cell it can't find: 1.</li>
       <li class="answer">No; no; 1.</li>
     </ol></div></div>
   </article>
@@ -2087,39 +2088,131 @@ b.n = 2;</pre>
   <p class="where">Lecture 17 · <span class="today-chip" data-date="2026-11-06">Fri Nov 6</span> · Generics</p>
   <a class="code-tab" href="#l17-code" target="_blank" rel="noopener">Open the Lecture 17 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>What this lecture is for</h1>
-  <div class="rule">
-    <p><strong>The point.</strong> A type parameter lets one class or method serve many element types, and puts the claim "every element is a String" where javac reads it, so javac checks every element on its way in and out, instead of a cast that fails on some run. Lecture 14's definition of a subtype then says a <code>List&lt;SaleProduct&gt;</code> is not a <code>List&lt;Product&gt;</code>, and a wildcard lets a method ask for exactly what it does: <code>extends</code> to read, <code>super</code> to add.</p>
-  </div>
-  <h2>Six short pages</h2>
+  <p class="lede">A <code>List&lt;Integer&gt;</code> has been in this course's programs since Lecture 1. How do we write such a type ourselves, and does javac accept a <code>List&lt;SaleProduct&gt;</code> where a <code>List&lt;Product&gt;</code> is expected?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>A cast is checked only when it runs.</strong> A queue of Objects takes a number among the NetIDs, and the mistake shows lines later, on some runs.</li>
+    <li><strong>A type parameter puts the claim in the type.</strong> For a <code>Queue&lt;String&gt;</code>, javac checks every element going in and coming out. Then it erases the type argument: the running program has one ListQueue.</li>
+    <li><strong>A bound says what the code may use.</strong> <code>&lt;P extends Product&gt;</code> takes only products, so the body may call <code>getPrice</code> on a P.</li>
+    <li><strong>A <code>List&lt;SaleProduct&gt;</code> is not a <code>List&lt;Product&gt;</code>.</strong> Its <code>add</code> takes less. Arrays said yes, and pay with a check each time the program stores into one.</li>
+    <li><strong>A wildcard asks for less.</strong> Read through <code>? extends</code>, add through <code>? super</code>.</li>
+  </ul>
+
+  <h2>Pages</h2>
   <ol class="goals">
-    <li>A queue of <code>Object</code>s, a cast, and a mistake found five lines late. <a href="#l17-cast">A cast is checked only when it runs</a></li>
-    <li>The same queue with a type parameter, and javac catching the mistake. <a href="#l17-generic">A type parameter</a></li>
-    <li>A generic method that needs <code>getPrice</code>, and how javac checks a call. <a href="#l17-bound">Bounds</a></li>
-    <li>Why javac refuses a list of sale products where a list of products is expected, and arrays don't. <a href="#l17-invariant">A list of sale products is not a list of products</a></li>
-    <li><code>? extends</code> and <code>? super</code>, and the table of what each allows. <a href="#l17-wildcard">Wildcards</a></li>
-    <li>What is left of a type argument when the program runs. <a href="#l17-erasure">Gone when it runs</a></li>
+    <li><a href="#l17-words">Five words, in tiny code</a></li>
+    <li><a href="#l17-cast">A mistake found five lines late</a></li>
+    <li><a href="#l17-generic">Put the claim in the type</a></li>
+    <li><a href="#l17-bound">What a bound lets the code do</a></li>
+    <li><a href="#l17-invariant">A list of sale products is not a list of products</a></li>
+    <li><a href="#l17-wildcard">A wildcard asks for less</a></li>
+    <li><a href="#l17-erasure">Gone when it runs</a></li>
   </ol>
-  <p class="line">Then <a href="#l17-practice">Lecture 17 practice</a>. <code>Product</code> and <code>SaleProduct</code> are Lecture 14's classes; they are on the code page.</p>
+  <p class="line">Then <a href="#l17-practice">Lecture 17 practice</a>. Product and SaleProduct are Lecture 14's classes; they are on the code page.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L17: WORDS -->
+<section class="page" id="l17-words" data-title="Five words, in tiny code">
+  <p class="where">Lecture 17 · <span class="today-chip" data-date="2026-11-06">Fri Nov 6</span></p>
+  <a class="code-tab" href="#l17-code" target="_blank" rel="noopener">Open the Lecture 17 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Five words, in tiny code</h1>
+  <div class="prose"><p>The lecture's new words, each on this one made-up class, a box that holds one thing:</p></div>
+  <pre class="code words-base" data-not-lecture data-java="Box">class Box&lt;T&gt; {
+    private T item;
+    Box(T item) { this.item = item; }
+    T get() { return item; }
+}</pre>
+
+  <div class="words">
+    <div class="word">
+      <h3>Type parameter</h3>
+      <p>A type the class's author leaves open, named in angle brackets after the class's name.</p>
+      <pre class="code" data-not-lecture>class Box&lt;T&gt; { … }</pre>
+      <p class="note">Inside Box, T stands for whatever type each use of Box picks.</p>
+    </div>
+    <div class="word">
+      <h3>Type argument</h3>
+      <p>The type a use of the class writes in the brackets.</p>
+      <pre class="code" data-not-lecture data-java-main="BoxUse">Box&lt;String&gt; b = new Box&lt;String&gt;("hi");
+String s = b.get();  // no cast</pre>
+      <p class="note">For <code>b</code>, T is String. A type argument must be a class or interface: <code>Integer</code>, not <code>int</code>.</p>
+    </div>
+    <div class="word">
+      <h3>Generic method</h3>
+      <p>A method that declares its own type parameter, before its return type.</p>
+      <pre class="code" data-not-lecture data-java="First">static &lt;T&gt; T first(List&lt;T&gt; list) {
+    return list.get(0);
+}</pre>
+      <p class="note">On a <code>List&lt;String&gt;</code>, javac works out that T is String, and the call returns a String.</p>
+    </div>
+    <div class="word">
+      <h3>Bound</h3>
+      <p>A type parameter declared with <code>extends</code> takes only that type or its subtypes, and its code may use one as that type.</p>
+      <pre class="code" data-not-lecture data-java="Whole">static &lt;N extends Number&gt; int whole(N x) {
+    return x.intValue();  // a Number's method
+}</pre>
+      <p class="note"><code>whole(2.5)</code> is 2. <code>whole("2")</code> doesn't compile.</p>
+    </div>
+    <div class="word wide">
+      <h3>Wildcard</h3>
+      <p>A question mark in the brackets, <code>?</code>: some one type, which the method never names.</p>
+      <pre class="code" data-not-lecture data-java="Sum">static double sum(List&lt;? extends Number&gt; nums) {
+    double s = 0;
+    for (Number x : nums) { s = s + x.doubleValue(); }
+    return s;
+}</pre>
+      <p class="note">It takes a <code>List&lt;Integer&gt;</code> and a <code>List&lt;Double&gt;</code>: each is a list of some one subtype of Number.</p>
+    </div>
+  </div>
+
+  <div class="check" data-id="cse331-w6-l17-qc-boxint">
+    <p>Quick check: with the Box above, does <code>Box&lt;int&gt; b = new Box&lt;int&gt;(7);</code> compile?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w6-l17-qc-boxget">
+    <p>Quick check: does this compile?</p>
+    <pre class="code" data-not-lecture data-java-main="BoxGet">Box&lt;Integer&gt; b = new Box&lt;Integer&gt;(7);
+int n = b.get();</pre>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
   <nav class="pager"></nav>
 </section>
 
 <!-- ================================================================ L17: CAST -->
-<section class="page" id="l17-cast" data-title="A cast is checked only when it runs">
+<section class="page" id="l17-cast" data-title="A mistake found five lines late">
   <p class="where">Lecture 17 · <span class="today-chip" data-date="2026-11-06">Fri Nov 6</span></p>
   <a class="code-tab" href="#l17-code" target="_blank" rel="noopener">Open the Lecture 17 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>A cast is checked only when it runs</h1>
-  <div class="prose"><p>Before 2004, Java code was reused by writing it once for <code>Object</code>s. Here is the help queue that way: every <code>String</code> became <code>Object</code>.</p></div>
+  <h1>A mistake found five lines late</h1>
+  <div class="prose"><p>Before Java had type parameters, code was reused by writing it once for Objects. Here is the help queue that way, with Object wherever String was:</p></div>
   <pre class="code excerpt" data-file="ObjectQueue"><div class="ln"><span class="no">34</span><span class="src">private List&lt;Object&gt; queue = new ArrayList&lt;Object&gt;();</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
 <div class="ln"><span class="no">40</span><span class="src">public void join(Object o) {</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
 <div class="ln"><span class="no">47</span><span class="src">public Object next() {</span></div></pre>
-  <div class="prose"><p>A <strong>cast</strong>, <code>(String) x</code>, tells javac to treat an <code>Object</code> as a <code>String</code>. javac accepts it; Java checks it when the program runs, and throws <code>ClassCastException</code> if the object is not one.</p></div>
+  <div class="prose"><p>A <strong>cast</strong>, <code>(String) x</code>, tells javac to treat an Object as a String. javac accepts it, and Java checks it when the program runs: if the object isn't a String, it throws <code>ClassCastException</code>.</p></div>
+
   <div class="example">
-    <p class="example-head">Worked example</p>
+    <p class="example-head">Worked example: a number among the NetIDs</p>
+    <p class="example-q">One of the three joins puts a student number into a queue of NetIDs. javac accepts every line. Where does the program fail, and how far is that from the mistake?</p>
     <div class="code-step" data-trace="objectQueue"></div>
+    <div class="steps"><ol>
+      <li data-ask="Why did javac accept line 24?"><code>join</code> takes an Object, and Java wraps 1234567 in an Integer, which is an Object.</li>
+      <li data-ask="Then what does javac check?"><strong>Type safety</strong>: on every run, a variable refers only to objects of its declared type. Here all it can say of an element is that it is an Object. The comment on line 21, every element is a NetID, is not a type, so nothing checks it.</li>
+      <li data-ask="And the cast on line 29?">javac can't confirm it, so Java checks it when the program runs, one element at a time, and only on the runs that reach it. Like a test, it can find the mistake, never rule it out.</li>
+    </ol></div>
   </div>
-  <div class="rule"><p><strong>Type safety</strong>, the claim javac was built to check: on every run, a variable refers only to objects of its declared type (or <code>null</code>). javac checks it one line at a time, and refuses a line that could break it, with two exceptions where Java checks when the program runs instead: a cast, and a store into an array. The comment "every element is a NetID" is not a type, so javac can't check it: here, all javac knows of an element is that it is an <code>Object</code>.</p></div>
+
+  <div class="rule">
+    <p><strong>Type safety.</strong> javac refuses any line that could put an object in a variable of the wrong type, with two exceptions that Java checks when the program runs instead:</p>
+    <ul>
+      <li>a cast, and</li>
+      <li>a store into an array (a later page).</li>
+    </ul>
+  </div>
 
   <div class="check" data-id="cse331-w6-l17-qc-late">
     <p>Quick check: a copy of the client joins <code>"bob"</code> on line 24 and <code>42</code> on line 25, so the queue holds ada, bob, 42. On which line does the program throw?</p>
@@ -2134,53 +2227,59 @@ b.n = 2;</pre>
 <div class="ln"><span class="no">28</span><span class="src">while (queue.size() &gt; 0) {</span></div>
 <div class="ln"><span class="no">29</span><span class="src">    String netid = (String) queue.next();</span></div>
 <div class="ln"><span class="no">30</span><span class="src">    System.out.println("now helping " + netid);</span></div></pre>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="a line number"><button class="btn primary">Check</button></div>
+    <div class="opts">
+      <label data-option="25"><input type="radio" name="cse331-w6-l17-qc-late"> Line 25, the join</label>
+      <label data-option="29"><input type="radio" name="cse331-w6-l17-qc-late"> Line 29, the cast</label>
+      <label data-option="30"><input type="radio" name="cse331-w6-l17-qc-late"> Line 30, the print</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w6-l17-qc-printed">
-    <p>Quick check: in that same copy (ada, bob, 42), how many <code>now helping</code> lines print before the exception?</p>
-    <pre class="code excerpt" data-file="ObjectQueue" data-changed="oqLate"><div class="ln removed"><span class="no">24</span><span class="src">queue.join(1234567);</span></div>
-<div class="ln added"><span class="no">24</span><span class="src">queue.join("bob");</span></div>
-<div class="ln removed"><span class="no">25</span><span class="src">queue.join("eve");</span></div>
-<div class="ln added"><span class="no">25</span><span class="src">queue.join(42);</span></div>
-<div class="ln"><span class="no">26</span><span class="src"> </span></div>
-<div class="ln"><span class="no">27</span><span class="src">// Later: help each student in turn.</span></div>
-<div class="ln"><span class="no">28</span><span class="src">while (queue.size() &gt; 0) {</span></div>
-<div class="ln"><span class="no">29</span><span class="src">    String netid = (String) queue.next();</span></div>
-<div class="ln"><span class="no">30</span><span class="src">    System.out.println("now helping " + netid);</span></div></pre>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+  <div class="check" data-id="cse331-w6-l17-qc-nocast">
+    <p>Quick check: take the cast out of line 29, so it reads <code>String netid = queue.next();</code>. Does it compile?</p>
+    <pre class="code excerpt" data-file="ObjectQueue"><div class="ln"><span class="no">29</span><span class="src">String netid = (String) queue.next();</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">47</span><span class="src">public Object next() {</span></div></pre>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
 </section>
 
 <!-- ================================================================ L17: GENERIC -->
-<section class="page" id="l17-generic" data-title="A type parameter">
+<section class="page" id="l17-generic" data-title="Put the claim in the type">
   <p class="where">Lecture 17 · <span class="today-chip" data-date="2026-11-06">Fri Nov 6</span></p>
   <a class="code-tab" href="#l17-code" target="_blank" rel="noopener">Open the Lecture 17 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>A type parameter</h1>
-  <div class="template">
-    <div><span class="rn-label">Template: a generic class</span><pre class="code" data-not-lecture>class Name&lt;E&gt; {
-    ... E wherever the element type goes ...
-}
-
-Name&lt;String&gt; x = new Name&lt;String&gt;();</pre><p class="note"><code>&lt;E&gt;</code> declares a <strong>type parameter</strong>: a type the class's author doesn't know. Each use supplies a <strong>type argument</strong> in the brackets, as a call supplies a value for a method's parameter.</p></div>
-    <div><span class="rn-label">Filled in: the queue</span><pre class="code" data-not-lecture>interface Queue&lt;E&gt; { void join(E e); E next(); ... }
-class ListQueue&lt;E&gt; implements Queue&lt;E&gt; { ... }
-
-Queue&lt;String&gt; queue = new ListQueue&lt;String&gt;();</pre><p class="note">For this variable, E is <code>String</code>: <code>join</code> takes a <code>String</code> and <code>next</code> returns one.</p></div>
-  </div>
+  <h1>Put the claim in the type</h1>
+  <div class="prose"><p>The queue again, with its element type left open. <code>&lt;E&gt;</code> declares a type parameter, E, and each use of the queue picks a type argument for it:</p></div>
   <pre class="code excerpt" data-file="GenericQueue"><div class="ln"><span class="no">43</span><span class="src">interface Queue&lt;E&gt; {</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
 <div class="ln"><span class="no">53</span><span class="src">void join(E e);</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
 <div class="ln"><span class="no">61</span><span class="src">E next();</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
+<div class="ln"><span class="no">64</span><span class="src">List&lt;E&gt; waiting();</span></div>
+<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
 <div class="ln"><span class="no">68</span><span class="src">class ListQueue&lt;E&gt; implements Queue&lt;E&gt; {</span></div>
 <div class="ln"><span class="no">69</span><span class="src">    private List&lt;E&gt; queue = new ArrayList&lt;E&gt;();</span></div></pre>
+
   <div class="example">
-    <p class="example-head">Worked example: the client, and the mistake again</p>
-    <pre class="code excerpt" data-file="GenericQueue"><div class="ln"><span class="no">20</span><span class="src">Queue&lt;String&gt; queue = new ListQueue&lt;String&gt;();</span></div>
+    <p class="example-head">Worked example: a queue of NetIDs and a queue of tickets</p>
+    <p class="example-q">Make javac refuse the student number on the line where it is joined.</p>
+    <div class="walk" data-start="Each column is the queue's methods for one variable: E filled in with that variable's type argument. Press Start.">
+      <div class="walk-pic stack-pic">
+        <div class="sig-side">
+          <div class="table-wrap"><table class="sig-tab">
+            <tr><th>declared</th><th data-k="decl join bad next">for <code>queue</code></th><th data-k="tickets int">for <code>tickets</code></th></tr>
+            <tr><td><code>void join(E e)</code></td><td data-k="decl join bad"><code>void join(<b>String</b> e)</code></td><td data-k="tickets"><code>void join(<b>Integer</b> e)</code></td></tr>
+            <tr><td><code>E next()</code></td><td data-k="decl next"><code><b>String</b> next()</code></td><td data-k="tickets"><code><b>Integer</b> next()</code></td></tr>
+            <tr><td><code>List&lt;E&gt; waiting()</code></td><td data-k="decl"><code>List&lt;<b>String</b>&gt; waiting()</code></td><td data-k="tickets"><code>List&lt;<b>Integer</b>&gt; waiting()</code></td></tr>
+          </table></div>
+          <pre class="wp-term" data-when="bad">GenericQueue.java:22: error: incompatible types: int cannot be converted to String</pre>
+          <pre class="wp-term" data-when="int">GenericQueue.java:31: error: unexpected type</pre>
+        </div>
+        <div class="walk-code">
+          <pre class="code excerpt" data-file="GenericQueue"><div class="ln"><span class="no">20</span><span class="src">Queue&lt;String&gt; queue = new ListQueue&lt;String&gt;();</span></div>
 <div class="ln"><span class="no">21</span><span class="src">queue.join("ada");</span></div>
 <div class="ln"><span class="no">22</span><span class="src">queue.join("eve");</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
@@ -2190,47 +2289,69 @@ Queue&lt;String&gt; queue = new ListQueue&lt;String&gt;();</pre><p class="note">
 <div class="ln"><span class="no">32</span><span class="src">tickets.join(41);</span></div>
 <div class="ln"><span class="no">33</span><span class="src">tickets.join(42);</span></div>
 <div class="ln"><span class="no">34</span><span class="src">int ticket = tickets.next();</span></div></pre>
-    <div class="steps board"><ol>
-      <li><span class="lab">Line 26</span><span class="mth">no cast</span><span class="note"><code>next</code> on a <code>Queue&lt;String&gt;</code> returns a <code>String</code>; javac knows it.</span></li>
-      <li><span class="lab">Line 31</span><span class="mth"><code>Queue&lt;Integer&gt;</code></span><span class="note">The same class for the bakery's ticket numbers.</span></li>
-      <li><span class="lab">A copy with <code>queue.join(1234567);</code> as line 22</span><span class="mth"><code>error: incompatible types: int cannot be converted to String</code></span><span class="note">javac refuses it and points at the line with the mistake. The program never runs.</span></li>
-      <li><span class="lab">A copy with <code>Queue&lt;int&gt;</code> on line 31</span><span class="mth"><code>error: unexpected type</code></span><span class="note">A type argument must be a reference type: a class, an interface, an array type or a type parameter. Write <code>Integer</code>; Java converts between it and <code>int</code>.</span></li>
-    </ol></div>
+          <div data-when="bad"><pre class="code excerpt" data-file="GenericQueue" data-changed="gqInt"><div class="ln removed"><span class="no">22</span><span class="src">queue.join("eve");</span></div>
+<div class="ln added"><span class="no">22</span><span class="src">queue.join(1234567);</span></div>
+<div class="ln added"><span class="no">22</span><span class="src">queue.join("eve");</span></div></pre></div>
+          <div data-when="int"><pre class="code excerpt" data-file="GenericQueue" data-changed="gqPrim"><div class="ln removed"><span class="no">31</span><span class="src">Queue&lt;Integer&gt; tickets = new ListQueue&lt;Integer&gt;();</span></div>
+<div class="ln added"><span class="no">31</span><span class="src">Queue&lt;int&gt; tickets = new ListQueue&lt;int&gt;();</span></div></pre></div>
+        </div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="decl" data-ln="20">Line 20 declares <code>queue</code> a <code>Queue&lt;String&gt;</code>. For this variable, E is String, in every method.</li>
+        <li data-on="join" data-ln="21 22">Lines 21 and 22: <code>join</code> takes a String, and <code>"ada"</code> and <code>"eve"</code> are Strings.</li>
+        <li data-on="bad" data-ln="22">A copy joins <code>1234567</code> as line 22. javac refuses it, on the line with the mistake, and the program never runs.</li>
+        <li data-on="next" data-ln="26">Line 26: <code>next</code> returns a String, so the line needs no cast. javac checked every element on its way in.</li>
+        <li data-on="tickets" data-ln="31 32 33 34">Line 31 uses the same class for a bakery's tickets: E is Integer. Java wraps 41 in an Integer for <code>join</code>, and line 34 unwraps what <code>next</code> returns into an <code>int</code>.</li>
+        <li data-on="int" data-ln="31">A copy writes <code>Queue&lt;int&gt;</code> on line 31. javac refuses it: a type argument must be a reference type, a class, interface, array or type parameter. That is why the tickets are Integers.</li>
+      </ol>
+    </div>
   </div>
-  <div class="rule"><p><strong>The rule.</strong> A <strong>generic</strong> class or interface declares type parameters in angle brackets after its name; code that uses it writes a type argument there. <code>java.util.List</code> is one: <code>interface List&lt;E&gt;</code>. Put the claim about every element in the type, and type safety, which javac already checks, covers each element on its way in and out.</p></div>
+
+  <div class="rule">
+    <p><strong>A generic class or interface</strong> declares type parameters in angle brackets after its name, as in <code>class ListQueue&lt;E&gt;</code>. Code that uses it writes a type argument there, as in <code>ListQueue&lt;String&gt;</code>. <code>java.util.List</code> is one: <code>interface List&lt;E&gt;</code>.</p>
+  </div>
 
   <div class="check" data-id="cse331-w6-l17-qc-ticket">
-    <p>Quick check: a copy of the client writes <code>tickets.join("41");</code> on line 32. Does javac accept it?</p>
+    <p>Quick check: a copy of the client writes <code>tickets.join("41");</code> on line 32. Does it compile?</p>
     <pre class="code excerpt" data-file="GenericQueue" data-changed="gqStringTicket"><div class="ln"><span class="no">31</span><span class="src">Queue&lt;Integer&gt; tickets = new ListQueue&lt;Integer&gt;();</span></div>
 <div class="ln removed"><span class="no">32</span><span class="src">tickets.join(41);</span></div>
 <div class="ln added"><span class="no">32</span><span class="src">tickets.join("41");</span></div></pre>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w6-l17-qc-int">
-    <p>Quick check: javac refuses <code>Queue&lt;int&gt;</code>. What type argument do you write instead, for a queue of whole numbers?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="a type"><button class="btn primary">Check</button></div>
+  <div class="check" data-id="cse331-w6-l17-qc-waiting">
+    <p>Quick check: <code>tickets</code> is a <code>Queue&lt;Integer&gt;</code>. What type does <code>tickets.waiting()</code> return?</p>
+    <pre class="code excerpt" data-file="GenericQueue"><div class="ln"><span class="no">64</span><span class="src">List&lt;E&gt; waiting();</span></div></pre>
+    <div class="opts">
+      <label data-option="integer"><input type="radio" name="cse331-w6-l17-qc-waiting"> <code>List&lt;Integer&gt;</code></label>
+      <label data-option="object"><input type="radio" name="cse331-w6-l17-qc-waiting"> <code>List&lt;Object&gt;</code></label>
+      <label data-option="int"><input type="radio" name="cse331-w6-l17-qc-waiting"> <code>List&lt;int&gt;</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
 </section>
 
 <!-- ================================================================ L17: BOUND -->
-<section class="page" id="l17-bound" data-title="Bounds">
+<section class="page" id="l17-bound" data-title="What a bound lets the code do">
   <p class="where">Lecture 17 · <span class="today-chip" data-date="2026-11-06">Fri Nov 6</span></p>
   <a class="code-tab" href="#l17-code" target="_blank" rel="noopener">Open the Lecture 17 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Bounds</h1>
-  <div class="prose"><p>The code of <code>ListQueue&lt;E&gt;</code> doesn't know what E is, so javac lets it call on an E only what every object has: <code>Object</code>'s methods, such as <code>equals</code> and <code>toString</code>. A first try at a method that finds the cheapest product declares its own type parameter, P, before the return type: a <strong>generic method</strong>.</p></div>
-  <pre class="code excerpt" data-file="Cheapest" data-changed="cheapUnbounded"><div class="ln removed"><span class="no">38</span><span class="src">public static &lt;P extends Product&gt; P cheapest(List&lt;P&gt; list) {</span></div>
+  <h1>What a bound lets the code do</h1>
+  <div class="prose"><p>The code of <code>ListQueue&lt;E&gt;</code> doesn't know what E is, so javac lets it do with an E only what is right for every type: call <code>Object</code>'s methods, such as <code>equals</code> and <code>toString</code>.</p></div>
+
+  <div class="example">
+    <p class="example-head">Worked example: the cheapest product</p>
+    <p class="example-q"><code>cheapest</code> should find the cheapest product in a list of any kind of product, and hand it back as that kind. Its type parameter P belongs to the method: <code>&lt;P&gt;</code> before the return type. The first try doesn't compile. Why, and what fixes it?</p>
+    <div class="walk" data-start="The types P could be, as a tree: each class under the class it extends. Shaded: the types javac lets P be. Press Start.">
+      <div class="walk-pic">
+        <div class="walk-code">
+          <div data-when="start unbounded"><pre class="code excerpt" data-file="Cheapest" data-changed="cheapUnbounded"><div class="ln removed"><span class="no">38</span><span class="src">public static &lt;P extends Product&gt; P cheapest(List&lt;P&gt; list) {</span></div>
 <div class="ln added"><span class="no">38</span><span class="src">public static &lt;P&gt; P cheapest(List&lt;P&gt; list) {</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">41</span><span class="src">if (p.getPrice() &lt; best.getPrice()) {</span></div></pre>
-  <pre class="code" data-not-lecture>Cheapest.java:41: error: cannot find symbol
-  symbol:   method getPrice()
-  location: variable p of type P
-    P extends Object declared in method &lt;P&gt;cheapest(List&lt;P&gt;)</pre>
-  <div class="prose"><p>With no bound, P could be any type, and <code>Object</code> has no <code>getPrice</code>. The method as the lecture keeps it:</p></div>
-  <pre class="code excerpt" data-file="Cheapest"><div class="ln"><span class="no">34</span><span class="src">/**</span></div>
+<div class="ln"><span class="no">39</span><span class="src">    P best = list.get(0);</span></div>
+<div class="ln"><span class="no">40</span><span class="src">    for (P p : list) {</span></div>
+<div class="ln"><span class="no">41</span><span class="src">        if (p.getPrice() &lt; best.getPrice()) {</span></div></pre></div>
+          <div data-when="bounded cart deals string"><pre class="code excerpt" data-file="Cheapest"><div class="ln"><span class="no">34</span><span class="src">/**</span></div>
 <div class="ln"><span class="no">35</span><span class="src"> * @requires list is not empty</span></div>
 <div class="ln"><span class="no">36</span><span class="src"> * @return a product in list whose price is the lowest in list</span></div>
 <div class="ln"><span class="no">37</span><span class="src"> */</span></div>
@@ -2242,36 +2363,53 @@ Queue&lt;String&gt; queue = new ListQueue&lt;String&gt;();</pre><p class="note">
 <div class="ln"><span class="no">43</span><span class="src">        }</span></div>
 <div class="ln"><span class="no">44</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">45</span><span class="src">    return best;</span></div>
-<div class="ln"><span class="no">46</span><span class="src">}</span></div></pre>
-  <div class="rule"><p><strong>Definition: bound.</strong> A type parameter declared <code>&lt;P extends A&gt;</code> has the bound A: a type argument for P must be A or a Java subtype of A, and code may use a P as an A. With no bound, the bound is <code>Object</code>. A bound is a precondition on a type, checked by javac at every call. (The word is <code>extends</code> even when A is an interface.)</p></div>
-  <div class="example">
-    <p class="example-head">Worked example: javac checks two calls</p>
-    <p class="example-q"><code>cart</code> is a <code>List&lt;Product&gt;</code>; <code>deals</code> is a <code>List&lt;SaleProduct&gt;</code>. Neither call writes a type argument: javac works one out.</p>
-    <pre class="code excerpt" data-file="Cheapest"><div class="ln"><span class="no">28</span><span class="src">Product p = cheapest(cart);</span></div>
+<div class="ln"><span class="no">46</span><span class="src">}</span></div></pre></div>
+          <pre class="code excerpt" data-file="Cheapest"><div class="ln"><span class="no">28</span><span class="src">Product p = cheapest(cart);</span></div>
 <div class="ln"><span class="no">29</span><span class="src">System.out.println("cheapest(cart): " + p);</span></div>
 <div class="ln"><span class="no">30</span><span class="src">SaleProduct s = cheapest(deals);</span></div>
 <div class="ln"><span class="no">31</span><span class="src">System.out.println("cheapest(deals): " + s);</span></div></pre>
-    <div class="steps board"><ol>
-      <li><span class="lab"><code>cheapest(cart)</code></span><span class="mth">P = <code>Product</code></span><span class="note">The parameter is a <code>List&lt;P&gt;</code> and the argument a <code>List&lt;Product&gt;</code>.</span></li>
-      <li><span class="lab">The bound</span><span class="mth"><code>Product</code> is <code>Product</code> ✓</span><span class="note">It returns a <code>Product</code>, stored in <code>p</code>.</span></li>
-      <li><span class="lab"><code>cheapest(deals)</code></span><span class="mth">P = <code>SaleProduct</code></span><span class="note"><code>SaleProduct extends Product</code> ✓.</span></li>
-      <li><span class="lab">Line 30</span><span class="mth">returns a <code>SaleProduct</code></span><span class="note">Stored with no cast. Had <code>cheapest</code> taken a <code>List&lt;Product&gt;</code> and returned a <code>Product</code>, line 30 would need one.</span></li>
-      <li><span class="lab">The run</span><span class="mth"><code>cheapest(cart): m&amp;ms: $1.0</code> <code>cheapest(deals): gum: $0.5</code></span><span class="note">A sale product prints at its sale price.</span></li>
-    </ol></div>
+        </div>
+        <div class="ctree-side">
+          <p class="pic-head">What P may be</p>
+          <ul class="ctree">
+            <li><span class="cn" data-k="unbounded">Object</span>
+              <ul>
+                <li><span class="cn" data-k="unbounded">String</span><span class="cflag" data-when="string">P here: refused</span></li>
+                <li><span class="cn" data-k="unbounded bounded cart deals string">Product</span><span class="cflag ok" data-when="cart">P here</span>
+                  <ul><li><span class="cn" data-k="unbounded bounded cart deals string">SaleProduct</span><span class="cflag ok" data-when="deals">P here</span></li></ul></li>
+              </ul></li>
+          </ul>
+          <dl class="call-box">
+            <dt>a P has</dt>
+            <dd data-when="start">…</dd>
+            <dd data-when="unbounded">Object's methods only</dd>
+            <dd data-when="bounded cart deals string">Product's methods, <code>getPrice</code> too</dd>
+          </dl>
+          <pre class="wp-term" data-when="unbounded">Cheapest.java:41: error: cannot find symbol
+  symbol:   method getPrice()
+  location: variable p of type P
+    P extends Object declared in method &lt;P&gt;cheapest(List&lt;P&gt;)</pre>
+          <pre class="wp-term" data-when="cart">cheapest(cart): m&amp;ms: $1.0</pre>
+          <pre class="wp-term" data-when="deals">cheapest(deals): gum: $0.5</pre>
+        </div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="unbounded" data-ln="38 41"><code>&lt;P&gt;</code>: P may be any type at all, a String for one. Object has no <code>getPrice</code>, so javac refuses line 41. Its message says it: P extends Object.</li>
+        <li data-on="bounded" data-ln="38">Line 38 as the lecture keeps it: <code>&lt;P extends Product&gt;</code>. Now P may be only Product or a subtype of it, so the body may use a P as a Product, and line 41 compiles.</li>
+        <li data-on="cart" data-ln="28 29"><code>cheapest(cart)</code>: <code>cart</code> is a <code>List&lt;Product&gt;</code>, so javac works out that P is Product, and the call returns a Product.</li>
+        <li data-on="deals" data-ln="30 31"><code>cheapest(deals)</code>: <code>deals</code> is a <code>List&lt;SaleProduct&gt;</code>, so P is SaleProduct. Line 30 stores the result in a SaleProduct variable with no cast.</li>
+        <li data-on="string">On a <code>List&lt;String&gt;</code>, P would be String, outside the bound. javac refuses the call: the bound is a precondition on the type argument, checked at every call.</li>
+      </ol>
+    </div>
   </div>
-  <div class="rule"><p><strong>A bound you will meet often:</strong> <code>&lt;T extends Comparable&lt;T&gt;&gt;</code>, read "a T can be compared with another T". <code>String</code> implements <code>Comparable&lt;String&gt;</code> and <code>Integer</code> implements <code>Comparable&lt;Integer&gt;</code>. Practice problem 4 writes a method with it.</p></div>
 
-  <div class="check" data-id="cse331-w6-l17-qc-object">
-    <p>Quick check: a copy of <code>main</code> also calls <code>cheapest(new ArrayList&lt;Object&gt;())</code>. Does javac accept the call?</p>
-    <pre class="code excerpt" data-file="Cheapest" data-changed="cheapObject"><div class="ln"><span class="no">31</span><span class="src">System.out.println("cheapest(deals): " + s);</span></div>
-<div class="ln added"><span class="no">31</span><span class="src">cheapest(new ArrayList&lt;Object&gt;());</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">38</span><span class="src">public static &lt;P extends Product&gt; P cheapest(List&lt;P&gt; list) {</span></div></pre>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
+  <div class="rule">
+    <p><strong>A bound.</strong> A type parameter declared <code>&lt;P extends Product&gt;</code> takes only Product or a Java subtype of it, and the code may use a P as a Product. With no bound, the bound is <code>Object</code>.</p>
+    <p>One you'll meet often: <code>&lt;T extends Comparable&lt;T&gt;&gt;</code>, a T that can be compared with another T. String and Integer are both.</p>
   </div>
+
   <div class="check" data-id="cse331-w6-l17-qc-name">
-    <p>Quick check: a copy of <code>cheapest</code> prints <code>best.getName()</code> before it returns. <code>Product</code> declares <code>getName</code>. Does javac accept it?</p>
+    <p>Quick check: a copy of <code>cheapest</code> prints <code>best.getName()</code> before it returns. Product declares <code>getName</code>. Does it compile?</p>
     <pre class="code excerpt" data-file="Cheapest" data-changed="cheapName"><div class="ln"><span class="no">38</span><span class="src">public static &lt;P extends Product&gt; P cheapest(List&lt;P&gt; list) {</span></div>
 <div class="ln"><span class="no">39</span><span class="src">    P best = list.get(0);</span></div>
 <div class="ln elide"><span class="no"></span><span class="src">...</span></div>
@@ -2279,6 +2417,16 @@ Queue&lt;String&gt; queue = new ListQueue&lt;String&gt;();</pre><p class="note">
 <div class="ln added"><span class="no">45</span><span class="src">System.out.println(best.getName());</span></div>
 <div class="ln added"><span class="no">45</span><span class="src">return best;</span></div></pre>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w6-l17-qc-comparable">
+    <p>Quick check: a method's body runs <code>a.compareTo(b)</code>, which compares two T's. Which declaration lets it compile?</p>
+    <div class="opts">
+      <label data-option="comparable"><input type="radio" name="cse331-w6-l17-qc-comparable"> <code>static &lt;T extends Comparable&lt;T&gt;&gt; T larger(T a, T b)</code></label>
+      <label data-option="plain"><input type="radio" name="cse331-w6-l17-qc-comparable"> <code>static &lt;T&gt; T larger(T a, T b)</code></label>
+      <label data-option="object"><input type="radio" name="cse331-w6-l17-qc-comparable"> <code>static &lt;T extends Object&gt; T larger(T a, T b)</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -2289,52 +2437,93 @@ Queue&lt;String&gt; queue = new ListQueue&lt;String&gt;();</pre><p class="note">
   <p class="where">Lecture 17 · <span class="today-chip" data-date="2026-11-06">Fri Nov 6</span></p>
   <a class="code-tab" href="#l17-code" target="_blank" rel="noopener">Open the Lecture 17 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>A list of sale products is not a list of products</h1>
-  <div class="prose"><p>Every <code>SaleProduct</code> is a <code>Product</code>. Is a <code>List&lt;SaleProduct&gt;</code> accepted where a <code>List&lt;Product&gt;</code> is expected? Lecture 14's test: a behavioral subtype needs, for each method, a precondition no stronger and a postcondition no weaker. <code>get</code> on a list of sale products returns a <code>SaleProduct</code>: fine. <code>add</code> on it takes only a <code>SaleProduct</code>, where a list of products takes any <code>Product</code>: a stronger precondition. So no. Here is what would go wrong:</p></div>
+
   <div class="example">
-    <p class="example-head">Worked example: three steps, read as if javac accepted them</p>
-    <pre class="code excerpt" data-file="ListCarts"><div class="ln"><span class="no">22</span><span class="src">List&lt;SaleProduct&gt; deals = new ArrayList&lt;SaleProduct&gt;();</span></div>
+    <p class="example-head">Worked example: one list, two names</p>
+    <p class="example-q">Every SaleProduct is a Product. Should javac accept a <code>List&lt;SaleProduct&gt;</code> where a <code>List&lt;Product&gt;</code> is expected? Read these lines as if it did.</p>
+    <div class="walk" data-start="deals is a list of sale products. Press Start, and read each line as if javac accepted it.">
+      <div class="walk-pic">
+        <div class="walk-code">
+          <div data-when="start deals alias add get refuse"><pre class="code excerpt" data-file="ListCarts"><div class="ln"><span class="no">22</span><span class="src">List&lt;SaleProduct&gt; deals = new ArrayList&lt;SaleProduct&gt;();</span></div>
 <div class="ln"><span class="no">23</span><span class="src">deals.add(new SaleProduct("chips", 3.0, 0.5));</span></div>
 <div class="ln"><span class="no">24</span><span class="src"> </span></div>
 <div class="ln"><span class="no">25</span><span class="src">// A second name for the same list, declared a List&lt;Product&gt;.</span></div>
 <div class="ln"><span class="no">26</span><span class="src">List&lt;Product&gt; all = deals;</span></div>
 <div class="ln"><span class="no">27</span><span class="src">all.add(new Product("skittles", 2.0));</span></div>
 <div class="ln"><span class="no">28</span><span class="src"> </span></div>
-<div class="ln"><span class="no">29</span><span class="src">SaleProduct second = deals.get(1);</span></div></pre>
-    <div class="steps board"><ol>
-      <li><span class="lab">Line 26</span><span class="mth"><code>all</code> and <code>deals</code>: one list</span><span class="note">A second name, declared a <code>List&lt;Product&gt;</code>. Nothing is copied.</span></li>
-      <li><span class="lab">Line 27</span><span class="mth">the list: chips, skittles</span><span class="note">A plain <code>Product</code>, added through <code>all</code>, whose type allows it.</span></li>
-      <li><span class="lab">Line 29</span><span class="mth">a <code>SaleProduct</code> variable holds the skittles</span><span class="note"><code>deals</code>' type promised sale products only. Type safety broken.</span></li>
-      <li><span class="lab">javac</span><span class="mth"><code>ListCarts.java:26: error: incompatible types: List&lt;SaleProduct&gt; cannot be converted to List&lt;Product&gt;</code></span><span class="note">Lines 27 and 29 each do what their variable's type allows, so the line to refuse is 26.</span></li>
-    </ol></div>
-  </div>
-  <div class="rule"><p><strong>Rule: the type arguments must be the same.</strong> A <code>List&lt;B&gt;</code> is accepted where a <code>List&lt;A&gt;</code> is expected only if A and B are the same type. It is not enough for B to be a Java subtype of A. The same holds for every generic class and interface ("invariance"). The class outside the brackets still follows <code>extends</code> and <code>implements</code>: an <code>ArrayList&lt;Product&gt;</code> is a <code>List&lt;Product&gt;</code>.</p></div>
-  <div class="example">
-    <p class="example-head">Arrays took the other answer</p>
-    <p class="example-q">For arrays, <code>SaleProduct[]</code> is a Java subtype of <code>Product[]</code>, so the same three steps compile:</p>
-    <pre class="code excerpt" data-file="ArrayCarts"><div class="ln"><span class="no">17</span><span class="src">SaleProduct[] deals = new SaleProduct[2];</span></div>
+<div class="ln"><span class="no">29</span><span class="src">SaleProduct second = deals.get(1);</span></div></pre></div>
+          <div data-when="array"><pre class="code excerpt" data-file="ArrayCarts"><div class="ln"><span class="no">17</span><span class="src">SaleProduct[] deals = new SaleProduct[2];</span></div>
 <div class="ln"><span class="no">18</span><span class="src">deals[0] = new SaleProduct("chips", 3.0, 0.5);</span></div>
 <div class="ln"><span class="no">19</span><span class="src"> </span></div>
 <div class="ln"><span class="no">20</span><span class="src">// A second name for the same array, declared a Product[].</span></div>
 <div class="ln"><span class="no">21</span><span class="src">Product[] all = deals;</span></div>
 <div class="ln"><span class="no">22</span><span class="src">all[1] = new Product("skittles", 2.0);</span></div>
 <div class="ln"><span class="no">23</span><span class="src"> </span></div>
-<div class="ln"><span class="no">24</span><span class="src">SaleProduct second = deals[1];</span></div></pre>
-    <pre class="code" data-not-lecture>$ java ArrayCarts
+<div class="ln"><span class="no">24</span><span class="src">SaleProduct second = deals[1];</span></div></pre></div>
+          <pre class="code" data-not-lecture data-when="array">$ java ArrayCarts
 Exception in thread "main" java.lang.ArrayStoreException: Product
     at ArrayCarts.main(ArrayCarts.java:22)</pre>
-    <p class="example-q">Each array remembers the class it was made to hold, and Java checks every store against it while the program runs: the second runtime check. Lists fail before the program runs; arrays, on the run that makes the bad store.</p>
+        </div>
+        <div class="alias-side">
+          <div class="alias-pic">
+            <div class="alias-names">
+              <p class="vname" data-k="deals get"><code>deals</code> <span class="vtype" data-when="start deals alias add get refuse"><code>List&lt;SaleProduct&gt;</code></span><span class="vtype" data-when="array"><code>SaleProduct[]</code></span></p>
+              <p class="vname" data-k="alias add refuse" data-when="alias add get refuse array"><code>all</code> <span class="vtype" data-when="alias add get refuse"><code>List&lt;Product&gt;</code></span><span class="vtype" data-when="array"><code>Product[]</code></span></p>
+            </div>
+            <div class="alias-obj">
+              <p class="pic-head"><span data-when="start deals alias add get refuse">the one list</span><span data-when="array">the one array, made for SaleProducts</span></p>
+              <div class="cells">
+                <span class="cell" data-when="deals alias add get refuse array">chips<small>SaleProduct</small></span>
+                <span class="cell bad" data-k="get" data-when="add get refuse">skittles<small>Product</small></span>
+                <span class="cell stopped" data-when="array">skittles<small>refused</small></span>
+              </div>
+            </div>
+          </div>
+          <p class="af-flag" data-when="get">A SaleProduct variable holds the skittles.</p>
+          <pre class="wp-term" data-when="refuse">ListCarts.java:26: error: incompatible types: List&lt;SaleProduct&gt; cannot be converted to List&lt;Product&gt;</pre>
+        </div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="deals" data-ln="22 23">Lines 22 and 23: <code>deals</code> holds the chips, a sale product.</li>
+        <li data-on="alias" data-ln="26">Line 26 gives the same list a second name, <code>all</code>, declared a <code>List&lt;Product&gt;</code>. No list is copied.</li>
+        <li data-on="add" data-ln="27">Line 27 adds the skittles, a plain Product, through <code>all</code>. Its type allows it. The skittles are in the one list, so they're in <code>deals</code>.</li>
+        <li data-on="get" data-ln="29">Line 29 reads the second element through <code>deals</code>, whose type says it is a SaleProduct. It's the skittles.</li>
+        <li data-on="refuse" data-ln="26">Lines 27 and 29 each do what their variable's type allows. So the line to refuse is 26, and javac refuses it.</li>
+        <li data-on="array" data-ln="21 22">Arrays took the other answer: a <code>SaleProduct[]</code> is accepted as a <code>Product[]</code>, so the same three steps compile. Each array keeps, while the program runs, the class it was made to hold, and Java checks every store against it. Line 22 throws <code>ArrayStoreException</code>.</li>
+      </ol>
+    </div>
+    <div class="steps"><ol>
+      <li data-ask="Why, by Lecture 14's rule?">Compare two methods of the two lists by their types:
+        <div class="table-wrap"><table class="plain spec-cmp">
+          <tr><th></th><th><code>List&lt;Product&gt;</code></th><th><code>List&lt;SaleProduct&gt;</code></th><th></th></tr>
+          <tr><td><code>get</code> returns</td><td>a Product</td><td>a SaleProduct</td><td class="yes">stronger: fine</td></tr>
+          <tr><td><code>add</code> takes</td><td>any Product</td><td>only a SaleProduct</td><td class="no">stronger precondition</td></tr>
+        </table></div>
+        A stronger precondition is what a behavioral subtype can't have. So a list of sale products isn't a behavioral subtype of a list of products, and Java doesn't make it a Java subtype.</li>
+    </ol></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>The type arguments must be the same.</strong></p>
+    <ul>
+      <li>A <code>List&lt;SaleProduct&gt;</code> is not accepted where a <code>List&lt;Product&gt;</code> is expected, though SaleProduct extends Product. Generic types are <strong>invariant</strong>.</li>
+      <li>The class outside the brackets still follows <code>extends</code> and <code>implements</code>: an <code>ArrayList&lt;Product&gt;</code> is a <code>List&lt;Product&gt;</code>.</li>
+      <li>Arrays are the exception, checked on every store when the program runs.</li>
+    </ul>
   </div>
 
   <div class="check" data-id="cse331-w6-l17-qc-objlist">
-    <p>Quick check: is <code>List&lt;Product&gt; cart = new ArrayList&lt;Product&gt;();</code> accepted? <code>ArrayList&lt;E&gt;</code> is declared to implement <code>List&lt;E&gt;</code>.</p>
+    <p>Quick check: <code>ArrayList&lt;E&gt;</code> is declared to implement <code>List&lt;E&gt;</code>. Does <code>List&lt;Product&gt; cart = new ArrayList&lt;Product&gt;();</code> compile?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <div class="check" data-id="cse331-w6-l17-qc-store">
-    <p>Quick check: a program runs <code>Object[] things = new String[1];</code> and then <code>things[0] = 7;</code>. javac accepts both lines. What happens at the second when it runs?</p>
+    <p>Quick check: javac accepts both of these lines. What happens at the second when it runs?</p>
+    <pre class="code" data-not-lecture data-java-main="Store">Object[] things = new String[1];
+things[0] = 7;</pre>
     <div class="opts">
       <label data-option="store"><input type="radio" name="cse331-w6-l17-qc-store"> It throws <code>ArrayStoreException</code></label>
-      <label data-option="fine"><input type="radio" name="cse331-w6-l17-qc-store"> It stores 7: an <code>Integer</code> is an <code>Object</code></label>
+      <label data-option="fine"><input type="radio" name="cse331-w6-l17-qc-store"> It stores 7: an Integer is an Object</label>
       <label data-option="cast"><input type="radio" name="cse331-w6-l17-qc-store"> It throws <code>ClassCastException</code></label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
@@ -2344,40 +2533,92 @@ Exception in thread "main" java.lang.ArrayStoreException: Product
 </section>
 
 <!-- ================================================================ L17: WILDCARD -->
-<section class="page" id="l17-wildcard" data-title="Wildcards">
+<section class="page" id="l17-wildcard" data-title="A wildcard asks for less">
   <p class="where">Lecture 17 · <span class="today-chip" data-date="2026-11-06">Fri Nov 6</span></p>
   <a class="code-tab" href="#l17-code" target="_blank" rel="noopener">Open the Lecture 17 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Wildcards</h1>
-  <div class="prose"><p>Lecture 14's <code>total</code> took a <code>List&lt;Product&gt;</code>, so javac refused <code>total(deals)</code>: that type lets the body add any product. But <code>total</code> only reads. So let it ask for less. The <code>?</code> is a <strong>wildcard</strong>, a type the method doesn't name: <code>List&lt;? extends Product&gt;</code> is a list of some one type that is <code>Product</code> or a subtype of it.</p></div>
-  <pre class="code excerpt" data-file="Carts"><div class="ln"><span class="no">38</span><span class="src">/** @return the sum of the prices of the products in cart */</span></div>
+  <h1>A wildcard asks for less</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: a total that only reads</p>
+    <p class="example-q"><code>total</code> only reads its list, yet with Lecture 14's parameter type javac refuses <code>total(deals)</code> on line 30. Change only the parameter's type so both calls compile.</p>
+    <pre class="code excerpt" data-file="Carts"><div class="ln"><span class="no">29</span><span class="src">System.out.println("total(cart): $" + total(cart));</span></div>
+<div class="ln"><span class="no">30</span><span class="src">System.out.println("total(deals): $" + total(deals));</span></div></pre>
+    <pre class="code excerpt" data-file="Carts" data-changed="cartsExact"><div class="ln"><span class="no">38</span><span class="src">/** @return the sum of the prices of the products in cart */</span></div>
+<div class="ln removed"><span class="no">39</span><span class="src">public static double total(List&lt;? extends Product&gt; cart) {</span></div>
+<div class="ln added"><span class="no">39</span><span class="src">public static double total(List&lt;Product&gt; cart) {</span></div>
+<div class="ln"><span class="no">40</span><span class="src">    double sum = 0.0;</span></div>
+<div class="ln"><span class="no">41</span><span class="src">    for (Product p : cart) {</span></div>
+<div class="ln"><span class="no">42</span><span class="src">        sum = sum + p.getPrice();</span></div>
+<div class="ln"><span class="no">43</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">44</span><span class="src">    return sum;</span></div>
+<div class="ln"><span class="no">45</span><span class="src">}</span></div></pre>
+    <pre class="code" data-not-lecture>Carts.java:30: error: incompatible types: List&lt;SaleProduct&gt; cannot be converted to List&lt;Product&gt;</pre>
+    <div class="prose"><p>The fix is a <strong>wildcard</strong>: <code>List&lt;? extends Product&gt;</code>, a list of some one type that is Product or a subtype of it. To see what javac lets a method do through such a list, be the compiler: it doesn't know which list it will get, so it accepts a call only if the call is right for every list the variable may be. Here are two such variables:</p></div>
+    <pre class="code excerpt" data-file="Table"><div class="ln"><span class="no">20</span><span class="src">static void foo(Object o, Product p, SaleProduct s,</span></div>
+<div class="ln"><span class="no">21</span><span class="src">        List&lt;Product&gt; cart,</span></div>
+<div class="ln"><span class="no">22</span><span class="src">        List&lt;? extends Product&gt; from,</span></div>
+<div class="ln"><span class="no">23</span><span class="src">        List&lt;? super SaleProduct&gt; to) {</span></div></pre>
+    <div class="walk" data-start="Each row is a list the variable may refer to. ClearanceProduct is a subclass of SaleProduct that someone may write next year. Press Start, and judge each call against every row.">
+      <div class="walk-pic stack-pic">
+        <div class="table-wrap"><table class="cand-tab">
+          <tr class="cand-h" data-k="pget sadd"><th colspan="2"><code>from</code> may be</th></tr>
+          <tr data-k="pget sadd"><td><code>List&lt;Product&gt;</code></td><td class="wc-mark" data-var="from" data-list="List&lt;Product&gt;"><span data-when="pget" data-ok="yes">✓</span><span data-when="sadd" data-ok="yes">✓</span></td></tr>
+          <tr data-k="pget sadd"><td><code>List&lt;SaleProduct&gt;</code></td><td class="wc-mark" data-var="from" data-list="List&lt;SaleProduct&gt;"><span data-when="pget" data-ok="yes">✓</span><span data-when="sadd" data-ok="yes">✓</span></td></tr>
+          <tr data-k="pget sadd"><td><code>List&lt;ClearanceProduct&gt;</code></td><td class="wc-mark" data-var="from" data-list="List&lt;ClearanceProduct&gt;"><span data-when="pget" data-ok="yes">✓</span><span data-when="sadd" data-ok="no">✗</span></td></tr>
+          <tr class="cand-h" data-k="tadd tpadd tpget"><th colspan="2"><code>to</code> may be</th></tr>
+          <tr data-k="tadd tpadd tpget"><td><code>List&lt;SaleProduct&gt;</code></td><td class="wc-mark" data-var="to" data-list="List&lt;SaleProduct&gt;"><span data-when="tadd" data-ok="yes">✓</span><span data-when="tpadd" data-ok="no">✗</span><span data-when="tpget" data-ok="yes">✓</span></td></tr>
+          <tr data-k="tadd tpadd tpget"><td><code>List&lt;Product&gt;</code></td><td class="wc-mark" data-var="to" data-list="List&lt;Product&gt;"><span data-when="tadd" data-ok="yes">✓</span><span data-when="tpadd" data-ok="yes">✓</span><span data-when="tpget" data-ok="yes">✓</span></td></tr>
+          <tr data-k="tadd tpadd tpget"><td><code>List&lt;Object&gt;</code></td><td class="wc-mark" data-var="to" data-list="List&lt;Object&gt;"><span data-when="tadd" data-ok="yes">✓</span><span data-when="tpadd" data-ok="yes">✓</span><span data-when="tpget" data-ok="no">✗</span></td></tr>
+        </table></div>
+        <p class="wc-verdict"><span data-when="pget" data-verdict="accepted">javac accepts it</span><span data-when="sadd" data-verdict="refused">javac refuses it</span><span data-when="tadd" data-verdict="accepted">javac accepts it</span><span data-when="tpadd" data-verdict="refused">javac refuses it</span><span data-when="tpget" data-verdict="refused">javac refuses it</span></p>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="pget" data-stmt="p = from.get(0);"><code>p = from.get(0)</code>: whichever list it is, an element is some kind of Product. Right for every row.</li>
+        <li data-on="sadd" data-stmt="from.add(s);"><code>from.add(s)</code>, a plain SaleProduct: fine for the first two, but a list of clearance products can't take it. One wrong row is enough.</li>
+        <li data-on="tadd" data-stmt="to.add(s);"><code>to.add(s)</code>: a SaleProduct belongs in a list of SaleProducts, of Products, or of Objects. Right for every row.</li>
+        <li data-on="tpadd" data-stmt="to.add(p);"><code>to.add(p)</code>, a plain Product: <code>to</code> may be a list of SaleProducts, which can't take it.</li>
+        <li data-on="tpget" data-stmt="p = to.get(0);"><code>p = to.get(0)</code>: <code>to</code> may be a list of Objects, whose element need not be a Product. All javac knows of it is that it's an Object.</li>
+      </ol>
+    </div>
+    <div class="steps"><ol>
+      <li data-ask="So what does total take?"><code>List&lt;? extends Product&gt;</code>: it only gets. javac accepts both calls, and the body may still read each element as a Product.
+        <pre class="code excerpt" data-file="Carts"><div class="ln"><span class="no">38</span><span class="src">/** @return the sum of the prices of the products in cart */</span></div>
 <div class="ln"><span class="no">39</span><span class="src">public static double total(List&lt;? extends Product&gt; cart) {</span></div>
 <div class="ln"><span class="no">40</span><span class="src">    double sum = 0.0;</span></div>
 <div class="ln"><span class="no">41</span><span class="src">    for (Product p : cart) {</span></div>
 <div class="ln"><span class="no">42</span><span class="src">        sum = sum + p.getPrice();</span></div>
 <div class="ln"><span class="no">43</span><span class="src">    }</span></div>
 <div class="ln"><span class="no">44</span><span class="src">    return sum;</span></div>
-<div class="ln"><span class="no">45</span><span class="src">}</span></div>
-<div class="ln"><span class="no">46</span><span class="src"> </span></div>
-<div class="ln"><span class="no">47</span><span class="src">/**</span></div>
+<div class="ln"><span class="no">45</span><span class="src">}</span></div></pre>
+        A copy whose <code>total</code> adds a bag gets <code>error: incompatible types: Product cannot be converted to CAP#1</code>. CAP#1 is javac's name for the type the <code>?</code> stands for.</li>
+      <li data-ask="And a method that only adds?">It takes <code>? super</code>. <code>addMints</code> puts a SaleProduct in a list of SaleProducts or of any supertype:
+        <pre class="code excerpt" data-file="Carts"><div class="ln"><span class="no">47</span><span class="src">/**</span></div>
 <div class="ln"><span class="no">48</span><span class="src"> * @modifies list</span></div>
 <div class="ln"><span class="no">49</span><span class="src"> * @effects adds a pack of mints, on sale, at the end of list</span></div>
 <div class="ln"><span class="no">50</span><span class="src"> */</span></div>
 <div class="ln"><span class="no">51</span><span class="src">public static void addMints(List&lt;? super SaleProduct&gt; list) {</span></div>
 <div class="ln"><span class="no">52</span><span class="src">    list.add(new SaleProduct("mints", 1.0, 0.5));</span></div>
 <div class="ln"><span class="no">53</span><span class="src">}</span></div></pre>
-  <pre class="code" data-not-lecture>$ java Carts
+        A copy whose <code>addMints</code> reads the first element into a SaleProduct gets <code>error: incompatible types: CAP#1 cannot be converted to SaleProduct</code>.</li>
+    </ol></div>
+    <pre class="code" data-not-lecture>$ java Carts
 total(cart): $3.0
 total(deals): $2.0
 deals: [chips: $1.5, gum: $0.5, mints: $0.5]
 cart: [skittles: $2.0, m&amp;ms: $1.0, mints: $0.5]</pre>
-  <div class="prose"><p><code>addMints</code> only adds: <code>List&lt;? super SaleProduct&gt;</code> is a list of some one type that is <code>SaleProduct</code> or a supertype, and a <code>SaleProduct</code> fits in each. Each method is now refused what it doesn't do: a copy whose <code>total</code> adds a bag on line 40 gets <code>error: incompatible types: Product cannot be converted to CAP#1</code> (CAP#1 is javac's name for the unknown type), and a copy whose <code>addMints</code> reads into a <code>SaleProduct</code> on line 53 gets <code>error: incompatible types: CAP#1 cannot be converted to SaleProduct</code>.</p></div>
-  <div class="example">
-    <p class="example-head">Worked example: be the compiler</p>
-    <p class="example-q">javac accepts a call through a wildcard only if it is right for every list the variable could be, including a list of a class not written yet. Here <code>o</code>, <code>p</code> and <code>s</code> are an <code>Object</code>, a <code>Product</code> and a <code>SaleProduct</code>:</p>
-    <pre class="code excerpt" data-file="Table"><div class="ln"><span class="no">20</span><span class="src">static void foo(Object o, Product p, SaleProduct s,</span></div>
-<div class="ln"><span class="no">21</span><span class="src">        List&lt;Product&gt; cart,</span></div>
-<div class="ln"><span class="no">22</span><span class="src">        List&lt;? extends Product&gt; from,</span></div>
-<div class="ln"><span class="no">23</span><span class="src">        List&lt;? super SaleProduct&gt; to) {</span></div></pre>
+  </div>
+
+  <div class="rule">
+    <p><strong>Get through <code>extends</code>, add through <code>super</code>.</strong></p>
+    <ul>
+      <li>A <code>List&lt;? extends Product&gt;</code>: its <code>get</code> returns a Product, and its <code>add</code> takes nothing but <code>null</code>.</li>
+      <li>A <code>List&lt;? super SaleProduct&gt;</code>: its <code>add</code> takes a SaleProduct, and its <code>get</code> returns an Object.</li>
+      <li>A method that only reads a list takes <code>? extends</code>, one that only adds takes <code>? super</code>, and one that does both takes the exact type. (Bloch's mnemonic: producer extends, consumer super.)</li>
+    </ul>
+  </div>
+
+  <details class="more">
+    <summary>The whole table: each call through each of <code>foo</code>'s three lists</summary>
     <div class="table-wrap">
     <table class="vals runs">
       <tr><th>the call</th><th>cart</th><th>from</th><th>to</th></tr>
@@ -2389,13 +2630,7 @@ cart: [skittles: $2.0, m&amp;ms: $1.0, mints: $0.5]</pre>
       <tr><td>s = get(0)</td><td class="no">refused</td><td class="no">refused</td><td class="no">refused</td></tr>
     </table>
     </div>
-    <div class="steps board"><ol>
-      <li><span class="lab"><code>from.add(s)</code> refused</span><span class="mth"><code>from</code> could be a list of a subclass of <code>SaleProduct</code></span><span class="note">Say a <code>ClearanceProduct</code> written next year. A plain <code>SaleProduct</code> doesn't belong in that list.</span></li>
-      <li><span class="lab"><code>to.add(o)</code> refused</span><span class="mth"><code>to</code> could be a <code>List&lt;SaleProduct&gt;</code></span><span class="note">An arbitrary object doesn't belong there, nor does a plain <code>Product</code>.</span></li>
-      <li><span class="lab"><code>p = to.get(0)</code> refused</span><span class="mth"><code>to</code> could be a <code>List&lt;Object&gt;</code></span><span class="note">So all javac knows of an element that comes out is that it is an <code>Object</code>.</span></li>
-    </ol></div>
-  </div>
-  <div class="rule"><p><strong>Rule: get through extends, add through super.</strong> A <code>List&lt;? extends A&gt;</code>: its <code>get</code> returns an A, and its <code>add</code> accepts nothing but <code>null</code>. A <code>List&lt;? super B&gt;</code>: its <code>add</code> accepts a B, and its <code>get</code> returns an <code>Object</code>. A method that only reads takes <code>? extends</code>, one that only adds takes <code>? super</code>, one that does both takes the exact type. (Bloch's mnemonic: PECS, producer extends, consumer super. <code>List&lt;?&gt;</code> means <code>List&lt;? extends Object&gt;</code>.)</p></div>
+  </details>
 
   <div class="check" data-id="cse331-w6-l17-qc-null">
     <p>Quick check: <code>from</code> is a <code>List&lt;? extends Product&gt;</code>. Does javac accept <code>from.add(null)</code>?</p>
@@ -2403,7 +2638,7 @@ cart: [skittles: $2.0, m&amp;ms: $1.0, mints: $0.5]</pre>
     <p class="feedback" role="status"></p>
   </div>
   <div class="check" data-id="cse331-w6-l17-qc-printall">
-    <p>Quick check: <code>printAll</code> reads each element of a list of numbers and prints it; it never adds. <code>Integer</code> and <code>Double</code> are each a subtype of <code>Number</code>. Which parameter type lets javac accept both <code>printAll(ints)</code> with a <code>List&lt;Integer&gt;</code> and <code>printAll(doubles)</code> with a <code>List&lt;Double&gt;</code>?</p>
+    <p>Quick check: <code>printAll</code> reads each element of a list of numbers and prints it; it never adds. Which parameter type lets javac accept both <code>printAll(ints)</code>, with a <code>List&lt;Integer&gt;</code>, and <code>printAll(doubles)</code>, with a <code>List&lt;Double&gt;</code>?</p>
     <div class="opts">
       <label data-option="extends"><input type="radio" name="cse331-w6-l17-qc-printall"> <code>List&lt;? extends Number&gt;</code></label>
       <label data-option="exact"><input type="radio" name="cse331-w6-l17-qc-printall"> <code>List&lt;Number&gt;</code></label>
@@ -2420,8 +2655,14 @@ cart: [skittles: $2.0, m&amp;ms: $1.0, mints: $0.5]</pre>
   <p class="where">Lecture 17 · <span class="today-chip" data-date="2026-11-06">Fri Nov 6</span></p>
   <a class="code-tab" href="#l17-code" target="_blank" rel="noopener">Open the Lecture 17 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>Gone when it runs</h1>
-  <div class="prose"><p>javac checks the type arguments, then leaves them out of the code that runs: <strong>type erasure</strong>. The compiled <code>ListQueue</code> is one class for every type argument, and inside it an element is an <code>Object</code>; where a client needs a <code>String</code> back, javac puts in the cast. Since javac checked every <code>join</code> first, those casts don't fail. <code>Queue</code> and <code>ListQueue</code> here are the generic queue from <a href="#l17-generic">A type parameter</a>.</p></div>
-  <pre class="code excerpt" data-file="Erasure"><div class="ln"><span class="no">20</span><span class="src">public static void main(String[] args) {</span></div>
+
+  <div class="example">
+    <p class="example-head">Worked example: two queues, one class</p>
+    <p class="example-q"><code>names</code> is a <code>Queue&lt;String&gt;</code> and <code>tickets</code> a <code>Queue&lt;Integer&gt;</code>, of the generic queue from <a href="#l17-generic">Put the claim in the type</a>. When the program runs, can it tell which is which?</p>
+    <div class="walk" data-start="Left, what javac sees when it compiles. Right, what is there when the program runs. Press Start.">
+      <div class="walk-pic">
+        <div class="walk-code">
+          <pre class="code excerpt" data-file="Erasure"><div class="ln"><span class="no">20</span><span class="src">public static void main(String[] args) {</span></div>
 <div class="ln"><span class="no">21</span><span class="src">    Queue&lt;String&gt; names = new ListQueue&lt;String&gt;();</span></div>
 <div class="ln"><span class="no">22</span><span class="src">    Queue&lt;Integer&gt; tickets = new ListQueue&lt;Integer&gt;();</span></div>
 <div class="ln"><span class="no">23</span><span class="src">    System.out.println("names:   " + names.getClass());</span></div>
@@ -2430,22 +2671,65 @@ cart: [skittles: $2.0, m&amp;ms: $1.0, mints: $0.5]</pre>
 <div class="ln"><span class="no">26</span><span class="src">    Object o = tickets;</span></div>
 <div class="ln"><span class="no">27</span><span class="src">    System.out.println("Queue&lt;?&gt;: " + (o instanceof Queue&lt;?&gt;));</span></div>
 <div class="ln"><span class="no">28</span><span class="src">}</span></div></pre>
-  <pre class="code" data-not-lecture>$ java Erasure
+          <div data-when="instString"><pre class="code excerpt" data-file="Erasure" data-changed="erasureString"><div class="ln removed"><span class="no">27</span><span class="src">System.out.println("Queue&lt;?&gt;: " + (o instanceof Queue&lt;?&gt;));</span></div>
+<div class="ln added"><span class="no">27</span><span class="src">System.out.println("Queue&lt;String&gt;: " + (o instanceof Queue&lt;String&gt;));</span></div></pre></div>
+          <pre class="code" data-not-lecture data-when="class inst">$ java Erasure
 names:   class ListQueue
 tickets: class ListQueue
 Queue&lt;?&gt;: true</pre>
-  <div class="steps board"><ol>
-    <li><span class="lab">Lines 23 and 24</span><span class="mth">both <code>class ListQueue</code></span><span class="note">Nothing in either object says <code>String</code> or <code>Integer</code>.</span></li>
-    <li><span class="lab">A copy asking <code>o instanceof Queue&lt;String&gt;</code> on line 27</span><span class="mth"><code>error: Object cannot be safely cast to Queue&lt;String&gt;</code></span><span class="note">Nothing could check it when the program runs. A generic class's <code>equals</code> asks <code>instanceof Queue&lt;?&gt;</code>.</span></li>
-    <li><span class="lab"><code>new E[10]</code></span><span class="mth"><code>error: generic array creation</code></span><span class="note">An array keeps its element class for its runtime check, and there is no E when the program runs. Keep the elements in a <code>List&lt;E&gt;</code>.</span></li>
-  </ol></div>
-  <div class="rule"><p><strong>The rule.</strong> A type argument is checked when javac compiles the program and gone when it runs; what is left is the casts javac put in. Java chose this in 2004 so that code compiled before generics and code compiled after share one <code>ArrayList</code>.</p></div>
+        </div>
+        <div class="rt-side">
+          <div class="rt-pic">
+            <div class="rt-col">
+              <p class="pic-head">What javac sees</p>
+              <p class="rt-box"><code>names</code>: <code>Queue&lt;String&gt;</code></p>
+              <p class="rt-box"><code>tickets</code>: <code>Queue&lt;Integer&gt;</code></p>
+            </div>
+            <div class="rt-col" data-k="class inst casts">
+              <p class="pic-head">What runs</p>
+              <p class="rt-box">an object of <code>class ListQueue</code></p>
+              <p class="rt-box">an object of <code>class ListQueue</code></p>
+              <p class="note">Inside each, an element is an Object.</p>
+            </div>
+          </div>
+          <pre class="wp-term" data-when="instString">Erasure.java:27: error: Object cannot be safely cast to Queue&lt;String&gt;</pre>
+          <pre class="wp-term" data-when="array">error: generic array creation</pre>
+        </div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="class" data-ln="23 24">Lines 23 and 24 print each object's class. Both are <code>class ListQueue</code>: nothing in either says String or Integer. javac checked the type arguments, then left them out of the code that runs. This is <strong>type erasure</strong>.</li>
+        <li data-on="inst" data-ln="26 27">Line 27 asks whether <code>o</code> is a <code>Queue&lt;?&gt;</code>, a queue of some type. That can be answered when the program runs: true.</li>
+        <li data-on="instString" data-ln="27">A copy asks whether <code>o</code> is a <code>Queue&lt;String&gt;</code>. Nothing could check that when the program runs, so javac refuses it.</li>
+        <li data-on="array">A generic class can't write <code>new E[10]</code> either: an array keeps its element class to check each store, and when the program runs there is no E. ListQueue keeps its elements in a <code>List&lt;E&gt;</code> instead.</li>
+        <li data-on="casts">Where a client needs a String back, javac puts in the cast the Object queue made us write by hand. javac checked every <code>join</code> first, so those casts don't fail.</li>
+      </ol>
+    </div>
+  </div>
 
-  <div class="check" data-id="cse331-w6-l17-qc-same">
-    <p>Quick check: right after line 22, is <code>names.getClass() == tickets.getClass()</code> true?</p>
-    <pre class="code excerpt" data-file="Erasure"><div class="ln"><span class="no">21</span><span class="src">Queue&lt;String&gt; names = new ListQueue&lt;String&gt;();</span></div>
-<div class="ln"><span class="no">22</span><span class="src">Queue&lt;Integer&gt; tickets = new ListQueue&lt;Integer&gt;();</span></div></pre>
+  <div class="rule"><p><strong>Type erasure.</strong> A type argument is checked when javac compiles the program, and gone when it runs. What is left of it is the casts javac put in. Java chose this in 2004 so that code compiled before type parameters and after could share one ArrayList.</p></div>
+
+  <div class="check" data-id="cse331-w6-l17-qc-empty">
+    <p>Quick check: ListQueue gets Lecture 16's <code>equals</code>, which compares the two <code>waiting()</code> lists. <code>names</code> (a <code>Queue&lt;String&gt;</code>) and <code>tickets</code> (a <code>Queue&lt;Integer&gt;</code>) are both empty. Does <code>names.equals(tickets)</code> return true?</p>
+    <pre class="code excerpt" data-file="EqualQueue"><div class="ln"><span class="no">96</span><span class="src">@Override</span></div>
+<div class="ln"><span class="no">97</span><span class="src">public boolean equals(Object o) {</span></div>
+<div class="ln"><span class="no">98</span><span class="src">    if (o instanceof Queue&lt;?&gt; q) {</span></div>
+<div class="ln"><span class="no">99</span><span class="src">        return waiting().equals(q.waiting());</span></div>
+<div class="ln"><span class="no">100</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">101</span><span class="src">    return false;</span></div>
+<div class="ln"><span class="no">102</span><span class="src">}</span></div></pre>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w6-l17-qc-why">
+    <p>Quick check: why does that <code>equals</code> ask <code>o instanceof Queue&lt;?&gt;</code>, not <code>Queue&lt;E&gt;</code>?</p>
+    <pre class="code excerpt" data-file="EqualQueue"><div class="ln"><span class="no">97</span><span class="src">public boolean equals(Object o) {</span></div>
+<div class="ln"><span class="no">98</span><span class="src">    if (o instanceof Queue&lt;?&gt; q) {</span></div></pre>
+    <div class="opts">
+      <label data-option="erased"><input type="radio" name="cse331-w6-l17-qc-why"> When the program runs, <code>o</code> carries no type argument to check</label>
+      <label data-option="wide"><input type="radio" name="cse331-w6-l17-qc-why"> <code>Queue&lt;?&gt;</code> takes more queues, on purpose</label>
+      <label data-option="faster"><input type="radio" name="cse331-w6-l17-qc-why"> It runs faster than <code>Queue&lt;E&gt;</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -2456,177 +2740,159 @@ Queue&lt;?&gt;: true</pre>
   <p class="where">Lecture 17 · <span class="today-chip" data-date="2026-11-06">Fri Nov 6</span></p>
   <a class="code-tab" href="#l17-code" target="_blank" rel="noopener">Open the Lecture 17 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>Lecture 17 practice</h1>
-  <div class="prose"><p>The lecture's exercises. Every "does javac accept it?" was compiled, and every output run.</p></div>
+  <div class="prose"><p>Small made-up programs, one idea each. Every "does it compile?" was compiled, and every output run.</p></div>
   <div data-progress-bar></div>
 
-  <h2 class="practice-group">Ask the compiler</h2>
-  <p class="note">Lessons: <a href="#l17-invariant">A list of sale products is not a list of products</a>, <a href="#l17-wildcard">Wildcards</a></p>
-  <article class="task" data-id="cse331-w6-l17-p-assign" data-part-checks>
-    <h2>1. Eight assignments</h2>
-    <p class="prompt">The lecture's exercise 3. An assignment <code>x = y</code> is accepted when the type of <code>y</code> is a Java subtype of the type of <code>x</code>. <code>SaleProduct extends Product</code>. The eight variables:</p>
-    <pre class="code excerpt" data-file="Assignments"><div class="ln"><span class="no">19</span><span class="src">static void accepted(List&lt;Product&gt; cart, List&lt;SaleProduct&gt; deals,</span></div>
-<div class="ln"><span class="no">20</span><span class="src">        ArrayList&lt;Product&gt; made, List&lt;Object&gt; things,</span></div>
-<div class="ln"><span class="no">21</span><span class="src">        List&lt;? extends Product&gt; from,</span></div>
-<div class="ln"><span class="no">22</span><span class="src">        List&lt;? super SaleProduct&gt; to,</span></div>
-<div class="ln"><span class="no">23</span><span class="src">        Product[] products, SaleProduct[] sales) {</span></div></pre>
-    <div class="answer-spec" data-part="made" data-label="<code>cart = made;</code> accepted?"></div>
-    <div class="answer-spec" data-part="deals" data-label="<code>cart = deals;</code> accepted?"></div>
-    <div class="answer-spec" data-part="things" data-label="<code>things = cart;</code> accepted?"></div>
-    <div class="answer-spec" data-part="from" data-label="<code>from = deals;</code> accepted?"></div>
-    <div class="answer-spec" data-part="to" data-label="<code>to = things;</code> accepted?"></div>
-    <div class="answer-spec" data-part="arrays" data-label="<code>products = sales;</code> accepted?"></div>
-    <div class="answer-spec" data-part="back" data-label="<code>sales = products;</code> accepted?"></div>
-    <div class="answer-spec" data-part="narrow" data-label="<code>deals = from;</code> accepted?"></div>
+  <h2 class="practice-group">Type arguments</h2>
+  <p class="note">Lessons: <a href="#l17-words">Five words, in tiny code</a>, <a href="#l17-generic">Put the claim in the type</a></p>
+  <article class="task" data-id="cse331-w6-l17-p-box" data-part-checks>
+    <h2>1. A box with a setter</h2>
+    <p class="prompt">Does each line compile, with this class?</p>
+    <pre class="code" data-not-lecture data-java="Box2">class Box2&lt;T&gt; {
+    private T item;
+    Box2(T item) { this.item = item; }
+    T get() { return item; }
+    void set(T item) { this.item = item; }
+}</pre>
+    <div class="answer-spec" data-part="set" data-label="<code>new Box2&lt;String&gt;(&quot;hi&quot;).set(5);</code>"></div>
+    <div class="answer-spec" data-part="get" data-label="<code>int x = new Box2&lt;Integer&gt;(5).get();</code>"></div>
+    <div class="answer-spec" data-part="prim" data-label="<code>Box2&lt;int&gt; b = null;</code>"></div>
     <ol class="hints">
-      <li>Inside the brackets, two types must be the same, unless the left side has a wildcard.</li>
-      <li>Arrays follow their element types.</li>
+      <li>For each line, fill in T, then read the method's types.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>cart = made</code>: yes, <code>ArrayList</code> implements <code>List</code> and the arguments are both <code>Product</code>.</li>
-      <li><code>cart = deals</code> and <code>things = cart</code>: no. <code>Product</code> and <code>SaleProduct</code> differ; so do <code>Object</code> and <code>Product</code>. The rule makes no exception for <code>Object</code>.</li>
-      <li><code>from = deals</code>: yes, <code>SaleProduct</code> is a subtype of <code>Product</code>. <code>to = things</code>: yes, <code>Object</code> is a supertype of <code>SaleProduct</code>.</li>
-      <li><code>products = sales</code>: yes, arrays took the other answer. <code>sales = products</code>: no, a <code>Product</code> is not a <code>SaleProduct</code>.</li>
-      <li><code>deals = from</code>: no. <code>from</code> might be a <code>List&lt;Product&gt;</code>.</li>
-      <li class="answer">Yes; no; no; yes; yes; yes; no; no.</li>
+      <li>For a <code>Box2&lt;String&gt;</code>, <code>set</code> takes a String, and 5 isn't one. Refused.</li>
+      <li>For a <code>Box2&lt;Integer&gt;</code>, <code>get</code> returns an Integer, which Java unwraps into an <code>int</code>. Compiles.</li>
+      <li>A type argument must be a reference type. Refused.</li>
+      <li class="answer">No; yes; no.</li>
     </ol></div></div>
   </article>
 
-  <article class="task" data-id="cse331-w6-l17-p-numbers" data-part-checks>
-    <h2>2. Numbers through wildcards</h2>
-    <p class="prompt">The lecture's exercise 4. <code>Integer</code> and <code>Double</code> are each a subtype of <code>Number</code>, and neither is a subtype of the other. The seven variables:</p>
-    <pre class="code excerpt" data-file="Numbers"><div class="ln"><span class="no">18</span><span class="src">static void accepted(Object o, Number n, Integer i, Double d,</span></div>
-<div class="ln"><span class="no">19</span><span class="src">        List&lt;Number&gt; nums,</span></div>
-<div class="ln"><span class="no">20</span><span class="src">        List&lt;? extends Number&gt; from,</span></div>
-<div class="ln"><span class="no">21</span><span class="src">        List&lt;? super Integer&gt; to) {</span></div></pre>
-    <div class="answer-spec" data-part="addo" data-label="<code>nums.add(o);</code> accepted?"></div>
-    <div class="answer-spec" data-part="getn" data-label="<code>n = from.get(0);</code> accepted?"></div>
-    <div class="answer-spec" data-part="geti" data-label="<code>i = from.get(0);</code> accepted?"></div>
-    <div class="answer-spec" data-part="addnull" data-label="<code>from.add(null);</code> accepted?"></div>
-    <div class="answer-spec" data-part="addn" data-label="<code>to.add(n);</code> accepted?"></div>
-    <div class="answer-spec" data-part="tgetn" data-label="<code>n = to.get(0);</code> accepted?"></div>
+  <h2 class="practice-group">Bounds</h2>
+  <p class="note">Lesson: <a href="#l17-bound">What a bound lets the code do</a></p>
+  <article class="task" data-id="cse331-w6-l17-p-larger" data-part-checks>
+    <h2>2. The larger of two</h2>
+    <p class="prompt"><code>a.compareTo(b)</code> is greater than 0 when <code>a</code> comes after <code>b</code>: later in the alphabet, or a larger number.</p>
+    <pre class="code" data-not-lecture data-java="Larger">class Larger {
+    static &lt;T extends Comparable&lt;T&gt;&gt; T larger(T a, T b) {
+        if (a.compareTo(b) &gt; 0) {
+            return a;
+        }
+        return b;
+    }
+}</pre>
+    <div class="answer-spec" data-part="names" data-label="<code>Larger.larger(&quot;eve&quot;, &quot;bob&quot;)</code> returns" data-before="&quot;" data-after="&quot;" data-placeholder="a name"></div>
+    <div class="answer-spec" data-part="nums" data-label="<code>Larger.larger(3, 7)</code> returns" data-placeholder="a number"></div>
+    <div class="answer-spec" data-part="obj" data-label="Does <code>Larger.larger(new Object(), new Object())</code> compile?"></div>
     <ol class="hints">
-      <li>For each refused line, name one list the variable could be that the line would be wrong for.</li>
-      <li><code>to</code> could be a <code>List&lt;Object&gt;</code> that already held a <code>String</code>.</li>
+      <li>For each call, what is T, and is it a <code>Comparable&lt;T&gt;</code>?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>nums.add(o)</code>: no; an <code>Object</code> doesn't belong in a <code>List&lt;Number&gt;</code>.</li>
-      <li><code>n = from.get(0)</code>: yes, every element is some kind of <code>Number</code>. <code>i = from.get(0)</code>: no, <code>from</code> could be a <code>List&lt;Double&gt;</code>.</li>
-      <li><code>from.add(null)</code>: yes, <code>null</code> fits any type.</li>
-      <li><code>to.add(n)</code>: no, <code>to</code> could be a <code>List&lt;Integer&gt;</code> and <code>n</code> a <code>Double</code>. <code>n = to.get(0)</code>: no, <code>to</code> could be a <code>List&lt;Object&gt;</code>.</li>
-      <li class="answer">No; yes; no; yes; no; no.</li>
+      <li>T is String. <code>"eve".compareTo("bob")</code> is greater than 0, so it returns <code>"eve"</code>.</li>
+      <li>T is Integer. 3 comes before 7, so it returns 7.</li>
+      <li>T would be Object, which has no <code>compareTo</code>: outside the bound. Refused.</li>
+      <li class="answer"><code>"eve"</code>; 7; no.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Lists and arrays</h2>
+  <p class="note">Lesson: <a href="#l17-invariant">A list of sale products is not a list of products</a></p>
+  <article class="task" data-id="cse331-w6-l17-p-pets" data-part-checks>
+    <h2>3. Dogs and animals</h2>
+    <p class="prompt">With these two classes, one line each:</p>
+    <pre class="code" data-not-lecture data-java="Pets">class Animal { }
+class Dog extends Animal { }</pre>
+    <div class="answer-spec" data-part="list" data-label="Does <code>List&lt;Animal&gt; pets = new ArrayList&lt;Dog&gt;();</code> compile?"></div>
+    <div class="answer-spec" data-part="wild" data-label="Does <code>List&lt;? extends Animal&gt; pets = new ArrayList&lt;Dog&gt;();</code> compile?"></div>
+    <div class="answer-spec" data-part="array" data-label="Does <code>Animal[] pets = new Dog[1];</code> compile?"></div>
+    <div class="answer-spec" data-part="store" data-options="store:It throws &lt;code&gt;ArrayStoreException&lt;/code&gt;|fine:It stores the animal|cast:It throws &lt;code&gt;ClassCastException&lt;/code&gt;" data-label="Then <code>pets[0] = new Animal();</code> runs. What happens?"></div>
+    <ol class="hints">
+      <li>Inside the brackets, the types must be the same, unless there's a wildcard. Arrays took the other answer.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Animal and Dog differ inside the brackets: refused.</li>
+      <li>A list of some one subtype of Animal: a list of Dogs is one. Compiles.</li>
+      <li>Arrays follow their element types: a <code>Dog[]</code> is accepted as an <code>Animal[]</code>.</li>
+      <li>The array was made to hold Dogs, and remembers it: the store throws <code>ArrayStoreException</code>.</li>
+      <li class="answer">No; yes; yes; <code>ArrayStoreException</code>.</li>
+    </ol></div></div>
+  </article>
+
+  <div class="check" data-id="cse331-w6-l17-qc-object">
+    <p>Quick check: is a <code>List&lt;Product&gt;</code> accepted where a <code>List&lt;Object&gt;</code> is expected?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2 class="practice-group">Wildcards</h2>
+  <p class="note">Lesson: <a href="#l17-wildcard">A wildcard asks for less</a></p>
+  <article class="task" data-id="cse331-w6-l17-p-numbers" data-part-checks>
+    <h2>4. Numbers in and out</h2>
+    <p class="prompt">Integer and Double each extend Number. Does each line compile in this method's body?</p>
+    <pre class="code" data-not-lecture data-java="Nums">class Nums {
+    static void f(List&lt;? extends Number&gt; from, List&lt;? super Integer&gt; to,
+            Integer i, Number n) {
+        // one line from below
+    }
+}</pre>
+    <div class="answer-spec" data-part="getn" data-label="<code>n = from.get(0);</code>"></div>
+    <div class="answer-spec" data-part="addi" data-label="<code>from.add(i);</code>"></div>
+    <div class="answer-spec" data-part="toadd" data-label="<code>to.add(i);</code>"></div>
+    <div class="answer-spec" data-part="toget" data-label="<code>n = to.get(0);</code>"></div>
+    <ol class="hints">
+      <li>For a refused line, name one list the variable may be that the line would be wrong for.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Every element of <code>from</code> is some kind of Number: compiles.</li>
+      <li><code>from</code> may be a <code>List&lt;Double&gt;</code>: refused.</li>
+      <li>An Integer belongs in a list of Integers, Numbers or Objects: compiles.</li>
+      <li><code>to</code> may be a <code>List&lt;Object&gt;</code>: refused.</li>
+      <li class="answer">Yes; no; yes; no.</li>
     </ol></div></div>
   </article>
 
   <article class="task" data-id="cse331-w6-l17-p-copy" data-part-checks>
-    <h2>3. Copy one list into another</h2>
-    <p class="prompt">The lecture's exercise 6. <code>main</code> makes the cart (a <code>List&lt;Product&gt;</code> holding skittles at $2.0 and m&amp;ms at $1.0) and the deals (a <code>List&lt;SaleProduct&gt;</code> holding chips at $1.5 and gum at $0.5), then calls <code>copy(deals, cart)</code> on line 28. A product prints as <code>name: $price</code>.</p>
-    <pre class="code excerpt" data-file="Copy"><div class="ln"><span class="no">28</span><span class="src">copy(deals, cart);</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">32</span><span class="src">/**</span></div>
-<div class="ln"><span class="no">33</span><span class="src"> * @requires src and dst are not the same list</span></div>
-<div class="ln"><span class="no">34</span><span class="src"> * @modifies dst</span></div>
-<div class="ln"><span class="no">35</span><span class="src"> * @effects adds the elements of src, in order, at the end of dst</span></div>
-<div class="ln"><span class="no">36</span><span class="src"> */</span></div>
-<div class="ln"><span class="no">37</span><span class="src">static &lt;T&gt; void copy(List&lt;T&gt; src, List&lt;T&gt; dst) {</span></div>
-<div class="ln"><span class="no">38</span><span class="src">    for (T t : src) {</span></div>
-<div class="ln"><span class="no">39</span><span class="src">        dst.add(t);</span></div>
-<div class="ln"><span class="no">40</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">41</span><span class="src">}</span></div></pre>
-    <div class="answer-spec" data-part="refused" data-label="Does javac accept line 28?"></div>
-    <p class="prompt">A copy changes only the parameters' types:</p>
-    <pre class="code excerpt" data-file="Copy" data-changed="copyBoth"><div class="ln removed"><span class="no">37</span><span class="src">static &lt;T&gt; void copy(List&lt;T&gt; src, List&lt;T&gt; dst) {</span></div>
-<div class="ln added"><span class="no">37</span><span class="src">static &lt;T&gt; void copy(List&lt;? extends T&gt; src, List&lt;? super T&gt; dst) {</span></div></pre>
-    <div class="answer-spec" data-part="out" data-label="With that copy, the line <code>main</code> prints after <code>copy(deals, cart)</code>" data-placeholder="cart: […]"></div>
-    <div class="answer-spec" data-part="reverse" data-label="With that copy, would javac accept <code>copy(cart, deals)</code>?"></div>
+    <h2>5. Copy one list into another</h2>
+    <p class="prompt"><code>ints</code> is a <code>List&lt;Integer&gt;</code> and <code>nums</code> a <code>List&lt;Number&gt;</code>.</p>
+    <pre class="code" data-not-lecture data-java="Copier">class Copier {
+    static &lt;T&gt; void copy(List&lt;T&gt; src, List&lt;T&gt; dst) {
+        for (T t : src) {
+            dst.add(t);
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="exact" data-label="Does <code>Copier.copy(ints, nums)</code> compile?"></div>
+    <div class="answer-spec" data-part="wild" data-label="With <code>copy(List&lt;? extends T&gt; src, List&lt;? super T&gt; dst)</code>, does <code>Copier.copy(ints, nums)</code> compile?"></div>
+    <div class="answer-spec" data-part="back" data-label="With those wildcards, does <code>Copier.copy(nums, ints)</code> compile?"></div>
     <ol class="hints">
-      <li>Under the first version, both lists must be a <code>List</code> of the same T.</li>
-      <li><code>copy</code> reads from <code>src</code> and adds to <code>dst</code>: get through extends, add through super.</li>
+      <li>With <code>List&lt;T&gt;</code> twice, one T must fit both lists exactly.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>No: T would have to be <code>SaleProduct</code> for <code>deals</code> and <code>Product</code> for <code>cart</code>, and lists are invariant.</li>
-      <li>With the wildcards, T = <code>Product</code> fits both. The deals are added at the end: <code>cart: [skittles: $2.0, m&amp;ms: $1.0, chips: $1.5, gum: $0.5]</code>.</li>
-      <li><code>copy(cart, deals)</code> stays refused, rightly: it would put plain products into the deals. T would have to be a supertype of <code>Product</code> and a subtype of <code>SaleProduct</code>.</li>
-      <li class="answer">No; <code>cart: [skittles: $2.0, m&amp;ms: $1.0, chips: $1.5, gum: $0.5]</code>; no.</li>
+      <li>T would have to be Integer for <code>ints</code> and Number for <code>nums</code>. No one T fits: refused.</li>
+      <li>With the wildcards, T = Integer fits: <code>ints</code> is a list of Integers, and <code>nums</code> a list of a supertype of Integer. Compiles.</li>
+      <li>That would put Numbers, maybe Doubles, into a list of Integers. T would have to be a supertype of Number and a subtype of Integer: refused.</li>
+      <li class="answer">No; yes; no.</li>
     </ol></div></div>
   </article>
 
-  <h2 class="practice-group">Bounds and equality</h2>
-  <p class="note">Lessons: <a href="#l17-bound">Bounds</a>, <a href="#l17-erasure">Gone when it runs</a></p>
-  <article class="task" data-id="cse331-w6-l17-p-max" data-part-checks>
-    <h2>4. The largest element</h2>
-    <p class="prompt">The lecture's exercise 2. <code>a.compareTo(b)</code> returns a number greater than 0 when <code>a</code> is greater than <code>b</code>. <code>max</code> must work on a <code>List&lt;String&gt;</code> and a <code>List&lt;Integer&gt;</code>; strings compare alphabetically.</p>
-    <pre class="code excerpt" data-file="Max"><div class="ln"><span class="no">23</span><span class="src">/**</span></div>
-<div class="ln"><span class="no">24</span><span class="src"> * @requires list is not empty</span></div>
-<div class="ln"><span class="no">25</span><span class="src"> * @return an element of list that compareTo puts no other</span></div>
-<div class="ln"><span class="no">26</span><span class="src"> *     element of list above</span></div>
-<div class="ln"><span class="no">27</span><span class="src"> */</span></div>
-<div class="ln"><span class="no">28</span><span class="src">public static &lt;T extends Comparable&lt;T&gt;&gt; T max(List&lt;T&gt; list) {</span></div>
-<div class="ln"><span class="no">29</span><span class="src">    T best = list.get(0);</span></div>
-<div class="ln"><span class="no">30</span><span class="src">    for (T t : list) {</span></div>
-<div class="ln"><span class="no">31</span><span class="src">        if (t.compareTo(best) &gt; 0) {</span></div>
-<div class="ln"><span class="no">32</span><span class="src">            best = t;</span></div>
-<div class="ln"><span class="no">33</span><span class="src">        }</span></div>
-<div class="ln"><span class="no">34</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">35</span><span class="src">    return best;</span></div>
-<div class="ln"><span class="no">36</span><span class="src">}</span></div></pre>
-    <div class="answer-spec" data-part="bound" data-options="comparable:&lt;code&gt;Comparable&lt;T&gt;&lt;/code&gt;: the body calls &lt;code&gt;compareTo&lt;/code&gt; on a T with another T|object:No bound: &lt;code&gt;Object&lt;/code&gt; has &lt;code&gt;compareTo&lt;/code&gt;|product:&lt;code&gt;Product&lt;/code&gt;" data-label="Why is T bounded by <code>Comparable&lt;T&gt;</code>?"></div>
-    <div class="answer-spec" data-part="names" data-label="<code>max</code> on the list <code>eve</code>, <code>ada</code>, <code>bob</code> returns" data-placeholder="a name"></div>
-    <div class="answer-spec" data-part="product" data-label="Does javac accept <code>max</code> on a <code>List&lt;Product&gt;</code>? (<code>Product</code> implements nothing.)"></div>
+  <h2 class="practice-group">Erasure</h2>
+  <p class="note">Lesson: <a href="#l17-erasure">Gone when it runs</a></p>
+  <article class="task" data-id="cse331-w6-l17-p-erased" data-part-checks>
+    <h2>6. Two empty lists</h2>
+    <p class="prompt">Java's own lists, with these two:</p>
+    <pre class="code" data-not-lecture data-java-main="Erased">List&lt;String&gt; a = new ArrayList&lt;String&gt;();
+List&lt;Integer&gt; b = new ArrayList&lt;Integer&gt;();</pre>
+    <div class="answer-spec" data-part="cls" data-label="Is <code>a.getClass() == b.getClass()</code> true?"></div>
+    <div class="answer-spec" data-part="eq" data-label="Is <code>a.equals(b)</code> true? (List's <code>equals</code> compares the elements in order.)"></div>
+    <div class="answer-spec" data-part="inst" data-label="Does <code>boolean x = ((Object) a) instanceof List&lt;String&gt;;</code> compile?"></div>
     <ol class="hints">
-      <li>What does the body call on a T?</li>
-      <li>For a <code>List&lt;Product&gt;</code>, T would be <code>Product</code>. Is it a <code>Comparable&lt;Product&gt;</code>?</li>
+      <li>What is left of a type argument when the program runs?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>The body calls <code>t.compareTo(best)</code>, passing a T; <code>Comparable&lt;T&gt;</code> declares exactly that method, and <code>Object</code> has none.</li>
-      <li>eve is last alphabetically: <code>max(names): eve</code>.</li>
-      <li>No: <code>Product</code> doesn't implement <code>Comparable&lt;Product&gt;</code>, so the call fails the bound, the method's precondition on its type argument.</li>
-      <li class="answer"><code>Comparable&lt;T&gt;</code>; eve; no.</li>
-    </ol></div></div>
-  </article>
-
-  <article class="task" data-id="cse331-w6-l17-p-equal" data-part-checks>
-    <h2>5. Equal queues of different types</h2>
-    <p class="prompt">The lecture's exercise 5. <code>ListQueue&lt;E&gt;</code> gets Lecture 16's <code>equals</code> and <code>hashCode</code>, comparing <code>waiting()</code> lists; <code>List</code>'s <code>equals</code> compares elements in order with each element's own <code>equals</code>.</p>
-    <pre class="code excerpt" data-file="EqualQueue"><div class="ln"><span class="no">17</span><span class="src">public static void main(String[] args) {</span></div>
-<div class="ln"><span class="no">18</span><span class="src">    Queue&lt;String&gt; names = new ListQueue&lt;String&gt;();</span></div>
-<div class="ln"><span class="no">19</span><span class="src">    Queue&lt;Integer&gt; tickets = new ListQueue&lt;Integer&gt;();</span></div>
-<div class="ln"><span class="no">20</span><span class="src">    System.out.println("both empty: " + names.equals(tickets));</span></div>
-<div class="ln"><span class="no">21</span><span class="src"> </span></div>
-<div class="ln"><span class="no">22</span><span class="src">    names.join("ada");</span></div>
-<div class="ln"><span class="no">23</span><span class="src">    tickets.join(41);</span></div>
-<div class="ln"><span class="no">24</span><span class="src">    System.out.println("ada and 41: " + names.equals(tickets));</span></div>
-<div class="ln"><span class="no">25</span><span class="src"> </span></div>
-<div class="ln"><span class="no">26</span><span class="src">    Queue&lt;String&gt; more = new ListQueue&lt;String&gt;();</span></div>
-<div class="ln"><span class="no">27</span><span class="src">    more.join("ada");</span></div>
-<div class="ln"><span class="no">28</span><span class="src">    System.out.println("ada and ada: " + names.equals(more));</span></div>
-<div class="ln"><span class="no">29</span><span class="src">}</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">96</span><span class="src">@Override</span></div>
-<div class="ln"><span class="no">97</span><span class="src">public boolean equals(Object o) {</span></div>
-<div class="ln"><span class="no">98</span><span class="src">    if (o instanceof Queue&lt;?&gt; q) {</span></div>
-<div class="ln"><span class="no">99</span><span class="src">        return waiting().equals(q.waiting());</span></div>
-<div class="ln"><span class="no">100</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">101</span><span class="src">    return false;</span></div>
-<div class="ln"><span class="no">102</span><span class="src">}</span></div>
-<div class="ln"><span class="no">103</span><span class="src"> </span></div>
-<div class="ln"><span class="no">104</span><span class="src">@Override</span></div>
-<div class="ln"><span class="no">105</span><span class="src">public int hashCode() {</span></div>
-<div class="ln"><span class="no">106</span><span class="src">    return waiting().hashCode();</span></div>
-<div class="ln"><span class="no">107</span><span class="src">}</span></div></pre>
-    <div class="answer-spec" data-part="empty" data-label="Does <code>both empty</code> print <code>true</code>?"></div>
-    <div class="answer-spec" data-part="mixed" data-label="Does <code>ada and 41</code> print <code>true</code>?"></div>
-    <div class="answer-spec" data-part="same" data-label="Does <code>ada and ada</code> print <code>true</code>?"></div>
-    <div class="answer-spec" data-part="why" data-options="erased:When the program runs, &lt;code&gt;o&lt;/code&gt; carries no type argument to check|wide:&lt;code&gt;Queue&lt;?&gt;&lt;/code&gt; accepts more queues on purpose|faster:It is faster than &lt;code&gt;Queue&lt;E&gt;&lt;/code&gt;" data-label="Why does line 98 ask for a <code>Queue&lt;?&gt;</code> and not a <code>Queue&lt;E&gt;</code>?"></div>
-    <ol class="hints">
-      <li>An empty queue of <code>String</code>s and an empty queue of <code>Integer</code>s: what does each stand for?</li>
-      <li><code>"ada".equals(41)</code>?</li>
-    </ol>
-    <div class="solution"><div class="steps"><ol>
-      <li>Both empty: two empty lists are equal, and nothing in either object says <code>String</code> or <code>Integer</code>. True.</li>
-      <li>ada and 41: <code>List</code>'s <code>equals</code> asks <code>"ada".equals(41)</code>: false.</li>
-      <li>ada and ada: the same one element: true.</li>
-      <li>Erasure: <code>o instanceof Queue&lt;E&gt;</code> can't be checked when the program runs, so javac refuses it.</li>
-      <li class="answer">Yes; no; yes; no type argument to check.</li>
+      <li>Both are ArrayLists, and nothing in either says String or Integer: true.</li>
+      <li>Two empty lists have the same elements, none, in the same order: true.</li>
+      <li>Nothing could check the type argument when the program runs: refused.</li>
+      <li class="answer">Yes; yes; no.</li>
     </ol></div></div>
   </article>
   <nav class="pager"></nav>

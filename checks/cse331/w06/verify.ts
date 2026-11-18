@@ -264,11 +264,8 @@ const with_ = (keysList: string[], over: Record<string, string> = {}): Record<st
 type Results = {
   queues: string[]; fields: Record<string, string>; alias: boolean; declared: boolean; minKeeps: boolean; zeroKeeps: boolean;
   patch: Record<string, string>; composed: string[]; counted: Record<string, string>; same: Record<string, string>; setCalls: string[];
-  equalQueues: string[]; lost: string; oneSided: Record<string, string>; 
-  ticket: boolean; intWorks: boolean;
-  lateLine: number; latePrinted: number; cheapest: string[]; cheapObject: boolean; cheapName: boolean; sameClass: boolean; max: string[];
-  maxProduct: boolean; copyRefused: boolean; copyBoth: string[]; copyBack: boolean; equalQueue: Record<string, string>; equalQueueE: boolean;
-  assign: Record<string, boolean>; numbers: Record<string, boolean>; tableNull: boolean; objlist: boolean; store: boolean;
+  equalQueues: string[]; lost: string; oneSided: Record<string, string>; ticket: boolean; lateLine: number; cheapest: string[];
+  cheapName: boolean; equalQueue: Record<string, string>; equalQueueE: boolean; tableNull: boolean; objlist: boolean; store: boolean;
   printAll: { extends: boolean; exact: boolean; super: boolean };
 };
 const R = {} as Results; // results the keys and pages are checked against
@@ -302,7 +299,7 @@ public class FieldsProbe {
   ok("java", nodes === f.chain, `#l16-value shows q2's chain ${nodes}; Java: ${f.chain}`);
   R.alias = f.alias === "true";
 }
-const term = (id: string, cmd: string) => { const m = new RegExp(`<pre class="code" data-not-lecture>\\$ java ${cmd}\\n([\\s\\S]*?)</pre>`).exec(pageOf(id)); return m ? ent(m[1]).split("\n") : null; };
+const term = (id: string, cmd: string) => { const m = new RegExp(`<pre class="code" data-not-lecture(?: data-when="[\\w ]+")?>\\$ java ${cmd}\\n([\\s\\S]*?)</pre>`).exec(pageOf(id)); return m ? ent(m[1]).split("\n") : null; };
 ok("java", JSON.stringify(term("l16-value", "Queues")) === JSON.stringify(R.queues), `#l16-value's run of Queues: ${R.queues}`);
 {
   for (const v of W.VERSIONS) {
@@ -573,9 +570,9 @@ ${Object.entries(HASH).map(([k, e]) => `        { java.util.function.ToIntFuncti
   keyIs("cse331-w6-l16-p-point.pcp", yn(P[0]));
   keyIs("cse331-w6-l16-p-point.cpp", yn(P[1]));
   keyIs("cse331-w6-l16-p-point.broken", P[0] !== P[1] ? "sym" : "?");
-  const boxUse = "Set<Box> set = new HashSet<Box>();\nBox b = new Box(1);\nset.add(b);\nb.n = 2;";
+  const boxUse = "Set<Cell> set = new HashSet<Cell>();\nCell b = new Cell(1);\nset.add(b);\nb.n = 2;";
   uses(boxUse);
-  const B = made(classes("Box"), `${ind(boxUse)}\n        System.out.println(set.contains(b) + "\\n" + set.contains(new Box(1)) + "\\n" + set.size());`).out.split("\n");
+  const B = made(classes("Cell"), `${ind(boxUse)}\n        System.out.println(set.contains(b) + "\\n" + set.contains(new Cell(1)) + "\\n" + set.size());`).out.split("\n");
   keyIs("cse331-w6-l16-p-box.b", yn(B[0]));
   keyIs("cse331-w6-l16-p-box.one", yn(B[1]));
   keyIs("cse331-w6-l16-p-box.size", B[2]);
@@ -592,17 +589,14 @@ const errLine = (b: ReturnType<typeof build>, file: string) => { const m = new R
   const gp = errLine(L17("GenericQueue", ran("gqPrim", "compiled for its error")), "GenericQueue");
   ok("java", gp && gp.line === 31 && plain(pageOf("l17-generic")).includes(`error: ${gp.msg}`), `the Queue<int> copy's error: ${JSON.stringify(gp)}`);
   R.ticket = L17("GenericQueue", ran("gqStringTicket", "compiled")).ok;
-  R.intWorks = build({ IntProbe: "import java.util.*; public class IntProbe { public static void main(String[] a) { List<Integer> q = new ArrayList<Integer>(); q.add(41); int t = q.get(0); System.out.println(t); } }" }).ok;
   const oq = build({ ObjectQueue: textOf("ObjectQueue", ran("oqLate", "run for the quick checks")) });
   const late = jrun(oq.dir, ["ObjectQueue"]);
   R.lateLine = Number((/ObjectQueue\.java:(\d+)\)/.exec(late.stderr) || [])[1]);
-  R.latePrinted = lines(late.stdout).filter((l: string) => l.startsWith("now helping")).length;
   const ch = L17("Cheapest");
   R.cheapest = lines(out(ch, "Cheapest"));
   ok("java", plain(pageOf("l17-bound")).includes(R.cheapest.map((l) => l).join(" ")), `#l17-bound states the run: ${R.cheapest}`);
   const cu = L17("Cheapest", ran("cheapUnbounded", "compiled for its error"));
   ok("java", /Cheapest\.java:41: error: cannot find symbol/.test(cu.err) && cu.err.includes("location: variable p of type P") && cu.err.includes("P extends Object declared in method <P>cheapest(List<P>)"), "the unbounded copy's errors, as the page quotes them");
-  R.cheapObject = L17("Cheapest", ran("cheapObject", "compiled")).ok;
   R.cheapName = L17("Cheapest", ran("cheapName", "compiled")).ok;
   const lc = errLine(L17("ListCarts"), "ListCarts");
   ok("java", lc && lc.line === 26 && plain(pageOf("l17-invariant")).includes(`ListCarts.java:26: error: ${lc.msg}`), `ListCarts' error: ${JSON.stringify(lc)}`);
@@ -622,21 +616,11 @@ const errLine = (b: ReturnType<typeof build>, file: string) => { const m = new R
   ok("java", es && es.line === 27 && plain(pageOf("l17-erasure")).includes(`error: ${es.msg}`), `instanceof Queue<String>: ${JSON.stringify(es)}`);
   const ga = build({ GenArray: "class Box<E> { E[] items = new E[10]; }" });
   ok("java", /error: generic array creation/.test(ga.err) && plain(pageOf("l17-erasure")).includes("error: generic array creation"), "new E[10] is refused");
-  const sameClass = build({ GenericQueue: textOf("GenericQueue"), ClassProbe: "public class ClassProbe { public static void main(String[] a) { Queue<String> names = new ListQueue<String>(); Queue<Integer> tickets = new ListQueue<Integer>(); System.out.println(names.getClass() == tickets.getClass()); } }" });
-  R.sameClass = out(sameClass, "ClassProbe").trim() === "true";
-  const mx = L17("Max"); R.max = lines(out(mx, "Max"));
-  R.maxProduct = L17("Max", ran("maxProduct", "compiled")).ok;
-  const cp = L17("Copy"); const cpe = errLine(cp, "Copy")!;
-  R.copyRefused = !cp.ok && cpe.line === 28;
-  R.copyBoth = lines(out(L17("Copy", ran("copyBoth", "run for practice 3")), "Copy"));
-  R.copyBack = L17("Copy", ran("copyBothBack", "compiled")).ok;
   R.equalQueue = Object.fromEntries(lines(out(build({ EqualQueue: textOf("EqualQueue") }), "EqualQueue")).map((l: string) => l.split(": ")));
   const eqv = textOf("EqualQueue").split("\n"); eqv[97] = eqv[97].replace("Queue<?> q", "Queue<E> q");
   R.equalQueueE = build({ EqualQueue: eqv.join("\n") }).ok;
   // one line at a time, at the end of a method whose parameters are the lecture's variables
   const accepts = (k: string, stmt: string) => { const L = [...SRC[k]]; L.splice(L.length - 2, 0, `        ${stmt}`); return build({ Product: textOf("Product"), [k]: L.join("\n") + "\n" }).ok; };
-  R.assign = Object.fromEntries(Object.entries({ made: "cart = made;", deals: "cart = deals;", things: "things = cart;", from: "from = deals;", to: "to = things;", arrays: "products = sales;", back: "sales = products;", narrow: "deals = from;" }).map(([p, s]) => [p, accepts("Assignments", s)]));
-  R.numbers = Object.fromEntries(Object.entries({ addo: "nums.add(o);", getn: "n = from.get(0);", geti: "i = from.get(0);", addnull: "from.add(null);", addn: "to.add(n);", tgetn: "n = to.get(0);" }).map(([p, s]) => [p, accepts("Numbers", s)]));
   // the table on #l17-wildcard, cell by cell
   const rows = [...pageOf("l17-wildcard").matchAll(/<tr><td>([^<]+)<\/td><td class="(?:yes|no)">(\w+)<\/td><td class="(?:yes|no)">(\w+)<\/td><td class="(?:yes|no)">(\w+)<\/td><\/tr>/g)];
   ok("java", rows.length === 6, `the table has six rows: ${rows.length}`);
@@ -653,6 +637,98 @@ const errLine = (b: ReturnType<typeof build>, file: string) => { const m = new R
   const pa = (t: string) => snip(`static void printAll(${t} list) { for (Number x : list) System.out.println(x); } static void f(List<Integer> ints, List<Double> doubles) { printAll(ints); printAll(doubles); }`).ok;
   R.printAll = { extends: pa("List<? extends Number>"), exact: pa("List<Number>"), super: pa("List<? super Number>") };
   ok("java", R.printAll.extends && !R.printAll.exact && !R.printAll.super, `printAll: ${JSON.stringify(R.printAll)}`);
+
+  // the pages: every walk's claim and every key, compiled or run
+  keyIs("cse331-w6-l17-qc-late", R.lateLine);
+  keyIs("cse331-w6-l17-qc-ticket", R.ticket ? "yes" : "no");
+  keyIs("cse331-w6-l17-qc-name", R.cheapName ? "yes" : "no");
+  keyIs("cse331-w6-l17-qc-objlist", R.objlist ? "yes" : "no");
+  keyIs("cse331-w6-l17-qc-null", R.tableNull ? "yes" : "no");
+  keyIs("cse331-w6-l17-qc-store", R.store ? "store" : "?");
+  keyIs("cse331-w6-l17-qc-printall", R.printAll.extends ? "extends" : "?");
+  keyIs("cse331-w6-l17-qc-empty", R.equalQueue["both empty"] === "true" ? "yes" : "no");
+  keyIs("cse331-w6-l17-qc-why", R.equalQueueE ? "?" : "erased");
+  keyIs("cse331-w6-l17-qc-object", snip("static void f(List<Product> cart) { List<Object> things = cart; }").ok ? "yes" : "no");
+  const oqLines = textOf("ObjectQueue").split("\n");
+  ok("java", oqLines[28].includes("String netid = (String) queue.next();"), "ObjectQueue line 29 is the cast");
+  oqLines[28] = oqLines[28].replace("(String) ", "");
+  keyIs("cse331-w6-l17-qc-nocast", build({ ObjectQueue: oqLines.join("\n") }).ok ? "yes" : "no");
+  // E filled in: every cell of the table compiles for its variable
+  const gqUse = (stmts: string) => build({ GenericQueue: textOf("GenericQueue"), Use: `import java.util.*; public class Use { static void f(Queue<String> queue, Queue<Integer> tickets) { ${stmts} } }` }).ok;
+  ok("java", gqUse('queue.join("s"); String n = queue.next(); List<String> w = queue.waiting(); tickets.join(41); Integer t = tickets.next(); List<Integer> v = tickets.waiting();'), "the table's signatures, E filled in, compile");
+  const sig = plain(pageOf("l17-generic"));
+  ok("java", ["void join(String e)", "String next()", "List<String> waiting()", "void join(Integer e)", "Integer next()", "List<Integer> waiting()"].every((x) => sig.includes(x)), "#l17-generic's table shows each signature with E filled in");
+  keyIs("cse331-w6-l17-qc-waiting", gqUse("List<Integer> v = tickets.waiting();") && !gqUse("List<Object> v = tickets.waiting();") ? "integer" : "?");
+  // the bound: a List<String> is outside it
+  ok("java", !build({ Product: textOf("Product"), Cheapest: textOf("Cheapest"), Use2: "import java.util.*; public class Use2 { static void f() { Cheapest.cheapest(new ArrayList<String>()); } }" }).ok, "cheapest on a List<String> is refused");
+  const DECLS: [string, string][] = [["comparable", "static <T extends Comparable<T>> T larger(T a, T b)"], ["plain", "static <T> T larger(T a, T b)"], ["object", "static <T extends Object> T larger(T a, T b)"]];
+  for (const [, d] of DECLS) ok("java", pageOf("l17-bound").includes(`<code>${d.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code>`), `#l17-bound offers ${d}`);
+  keyIs("cse331-w6-l17-qc-comparable", DECLS.filter(([, d]) => made(`class L { ${d} { return a.compareTo(b) > 0 ? a : b; } }`, "").ok).map(([k]) => k).join());
+  // the wildcard walk: each call against each list the variable may be, and javac's verdict through Table's variable
+  {
+    const h = pageOf("l17-wildcard");
+    const steps = [...h.matchAll(/<li data-on="(\w+)" data-stmt="([^"]+)">/g)].map((m) => ({ key: m[1], stmt: ent(m[2]) }));
+    ok("java", steps.length === 5, `#l17-wildcard walks five calls: ${steps.length}`);
+    const marks = [...h.matchAll(/<td class="wc-mark" data-var="(\w+)" data-list="([^"]+)">([\s\S]*?)<\/td>/g)].map((m) => ({ v: m[1], list: ent(m[2]), says: Object.fromEntries([...m[3].matchAll(/<span data-when="(\w+)" data-ok="(yes|no)">/g)].map((x) => [x[1], x[2]])) }));
+    const probe = (list: string, stmt: string) => build({ Product: textOf("Product"), Wild: `import java.util.*; class ClearanceProduct extends SaleProduct { ClearanceProduct() { super("c", 1.0, 0.5); } } public class Wild { static void f(Object o, Product p, SaleProduct s, ${list} x) { ${stmt} } }` }).ok;
+    ok("java", probe("List<ClearanceProduct>", "Product q = x.get(0);"), "ClearanceProduct, a subclass of SaleProduct, compiles");
+    for (const st of steps) {
+      const v = /\b(from|to)\b/.exec(st.stmt)![1];
+      const mine = marks.filter((r) => r.v === v);
+      ok("java", mine.length === 3 && mine.every((r) => r.says[st.key]), `#l17-wildcard ${st.key}: a mark on each of ${v}'s three lists`);
+      for (const r of mine) {
+        const accepted = probe(r.list, st.stmt.replace(new RegExp(`\\b${v}\\b`), "x"));
+        ok("java", (r.says[st.key] === "yes") === accepted, `#l17-wildcard: ${st.stmt} with ${v} a ${r.list}: the page says ${r.says[st.key]}; javac ${accepted ? "accepts" : "refuses"}`);
+      }
+      const verdict = new RegExp(`<span data-when="${st.key}" data-verdict="(accepted|refused)">`).exec(h)?.[1];
+      const acc = accepts("Table", st.stmt);
+      ok("java", (verdict === "accepted") === acc && acc === mine.every((r) => r.says[st.key] === "yes"), `#l17-wildcard ${st.key}: ${st.stmt} is ${verdict}; javac ${acc ? "accepts" : "refuses"} it`);
+    }
+  }
+  // the word cards and the practice: the made-up code, compiled and run
+  const mainOf = (name: string) => ent(new RegExp(`<pre class="code[^"]*" data-not-lecture data-java-main="${name}">([\\s\\S]*?)</pre>`).exec(html)![1]);
+  const ind = (t: string) => t.split("\n").map((l) => `        ${l}`).join("\n");
+  const methodsIn = (name: string) => `class M${name} {\n${classes(name)}\n}`;
+  const box = classes("Box");
+  const use = made(box, `${ind(mainOf("BoxUse"))}\n        System.out.println(s);`);
+  ok("java", use.ok && use.out === "hi", `the type argument card: ${use.out}${use.err}`);
+  ok("java", made(methodsIn("First"), '        String f = MFirst.first(List.of("x", "y"));\n        System.out.println(f);').out === "x", "the generic method card returns a String");
+  const whole = made(methodsIn("Whole"), "        System.out.println(MWhole.whole(2.5));");
+  ok("java", whole.out === "2" && !made(methodsIn("Whole"), '        MWhole.whole("2");').ok && pageOf("l17-words").includes('<code>whole(2.5)</code> is 2. <code>whole("2")</code> doesn\'t compile.'), `the bound card: whole(2.5) is ${whole.out}, whole("2") is refused`);
+  const sum = made(methodsIn("Sum"), "        System.out.println(MSum.sum(List.of(1, 2)) + \" \" + MSum.sum(List.of(1.5, 2.5)));");
+  ok("java", sum.out === "3.0 4.0", `the wildcard card takes a List<Integer> and a List<Double>: ${sum.out}${sum.err}`);
+  keyIs("cse331-w6-l17-qc-boxint", made(box, "        Box<int> b = new Box<int>(7);").ok ? "yes" : "no");
+  keyIs("cse331-w6-l17-qc-boxget", made(box, ind(mainOf("BoxGet"))).ok ? "yes" : "no");
+  const store = made("", `${ind(mainOf("Store"))}`);
+  ok("java", store.ok && /ArrayStoreException/.test(store.stderr), "the quick check's store throws ArrayStoreException");
+  const prac = pageOf("l17-practice");
+  // the code a part's label shows: its last <code>, or the one at index k
+  const label = (task: string, part: string, k = -1) => {
+    const t = new RegExp(`data-id="cse331-w6-l17-p-${task}"[\\s\\S]*?</article>`).exec(prac)![0];
+    const lab = new RegExp(`data-part="${part}"[^>]*? data-label="([^"]*)"`).exec(t)![1];
+    return ent([...lab.matchAll(/<code>([^<]*)<\/code>/g)].map((m) => m[1]).at(k)!);
+  };
+  const yn = (b: boolean) => (b ? "yes" : "no");
+  for (const part of ["set", "get", "prim"]) keyIs(`cse331-w6-l17-p-box.${part}`, yn(made(classes("Box2"), `        ${label("box", part)}`).ok));
+  const lg = made(classes("Larger"), `        System.out.println(${label("larger", "names")});\n        System.out.println(${label("larger", "nums")});`).out.split("\n");
+  keyIs("cse331-w6-l17-p-larger.names", lg[0]);
+  keyIs("cse331-w6-l17-p-larger.nums", lg[1]);
+  keyIs("cse331-w6-l17-p-larger.obj", yn(made(classes("Larger"), `        ${label("larger", "obj")};`).ok));
+  for (const part of ["list", "wild", "array"]) keyIs(`cse331-w6-l17-p-pets.${part}`, yn(made(classes("Pets"), `        ${label("pets", part)}`).ok));
+  const pets = made(classes("Pets"), `        ${label("pets", "array")}\n        ${label("pets", "store")}`);
+  keyIs("cse331-w6-l17-p-pets.store", pets.ok && /ArrayStoreException/.test(pets.stderr) ? "store" : pets.stderr);
+  const nums = classes("Nums");
+  for (const part of ["getn", "addi", "toadd", "toget"]) keyIs(`cse331-w6-l17-p-numbers.${part}`, yn(made(nums.replace("// one line from below", label("numbers", part)), "").ok));
+  const copier = classes("Copier"), wildCopier = copier.replace("copy(List<T> src, List<T> dst)", "copy(List<? extends T> src, List<? super T> dst)");
+  ok("java", wildCopier !== copier && prac.includes("<code>copy(List&lt;? extends T&gt; src, List&lt;? super T&gt; dst)</code>"), "the copier's wildcard copy is the one the page names");
+  const callCopy = (src: string, call: string) => made(src, `        List<Integer> ints = new ArrayList<>(List.of(1));\n        List<Number> nums = new ArrayList<>();\n        ${call};`).ok;
+  keyIs("cse331-w6-l17-p-copy.exact", yn(callCopy(copier, label("copy", "exact"))));
+  keyIs("cse331-w6-l17-p-copy.wild", yn(callCopy(wildCopier, label("copy", "wild"))));
+  keyIs("cse331-w6-l17-p-copy.back", yn(callCopy(wildCopier, label("copy", "back"))));
+  const er2 = made("", `${ind(mainOf("Erased"))}\n        System.out.println((${label("erased", "cls")}) + "\\n" + (${label("erased", "eq", 0)}));`).out.split("\n");
+  keyIs("cse331-w6-l17-p-erased.cls", yn(er2[0] === "true"));
+  keyIs("cse331-w6-l17-p-erased.eq", yn(er2[1] === "true"));
+  keyIs("cse331-w6-l17-p-erased.inst", yn(made("", `${ind(mainOf("Erased"))}\n        ${label("erased", "inst")}`).ok));
 }
 console.log(`java: ${counts.java} checks; results ${JSON.stringify(R).slice(0, 400)}…`);
 
@@ -739,18 +815,8 @@ console.log(`narration: ${Object.keys(W.TRACES).length} code steppers, ${traceFa
 /* ---------------------------------------------------------------- 5. answer keys */
 const yn = (b: unknown) => (b ? "yes" : "no");
 const EXPECT = {
-  "cse331-w6-l17-qc-late": R.lateLine, "cse331-w6-l17-qc-printed": R.latePrinted, "cse331-w6-l17-qc-ticket": yn(R.ticket), "cse331-w6-l17-qc-object": yn(R.cheapObject),
-  "cse331-w6-l17-qc-name": yn(R.cheapName), "cse331-w6-l17-qc-objlist": yn(R.objlist), "cse331-w6-l17-qc-null": yn(R.tableNull), "cse331-w6-l17-qc-same": yn(R.sameClass),
-  "cse331-w6-l17-qc-store": R.store ? "store" : "?", "cse331-w6-l17-qc-printall": R.printAll.extends ? "extends" : "?",
-  ...Object.fromEntries(Object.entries(R.assign).map(([p, a]) => [`cse331-w6-l17-p-assign.${p}`, yn(a)])),
-  ...Object.fromEntries(Object.entries(R.numbers).map(([p, a]) => [`cse331-w6-l17-p-numbers.${p}`, yn(a)])),
-  "cse331-w6-l17-p-copy.refused": yn(!R.copyRefused), "cse331-w6-l17-p-copy.out": R.copyBoth[0], "cse331-w6-l17-p-copy.reverse": yn(R.copyBack),
-  "cse331-w6-l17-p-max.names": R.max[0].split(": ")[1], "cse331-w6-l17-p-max.product": yn(R.maxProduct),
-  "cse331-w6-l17-p-equal.empty": yn(R.equalQueue["both empty"] === "true"), "cse331-w6-l17-p-equal.mixed": yn(R.equalQueue["ada and 41"] === "true"), "cse331-w6-l17-p-equal.same": yn(R.equalQueue["ada and ada"] === "true"),
-  "cse331-w6-l17-p-equal.why": R.equalQueueE ? "?" : "erased",
 };
 for (const [id, want] of Object.entries(EXPECT)) ok("keys", keys[id] && String(keys[id].answer).split("|")[0] === String(want), `${id}: key ${keys[id]?.answer}, the run says ${want}`);
-ok("keys", R.intWorks && keys["cse331-w6-l17-qc-int"].answer!.startsWith("Integer"), "a List<Integer> takes and gives an int");
 // pop kept its promise on 6 s: the swap's run (matched step by step above) shows the stack empty before the throwing pop
 // and empty where main catches it
 {
@@ -893,34 +959,27 @@ const SHOWS: Record<string, string[]> = {
   "l16-mutable:example": ["EqualQueues:41-43,47-49"],
   "cse331-w6-l16-qc-instanceof": ["LinkedQueue:71-73"],
   "cse331-w6-l16-qc-onesided": ["linkedNoEq@LinkedQueue:70-81"],
-  "cse331-w6-l17-qc-late": ["oqLate@ObjectQueue:22-30"],
-  "cse331-w6-l17-qc-printed": ["oqLate@ObjectQueue:24-30"],
-  "l17-cast:example": ["ObjectQueue:20-32"],
   "l17-cast": ["ObjectQueue:34,40,47"],
+  "l17-cast:example": ["ObjectQueue:20-32"],
+  "cse331-w6-l17-qc-late": ["oqLate@ObjectQueue:22-30"],
+  "cse331-w6-l17-qc-nocast": ["ObjectQueue:29,47"],
+  "l17-generic": ["GenericQueue:43,53,61,64,68-69"],
+  "l17-generic:example": ["GenericQueue:20-22,26,31-34", "gqInt@GenericQueue:22", "gqPrim@GenericQueue:31"],
   "cse331-w6-l17-qc-ticket": ["gqStringTicket@GenericQueue:31-32"],
-  "l17-generic:example": ["GenericQueue:20-22,26,31-34"],
-  "l17-generic": ["GenericQueue:43,53,61,68-69"],
-  "cse331-w6-l17-qc-object": ["cheapObject@Cheapest:31,38"],
+  "cse331-w6-l17-qc-waiting": ["GenericQueue:64"],
+  "l17-bound:example": ["cheapUnbounded@Cheapest:38-41", "Cheapest:28-31,34-46"],
   "cse331-w6-l17-qc-name": ["cheapName@Cheapest:38-39,45"],
-  "l17-bound:example": ["Cheapest:28-31"],
-  "l17-bound": ["cheapUnbounded@Cheapest:38,41", "Cheapest:34-46"],
-  "l17-invariant:example": ["ListCarts:22-29"],
-  "l17-invariant:example2": ["ArrayCarts:17-24"],
-  "l17-wildcard:example": ["Table:20-23"],
-  "l17-wildcard": ["Carts:38-53"],
-  "cse331-w6-l17-qc-same": ["Erasure:21-22"],
-  "l17-erasure": ["Erasure:20-28"],
-  "cse331-w6-l17-p-assign": ["Assignments:19-23"],
-  "cse331-w6-l17-p-numbers": ["Numbers:18-21"],
-  "cse331-w6-l17-p-copy": ["Copy:28,32-41", "copyBoth@Copy:37"],
-  "cse331-w6-l17-p-max": ["Max:23-36"],
-  "cse331-w6-l17-p-equal": ["EqualQueue:17-29,96-107"],
+  "l17-invariant:example": ["ListCarts:22-29", "ArrayCarts:17-24"],
+  "l17-wildcard:example": ["Carts:29-30,38-45,47-53", "cartsExact@Carts:38-45", "Table:20-23"],
+  "l17-erasure:example": ["Erasure:20-28", "erasureString@Erasure:27"],
+  "cse331-w6-l17-qc-empty": ["EqualQueue:96-102"],
+  "cse331-w6-l17-qc-why": ["EqualQueue:97-98"],
 };
 const SESSIONS: Record<string, { code: string; pages: string[] }> = {
   l15: { code: "l15-code", pages: ["l15-goals", "l15-drawing", "l15-variable", "l15-invariant", "l15-react", "l15-practice"] },
   s5: { code: "s5-code", pages: ["s5-goals", "s5-subtypes", "s5-throw", "s5-translate", "s5-practice"] },
   l16: { code: "l16-code", pages: ["home", "l16-goals", "l16-value", "l16-override", "l16-hash", "l16-subclass", "l16-mutable", "l16-practice"] },
-  l17: { code: "l17-code", pages: ["l17-goals", "l17-cast", "l17-generic", "l17-bound", "l17-invariant", "l17-wildcard", "l17-erasure", "l17-practice"] },
+  l17: { code: "l17-code", pages: ["l17-goals", "l17-words", "l17-cast", "l17-generic", "l17-bound", "l17-invariant", "l17-wildcard", "l17-erasure", "l17-practice"] },
 };
 {
   const blocks = (h: string) => [...h.matchAll(/<pre class="code([^"]*)"([^>]*)>([\s\S]*?)<\/pre>/g)].map((m) => ({

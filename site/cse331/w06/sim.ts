@@ -37,13 +37,9 @@ const VARIANTS: Record<string, Variant> = {
   cartsBag: { file: "Carts", label: "total that adds a bag", blank: [], replace: { 40: "        cart.add(new Product(\"bag\", 0.1));\n        double sum = 0.0;" } },
   mintsRead: { file: "Carts", label: "addMints that reads the first element", blank: [], replace: { 53: "        SaleProduct first = list.get(0);\n    }" } },
   erasureString: { file: "Erasure", label: "instanceof Queue<String>", blank: [], replace: { 27: "        System.out.println(\"Queue<String>: \" + (o instanceof Queue<String>));" } },
-  copyBoth: { file: "Copy", label: "copy with a wildcard on each parameter", blank: [], replace: { 37: "    static <T> void copy(List<? extends T> src, List<? super T> dst) {" } },
-  copyBothBack: { file: "Copy", label: "copy with both wildcards, called the other way", blank: [], replace: { 28: "        copy(cart, deals);", 37: "    static <T> void copy(List<? extends T> src, List<? super T> dst) {" } },
   oqLate: { file: "ObjectQueue", label: "the client that joins bob, then 42", blank: [], replace: { 24: "        queue.join(\"bob\");", 25: "        queue.join(42);" } },
   gqStringTicket: { file: "GenericQueue", label: "the client that joins the text 41", blank: [], replace: { 32: "        tickets.join(\"41\");" } },
-  cheapObject: { file: "Cheapest", label: "main that also calls cheapest on a list of Objects", blank: [], replace: { 31: "        System.out.println(\"cheapest(deals): \" + s);\n        cheapest(new ArrayList<Object>());" } },
   cheapName: { file: "Cheapest", label: "cheapest that prints the name it found", blank: [], replace: { 45: "        System.out.println(best.getName());\n        return best;" } },
-  maxProduct: { file: "Max", label: "main that also calls max on a list of products", blank: [], replace: { 20: "        System.out.println(\"max(tickets): \" + max(tickets));\n        max(new ArrayList<Product>());" } },
 };
 // The copy's lines, from the file's lines (an array of strings, line 1 first).
 function applyVariant(lines: string[], v: string) {

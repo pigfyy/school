@@ -11,12 +11,10 @@ const m = (when: string, kind: string, message: string): Misconception => ({ whe
 const choice = (answer: string, misconceptions: Misconception[] = []): AnswerSpec => ({ type: "choice", answer, misconceptions });
 const yesno = (answer: string, misconceptions: Misconception[] = []): AnswerSpec => ({ type: "yesno", answer, misconceptions });
 const int = (answer: string, misconceptions: Misconception[] = []): AnswerSpec => ({ type: "int", answer, misconceptions });
-const output = (answer: string, misconceptions: Misconception[] = []): AnswerSpec => ({ type: "output", answer, misconceptions });
 const text = (answer: string, misconceptions: Misconception[] = []): AnswerSpec => ({ type: "text", answer, misconceptions });
 const self: AnswerSpec = { type: "self" };
 const no = (message: string) => [m("no", "said-no", message)];
 const yes = (message: string) => [m("yes", "said-yes", message)];
-const SPACING = "Write it as p does: square brackets, and a comma and a space between numbers.";
 
 export const keys: Keys = {
   /* ================================================================ Lecture 15 */
@@ -175,22 +173,27 @@ export const keys: Keys = {
     m("refl", "refl", "Each object here equals itself."),
   ]),
   "cse331-w6-l16-p-box.b": yesno("no", yes("b was filed under hash code 1. What is its hash code now?")),
-  "cse331-w6-l16-p-box.one": yesno("no", yes("The bucket for 1 holds b. Does new Box(1) equal b now?")),
+  "cse331-w6-l16-p-box.one": yesno("no", yes("The bucket for 1 holds b. Does new Cell(1) equal b now?")),
   "cse331-w6-l16-p-box.size": int("1", [m("0", "lost", "The set can't find b, but b is still in it.")]),
 
   /* ================================================================ Lecture 17 */
-  "cse331-w6-l17-qc-late": int("29", [m("25", "join-throws", "join takes an Object, so line 25 is accepted and runs. Where does an element get checked?")]),
-  "cse331-w6-l17-qc-printed": int("2", [
-    m("1", "early", "ada and bob are both Strings. The cast fails on the third element."),
-    m("3", "late", "The third element is the Integer: its cast throws before the print."),
+  "cse331-w6-l17-qc-boxint": yesno("no", yes("A type argument must be a class or interface. Is int one?")),
+  "cse331-w6-l17-qc-boxget": yesno("yes", no("For a Box<Integer>, get returns an Integer. Can Java unwrap it into an int?")),
+  "cse331-w6-l17-qc-late": choice("29", [
+    m("25", "join-throws", "join takes an Object, so line 25 runs. Where is an element checked?"),
+    m("30", "print", "The print never runs for 42. Which line checks that it is a String?"),
   ]),
+  "cse331-w6-l17-qc-nocast": yesno("no", yes("next returns an Object. May an Object go where a String is expected?")),
   "cse331-w6-l17-qc-ticket": yesno("no", yes("tickets is a Queue<Integer>, so its join takes an Integer. Is \"41\" one?")),
-  "cse331-w6-l17-qc-int": text("Integer|java.lang.Integer", [
-    m("int", "primitive", "int is what javac refused: a type argument must be a reference type."),
-    m("Number|Object", "too-wide", "That is a type javac would accept, but then next would return that type, not a number you can store in an int. Which class holds exactly one int?"),
+  "cse331-w6-l17-qc-waiting": choice("integer", [
+    m("object", "erased", "javac fills E in with the variable's type argument, in every method."),
+    m("int", "primitive", "A type argument is never a primitive type."),
   ]),
-  "cse331-w6-l17-qc-object": yesno("no", yes("P would be Object. Does Object meet the bound extends Product?")),
   "cse331-w6-l17-qc-name": yesno("yes", no("The bound lets the body use a P as a Product. Does Product have getName?")),
+  "cse331-w6-l17-qc-comparable": choice("comparable", [
+    m("plain", "no-bound", "With no bound, a T may be any type. Does every type have compareTo?"),
+    m("object", "object-bound", "extends Object is the same as no bound. Does Object have compareTo?"),
+  ]),
   "cse331-w6-l17-qc-objlist": yesno("yes", no("Inside the brackets the two types are the same. Outside, does ArrayList implement List?")),
   "cse331-w6-l17-qc-store": choice("store", [
     m("fine", "fine", "The array was made to hold Strings, and it remembers that while the program runs."),
@@ -201,40 +204,35 @@ export const keys: Keys = {
     m("exact", "exact", "A List<Integer> is not a List<Number>: inside the brackets the types must be the same."),
     m("super", "super", "Is Integer Number or a supertype of Number?"),
   ]),
-  "cse331-w6-l17-qc-same": yesno("yes", no("What did lines 23 and 24 print for the two classes?")),
-
-  "cse331-w6-l17-p-assign.made": yesno("yes", no("ArrayList implements List, and both type arguments are Product.")),
-  "cse331-w6-l17-p-assign.deals": yesno("no", yes("Inside the brackets the types must be the same. Are Product and SaleProduct?")),
-  "cse331-w6-l17-p-assign.things": yesno("no", yes("Inside the brackets the types must be the same, Object included.")),
-  "cse331-w6-l17-p-assign.from": yesno("yes", no("from is a list of some one type that is Product or a subtype. Is SaleProduct one?")),
-  "cse331-w6-l17-p-assign.to": yesno("yes", no("to is a list of some one type that is SaleProduct or a supertype. Is Object one?")),
-  "cse331-w6-l17-p-assign.arrays": yesno("yes", no("Arrays took the other answer.")),
-  "cse331-w6-l17-p-assign.back": yesno("no", yes("Is every Product a SaleProduct?")),
-  "cse331-w6-l17-p-assign.narrow": yesno("no", yes("from might be a List<Product>. Would that be a list of sale products?")),
-  "cse331-w6-l17-p-numbers.addo": yesno("no", yes("Could o be a String? Would that belong in a List<Number>?")),
-  "cse331-w6-l17-p-numbers.getn": yesno("yes", no("Whatever type the ? stands for, it is Number or a subtype.")),
-  "cse331-w6-l17-p-numbers.geti": yesno("no", yes("Could from be a List<Double>?")),
-  "cse331-w6-l17-p-numbers.addnull": yesno("yes", no("null fits whatever type the ? stands for.")),
-  "cse331-w6-l17-p-numbers.addn": yesno("no", yes("Could to be a List<Integer> while n is a Double?")),
-  "cse331-w6-l17-p-numbers.tgetn": yesno("no", yes("Could to be a List<Object> that holds a String?")),
-  "cse331-w6-l17-p-copy.refused": yesno("no", yes("Both parameters are a List<T> with one T. Which T fits both a List<SaleProduct> and a List<Product>?")),
-  "cse331-w6-l17-p-copy.out": output("cart: [skittles: $2.0, m&ms: $1.0, chips: $1.5, gum: $0.5]", [
-    m("cart: [chips: $1.5, gum: $0.5, skittles: $2.0, m&ms: $1.0]", "front", "copy adds at the end of dst."),
-    m("cart: [skittles: $2.0, m&ms: $1.0]", "unchanged", "With the wildcards, javac accepts the call and it runs."),
-  ]),
-  "cse331-w6-l17-p-copy.reverse": yesno("no", yes("It would add the cart's products to deals. Could a plain Product go into a list of sale products?")),
-  "cse331-w6-l17-p-max.bound": choice("comparable", [
-    m("object", "object", "Object has no compareTo."),
-    m("product", "product", "Neither String nor Integer is a Product."),
-  ]),
-  "cse331-w6-l17-p-max.names": text("eve", [m("ada", "smallest", "compareTo > 0 means greater. Which name comes last alphabetically?")]),
-  "cse331-w6-l17-p-max.product": yesno("no", yes("T would be Product. Does Product implement Comparable<Product>?")),
-  "cse331-w6-l17-p-equal.empty": yesno("yes", no("Both waiting lists are empty. When the program runs, does anything in either queue say String or Integer?")),
-  "cse331-w6-l17-p-equal.mixed": yesno("no", yes("List's equals compares \"ada\" with 41 by equals.")),
-  "cse331-w6-l17-p-equal.same": yesno("yes", no("Both queues hold the one element ada.")),
-  "cse331-w6-l17-p-equal.why": choice("erased", [
+  "cse331-w6-l17-qc-empty": yesno("yes", no("Both waiting lists are empty. When the program runs, does anything in either queue say String or Integer?")),
+  "cse331-w6-l17-qc-why": choice("erased", [
     m("wide", "wide", "javac refuses instanceof Queue<E> outright. Why can't it be checked?"),
     m("faster", "faster", "javac refuses the other form; speed isn't the reason."),
   ]),
+  "cse331-w6-l17-qc-object": yesno("no", yes("Inside the brackets the types must be the same, Object included.")),
+
+  "cse331-w6-l17-p-box.set": yesno("no", yes("For a Box2<String>, set takes a String. Is 5 one?")),
+  "cse331-w6-l17-p-box.get": yesno("yes", no("For a Box2<Integer>, get returns an Integer, and Java unwraps an Integer into an int.")),
+  "cse331-w6-l17-p-box.prim": yesno("no", yes("A type argument must be a class or interface.")),
+  "cse331-w6-l17-p-larger.names": text("eve", [m("bob", "smaller", "compareTo greater than 0 means later. Which name comes later in the alphabet?")]),
+  "cse331-w6-l17-p-larger.nums": int("7", [m("3", "smaller", "larger returns a when a comes after b. Does 3 come after 7?")]),
+  "cse331-w6-l17-p-larger.obj": yesno("no", yes("T would be Object. Is Object a Comparable<Object>?")),
+  "cse331-w6-l17-p-pets.list": yesno("no", yes("Inside the brackets the types must be the same. Are Animal and Dog?")),
+  "cse331-w6-l17-p-pets.wild": yesno("yes", no("A List<? extends Animal> is a list of some one subtype of Animal. Is Dog one?")),
+  "cse331-w6-l17-p-pets.array": yesno("yes", no("Arrays took the other answer: a Dog[] goes where an Animal[] is expected.")),
+  "cse331-w6-l17-p-pets.store": choice("store", [
+    m("fine", "fine", "The array was made to hold Dogs, and it remembers that while the program runs."),
+    m("cast", "cast", "There is no cast on that line; the check belongs to the array."),
+  ]),
+  "cse331-w6-l17-p-numbers.getn": yesno("yes", no("Whatever type the ? stands for, it is Number or a subtype.")),
+  "cse331-w6-l17-p-numbers.addi": yesno("no", yes("Could from be a List<Double>?")),
+  "cse331-w6-l17-p-numbers.toadd": yesno("yes", no("to is a list of Integer or a supertype. Does an Integer belong in each?")),
+  "cse331-w6-l17-p-numbers.toget": yesno("no", yes("Could to be a List<Object> that holds a String?")),
+  "cse331-w6-l17-p-copy.exact": yesno("no", yes("Both parameters are a List<T> with one T. Which T fits both a List<Integer> and a List<Number>?")),
+  "cse331-w6-l17-p-copy.wild": yesno("yes", no("Try T = Integer: is ints a list of Integer or a subtype, and nums a list of Integer or a supertype?")),
+  "cse331-w6-l17-p-copy.back": yesno("no", yes("It would add Numbers, maybe Doubles, to a list of Integers.")),
+  "cse331-w6-l17-p-erased.cls": yesno("yes", no("When the program runs, is anything left of the type argument?")),
+  "cse331-w6-l17-p-erased.eq": yesno("yes", no("List's equals compares the elements. How many does each have?")),
+  "cse331-w6-l17-p-erased.inst": yesno("no", yes("Could anything check List<String> when the program runs?")),
 };
 (globalThis.WEEK ||= {}).keys = keys;
