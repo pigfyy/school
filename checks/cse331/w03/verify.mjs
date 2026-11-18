@@ -182,7 +182,7 @@ ok("notes", C.run("special-integer", ".\n").stdout === "> null\n> ", "special va
 
 /* ---------------------------------------------------------------- 3. W03.java: the page's listings, run for real */
 const W = req("../../../site/cse331/w03/sim.js");
-const G = req("../../../site/core/grader.js");
+const G = req("../../../site/core/grader.ts").Grader;
 const keys = (() => { const g = {}; new Function("self", readFileSync(join(here, "../../../site/cse331/w03/keys.js"), "utf8"))(g); return g.WEEK.keys; })();
 const wdir = join(work, "w03");
 mkdirSync(wdir);

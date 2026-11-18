@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const here = new URL(".", import.meta.url).pathname;
-const G = require("../../../site/core/grader.js");
+const G = require("../../../site/core/grader.ts").Grader;
 const Sim = require("../../../site/cse332/w05/sim.js");
 const html = readFileSync(`${here}../../../site/cse332/w05/index.html`, "utf8");
 const weekJs = readFileSync(`${here}../../../site/cse332/w05/week.js`, "utf8");

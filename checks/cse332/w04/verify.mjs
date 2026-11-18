@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 const require = createRequire(import.meta.url);
 const here = new URL(".", import.meta.url).pathname;
-const G = require("../../../site/core/grader.js");
+const G = require("../../../site/core/grader.ts").Grader;
 const Sim = require("../../../site/cse332/w04/sim.js");
 
 let pass = 0, fail = 0;

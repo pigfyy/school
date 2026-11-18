@@ -51,52 +51,6 @@
   </form>
 </main>
 </div>
-<script>
-  "use strict";
-  // Only a path on this site: anything else (another origin, //host, odd characters) goes to the landing page.
-  const next = (() => {
-    const raw = new URLSearchParams(location.search).get("next") || "";
-    try {
-      const u = new URL(raw, location.origin);
-      // "//host" would leave the site, and URL() turns "/.//host" into exactly that.
-      if (raw.startsWith("/") && u.origin === location.origin && !u.pathname.startsWith("//")) return u.pathname + u.search + u.hash;
-    } catch { /* not a URL */ }
-    return "./";
-  })();
-  const $ = (id) => document.getElementById(id);
-  // ?invite=<token>: a one-time link from `bun tools/db.mjs invite <name>`, where that person creates their account
-  // (or resets their password). It's a separate sign-up form so password managers offer to generate a password.
-  const invite = new URLSearchParams(location.search).get("invite");
-  const form = invite ? $("signup") : $("signin");
-  const error = form.querySelector(".feedback"), button = form.querySelector("button");
-  if (invite) {
-    $("signin").hidden = true;
-    form.hidden = false;
-    fetch(`/api/invite/${encodeURIComponent(invite)}`).then(async (res) => {
-      const body = await res.json();
-      if (res.ok) $("new-name").value = body.name;
-      else { error.textContent = body.error; button.disabled = true; }
-    }).catch(() => { error.textContent = "Couldn't reach the site. Check your connection and reload."; });
-  }
-
-  async function post(path, body) {
-    button.disabled = true;
-    error.textContent = "";
-    try {
-      const res = await fetch(path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
-      if (res.ok) { location.replace(next); return; }
-      error.textContent = [400, 401, 404].includes(res.status) ? (await res.json()).error : "Signing in isn't working right now. Try again in a minute.";
-    } catch {
-      error.textContent = "Couldn't reach the site. Check your connection and try again.";
-    }
-    button.disabled = false;
-  }
-  form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    if (!invite) return post("/api/login", { name: $("name").value, password: $("password").value }).then(() => $("password").select());
-    if ($("new-password").value !== $("confirm-password").value) { error.textContent = "The two passwords don't match."; return; }
-    post(`/api/invite/${encodeURIComponent(invite)}`, { password: $("new-password").value });
-  });
-</script>
+<script src="login.js"></script>
 </body>
 </html>

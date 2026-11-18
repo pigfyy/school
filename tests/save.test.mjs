@@ -4,7 +4,7 @@ import { afterAll, beforeEach, expect, test } from "bun:test";
 import { addUser, createApp, createInvite } from "../server/app.mjs";
 import { pgliteDb } from "../server/db.mjs";
 import { importWeeks } from "../tools/db.mjs";
-import CourseStore from "../site/core/store.js";
+import { CourseStore } from "../site/core/store.ts";
 
 const db = await pgliteDb();
 afterAll(() => db.close());

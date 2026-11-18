@@ -28,7 +28,7 @@ import { createRequire } from "node:module";
 const here = dirname(fileURLToPath(import.meta.url));
 const req = createRequire(import.meta.url);
 const W = req("../../../site/cse331/w06/sim.js");
-const G = req("../../../site/core/grader.js");
+const G = req("../../../site/core/grader.ts").Grader;
 const keys = (() => { const g = {}; new Function("self", readFileSync(join(here, "../../../site/cse331/w06/keys.js"), "utf8"))(g); return g.WEEK.keys; })();
 const html = readFileSync(join(here, "../../../site/cse331/w06/index.html"), "utf8");
 const MAT = join(here, "../../../materials/cse331");

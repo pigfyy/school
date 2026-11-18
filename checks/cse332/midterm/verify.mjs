@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import vm from "node:vm";
 const require = createRequire(import.meta.url);
-const G = require("../../../site/core/grader.js");
+const G = require("../../../site/core/grader.ts").Grader;
 const SITE = new URL("../../../site/cse332/midterm/", import.meta.url);
 const html = readFileSync(new URL("index.html", SITE), "utf8");
 

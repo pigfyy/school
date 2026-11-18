@@ -1,7 +1,11 @@
 /* The course catalog. The landing page and every week's course/week switcher are built from this.
    To add a week: add { id: "wNN", title, dates, posted: true } to its course and create site/<course>/wNN/.
    An id that isn't wNN (cse332's "midterm") is an extra page: the landing page lists it by title, not as a week. */
-window.COURSES = {
+export type Week = { id: string; title?: string; dates: string; posted?: boolean };
+export type Course = { id: string; short: string; name: string; title: string; home: string; weeks: Week[] };
+export type Catalog = { term: string; courses: Course[] };
+
+export const COURSES: Catalog = {
   term: "Autumn 2026",
   courses: [
     {
@@ -39,3 +43,5 @@ window.COURSES = {
     },
   ],
 };
+declare global { var COURSES: Catalog }
+globalThis.COURSES = COURSES;

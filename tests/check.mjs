@@ -1,11 +1,11 @@
-// One check for the whole site. bun check [course/wNN ...]   (default: every posted week in site/courses.js)
+// One check for the whole site. bun check [course/wNN ...]   (default: every posted week in site/courses.ts)
 // First it builds site/ (tools/build.ts) and typechecks the repo (tsc); a type error fails the check.
 // For each week page, at desktop and phone size: loads with no errors and no sideways scrolling; every quick check,
 // quiz question and problem accepts its own answer key; a wrong answer is not accepted; typed work survives a reload.
 // Answer keys themselves are checked against real code by checks/<course>/<week>/verify.mjs.
 import { chromium } from "playwright-core";
 import fs from "node:fs";
-import vm from "node:vm";
+import { COURSES } from "../site/courses.ts";
 import { buildSite } from "../tools/build.ts";
 import { serve } from "../tools/serve.mjs";
 
@@ -13,7 +13,7 @@ await buildSite();
 const tsc = Bun.spawnSync(["bun", "run", "typecheck"], { stdout: "inherit", stderr: "inherit" });
 if (!tsc.success) { console.log("type errors (bun run typecheck)"); process.exit(1); }
 
-const cat = (() => { const ctx = { window: {} }; vm.runInNewContext(fs.readFileSync(new URL("../site/courses.js", import.meta.url), "utf8"), ctx); return ctx.window.COURSES; })();
+const cat = COURSES;
 const weeks = process.argv.slice(2).length ? process.argv.slice(2) : cat.courses.flatMap((c) => c.weeks.filter((w) => w.posted).map((w) => `${c.id}/${w.id}`));
 const exe = [`${process.env.HOME}/.cache/ms-playwright/chromium-1208/chrome-linux64/chrome`, process.env.CHROMIUM_PATH].find((p) => p && fs.existsSync(p));
 // No save API here: the check clears localStorage between passes, and a server copy would merge back in.

@@ -62,7 +62,7 @@ window.WEEK.messages = {
 
 "use strict";
 window.WEEK = window.WEEK || {};
-window.WEEK.widgets = function ({ $, $$, el, store, G, renderMath, toast, REDRAW, currentId, reduceMotion, specFor, ITEMS, refreshCounts }) {
+window.WEEK.widgets = function ({ $, $$, el, store, G, renderMath, toast, REDRAW, currentId, reduceMotion, specFor, ITEMS, refreshCounts, boundDetail }) {
 const Grader = G;
 const Sim = window.Sim;
 function svgEl(tag, attrs = {}, text) {
