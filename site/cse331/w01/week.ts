@@ -1,4 +1,4 @@
-/* CSE 331 w01: this week's widgets. The shared engine (core/app.js) runs the checks, quizzes,
+/* CSE 331 w01: this week's widgets. The shared engine (core/app.ts) runs the checks, quizzes,
    problems, saving and navigation; this file only wires the interactive pieces. */
 import type { SpecSim as SpecSimModule, Verdict } from "./spec-sim.ts";
 const week = (globalThis.WEEK ||= {});
@@ -10,7 +10,7 @@ const debounce = <A extends unknown[]>(fn: (...a: A) => void, ms: number) => { l
 
 const runSum = (variant: string, input: string) => window.W1SumSim.run(variant, input);
 
-// core/grader.ts declares only the part of SpecSim it grades with; this page loads all of spec-sim.js.
+// core/grader.ts declares only the part of SpecSim it grades with; this page loads all of spec-sim.ts.
 const Sim = window.SpecSim as typeof SpecSimModule;
 
 /* mobile Contents menu: the rail collapses to a top bar; #menu-btn toggles .rail.open */

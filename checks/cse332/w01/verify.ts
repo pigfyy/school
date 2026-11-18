@@ -1,6 +1,6 @@
 // Ground-truth check for every answer key on the site.
 // 1. Compiles and runs the lecture code (tests/java/counts/Lecture.java) and the Section 1 classes with javac,
-//    and compares every Java result with site/js/sim.js.
+//    and compares every Java result with site/js/sim.ts.
 // 2. Reads every answer key from site/index.html and checks it against an independently computed value
 //    (Java output, simulator, or brute force). Exact BigInt comparison everywhere; no tolerances.
 // 3. Checks each misconception key is actually WRONG (so it can't mark a right answer as a misconception).

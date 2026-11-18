@@ -1,11 +1,11 @@
-/* CSE 331 week 6: the runs the pages step through, for week.js (window.W6Sim) and for
+/* CSE 331 week 6: the runs the pages step through, for week.ts (window.W6Sim) and for
    checks/cse331/w06/verify.ts (an import).
      VARIANTS   changed copies of the lectures' files, as line edits: blank (lines left empty) and replace (line -> new
                 text; a "\n" in it puts in more lines under the same number). A pre.code.excerpt[data-changed] names one;
                 verify.ts builds each copy from the real file, compiles it, and runs it for the answer its page states.
      TRACES     real runs, shown in core's debugger view (api.trace). Each step lists the lines it runs and states what
                 holds after it: stack (the call stack, top first, as "step at 66"), state [[name, value]], cmp (a
-                comparison), out (a line the program prints), threw. week.js shows the lines `show` of `file`, rows
+                comparison), out (a line the program prints), threw. week.ts shows the lines `show` of `file`, rows
                 copied from that session's code page. verify.ts runs the Java under the debugger
                 (checks/cse331/w06/java/Tracer.java) and matches every step's lines and every stated value.
      VERSIONS   the home page's four versions of Duration: which copy, and the four lines its main prints. */

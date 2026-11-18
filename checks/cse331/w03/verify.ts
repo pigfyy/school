@@ -1,13 +1,13 @@
 // Ground truth for CSE 331 week 3 (site/cse331/w03/). Compiles the lectures' Java and runs it for real.
 //   1. Lecture 6's Calculator.java (the 238-line listing from the notes), the notes' copies of main with one check
 //      taken out, and every other changed copy a page shows, built here from Calculator.java by the line edits in
-//      calc-sim.js. The two copies that do
+//      calc-sim.ts. The two copies that do
 //      not compile must fail with the notes' error. Curated sessions run as separate processes; random sessions
-//      run through CalcHarness (one JVM). stdout and status must match site/cse331/w03/calc-sim.js exactly;
+//      run through CalcHarness (one JVM). stdout and status must match site/cse331/w03/calc-sim.ts exactly;
 //      stderr must match on the exception line and the Calculator frames (this JDK numbers java.base lines
 //      differently from the notes' JDK 25).
 //   2. The notes' printed runs, against the simulator.
-//   3. W03.java (the methods the pages show, word for word) against site/cse331/w03/sim.js. The excerpt of main's code
+//   3. W03.java (the methods the pages show, word for word) against site/cse331/w03/sim.ts. The excerpt of main's code
 //      for / and CalcStack.divide (SRC.slash) is Calculator.java's own lines.
 //   4. Every claim the reasoning steppers write, by brute force over a range of states: forward steps valid and
 //      strongest, backward steps exactly the weakest precondition, if steps exactly what the if rule gives.
@@ -21,7 +21,7 @@
 //      Lecture 6's pages, a unit listed in L6_SHOWS shows exactly the lines it lists, once; any other unit that names a
 //      calculator method, exception or main's handling of a command shows it.
 //   9. Lecture 6's code page (#l6-code) is the notes' Calculator.java, word for word, and compiles and runs the same;
-//      every excerpt on a Lecture 6 page is a slice of it, every changed copy names its copy in calc-sim.js and
+//      every excerpt on a Lecture 6 page is a slice of it, every changed copy names its copy in calc-sim.ts and
 //      matches it line for line (kept, removed and added), and each copy is run for the answer its unit states.
 // Usage: bun checks/cse331/w03/verify.ts   (java 17+; uses javac, else `java -m jdk.compiler`)
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -50,7 +50,7 @@ const html = (() => { try { return readFileSync(join(here, "../../../site/cse331
 const L6_PAGES = ["home", "l6-goals", "l6-calc", "l6-six", "l6-forget", "l6-choose", "l6-practice"];
 const pageOf = (id: string) => new RegExp(`<section class="page" id="${id}"[^>]*>([\\s\\S]*?)(?=<section class="page"|</main>)`).exec(html)?.[1] ?? "";
 // What each Lecture 6 unit must show, and nothing else: Calculator.java line ranges, or "<copy>:ranges" for the rows
-// of a changed copy (calc-sim.js). Units: a problem or quick check by its id, "<page>:example" for a page's worked
+// of a changed copy (calc-sim.ts). Units: a problem or quick check by its id, "<page>:example" for a page's worked
 // example, "<page>:<way>" for a row of a table, "<page>" for the rest of the page. Section 9 checks each.
 const L6_SHOWS: Record<string, string[]> = {
   home: ["148-150,154,156-157"], // add's sum promise and its arithmetic
@@ -231,8 +231,8 @@ const simCall = (f: () => unknown) => { try { return String(f()); } catch (e) { 
   for (const a of ARR) for (const x of range(-2, 2)) add(`find ${enc(a)} ${x}`, simCall(() => W.M.find(a, x)));
   for (const x of range(0, 12)) for (const y of range(1, 4)) add(`quotient ${x} ${y}`, simCall(() => W.M.quotient(x, y)));
   const got = javaRun(calls);
-  calls.forEach((c, i) => ok("methods", got[i] === sims[i], `${c}: Java ${got[i]}, sim.js ${sims[i]}`));
-  console.log(`methods: ${calls.length} calls of W03.java match sim.js`);
+  calls.forEach((c, i) => ok("methods", got[i] === sims[i], `${c}: Java ${got[i]}, sim.ts ${sims[i]}`));
+  console.log(`methods: ${calls.length} calls of W03.java match sim.ts`);
 }
 
 /* ---------------------------------------------------------------- 4. the reasoning steppers, by brute force */
@@ -850,7 +850,7 @@ console.log(`keys: ${counts.keys || 0} checks`);
 }
 
 /* ---------------------------------------------------------------- 8. names: no letter or number name travels */
-// The rendered text of every problem, quick check and page (labels, options, keys.js feedback and stepper narration
+// The rendered text of every problem, quick check and page (labels, options, keys.ts feedback and stepper narration
 // included) may use a single capital letter or a letter-digit name only where the same unit defines it, in a
 // template. Each name means one thing all week.
 {
@@ -970,7 +970,7 @@ console.log(`keys: ${counts.keys || 0} checks`);
 // none), and the page's own text is compiled and run. Every other pre.code on a Lecture 6 page is an excerpt: each
 // numbered row is that line of the listing, in order, with a "..." row wherever lines are skipped, and the rows between
 // two "..." rows dedented by the same amount. data-changed="<copy>" marks a changed copy (labelled on the page): it
-// names a copy in calc-sim.js, its kept and .ln.added rows are that copy's lines, its .ln.removed rows the original's,
+// names a copy in calc-sim.ts, its kept and .ln.added rows are that copy's lines, its .ln.removed rows the original's,
 // and only lines the copy changes are marked. data-not-calculator marks a template or another program.
 {
   const ENT = (t: string) => ent(t.replace(/<[^>]+>/g, ""));
@@ -1033,7 +1033,7 @@ console.log(`keys: ${counts.keys || 0} checks`);
     if (/\sdata-not-calculator\b/.test(b.attrs)) { other++; continue; }
     const ch = /\sdata-changed(?:="([^"]*)")?/.exec(b.attrs), v = ch?.[1];
     ok("l6-excerpts", b.cls.includes("excerpt") && b.rows.length > 0, `#${id}: a listing that isn't an excerpt with numbered rows (mark it data-not-calculator if it isn't the calculator): ${label(b)}`);
-    ok("l6-excerpts", !ch || (v && C.VARIANTS[v]), `#${id} ${label(b)}: data-changed="${v ?? ""}" names no copy in calc-sim.js`);
+    ok("l6-excerpts", !ch || (v && C.VARIANTS[v]), `#${id} ${label(b)}: data-changed="${v ?? ""}" names no copy in calc-sim.ts`);
     if (v) ok("l6-excerpts", ranFor.has(v), `#${id} ${label(b)}: no check runs the ${v} copy for the answer its unit states`);
     if (ch) changed++; else excerpts++;
     const copy = v && C.VARIANTS[v] ? variantLines(v) : calcSrc;

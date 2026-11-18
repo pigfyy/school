@@ -278,10 +278,10 @@ ${units.flatMap((u) => u.questions.map((q) => page(u, q, u.questions.length))).j
 
 <div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
 
-<script src="../../courses.js"></script>
-<script src="../../core/grader.js"></script>
-<script src="../../core/store.js"></script>
-<script src="../../core/app.js"></script>
+<script src="../../courses.ts"></script>
+<script src="../../core/grader.ts"></script>
+<script src="../../core/store.ts"></script>
+<script src="../../core/app.ts"></script>
 </body>
 </html>
 `;

@@ -1,5 +1,5 @@
 // One check for the whole site. bun check [course/wNN ...]   (default: every posted week in site/courses.ts)
-// First it builds site/ (tools/build.ts) and typechecks the repo (tsc); a type error fails the check.
+// First it builds dist/ (tools/build.ts), the site as deployed, which it then loads, and typechecks the repo (tsc); a type error fails the check.
 // For each week page, at desktop and phone size: loads with no errors and no sideways scrolling; every quick check,
 // quiz question and problem accepts its own answer key; a wrong answer is not accepted; typed work survives a reload.
 // Answer keys themselves are checked against real code by checks/<course>/<week>/verify.ts.
@@ -7,7 +7,7 @@ import { chromium } from "playwright-core";
 import type { AnswerSpec } from "../site/core/grader.ts";
 import fs from "node:fs";
 import { COURSES } from "../site/courses.ts";
-import { buildSite } from "../tools/build.ts";
+import { buildSite, DIST } from "../tools/build.ts";
 import { serve } from "../tools/serve.ts";
 
 await buildSite();
@@ -18,7 +18,7 @@ const cat = COURSES;
 const weeks = process.argv.slice(2).length ? process.argv.slice(2) : cat.courses.flatMap((c) => c.weeks.filter((w) => w.posted).map((w) => `${c.id}/${w.id}`));
 const exe = [`${process.env.HOME}/.cache/ms-playwright/chromium-1208/chrome-linux64/chrome`, process.env.CHROMIUM_PATH].find((p) => p && fs.existsSync(p));
 // No save API here: the check clears localStorage between passes, and a server copy would merge back in.
-const server = serve({ port: 8410 });
+const server = serve({ port: 8410, root: DIST });
 const browser = await chromium.launch(exe ? { executablePath: exe } : {});
 let failures = 0;
 const fail = (msg: string) => { failures++; console.log("  FAIL", msg); };

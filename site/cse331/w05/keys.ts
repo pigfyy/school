@@ -1,4 +1,4 @@
-/* Answer keys and wrong-answer feedback, by quick-check id or "<problem id>.<part>". core/app.js reads them through
+/* Answer keys and wrong-answer feedback, by quick-check id or "<problem id>.<part>". core/app.ts reads them through
    window.WEEK.keys. checks/cse331/w05/verify.ts recomputes every computed key from real runs (app.js in Node, the
    lectures' Java and its changed copies) or by brute force, and compares. For multiple choice and data-options parts,
    `answer` is the correct option's id. Feedback names the likely wrong idea and never gives the answer. The exact

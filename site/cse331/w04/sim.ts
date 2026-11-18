@@ -1,10 +1,10 @@
-/* CSE 331 week 4: the runs and arguments the pages step through, for week.js (window.W4Sim) and for
+/* CSE 331 week 4: the runs and arguments the pages step through, for week.ts (window.W4Sim) and for
    checks/cse331/w04/verify.ts (an import).
      VARIANTS   changed copies of the lectures' files, as line edits: blank (lines left empty) and replace (line -> new
                 text; a "\n" in it puts in more lines under the same number). A pre.code.excerpt[data-changed] names one;
                 verify.ts builds each copy from the real file, compiles it, and runs it for the answer its page states.
      TRACES     the code steppers. Each walks one real run of one method, a line or a few lines per step, and states the
-                values after the step: state [[name, value]], out (a line the program prints), threw, ret. week.js shows
+                values after the step: state [[name, value]], out (a line the program prints), threw, ret. week.ts shows
                 the lines `show` of `file` (rows copied from that lecture's code page, so the stepper is a slice of it).
                 verify.ts runs the method under the debugger (checks/cse331/w04/java/Tracer.java) and matches every
                 step's lines and every stated value; for FasterQueue it also recomputes the stated AF.

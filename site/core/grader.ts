@@ -812,7 +812,7 @@ export interface WitnessSim {
 declare global { var SpecSim: WitnessSim | undefined }
 const sim = (): WitnessSim => {
   const S = (typeof self !== "undefined" && self.SpecSim) || (typeof globalThis !== "undefined" && globalThis.SpecSim) || null;
-  if (!S) throw new Error("witness answers need site/cse331/w01/spec-sim.js on the page");
+  if (!S) throw new Error("witness answers need site/cse331/w01/spec-sim.ts on the page");
   return S;
 };
 // The witness parsers return null or { error } for input that isn't a call; a key's own text always parses.

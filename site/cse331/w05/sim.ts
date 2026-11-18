@@ -1,10 +1,10 @@
-/* CSE 331 week 5: the runs and arguments the pages step through, for week.js (window.W5Sim) and for
+/* CSE 331 week 5: the runs and arguments the pages step through, for week.ts (window.W5Sim) and for
    checks/cse331/w05/verify.ts (an import).
      VARIANTS   changed copies of the lectures' files, as line edits: blank (lines left out) and replace (line -> new
                 text; a "\n" in it puts in more lines under the same number). A pre.code.excerpt[data-changed] names one;
                 verify.ts builds each copy from the real file and compiles or runs it for the answer its page states.
      TRACES     the code traces. Each walks one real run a line or a few lines per step and states what is true
-                after the step. week.js shows the lines `show` of `file`, rows copied from that lecture's code page, in
+                after the step. week.ts shows the lines `show` of `file`, rows copied from that lecture's code page, in
                 core's debugger view.
                   loop     Lecture 12's app.js on the slowed server: running, waiting, requests out, the list.
                            verify.ts runs app.js in Node with every line counted, a fake page and a fetch it answers

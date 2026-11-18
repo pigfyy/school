@@ -4,7 +4,7 @@
 //      files are the course repo's; Lecture 12's and 14's are rebuilt around the printed lines, and every line a code
 //      page shows is a printed one.
 //   2. Lecture 12's app.js, with every line counted, in Node against a fake page and a fetch answered by hand: the
-//      event-loop stepper (sim.js TRACES.loop) step by step (lines, what runs, waits, the requests, the list), the home
+//      event-loop stepper (sim.ts TRACES.loop) step by step (lines, what runs, waits, the requests, the list), the home
 //      page's two orders, and the keys. DOM facts (textContent vs innerHTML) in a real Chromium.
 //   3. The Java: every Lecture 13 and 14 program and changed copy compiled and run (output, traces, exit status, javac's
 //      verdicts and messages); Trace and TraceFinally under the debugger (java/Tracer.java) against their code
@@ -39,7 +39,7 @@ const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i)
 const ranges = (spec: string) => String(spec).split(",").flatMap((r) => { const [a, b = a] = r.split("-").map(Number); return range(a, b); });
 
 // What each unit of a lecture's pages must show, and nothing else: "File:ranges", "copy@File:ranges" for the rows of
-// a changed copy (sim.js VARIANTS). Units: a problem or quick check by its id, "<page>:example" for a page's worked
+// a changed copy (sim.ts VARIANTS). Units: a problem or quick check by its id, "<page>:example" for a page's worked
 // example, "<page>:<case>" for a row of a case table, "<page>" for the rest. A stepper shows the lines of its trace.
 const SHOWS: Record<string, string[]> = {
   home: ["app:19-23"],
@@ -869,7 +869,7 @@ for (const name of ["plain", "finally"]) {
     ok("excerpts", b.cls.includes("excerpt") && b.rows.length > 0 && b.file! in SRC, `#${id}: a listing that isn't an excerpt of a lecture file (mark it data-not-lecture if it isn't one): ${label(b)}`);
     ok("excerpts", codeOf[lec][b.file!], `#${id}: ${b.file} isn't on #${LECTURES[lec].code}`);
     const v = b.changed;
-    ok("excerpts", !v || (W.VARIANTS[v] && W.VARIANTS[v].file === b.file), `#${id} ${label(b)}: data-changed="${v}" names no copy of ${b.file} in sim.js`);
+    ok("excerpts", !v || (W.VARIANTS[v] && W.VARIANTS[v].file === b.file), `#${id} ${label(b)}: data-changed="${v}" names no copy of ${b.file} in sim.ts`);
     if (v) changed++; else excerpts++;
     const listing = codeOf[lec][b.file!] || new Map<number, string>();
     const crow = v ? copyRows(v) : null;
@@ -948,7 +948,7 @@ for (const name of ["plain", "finally"]) {
   }
   for (const id of Object.keys(SHOWS)) ok("shows", fine.some((u) => u.id === id), `SHOWS lists ${id}, which no lecture page has`);
   console.log(`shows: ${shows} units each show exactly the lines SHOWS lists, once; ${fine.length - shows} show no lecture code`);
-  for (const v of Object.keys(W.VARIANTS)) ok("excerpts", ranFor.has(v), `sim.js copy ${v} is never run`);
+  for (const v of Object.keys(W.VARIANTS)) ok("excerpts", ranFor.has(v), `sim.ts copy ${v} is never run`);
 }
 
 rmSync(work, { recursive: true, force: true });

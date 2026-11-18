@@ -1,11 +1,11 @@
-/* CSE 331 week 3: this week's widgets. The shared engine (core/app.js) runs the checks, problems, saving and
+/* CSE 331 week 3: this week's widgets. The shared engine (core/app.ts) runs the checks, problems, saving and
    navigation; this file only wires the interactive pieces:
-     pre.code[data-src]        a numbered listing of a method from sim.js (W3Sim.SRC)
+     pre.code[data-src]        a numbered listing of a method from sim.ts (W3Sim.SRC)
      .code-step[data-trace]    the code stepper: "removeValue 1,2,3 2 1", "sum 3,4,5", "sum 3,4,5 sumWrongExit", "slash"
                                (the throw from divide to main's catch) or "sumJobs" (main's jobs, one at a time)
      .hoare-step[data-hoare]   a reasoning stepper (W3Sim.HOARE): one claim per step, written into the listing
      .loop-step[data-loop]     the loop rule on one loop (W3Sim.LOOP): the invariant, then the entry, body and exit checks
-     .calc[data-start]         a terminal running Lecture 6's Calculator (calc-sim.js); data-start is typed first
+     .calc[data-start]         a terminal running Lecture 6's Calculator (calc-sim.ts); data-start is typed first
      pre.code.listing/.excerpt Lecture 6's code page and its excerpts, static .ln rows; leading spaces go in a span.ind
      .code-index a[data-to]    the code page's index: scrolls to the element with that id
      .claim-sets               each claim of data-claims as the set of values of data-var it allows

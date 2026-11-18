@@ -19,7 +19,7 @@ type Payload = ApiError | MeResponse | SessionResponse | InviteResponse | StateR
 const json = (data: Payload, status = 200, headers: Record<string, string> = {}) => Response.json(data, { status, headers: { "Cache-Control": "private, no-store", ...headers } });
 const sha256 = (s: string) => createHash("sha256").update(s).digest("hex");
 
-// The same merge as site/core/store.js: per item the newer snapshot wins, attempts and events are unioned by id.
+// The same merge as site/core/store.ts: per item the newer snapshot wins, attempts and events are unioned by id.
 // Data not shaped like {items: {...}} (such as test/w00's) is replaced.
 // Stored data is JSON this API (or tools/db.ts import) wrote, so a document with an items object is a WeekState.
 const isWeek = (d: unknown): d is WeekState =>

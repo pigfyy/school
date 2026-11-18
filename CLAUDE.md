@@ -8,7 +8,7 @@ not set up yet). Don't hide or encrypt them.
 ## Layout
 
 ```
-site/                       the website, in TypeScript: each .ts builds to the .js beside it, which the pages load
+site/                       the website's sources, in TypeScript: pages name their .ts files (<script src="week.ts">)
   index.html                landing page, built from courses.ts (home.ts)
   login.html                sign in (name and password; login.ts)
   courses.ts                courses and weeks; the rail's course/week switcher and the landing page read it
@@ -28,8 +28,8 @@ checks/<course>/<week>/     verify.ts: answers checked against real code (javac,
 server/app.ts               the API: sign-in, sign-out, saved answers (merge + compare-and-swap); tests/save.test.ts
 server/db.ts, schema.sql    the database: Neon in production, PGlite on this machine
 api/index.ts, vercel.json   Vercel's entry for /api/* and its routing
-tools/build.ts              builds site/**/*.ts into the .js beside each (`bun run build`)
-tools/serve.ts              the site on this machine, saving included (`bun dev`)
+tools/build.ts              builds dist/, the deployed site: site/ with each .ts compiled to .js (`bun run build`)
+tools/serve.ts              the site on this machine, saving included (`bun dev`); compiles each .ts on request
 tools/db.ts                 users and the schema: setup, add-user, list-users, import
 tests/check.ts              one browser check for the whole site (builds and typechecks first)
 ```
@@ -37,9 +37,10 @@ tests/check.ts              one browser check for the whole site (builds and typ
 ## TypeScript
 
 Everything is TypeScript, checked strictly (`bun run typecheck`, which `bun check` also runs). Bun runs the server,
-tools, tests and checks directly. The browser gets `site/**/*.js`, built from the `.ts` beside each file and not
-committed: `bun run build` builds them all, `bun dev` rebuilds a stale one when a page asks for it, `bun check` and
-the deploy build first. The built site still works from file://.
+tools, tests and checks directly. `site/` holds only sources, and pages name the `.ts` files. `bun dev` compiles a
+`.ts` to JavaScript in memory each time a page asks for it. `bun run build` writes `dist/` (not committed): `site/`
+copied, each `.ts` compiled to a `.js`, and the pages' script tags pointed at those. `bun check` and the deploy build
+it first; `bun check` loads its pages from `dist/`, so it tests what ships. `dist/` also works from file://.
 
 Each site `.ts` builds to a classic script, so files share values only through globals (`window.WEEK`, a sim such as
 `window.W5Sim`): a site file may `import type` from another, never import a value. A sim declares its global
@@ -59,7 +60,7 @@ it. Adding to a week that already exists is the same job: add the new sessions t
    slide image only when its text is garbled.
 2. Use the `course-teaching-site` skill for what the pages contain and how they look. Start from the course's
    previous week: copy its `index.html` as the shape and replace the content. Write the week's scripts as `week.ts`,
-   `keys.ts`, `sim.ts`; the page's script tags name the built `.js` files.
+   `keys.ts`, `sim.ts`; the page's script tags name those `.ts` files.
 3. Add the week to `site/courses.ts` (`posted: true`).
    Every lecture and section gets the full set from the skill, not a summary: modules with quick checks, and one
    practice page of answerable problems with hints and solutions. A quicker or narrower pass may trim widgets, never
@@ -77,8 +78,8 @@ widgets. Don't add per-week stores, graders, test harnesses, export bundles or i
 
 ## Running it locally
 
-`bun dev` serves `site/` at http://localhost:8400/ straight from disk, rebuilding a page's `.js` when its `.ts` is
-newer, so an edit shows on the next reload with no deploy. `/api/*` runs the same `server/app.ts` as live, on the same Neon database (`DATABASE_URL`, which Bun loads
+`bun dev` serves `site/` at http://localhost:8400/ straight from disk, compiling each `.ts` as it is asked for, so an
+edit shows on the next reload with no deploy. `/api/*` runs the same `server/app.ts` as live, on the same Neon database (`DATABASE_URL`, which Bun loads
 from `.env.local`). So answers saved locally land in the real database, the one the live site and Dot use, under the
 account you sign in with. The startup line says which database it uses.
 
@@ -92,7 +93,7 @@ for it). `list-users` lists them. Add `--local` for the PGlite database (stop `b
 ## Deploying
 
 `bun check` first: it is what checks the pages. Then, from the repo root, `vercel deploy --prod`. Vercel runs the
-build (`bun tools/build.ts`, from `vercel.json`), serves `site/` and sends `/api/*` to `api/index.ts`. After changing
+build (`bun tools/build.ts`, from `vercel.json`), serves `dist/` and sends `/api/*` to `api/index.ts`. After changing
 `server/schema.sql`, run `bun tools/db.ts setup` before the deploy.
 
 Live site: https://cse-study-pigfy.vercel.app (Vercel project `cse-study`, Neon database `cse-study` through the Vercel integration)

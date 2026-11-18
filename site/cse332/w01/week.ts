@@ -1,4 +1,4 @@
-/* CSE 332 w01: misconception feedback (shown by core/grader.js for a tag in data-miscon) and this week's widgets. */
+/* CSE 332 w01: misconception feedback (shown by core/grader.ts for a tag in data-miscon) and this week's widgets. */
 import type { BoundResult } from "../../core/grader.ts";
 import type { CircularQueue, CircularStep, LinkedStep, MyFunctionStep, QueueOp } from "./sim.ts";
 /** A stepper's operation: a linked queue starts from init, a circular one from start(); x is what an enqueue adds. */

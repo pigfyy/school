@@ -1,8 +1,8 @@
 // Ground truth for both simulators. Compiles the lecture Java with javac and runs it for real.
-//   1. Lecture 1 Sum (4 versions, via SumMany) vs site/js/sum-sim.js on curated + 400 random inputs.
+//   1. Lecture 1 Sum (4 versions, via SumMany) vs site/js/sum-sim.ts on curated + 400 random inputs.
 //   2. Lecture 1 Sum.java and Lecture 2 SumPieces.java as separate processes on real stdin:
 //      both must print the same thing (the lecture's claim) and match the simulator.
-//   3. Lecture 2 indexOf impls, count, sign, maxList (SpecMany) vs site/js/spec-sim.js, call by call,
+//   3. Lecture 2 indexOf impls, count, sign, maxList (SpecMany) vs site/js/spec-sim.ts, call by call,
 //      plus the lecture's "which implementations meet which specs" table.
 // Usage: bun checks/cse331/w01/verify.ts   (needs java 17+; uses javac from PATH, else `java -m jdk.compiler`)
 import { execFileSync, spawnSync } from "node:child_process";

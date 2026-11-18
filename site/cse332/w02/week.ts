@@ -1,4 +1,4 @@
-/* CSE 332 w02: misconception feedback (shown by core/grader.js for a tag in data-miscon) and this week's widgets. */
+/* CSE 332 w02: misconception feedback (shown by core/grader.ts for a tag in data-miscon) and this week's widgets. */
 import type { HeapArray, HeapMark, NumUniqueRow } from "./sim.ts";
 type Series = { color: string; label: string; pts: [x: number, y: number][]; dash?: string };
 /** A line chart: its axes, series, markers (vertical lines), a shaded region from x = shade.from, dots, and hover text. */

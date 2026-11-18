@@ -1,7 +1,7 @@
-/* CSE 331 week 2: this week's widgets. The shared engine (core/app.js) runs the checks, problems, saving and
+/* CSE 331 week 2: this week's widgets. The shared engine (core/app.ts) runs the checks, problems, saving and
    navigation; this file only wires the interactive pieces:
      pre.code[data-src]      a numbered listing: "sum" is Lecture 3's Sum.java (script#src-sum), any other name is a
-                             method from methods-sim.js. data-from / data-to keep a range of lines.
+                             method from methods-sim.ts. data-from / data-to keep a range of lines.
      .code-step              the code stepper: a listing, then an ol whose li[data-line="2-3,7"] are the steps.
                              .code-step[data-trace="pow 2 3"] builds both from MethodsSim.trace; li.wide in its ol
                              are added after the traced steps.

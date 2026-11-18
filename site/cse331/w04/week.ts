@@ -1,4 +1,4 @@
-/* CSE 331 week 4: this week's widgets. The shared engine (core/app.js) runs the checks, problems, saving and
+/* CSE 331 week 4: this week's widgets. The shared engine (core/app.ts) runs the checks, problems, saving and
    navigation; this file only wires the interactive pieces:
      pre.code.listing/.excerpt  the code pages and their excerpts, static .ln rows; leading spaces go in a span.ind
      .code-index a[data-to]     a code page's index: scrolls to the element with that id
@@ -7,7 +7,7 @@
      .hoare-step[data-hoare]    a reasoning stepper (W4Sim.HOARE): one claim per step, written into the listing
      .triple-run                a one-line triple run from every value of data-var in range: where it starts, ends,
                                 and whether the claim after holds
-     .gb                        Lecture 9's guestbook (guestbook-sim.js): the form, any request, the terminal, the
+     .gb                        Lecture 9's guestbook (guestbook-sim.ts): the form, any request, the terminal, the
                                 response and the page. The page is drawn from a short list of safe tags, so nothing a
                                 visitor types is ever put into this site as HTML. */
 import type { GuestbookRequest } from "./guestbook-sim.ts";

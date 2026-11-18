@@ -1,9 +1,9 @@
 // Ground truth for every computed answer on site/cse332/w03/.
-// 1. Independent implementations (written here, not shared with sim.js): recurrences evaluated directly with BigInt,
+// 1. Independent implementations (written here, not shared with sim.ts): recurrences evaluated directly with BigInt,
 //    the slides' BST insert / find / delete, and AVL insert with heights recomputed from scratch and the case picked by
-//    balance factors. sim.js (which the widgets run) must agree with them on the slides' trees and on random inputs.
+//    balance factors. sim.ts (which the widgets run) must agree with them on the slides' trees and on random inputs.
 // 2. Every recurrence's closed form is checked exactly against direct evaluation, and its Θ class is read off the
-//    closed form with the exact asymptotic engine in core/grader.js.
+//    closed form with the exact asymptotic engine in core/grader.ts.
 // 3. Every auto-graded key in the page (quick checks, quiz, problem parts) must have an expected value here, be graded
 //    correct, and every misconception value must be graded wrong. Multiple-choice items need exactly one right option.
 import { readFileSync } from "node:fs";
@@ -123,7 +123,7 @@ const isBst = (t: Tree, lo = -Infinity, hi = Infinity): boolean => !t || (t[0] >
 function problems(t: Tree) { const out: [key: number, depth: number][] = []; const w = (x: Tree, d: number): void => { if (!x) return; w(x[1], d + 1); w(x[2], d + 1); if (unb(x)) out.push([x[0], d]); }; w(t, 0); return out.sort((a, b) => b[1] - a[1]).map((x) => x[0]); }
 const nodeH = (t: TNode, k: number) => { while (t[0] !== k) t = (k < t[0] ? t[1] : t[2])!; return hgt(t); };
 
-// sim.js vs these, on the slides' trees and on random sequences
+// sim.ts vs these, on the slides' trees and on random sequences
 {
   let seed = 332;
   const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;

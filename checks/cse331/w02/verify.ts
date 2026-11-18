@@ -1,4 +1,4 @@
-// Ground truth for site/js/sum-sim.js. Compiles the lecture's Java and runs it for real, as separate processes.
+// Ground truth for site/js/sum-sim.ts. Compiles the lecture's Java and runs it for real, as separate processes.
 //   1. Lecture 3's Sum.java (the 99-line listing from the notes) on curated + random command lines, stdin and
 //      files: stdout, stderr and exit status must match the simulator exactly.
 //   2. The lecture's two changed copies (lines 40-43 blank; lines 73-75 blank).
@@ -7,9 +7,9 @@
 //   5. Lecture 1's Sum (for the "same runs, different Sum" comparison).
 //   6. The out-of-memory boundary: precision 2147483647 (always fails). FULL=1 also runs the heap-space
 //      boundary (needs ~10 GB of memory and a minute).
-//   7. Methods.java (Section 1, Lectures 4-5) vs methods-sim.js: the same method text, the same answers on every
+//   7. Methods.java (Section 1, Lectures 4-5) vs methods-sim.ts: the same method text, the same answers on every
 //      small input.
-//   8. The page: every answer key in keys.js, every Sum run and code stepper the page shows, recomputed.
+//   8. The page: every answer key in keys.ts, every Sum run and code stepper the page shows, recomputed.
 //   9. Every stepper's narration, step by step, against the real Java run under the debugger (Tracer.java): the lines
 //      each step lights up, every value, comparison and result it states. Every repair the page proposes, compiled
 //      into Methods.java and run against the spec.
@@ -296,14 +296,14 @@ for (const stdin of ["3 4 5", "1 2 three 4", "2147483647 1", "", "2147483648", "
 }
 
 
-/* ---------------------------------------------------------------- 7. the small methods: Methods.java vs methods-sim.js */
+/* ---------------------------------------------------------------- 7. the small methods: Methods.java vs methods-sim.ts */
 compile(join(here, "java", "Methods.java"), join(work, "methods"));
 const javaRun = (calls: string[]) => execFileSync("java", [...JOPTS, "-cp", join(work, "methods"), "Methods"], { input: calls.join("\n") + "\n", encoding: "utf8", maxBuffer: 1 << 26 }).trimEnd().split("\n");
 {
   const javaSrc = readFileSync(join(here, "java", "Methods.java"), "utf8");
   for (const [name, text] of Object.entries(M.SRC)) {
     const at = (ind: string) => javaSrc.includes(text.split("\n").map((l: string) => ind + l).join("\n"));
-    ok("methods", at("    ") || at("        "), `methods-sim.js SRC.${name} appears word for word in Methods.java`);
+    ok("methods", at("    ") || at("        "), `methods-sim.ts SRC.${name} appears word for word in Methods.java`);
   }
   const A = (s: number[]) => (s.length ? s.join(",") : "-");
   const arrays = (len: number, vals: number[]) => { const out: number[][] = []; const rec = (p: number[]) => { if (p.length === len) { out.push(p); return; } for (const v of vals) rec([...p, v]); }; rec([]); return out; };
@@ -336,8 +336,8 @@ const javaRun = (calls: string[]) => execFileSync("java", [...JOPTS, "-cp", join
   // every item on the page has a key, and every key belongs to an item on the page
   const items = [...html.matchAll(/class="check" data-id="([^"]+)"/g)].map((m) => m[1]);
   for (const t of html.matchAll(/<article class="task" data-id="([^"]+)">([\s\S]*?)<\/article>/g)) for (const p of t[2].matchAll(/data-part="([^"]+)"/g)) items.push(`${t[1]}.${p[1]}`);
-  for (const id of items) ok("keys", id in keys, `${id} has a key in keys.js`);
-  for (const id of Object.keys(keys)) ok("keys", items.includes(id), `keys.js entry ${id} is on the page`);
+  for (const id of items) ok("keys", id in keys, `${id} has a key in keys.ts`);
+  for (const id of Object.keys(keys)) ok("keys", items.includes(id), `keys.ts entry ${id} is on the page`);
 
   /* ---- Lecture 3: Sum runs (Sum.java is matched to the simulator in groups 1 and 2) */
   const FS = { "nums.txt": "3 4 5\n", "bad.txt": "3 x\n" };
@@ -777,7 +777,7 @@ const javaRun = (calls: string[]) => execFileSync("java", [...JOPTS, "-cp", join
 }
 
 /* ---------------------------------------------------------------- 10. names: no letter or number name travels */
-// The rendered text of every problem, quick check and page (labels, placeholders, options, keys.js feedback and
+// The rendered text of every problem, quick check and page (labels, placeholders, options, keys.ts feedback and
 // stepper narration included) may use a single capital letter, a letter-digit name (S1, M2) or "impl"/"implementation"
 // plus a number only where the same unit says what it stands for. NAMES lists those units; each name means one thing.
 {
@@ -804,8 +804,8 @@ const javaRun = (calls: string[]) => execFileSync("java", [...JOPTS, "-cp", join
     units.push({ id: page[1], page: page[1], html: rest });
   }
   for (const u of units) u.text = `${rendered(u.html)}\n${narration(u.html)}\n${feedback(u.id)}`;
-  // week.js: the text its widgets show (text: "…" and the strings passed to out.replaceChildren and el())
-  units.push({ id: "week.js", page: "home", html: "", text: [...weekJs.matchAll(/text: (["`])((?:(?!\1)[^\\]|\\.)*)\1|, (`)([^`]*)`/g)].map((m) => m[2] ?? m[4]).join("\n") });
+  // week.ts: the text its widgets show (text: "…" and the strings passed to out.replaceChildren and el())
+  units.push({ id: "week.ts", page: "home", html: "", text: [...weekJs.matchAll(/text: (["`])((?:(?!\1)[^\\]|\\.)*)\1|, (`)([^`]*)`/g)].map((m) => m[2] ?? m[4]).join("\n") });
 
   // "A" and "I" also start sentences; they count as names only before punctuation or a word that follows a name
   const REF_NEXT = /^(?:\s*(?:$|[.,;:)!?])|\s+(?:and|or|vs\.?|compared|is|are|meets|to|than|wants|asks|has|promises|allows|only)\b)/;

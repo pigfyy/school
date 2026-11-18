@@ -1,5 +1,5 @@
 // Ground truth for every computed answer on site/cse332/w05/.
-// 1. Independent implementations written here (not shared with sim.js): the lectures' insertion sort, in-place heap
+// 1. Independent implementations written here (not shared with sim.ts): the lectures' insertion sort, in-place heap
 //    sort, merge sort, partition and quicksort, Section 5's selection sort, bucket and radix sort, and the hash tables.
 //    Every stepper and picture on the page is replayed against them state by state, and every narrated comparison,
 //    swap, count and landing index is rechecked.

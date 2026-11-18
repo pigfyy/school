@@ -36,8 +36,8 @@ The markup the engine understands is listed at the top of `site/core/app.ts`; an
 of `site/core/grader.ts`. Answer keys go either in the markup (`data-type`, `data-answer`, `data-miscon`) or in a
 `keys.ts` that sets `window.WEEK.keys`. Self-check parts are one-line boxes; add `data-long` for a written answer. Feedback text for misconception tags goes in `window.WEEK.messages`.
 
-A week's scripts are TypeScript (`week.ts`, `keys.ts`, `sim.ts`), typed like the previous week's; the page loads the
-`.js` each builds to. `CLAUDE.md` ("TypeScript") has the rules: types only between site files, one global per sim
+A week's scripts are TypeScript (`week.ts`, `keys.ts`, `sim.ts`), typed like the previous week's, and the page's
+script tags name them. `CLAUDE.md` ("TypeScript") has the rules: types only between site files, one global per sim
 with a name no other week uses.
 
 ## 3. Look

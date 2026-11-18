@@ -1,9 +1,9 @@
 // Ground truth for CSE 331 week 4 (site/cse331/w04/). Compiles the lectures' Java and runs it for real.
 //   1. The Java files are the notes' listings, word for word.
-//   2. Lecture 9's Guestbook.java (port changed to 19331 so it cannot clash) and its changed copies (sim.js
+//   2. Lecture 9's Guestbook.java (port changed to 19331 so it cannot clash) and its changed copies (sim.ts
 //      VARIANTS), sent curated and random requests over HTTP: status, Content-length, body, the terminal's log, and
-//      which requests get no response must match site/cse331/w04/guestbook-sim.js.
-//   3. Every code stepper (sim.js TRACES), step by step, against the method run under the debugger
+//      which requests get no response must match site/cse331/w04/guestbook-sim.ts.
+//   3. Every code stepper (sim.ts TRACES), step by step, against the method run under the debugger
 //      (java/Tracer.java): the lines of each step and every value, comparison, print, throw and return it states.
 //   4. Section 3's reasoning steppers and the page's claims, by brute force over a range of states: forward steps
 //      valid and strongest, backward steps exactly the weakest precondition, simplifications equivalent.
@@ -15,7 +15,7 @@
 //      quick check, problem or page that says "line N" or names a method of the lectures' code shows that code.
 //   8. The code pages (#l9-code, #l10-code, #l11-code) are the Java files line for line, and their tests are the
 //      notes' tests. Every other listing on a lecture's pages is a slice of its code page: excerpts (with "..." for
-//      skips, each block dedented evenly), changed copies (kept, removed and added rows match the copy in sim.js, which
+//      skips, each block dedented evenly), changed copies (kept, removed and added rows match the copy in sim.ts, which
 //      some check runs), whole tests, and steppers. Each unit shows exactly the lines SHOWS lists, once.
 // Usage: bun checks/cse331/w04/verify.ts   (java 17+; uses javac, else `java -m jdk.compiler`)
 import { spawn, spawnSync, execFileSync } from "node:child_process";
@@ -45,7 +45,7 @@ const pageOf = (id: string) => new RegExp(`<section class="page" id="${id}"[^>]*
 const range = (a: number, b: number) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
 
 // What each unit of a lecture's pages must show, and nothing else: "File:ranges", "copy@File:ranges" for the rows of a
-// changed copy (sim.js VARIANTS), "test:name" for a whole test. Units: a problem or quick check by its id,
+// changed copy (sim.ts VARIANTS), "test:name" for a whole test. Units: a problem or quick check by its id,
 // "<page>:example" for a page's worked example, "<page>:<case>" for a row of the case table, "<page>" for the rest.
 // A stepper shows the lines of its trace. Section 8 checks each.
 const SHOWS: Record<string, string[]> = {
@@ -855,7 +855,7 @@ console.log(`keys: ${counts.keys} checks; feedback: ${counts.feedback} checks`);
     ok("excerpts", b.cls.includes("excerpt") && b.rows.length > 0 && b.file! in SRC, `#${id}: a listing that isn't an excerpt of a lecture file (mark it data-not-lecture if it isn't one): ${label(b)}`);
     ok("excerpts", codeOf[lec].files[b.file!], `#${id}: ${b.file} isn't on #${LECTURES[lec].code}`);
     const v = b.changed;
-    ok("excerpts", !v || (W.VARIANTS[v] && W.VARIANTS[v].file === b.file), `#${id} ${label(b)}: data-changed="${v}" names no copy of ${b.file} in sim.js`);
+    ok("excerpts", !v || (W.VARIANTS[v] && W.VARIANTS[v].file === b.file), `#${id} ${label(b)}: data-changed="${v}" names no copy of ${b.file} in sim.ts`);
     if (v) ok("excerpts", ranFor.has(v), `#${id} ${label(b)}: no check runs the ${v} copy for the answer its unit states`);
     if (v) changed++; else excerpts++;
     const listing = codeOf[lec].files[b.file!] || new Map<number, string>();
@@ -885,7 +885,7 @@ console.log(`keys: ${counts.keys} checks; feedback: ${counts.feedback} checks`);
     }
     ok("excerpts", !skipped, `#${id} ${label(b)} ends with "..."`);
   }
-  // steppers: their rows come from the code page (week.js copies them); each line they show and step is in the file
+  // steppers: their rows come from the code page (week.ts copies them); each line they show and step is in the file
   for (const [lec, { pages }] of Object.entries(LECTURES)) for (const id of pages) for (const m of pageOf(id).matchAll(/data-trace="(\w+)"/g)) {
     const T = W.TRACES[m[1]];
     ok("excerpts", codeOf[lec].files[T.file], `#${id}: stepper ${m[1]} shows ${T.file}, which isn't on #${LECTURES[lec].code}`);
@@ -948,7 +948,7 @@ console.log(`keys: ${counts.keys} checks; feedback: ${counts.feedback} checks`);
   }
   for (const id of Object.keys(SHOWS)) ok("shows", fine.some((u) => u.id === id), `SHOWS lists ${id}, which no lecture page has`);
   console.log(`shows: ${shows} units each show exactly the lines SHOWS lists, once; ${fine.length - shows} show no lecture code`);
-  for (const v of Object.keys(W.VARIANTS)) ok("excerpts", ranFor.has(v), `sim.js copy ${v} is never run`);
+  for (const v of Object.keys(W.VARIANTS)) ok("excerpts", ranFor.has(v), `sim.ts copy ${v} is never run`);
 }
 
 rmSync(work, { recursive: true, force: true });

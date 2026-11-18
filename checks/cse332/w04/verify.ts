@@ -1,6 +1,6 @@
 // Ground truth for every computed answer on site/cse332/w04/.
-// 1. Independent implementations written here (not shared with sim.js): the slides' BST and AVL insert (heights
-//    recomputed from scratch, cases picked by balance factors). sim.js, which the widgets run, must agree with them
+// 1. Independent implementations written here (not shared with sim.ts): the slides' BST and AVL insert (heights
+//    recomputed from scratch, cases picked by balance factors). sim.ts, which the widgets run, must agree with them
 //    on the slides' examples and on random inputs. The HASH block does the same for the hash tables (Lectures 10-11).
 // 2. Every auto-graded key in the page must have an expected value here and be graded correct; every misconception
 //    value must be graded wrong; every multiple-choice item has exactly one right option.
@@ -100,7 +100,7 @@ const edgesOf = <K>(t: Tree<K>): string[] => (!t ? [] : [...([t[1], t[2]].filter
 const atP = <K>(t: TNode<K>, f: (t: TNode<K>) => TNode<K>): TNode<K> => [t[0], f(t[1]!), t[2]];
 const find = <K>(t: Tree<K>, k: K): Tree<K> => (!t ? null : t[0] === k ? t : find(t[1], k) || find(t[2], k));
 
-// sim.js vs these, on random sequences: the stepper's trees and cases are the real insert's
+// sim.ts vs these, on random sequences: the stepper's trees and cases are the real insert's
 {
   let seed = 332;
   const rnd = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648;

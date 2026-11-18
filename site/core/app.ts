@@ -2,7 +2,7 @@
 
    A week page provides:
      <body data-course="cse332" data-week="w02">, the rail (nav.rail) with its module list, and <section class="page">s.
-     week.js (optional, loaded before this file) sets window.WEEK = { keys, messages, widgets(api) }:
+     week.ts (optional, loaded before this file) sets window.WEEK = { keys, messages, widgets(api) }:
        keys      answer specs by item id (problem parts use "<problem id>.<part>"); see core/grader.ts for types.
                  Anything not in keys is read from the markup: data-type / data-answer / data-miscon / data-points …
        messages  misconception tag -> feedback text, shared by every item on the page
@@ -83,8 +83,8 @@ const WEEK_ID = document.body.dataset.week!;
 const WEEK: WeekConfig = window.WEEK || {};
 const G = window.Grader;
 const script = document.currentScript;
-if (!(script instanceof HTMLScriptElement)) throw new Error("core/app.js runs from a <script src> tag");
-const ROOT = script.src.replace(/core\/app\.js(\?.*)?$/, ""); // the site root, e.g. ../../
+if (!(script instanceof HTMLScriptElement)) throw new Error("core/app.ts runs from a <script src> tag");
+const ROOT = new URL("..", script.src).href; // the site root: this file is core/app.ts
 
 /* =========================================================== math */
 const KATEX_OPTS = { delimiters: [{ left: "\\[", right: "\\]", display: true }, { left: "\\(", right: "\\)", display: false }], throwOnError: false };
@@ -136,7 +136,7 @@ const store = window.CourseStore.create({
 addEventListener("pagehide", () => store.flush());
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") store.flush(); });
 
-/* =========================================================== answer specs: keys from week.js, else the markup */
+/* =========================================================== answer specs: keys from week.ts, else the markup */
 const KIND_TYPES: Record<string, AnswerType> = { num: "exact", bigo: "bigo" };
 const markupType = (t: string | undefined) => (G.isAnswerType(t) ? t : undefined);
 function specFor(id: string, node?: HTMLElement | null): AnswerSpec {

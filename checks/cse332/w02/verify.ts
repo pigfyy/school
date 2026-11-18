@@ -1,7 +1,7 @@
 // Ground-truth check for every answer key and every stepper on the week 2 page.
 // 1. Compiles java/lecture3/Lecture3.java (the lecture's search code, instrumented, plus exact BigInteger answers for
 //    every crossover / n0 question) and java/heap/Heap.java (the lecture's heap pseudocode and the section's numUnique)
-//    with javac, runs them, and compares every line with site/cse332/w02/sim.js: the steppers' end states, their
+//    with javac, runs them, and compares every line with site/cse332/w02/sim.ts: the steppers' end states, their
 //    buildHeap intermediate states, and the arithmetic and comparisons their narration states.
 // 2. Reads every auto-graded answer key from site/cse332/w02/index.html and checks it against an independently computed
 //    value (Java output, an independent percolate, or the exact grader engine cross-checked by brute force).
@@ -40,7 +40,7 @@ for (const r of J("binaryWorst")) {
   ok(Sim.worstGaps(r.n).length === r.worst, `worst-gap chain n=${r.n}`);
   ok(Math.floor(Math.log2(r.n)) + 1 === r.worst, `floor(log2 n)+1 n=${r.n}`);
 }
-// races: the sign-change profile from sim.js vs Java's exact BigInteger thresholds
+// races: the sign-change profile from sim.ts vs Java's exact BigInteger thresholds
 {
   const p = Sim.raceProfile("n50", 12000);
   ok(p.length === 3 && p[0].to === 1 && p[1].to === J1("n50").lastFail && p[2].from === J1("n50").smallestN0 && p[2].to === 12000, `n^50 vs 1.1^n profile ${JSON.stringify(p)}`);
@@ -68,7 +68,7 @@ for (const r of J("binaryWorst")) {
   ok(Number(G.smallestN0({ f: ["4", "3"], g: ["0", "1"], rel: "O" }, "4").n0) === J1("lin").smallestN0, "4 + 3n <= 4n");
 }
 
-/* ---------------------------------------------------------------- 1b. heaps and numUnique: Java (the lecture's pseudocode) vs sim.js */
+/* ---------------------------------------------------------------- 1b. heaps and numUnique: Java (the lecture's pseudocode) vs sim.ts */
 const HDIR = `${here}java/heap`;
 mkdirSync(`${HDIR}/out`, { recursive: true });
 execFileSync("java", ["-m", "jdk.compiler/com.sun.tools.javac.Main", "-d", "out", "Heap.java"], { cwd: HDIR, stdio: "pipe" });
@@ -198,7 +198,7 @@ const taskOf = (idx: number) => { const before = html.slice(0, idx); const m = [
 const S = (n: unknown) => String(n);
 const worst = (n: number) => J1("binaryWorst", (r) => r.n === n).worst;
 const yn = (b: unknown) => (b ? "yes" : "no");
-// an independent percolate (not sim.js) on a 1-based array h (h[0] unused), recording the live array after every swap
+// an independent percolate (not sim.ts) on a 1-based array h (h[0] unused), recording the live array after every swap
 const upT = (h: (number | null)[], i: number) => { const states: string[] = []; while (i > 1 && h[i]! < h[i >> 1]!) { [h[i], h[i >> 1]] = [h[i >> 1], h[i]]; i >>= 1; states.push(h.slice(1).join(",")); } return { at: i, states }; };
 const downT = (h: (number | null)[], i: number, size = h.length - 1) => { const states: string[] = []; while (i * 2 <= size) { let c = i * 2; if (c + 1 <= size && !(h[c]! < h[c + 1]!)) c++; if (!(h[c]! < h[i]!)) break; [h[c], h[i]] = [h[i], h[c]]; i = c; states.push(h.slice(1, size + 1).join(",")); } return { at: i, states }; };
 const heightI = (n: number) => { let h = 0; while (2 ** (h + 1) - 1 < n) h++; return h; };
@@ -327,7 +327,7 @@ const l4Text = () => html.slice(html.indexOf('id="l4-goals"'), html.indexOf('id=
   }
   ok(Sim.numUniqueRows(["a", "b", "c", "d", "e"]).every((r) => !r.skipped) && Sim.numUniqueRows(["a", "a", "a", "a", "a"]).filter((r) => r.skipped).length === 4, "presets: all rows run vs. rows 1-4 skipped");
 }
-// numUnique written again here, apart from sim.js: per-i inner-loop runs and the (i, j) of every inner iteration
+// numUnique written again here, apart from sim.ts: per-i inner-loop runs and the (i, j) of every inner iteration
 const numUniqueRef = (vals: string[]) => {
   const n = vals.length, seen = Array(n).fill(false), runs = Array(n).fill(0), pairs = [];
   let out = 0;

@@ -2,9 +2,9 @@
 //   1. The files under checks/cse331/w06/ are the notes' listings: every range the lecture prints is in the notes, line
 //      for line (Lecture 15, Section 5, Lecture 16, Lecture 17; Lecture 14's products).
 //   2. Lecture 15's JavaScript, run on a fake page and a fake server: every count and list the pages state.
-//   3. Every Java file and changed copy (sim.js VARIANTS) compiled and run: every printed line, every equals and
+//   3. Every Java file and changed copy (sim.ts VARIANTS) compiled and run: every printed line, every equals and
 //      hashCode result, every "does javac accept it?" (each line compiled on its own), every compiler message quoted.
-//   4. Every code stepper (sim.js TRACES), step by step: the Java ones under the debugger (java/Tracer.java), the
+//   4. Every code stepper (sim.ts TRACES), step by step: the Java ones under the debugger (java/Tracer.java), the
 //      JavaScript one with a hook before each line; the lines of each step and every value, comparison, print and
 //      throw it states. Duration's stepper: main's lines in order, and the lines it lights inside equals and hashCode
 //      traced on their own.
@@ -15,7 +15,7 @@
 //      what it does.
 //   7. The code pages (#l15-code, #s5-code, #l16-code, #l17-code) are the files line for line. Every other listing on a
 //      session's pages is a slice of its code page: excerpts ("..." for skips, each block dedented evenly), changed
-//      copies (kept, removed and added rows match the copy in sim.js, which some check runs), and steppers. Each unit
+//      copies (kept, removed and added rows match the copy in sim.ts, which some check runs), and steppers. Each unit
 //      shows exactly the lines SHOWS lists, once.
 // Usage: bun checks/cse331/w06/verify.ts   (java 21; uses javac, else `java -m jdk.compiler`)
 import { spawnSync, execFileSync } from "node:child_process";
@@ -932,7 +932,7 @@ console.log(`keys: ${counts.keys} checks; feedback: ${counts.feedback} checks`);
 
 /* ---------------------------------------------------------------- 7. the code pages and their excerpts */
 // What each unit of a session's pages must show, and nothing else: "File:ranges", "copy@File:ranges" for the rows of a
-// changed copy (sim.js VARIANTS). Units: a problem or quick check by its id, "<page>:example" for a page's worked
+// changed copy (sim.ts VARIANTS). Units: a problem or quick check by its id, "<page>:example" for a page's worked
 // example, "<page>" for the rest. A stepper shows the lines of its trace.
 const SHOWS: Record<string, string[]> = {
   "l15-drawing:example": ["first:8-25,41-51,54"],
@@ -1036,7 +1036,7 @@ const SESSIONS: Record<string, { code: string; pages: string[] }> = {
     const listing = codeOf[sess][b.file!];
     ok("excerpts", listing, `#${id}: ${b.file} isn't on #${SESSIONS[sess].code}`);
     const v = b.changed;
-    ok("excerpts", !v || (W.VARIANTS[v] && W.VARIANTS[v].file === b.file), `#${id} ${label(b)}: data-changed="${v}" names no copy of ${b.file} in sim.js`);
+    ok("excerpts", !v || (W.VARIANTS[v] && W.VARIANTS[v].file === b.file), `#${id} ${label(b)}: data-changed="${v}" names no copy of ${b.file} in sim.ts`);
     if (v) ok("excerpts", ranFor.has(v), `#${id} ${label(b)}: no check runs the ${v} copy for the answer its unit states`);
     if (v) changed++; else excerpts++;
     const crow = v ? copyRows(v) : null;
@@ -1121,7 +1121,7 @@ const SESSIONS: Record<string, { code: string; pages: string[] }> = {
   }
   for (const id of Object.keys(SHOWS)) ok("shows", fine.some((u) => u.id === id), `SHOWS lists ${id}, which no page has`);
   console.log(`shows: ${shows} units each show exactly the lines SHOWS lists, once; ${fine.length - shows} show no course code`);
-  for (const v of Object.keys(W.VARIANTS)) ok("excerpts", ranFor.has(v), `sim.js copy ${v} is never run`);
+  for (const v of Object.keys(W.VARIANTS)) ok("excerpts", ranFor.has(v), `sim.ts copy ${v} is never run`);
 }
 
 rmSync(work, { recursive: true, force: true });

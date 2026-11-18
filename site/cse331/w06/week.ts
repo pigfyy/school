@@ -1,4 +1,4 @@
-/* CSE 331 week 6: this week's widgets. The shared engine (core/app.js) runs the checks, problems, saving and
+/* CSE 331 week 6: this week's widgets. The shared engine (core/app.ts) runs the checks, problems, saving and
    navigation; this file only wires the interactive pieces:
      pre.code.listing/.excerpt  the code pages and their excerpts, static .ln rows; leading spaces go in a span.ind
      .code-index a[data-to]     a code page's index: scrolls to the element with that id
