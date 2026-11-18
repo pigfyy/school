@@ -1,15 +1,17 @@
 // The site on this machine, like the live one: site/ straight from disk, and /api/* through server/app.mjs.
+// A page's .js is rebuilt from its .ts when the .ts is newer, so an edit shows on the next reload.
 // bun dev [port]           → http://localhost:8400/ on the real Neon database (DATABASE_URL, which Bun loads from .env.local)
 // bun dev --local [port]   → the same on a scratch PGlite database in .scratch/pglite; a first run adds the user dev / dev
 import { existsSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { addUser, createApp } from "../server/app.mjs";
 import { neonDb, pgliteDb } from "../server/db.mjs";
+import { buildFile, isStale, sourceOf } from "./build.ts";
 import { LOCAL_DIR } from "./db.mjs";
 
 const site = join(resolve(import.meta.dir, ".."), "site");
 
-function staticFile(url) {
+async function staticFile(url) {
   let path;
   try { path = join(site, decodeURIComponent(url.pathname)); } catch { return new Response("bad path", { status: 400 }); }
   if (path !== site && !path.startsWith(site + "/")) return new Response("forbidden", { status: 403 });
@@ -17,6 +19,8 @@ function staticFile(url) {
     if (!url.pathname.endsWith("/")) return Response.redirect(url.pathname + "/" + url.search, 301);
     path = join(path, "index.html");
   }
+  const source = path.endsWith(".js") ? sourceOf(path) : null;
+  if (source && existsSync(source) && isStale(source)) await buildFile(source);
   if (!existsSync(path)) return new Response("not found", { status: 404 });
   return new Response(Bun.file(path), { headers: { "cache-control": "no-store" } });
 }
