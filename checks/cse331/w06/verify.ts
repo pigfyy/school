@@ -264,9 +264,7 @@ const with_ = (keysList: string[], over: Record<string, string> = {}): Record<st
 type Results = {
   queues: string[]; fields: Record<string, string>; alias: boolean; declared: boolean; minKeeps: boolean; zeroKeeps: boolean;
   composed: string[]; counted: Record<string, string>; same: Record<string, string>; setCalls: string[];
-  equalQueues: string[]; lost: string; oneSided: Record<string, string>; ticket: boolean; lateLine: number; cheapest: string[];
-  cheapName: boolean; equalQueue: Record<string, string>; equalQueueE: boolean; tableNull: boolean; objlist: boolean; store: boolean;
-  printAll: { extends: boolean; exact: boolean; super: boolean };
+  equalQueues: string[]; lost: string; oneSided: Record<string, string>;
 };
 const R = {} as Results; // results the keys and pages are checked against
 
@@ -599,112 +597,73 @@ ${Object.entries(HASH).map(([k, e]) => `        { java.util.function.ToIntFuncti
 }
 
 // Lecture 17
-const L17 = (k: string, v?: string, extra: Record<string, string> = {}) => build({ Product: textOf("Product"), [k]: textOf(k, v), ...extra });
-const errLine = (b: ReturnType<typeof build>, file: string) => { const m = new RegExp(`${file}\\.java:(\\d+): error: ([^\\n]*)`).exec(b.err); return m ? { line: Number(m[1]), msg: m[2] } : null; };
+// Each pre[data-run] is the body of main in Main.java, with the pre[data-java] its data-with names: a static method goes
+// in Main, a class after it. Its pre[data-out] is what javac or java printed, quoting the line it stopped at.
+type Run = { compiled: boolean; at?: string; msg?: string; out: string[]; threw?: string };
+const runOf = (stmts: string, withNames: string[] = []): Run => {
+  const pieces = withNames.map((n) => classes(n));
+  const pad = (t: string, n: number) => t.split("\n").map((l) => (l ? " ".repeat(n) + l : l)).join("\n");
+  const methods = pieces.filter((p) => p.startsWith("static ")).map((p) => pad(p, 4)).join("\n\n");
+  const types = pieces.filter((p) => !p.startsWith("static ")).join("\n\n");
+  const src = `${IMPORTS}public class Main {\n${methods}\n    public static void main(String[] args) {\n${pad(stmts, 8)}\n    }\n}\n${types}\n`;
+  const at = (n: number) => src.split("\n")[n - 1].trim();
+  const b = build({ Main: src });
+  if (!b.ok) { const m = /Main\.java:(\d+): error: ([^\n]*)/.exec(b.err)!; return { compiled: false, at: at(Number(m[1])), msg: m[2], out: [] }; }
+  const r = jrun(b.dir, ["Main"]);
+  const threw = /^Exception in thread "main" (?:java\.lang\.)?(\w+)/m.exec(r.stderr)?.[1];
+  const frame = /at Main\.\w+\(Main\.java:(\d+)\)/.exec(r.stderr);
+  return { compiled: true, out: r.stdout ? lines(r.stdout) : [], threw, at: threw && frame ? at(Number(frame[1])) : undefined };
+};
+const RUNS: Record<string, Run> = {};
 {
-  const gq = L17("GenericQueue");
-  ok("java", JSON.stringify(lines(out(gq, "GenericQueue"))) === JSON.stringify(["now helping ada", "now helping eve", "now serving ticket 41"]), "GenericQueue's run");
-  const gi = errLine(L17("GenericQueue", ran("gqInt", "compiled for its error")), "GenericQueue");
-  ok("java", gi && gi.line === 22 && plain(pageOf("l17-generic")).includes(`error: ${gi.msg}`), `the int copy's error: ${JSON.stringify(gi)}`);
-  const gp = errLine(L17("GenericQueue", ran("gqPrim", "compiled for its error")), "GenericQueue");
-  ok("java", gp && gp.line === 31 && plain(pageOf("l17-generic")).includes(`error: ${gp.msg}`), `the Queue<int> copy's error: ${JSON.stringify(gp)}`);
-  R.ticket = L17("GenericQueue", ran("gqStringTicket", "compiled")).ok;
-  const oq = build({ ObjectQueue: textOf("ObjectQueue", ran("oqLate", "run for the quick checks")) });
-  const late = jrun(oq.dir, ["ObjectQueue"]);
-  R.lateLine = Number((/ObjectQueue\.java:(\d+)\)/.exec(late.stderr) || [])[1]);
-  const ch = L17("Cheapest");
-  R.cheapest = lines(out(ch, "Cheapest"));
-  ok("java", plain(pageOf("l17-bound")).includes(R.cheapest.map((l) => l).join(" ")), `#l17-bound states the run: ${R.cheapest}`);
-  const cu = L17("Cheapest", ran("cheapUnbounded", "compiled for its error"));
-  ok("java", /Cheapest\.java:41: error: cannot find symbol/.test(cu.err) && cu.err.includes("location: variable p of type P") && cu.err.includes("P extends Object declared in method <P>cheapest(List<P>)"), "the unbounded copy's errors, as the page quotes them");
-  R.cheapName = L17("Cheapest", ran("cheapName", "compiled")).ok;
-  const lc = errLine(L17("ListCarts"), "ListCarts");
-  ok("java", lc && lc.line === 26 && plain(pageOf("l17-invariant")).includes(`ListCarts.java:26: error: ${lc.msg}`), `ListCarts' error: ${JSON.stringify(lc)}`);
-  const ac = L17("ArrayCarts"); const acr = jrun(ac.dir, ["ArrayCarts"]);
-  ok("java", JSON.stringify(term("l17-invariant", "ArrayCarts")) === JSON.stringify(acr.stderr.replace(/\t/g, "    ").replace(/\n$/, "").split("\n")), `ArrayCarts' run: ${acr.stderr}`);
-  const carts = L17("Carts");
-  ok("java", JSON.stringify(term("l17-wildcard", "Carts")) === JSON.stringify(lines(out(carts, "Carts"))), "#l17-wildcard's run of Carts");
-  const ce = errLine(L17("Carts", ran("cartsExact", "compiled for its error")), "Carts");
-  ok("java", ce && ce.line === 30 && /List<SaleProduct> cannot be converted to List<Product>/.test(ce.msg), `total(List<Product>) refuses line 30: ${JSON.stringify(ce)}`);
-  const cb = errLine(L17("Carts", ran("cartsBag", "compiled for its error")), "Carts");
-  ok("java", cb && cb.line === 40 && plain(pageOf("l17-wildcard")).includes(`error: ${cb.msg}`), `the bag copy's error: ${JSON.stringify(cb)}`);
-  const mr = errLine(L17("Carts", ran("mintsRead", "compiled for its error")), "Carts");
-  ok("java", mr && mr.line === 53 && plain(pageOf("l17-wildcard")).includes(`error: ${mr.msg}`), `the mints copy's error: ${JSON.stringify(mr)}`);
-  const er = build({ GenericQueue: textOf("GenericQueue"), Erasure: textOf("Erasure") });
-  ok("java", JSON.stringify(term("l17-erasure", "Erasure")) === JSON.stringify(lines(out(er, "Erasure"))), "#l17-erasure's run");
-  const es = errLine(build({ GenericQueue: textOf("GenericQueue"), Erasure: textOf("Erasure", ran("erasureString", "compiled for its error")) }), "Erasure");
-  ok("java", es && es.line === 27 && plain(pageOf("l17-erasure")).includes(`error: ${es.msg}`), `instanceof Queue<String>: ${JSON.stringify(es)}`);
-  const ga = build({ GenArray: "class Box<E> { E[] items = new E[10]; }" });
-  ok("java", /error: generic array creation/.test(ga.err) && plain(pageOf("l17-erasure")).includes("error: generic array creation"), "new E[10] is refused");
-  R.equalQueue = Object.fromEntries(lines(out(build({ EqualQueue: textOf("EqualQueue") }), "EqualQueue")).map((l: string) => l.split(": ")));
-  const eqv = textOf("EqualQueue").split("\n"); eqv[97] = eqv[97].replace("Queue<?> q", "Queue<E> q");
-  R.equalQueueE = build({ EqualQueue: eqv.join("\n") }).ok;
-  // one line at a time, at the end of a method whose parameters are the lecture's variables
-  const accepts = (k: string, stmt: string) => { const L = [...SRC[k]]; L.splice(L.length - 2, 0, `        ${stmt}`); return build({ Product: textOf("Product"), [k]: L.join("\n") + "\n" }).ok; };
-  // the table on #l17-wildcard, cell by cell
-  const rows = [...pageOf("l17-wildcard").matchAll(/<tr><td>([^<]+)<\/td><td class="(?:yes|no)">(\w+)<\/td><td class="(?:yes|no)">(\w+)<\/td><td class="(?:yes|no)">(\w+)<\/td><\/tr>/g)];
-  ok("java", rows.length === 6, `the table has six rows: ${rows.length}`);
-  for (const r of rows) ["cart", "from", "to"].forEach((list, k) => {
-    const call = r[1].includes("=") ? r[1].replace("get(0)", `${list}.get(0)`) : `${list}.${r[1]}`;
-    const acc = accepts("Table", `${call};`);
-    ok("java", (r[k + 2] === "accepted") === acc, `table: ${call} is ${r[k + 2]}; javac ${acc ? "accepts" : "refuses"} it`);
-  });
-  R.tableNull = accepts("Table", "from.add(null);");
-  const snip = (body: string) => build({ Product: textOf("Product"), Snip: `import java.util.*; public class Snip { ${body} }` });
-  R.objlist = snip("static void f() { List<Product> cart = new ArrayList<Product>(); }").ok;
-  const st = snip('public static void main(String[] a) { Object[] things = new String[1]; things[0] = 7; }');
-  R.store = st.ok && /ArrayStoreException/.test(jrun(st.dir, ["Snip"]).stderr);
-  const pa = (t: string) => snip(`static void printAll(${t} list) { for (Number x : list) System.out.println(x); } static void f(List<Integer> ints, List<Double> doubles) { printAll(ints); printAll(doubles); }`).ok;
-  R.printAll = { extends: pa("List<? extends Number>"), exact: pa("List<Number>"), super: pa("List<? super Number>") };
-  ok("java", R.printAll.extends && !R.printAll.exact && !R.printAll.super, `printAll: ${JSON.stringify(R.printAll)}`);
+  const ids = ["l17-cast", "l17-generic", "l17-bound", "l17-invariant", "l17-wildcard", "l17-erasure"];
+  let shown = 0;
+  for (const id of ids) {
+    const page = pageOf(id);
+    ok("java", !/<pre class="code[^"]*"(?![^>]*data-not-lecture)/.test(page) && !/data-changed|class="ln/.test(page), `#${id} shows only whole made-up programs: no lecture excerpts, no changed copies`);
+    for (const [, name, withs, body] of page.matchAll(/<pre class="code" data-not-lecture data-run="(\w+)"(?: data-with="([\w ]+)")?>([\s\S]*?)<\/pre>/g)) {
+      const names = withs ? withs.split(" ") : [];
+      for (const n of names) ok("java", classes(n) !== "", `#${id}: ${name} uses ${n}, which the page shows`);
+      const r = (RUNS[name] = runOf(ent(body), names));
+      const outPre = new RegExp(`<pre class="wp-term" data-out="${name}">([\\s\\S]*?)</pre>`).exec(page);
+      if (!outPre) continue;
+      shown++;
+      const [head, ...rest] = lines(ent(outPre[1]));
+      if (head === "$ javac Main.java") {
+        ok("java", !r.compiled && rest[0] === `error at: ${r.at}` && rest[1] === r.msg && rest.length === 2, `#${id} ${name}: the page says ${JSON.stringify(rest)}; javac: ${r.compiled ? "compiles" : `${r.at} | ${r.msg}`}`);
+      } else {
+        const crash = /^(\w+) at: (.*)$/.exec(rest.at(-1) ?? "");
+        const printed = crash ? rest.slice(0, -1) : rest;
+        ok("java", head === "$ java Main" && r.compiled && JSON.stringify(printed) === JSON.stringify(r.out) && (crash ? crash[1] === r.threw && crash[2] === r.at : !r.threw),
+          `#${id} ${name}: the page says ${JSON.stringify(rest)}; java: ${r.compiled ? JSON.stringify(r.out) + (r.threw ? ` then ${r.threw} at ${r.at}` : "") : `does not compile: ${r.msg}`}`);
+      }
+    }
+    ok("java", [...page.matchAll(/data-out="(\w+)"/g)].every((m) => m[1] in RUNS), `#${id}: every output belongs to a program on the page`);
+  }
+  console.log(`l17: ${shown} programs' shown output matches javac and java`);
+  ok("java", classes("QueueAgain") === classes("Queue"), "#l17-erasure shows the same Queue as #l17-generic");
+  ok("java", classes("Bigger2") === classes("Bigger1").replace("static <T> T", "static <T extends Number> T"), "the bound's fix changes only the first line");
+  ok("java", classes("Total2") === classes("Total1").replace("List<Number>", "List<? extends Number>"), "total's fix changes only the parameter's type");
 
-  // the pages: every walk's claim and every key, compiled or run
-  keyIs("cse331-w6-l17-qc-late", R.lateLine);
-  keyIs("cse331-w6-l17-qc-ticket", R.ticket ? "yes" : "no");
-  keyIs("cse331-w6-l17-qc-name", R.cheapName ? "yes" : "no");
-  keyIs("cse331-w6-l17-qc-objlist", R.objlist ? "yes" : "no");
-  keyIs("cse331-w6-l17-qc-null", R.tableNull ? "yes" : "no");
-  keyIs("cse331-w6-l17-qc-store", R.store ? "store" : "?");
-  keyIs("cse331-w6-l17-qc-printall", R.printAll.extends ? "extends" : "?");
-  keyIs("cse331-w6-l17-qc-empty", R.equalQueue["both empty"] === "true" ? "yes" : "no");
-  keyIs("cse331-w6-l17-qc-why", R.equalQueueE ? "?" : "erased");
-  keyIs("cse331-w6-l17-qc-object", snip("static void f(List<Product> cart) { List<Object> things = cart; }").ok ? "yes" : "no");
-  const oqLines = textOf("ObjectQueue").split("\n");
-  ok("java", oqLines[28].includes("String netid = (String) queue.next();"), "ObjectQueue line 29 is the cast");
-  oqLines[28] = oqLines[28].replace("(String) ", "");
-  keyIs("cse331-w6-l17-qc-nocast", build({ ObjectQueue: oqLines.join("\n") }).ok ? "yes" : "no");
-  // E filled in: every cell of the table compiles for its variable
-  const gqUse = (stmts: string) => build({ GenericQueue: textOf("GenericQueue"), Use: `import java.util.*; public class Use { static void f(Queue<String> queue, Queue<Integer> tickets) { ${stmts} } }` }).ok;
-  ok("java", gqUse('queue.join("s"); String n = queue.next(); List<String> w = queue.waiting(); tickets.join(41); Integer t = tickets.next(); List<Integer> v = tickets.waiting();'), "the table's signatures, E filled in, compile");
-  const sig = plain(pageOf("l17-generic"));
-  ok("java", ["void join(String e)", "String next()", "List<String> waiting()", "void join(Integer e)", "Integer next()", "List<Integer> waiting()"].every((x) => sig.includes(x)), "#l17-generic's table shows each signature with E filled in");
-  keyIs("cse331-w6-l17-qc-waiting", gqUse("List<Integer> v = tickets.waiting();") && !gqUse("List<Object> v = tickets.waiting();") ? "integer" : "?");
-  // the bound: a List<String> is outside it
-  ok("java", !build({ Product: textOf("Product"), Cheapest: textOf("Cheapest"), Use2: "import java.util.*; public class Use2 { static void f() { Cheapest.cheapest(new ArrayList<String>()); } }" }).ok, "cheapest on a List<String> is refused");
+  const yn = (b: boolean) => (b ? "yes" : "no");
+  ok("java", RUNS.late.threw === "ClassCastException", `the late list crashes on the cast: ${RUNS.late.threw}`);
+  keyIs("cse331-w6-l17-qc-late", RUNS.late.out.length);
+  keyIs("cse331-w6-l17-qc-nocast", yn(RUNS.nocast.compiled));
+  keyIs("cse331-w6-l17-qc-ticket", yn(RUNS.ticketText.compiled));
+  const nextIs = (use: string) => runOf(`Queue<Integer> tickets = new Queue<Integer>();\nvar x = tickets.next();\n${use}`, ["Queue"]).compiled;
+  keyIs("cse331-w6-l17-qc-next", nextIs("Integer y = x;\nx.intValue();") && !nextIs("String y = x;") ? "integer" : "?");
+  keyIs("cse331-w6-l17-qc-objlist", yn(RUNS.objlist.compiled));
+  keyIs("cse331-w6-l17-qc-null", yn(runOf("", ["AddNull"]).compiled));
   const DECLS: [string, string][] = [["comparable", "static <T extends Comparable<T>> T larger(T a, T b)"], ["plain", "static <T> T larger(T a, T b)"], ["object", "static <T extends Object> T larger(T a, T b)"]];
   for (const [, d] of DECLS) ok("java", pageOf("l17-bound").includes(`<code>${d.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code>`), `#l17-bound offers ${d}`);
   keyIs("cse331-w6-l17-qc-comparable", DECLS.filter(([, d]) => made(`class L { ${d} { return a.compareTo(b) > 0 ? a : b; } }`, "").ok).map(([k]) => k).join());
-  // the wildcard walk: each call against each list the variable may be, and javac's verdict through Table's variable
-  {
-    const h = pageOf("l17-wildcard");
-    const steps = [...h.matchAll(/<li data-on="(\w+)" data-stmt="([^"]+)">/g)].map((m) => ({ key: m[1], stmt: ent(m[2]) }));
-    ok("java", steps.length === 5, `#l17-wildcard walks five calls: ${steps.length}`);
-    const marks = [...h.matchAll(/<td class="wc-mark" data-var="(\w+)" data-list="([^"]+)">([\s\S]*?)<\/td>/g)].map((m) => ({ v: m[1], list: ent(m[2]), says: Object.fromEntries([...m[3].matchAll(/<span data-when="(\w+)" data-ok="(yes|no)">/g)].map((x) => [x[1], x[2]])) }));
-    const probe = (list: string, stmt: string) => build({ Product: textOf("Product"), Wild: `import java.util.*; class ClearanceProduct extends SaleProduct { ClearanceProduct() { super("c", 1.0, 0.5); } } public class Wild { static void f(Object o, Product p, SaleProduct s, ${list} x) { ${stmt} } }` }).ok;
-    ok("java", probe("List<ClearanceProduct>", "Product q = x.get(0);"), "ClearanceProduct, a subclass of SaleProduct, compiles");
-    for (const st of steps) {
-      const v = /\b(from|to)\b/.exec(st.stmt)![1];
-      const mine = marks.filter((r) => r.v === v);
-      ok("java", mine.length === 3 && mine.every((r) => r.says[st.key]), `#l17-wildcard ${st.key}: a mark on each of ${v}'s three lists`);
-      for (const r of mine) {
-        const accepted = probe(r.list, st.stmt.replace(new RegExp(`\\b${v}\\b`), "x"));
-        ok("java", (r.says[st.key] === "yes") === accepted, `#l17-wildcard: ${st.stmt} with ${v} a ${r.list}: the page says ${r.says[st.key]}; javac ${accepted ? "accepts" : "refuses"}`);
-      }
-      const verdict = new RegExp(`<span data-when="${st.key}" data-verdict="(accepted|refused)">`).exec(h)?.[1];
-      const acc = accepts("Table", st.stmt);
-      ok("java", (verdict === "accepted") === acc && acc === mine.every((r) => r.says[st.key] === "yes"), `#l17-wildcard ${st.key}: ${st.stmt} is ${verdict}; javac ${acc ? "accepts" : "refuses"} it`);
-    }
-  }
+  const printAll = (t: string) => made(`class P { static void printAll(${t} list) { for (Object x : list) System.out.println(x); } }`, "        List<Integer> ints = List.of(1);\n        List<Double> doubles = List.of(1.5);\n        P.printAll(ints);\n        P.printAll(doubles);").ok;
+  ok("java", printAll("List<? extends Number>") && !printAll("List<Number>") && !printAll("List<? super Number>"), "printAll takes both lists only through ? extends");
+  keyIs("cse331-w6-l17-qc-printall", "extends");
+  const erased = runOf('Queue<String> q = new Queue<String>();\n((Queue) q).join(42);\nObject x = ((Queue) q).next();\nSystem.out.println(x.getClass().getSimpleName());', ["Queue"]);
+  ok("java", erased.compiled && !erased.threw && erased.out[0] === "Integer", `a Queue<String> takes an Integer once the type argument is cast away: ${JSON.stringify(erased)}`);
+  keyIs("cse331-w6-l17-qc-stored", erased.out[0] === "Integer" ? "object" : "?");
+  keyIs("cse331-w6-l17-qc-object", yn(runOf("List<Dog> dogs = new ArrayList<Dog>();\nList<Object> things = dogs;", ["Pets"]).compiled));
   // the word cards and the practice: the made-up code, compiled and run
   const mainOf = (name: string) => ent(new RegExp(`<pre class="code[^"]*" data-not-lecture data-java-main="${name}">([\\s\\S]*?)</pre>`).exec(html)![1]);
   const ind = (t: string) => t.split("\n").map((l) => `        ${l}`).join("\n");
@@ -719,8 +678,6 @@ const errLine = (b: ReturnType<typeof build>, file: string) => { const m = new R
   ok("java", sum.out === "3.0 4.0", `the wildcard card takes a List<Integer> and a List<Double>: ${sum.out}${sum.err}`);
   keyIs("cse331-w6-l17-qc-boxint", made(box, "        Box<int> b = new Box<int>(7);").ok ? "yes" : "no");
   keyIs("cse331-w6-l17-qc-boxget", made(box, ind(mainOf("BoxGet"))).ok ? "yes" : "no");
-  const store = made("", `${ind(mainOf("Store"))}`);
-  ok("java", store.ok && /ArrayStoreException/.test(store.stderr), "the quick check's store throws ArrayStoreException");
   const chain = classes("Chain");
   const chainFixed = chain.replace("private static class Node {", "private static class Node<E> {").replace("Node next;", "Node<E> next;");
   ok("java", chainFixed !== chain && made(chainFixed, "").ok, "Node with its own type parameter compiles");
@@ -732,7 +689,6 @@ const errLine = (b: ReturnType<typeof build>, file: string) => { const m = new R
     const lab = new RegExp(`data-part="${part}"[^>]*? data-label="([^"]*)"`).exec(t)![1];
     return ent([...lab.matchAll(/<code>([^<]*)<\/code>/g)].map((m) => m[1]).at(k)!);
   };
-  const yn = (b: boolean) => (b ? "yes" : "no");
   for (const part of ["set", "get", "prim"]) keyIs(`cse331-w6-l17-p-box.${part}`, yn(made(classes("Box2"), `        ${label("box", part)}`).ok));
   const lg = made(classes("Larger"), `        System.out.println(${label("larger", "names")});\n        System.out.println(${label("larger", "nums")});`).out.split("\n");
   keyIs("cse331-w6-l17-p-larger.names", lg[0]);
@@ -799,8 +755,8 @@ function trace(files: Record<string, string>, cls: string, method: string, input
   return o.trim().split("\n").map((l): TraceRow => JSON.parse(l));
 }
 const isBrace = (src: string[], n: number) => /^\s*}\s*$/.test(src[n - 1] ?? "");
-// Java steppers: swap (Section 5), objectQueue (Lecture 17)
-for (const [name, files, cls] of [["swap", CALC(), "Calculator"], ["objectQueue", { ObjectQueue: textOf("ObjectQueue") }, "ObjectQueue"]] as [name: string, files: Record<string, string>, cls: string][]) {
+// Java stepper: swap (Section 5)
+for (const [name, files, cls] of [["swap", CALC(), "Calculator"]] as [name: string, files: Record<string, string>, cls: string][]) {
   const T = W.TRACES[name];
   const rows = trace(files, cls, "main", T.input ? T.input + "\n" : "");
   const src = SRC[T.file];
@@ -823,8 +779,7 @@ for (const [name, files, cls] of [["swap", CALC(), "Calculator"], ["objectQueue"
   for (const s of T.steps) for (const l of W.lineList(s.line)) ok("narration", (src[l - 1] ?? "").trim() !== "", `${name}: step "${s.line}" names a blank line ${l}`);
   // the throw: an uncaught one ends the run; a caught one lands where the next step says
   for (const s of T.steps.filter((x) => x.threw)) {
-    if (name === "objectQueue") ok("narration", s === T.steps.at(-1) && end.threw?.replace(/^java\.lang\./, "").startsWith(s.threw!), `${name}: throws ${s.threw}; Java: ${end.threw}`);
-    else {
+    {
       const c = caught.find((x) => x.caught!.replace(/^CalcStack\$/, "") === s.threw);
       const next = T.steps[T.steps.indexOf(s) + 1];
       ok("narration", c && W.lineList(next.line).includes(c.at!), `${name}: ${s.threw} is caught at the line the next step shows: ${JSON.stringify(c)}`);
@@ -981,21 +936,6 @@ const SHOWS: Record<string, string[]> = {
   "l16-mutable:example": ["EqualQueues:41-43,47-49"],
   "cse331-w6-l16-qc-instanceof": ["LinkedQueue:71-73"],
   "cse331-w6-l16-qc-onesided": ["linkedNoEq@LinkedQueue:70-81"],
-  "l17-cast": ["ObjectQueue:34,40,47"],
-  "l17-cast:example": ["ObjectQueue:20-32"],
-  "cse331-w6-l17-qc-late": ["oqLate@ObjectQueue:22-30"],
-  "cse331-w6-l17-qc-nocast": ["ObjectQueue:29,47"],
-  "l17-generic": ["GenericQueue:43,53,61,64,68-69"],
-  "l17-generic:example": ["GenericQueue:20-22,26,31-34", "gqInt@GenericQueue:22", "gqPrim@GenericQueue:31"],
-  "cse331-w6-l17-qc-ticket": ["gqStringTicket@GenericQueue:31-32"],
-  "cse331-w6-l17-qc-waiting": ["GenericQueue:64"],
-  "l17-bound:example": ["cheapUnbounded@Cheapest:38-41", "Cheapest:28-31,34-46"],
-  "cse331-w6-l17-qc-name": ["cheapName@Cheapest:38-39,45"],
-  "l17-invariant:example": ["ListCarts:22-29", "ArrayCarts:17-24"],
-  "l17-wildcard:example": ["Carts:29-30,38-45,47-53", "cartsExact@Carts:38-45", "Table:20-23"],
-  "l17-erasure:example": ["Erasure:20-28", "erasureString@Erasure:27"],
-  "cse331-w6-l17-qc-empty": ["EqualQueue:96-102"],
-  "cse331-w6-l17-qc-why": ["EqualQueue:97-98"],
 };
 const SESSIONS: Record<string, { code: string; pages: string[] }> = {
   l15: { code: "l15-code", pages: ["l15-goals", "l15-drawing", "l15-variable", "l15-invariant", "l15-react", "l15-practice"] },

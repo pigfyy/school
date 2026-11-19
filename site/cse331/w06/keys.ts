@@ -202,35 +202,29 @@ export const keys: Keys = {
   /* ================================================================ Lecture 17 */
   "cse331-w6-l17-qc-boxint": yesno("no", yes("A type argument must be a class or interface. Is int one?")),
   "cse331-w6-l17-qc-boxget": yesno("yes", no("For a Box<Integer>, get returns an Integer. Can Java unwrap it into an int?")),
-  "cse331-w6-l17-qc-late": choice("29", [
-    m("25", "join-throws", "join takes an Object, so line 25 runs. Where is an element checked?"),
-    m("30", "print", "The print never runs for 42. Which line checks that it is a String?"),
+  "cse331-w6-l17-qc-late": int("2", [
+    m("1", "first-only", "ada and bob are both Strings. Which element is the first that isn't?"),
+    m("3", "all", "The cast fails on 42, before its print."),
   ]),
-  "cse331-w6-l17-qc-nocast": yesno("no", yes("next returns an Object. May an Object go where a String is expected?")),
+  "cse331-w6-l17-qc-nocast": yesno("no", yes("o is declared an Object. May an Object go where a String is expected?")),
   "cse331-w6-l17-qc-ticket": yesno("no", yes("tickets is a Queue<Integer>, so its join takes an Integer. Is \"41\" one?")),
-  "cse331-w6-l17-qc-waiting": choice("integer", [
-    m("object", "erased", "javac fills E in with the variable's type argument, in every method."),
-    m("int", "primitive", "A type argument is never a primitive type."),
+  "cse331-w6-l17-qc-next": choice("integer", [
+    m("object", "erased", "tickets wrote Integer in the brackets, and next returns the element type."),
+    m("int", "primitive", "A type argument is never a primitive type. What did tickets write in the brackets?"),
   ]),
-  "cse331-w6-l17-qc-name": yesno("yes", no("The bound lets the body use a P as a Product. Does Product have getName?")),
   "cse331-w6-l17-qc-comparable": choice("comparable", [
     m("plain", "no-bound", "With no bound, a T may be any type. Does every type have compareTo?"),
     m("object", "object-bound", "extends Object is the same as no bound. Does Object have compareTo?"),
   ]),
   "cse331-w6-l17-qc-objlist": yesno("yes", no("Inside the brackets the two types are the same. Outside, does ArrayList implement List?")),
-  "cse331-w6-l17-qc-store": choice("store", [
-    m("fine", "fine", "The array was made to hold Strings, and it remembers that while the program runs."),
-    m("cast", "cast", "There is no cast on that line; the check belongs to the array."),
-  ]),
   "cse331-w6-l17-qc-null": yesno("yes", no("null fits in a list of any type, whichever type the ? stands for.")),
   "cse331-w6-l17-qc-printall": choice("extends", [
     m("exact", "exact", "A List<Integer> is not a List<Number>: inside the brackets the types must be the same."),
     m("super", "super", "Is Integer Number or a supertype of Number?"),
   ]),
-  "cse331-w6-l17-qc-empty": yesno("yes", no("Both waiting lists are empty. When the program runs, does anything in either queue say String or Integer?")),
-  "cse331-w6-l17-qc-why": choice("erased", [
-    m("wide", "wide", "javac refuses instanceof Queue<E> outright. Why can't it be checked?"),
-    m("faster", "faster", "javac refuses the other form; speed isn't the reason."),
+  "cse331-w6-l17-qc-stored": choice("object", [
+    m("string", "kept", "The compiler leaves String out of the program it builds."),
+    m("nothing", "empty", "The queue holds what join put in. What type is each element when the program runs?"),
   ]),
   "cse331-w6-l17-qc-node": yesno("no", yes("Node is static, so it belongs to no one Chain. Whose E would its field be? Give Node its own type parameter.")),
   "cse331-w6-l17-qc-object": yesno("no", yes("Inside the brackets the types must be the same, Object included.")),

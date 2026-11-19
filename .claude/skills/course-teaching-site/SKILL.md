@@ -113,6 +113,14 @@ with a name no other week uses.
 - **Quick checks are quick.** Tap an option, yes/no, or fill a blank inside printed text (`span.gap` in a quick
   check; `data-before`/`data-after` on an `.answer-spec`: `"pay $[   ]"` asks only for the number). Never make the
   student type a whole output line.
+- **Show whole small programs, never slices.** Every example and check shows code the student can read in seconds,
+  whole: no "..." gaps, no "a copy of the lecture's X" with removed and added lines, no class or method it doesn't show
+  on the spot (`LinkedQueue`, `waiting()`, Product). When the lecture's own code is too big to show whole, use a made-up
+  miniature of the same idea (Point and ColorPoint for NanoDuration; a `List<Object>` for the lecture's ObjectQueue), or
+  Java's own types (Integer, Number, String), and name the lecture's version in one line with a link to the code page.
+  Under each program, show what happened: its calls with results (`p.equals(red) → true`), or the terminal
+  (`pre.wp-term`: `$ javac Main.java` / `error at: <the line>` / the message, or `$ java Main` and the output).
+  `verify.ts` compiles and runs each one (w06's `data-run` / `data-out` runner on Lecture 17).
 - **Practice tests the idea, not reading stamina.** Prefer small made-up programs, one concept each (a 10-line
   Ticket/ChildTicket instead of the lecture's 80-line Products.java with "..." gaps), with one-line prompts. The lecture
   code page is the reference for the lecture's own code; a problem uses lecture code only when it is short and the
@@ -123,10 +131,8 @@ with a name no other week uses.
   cheat sheet) with the lecture's files, line-numbered as the lecture numbers them (`pre.code.listing[data-file]`),
   short headings and an index, its specs and tests, and any shape the student must keep in mind (an HTTP request).
   List it first under its lecture in the rail as "Lecture N code ↗", and put "Open the Lecture N code in a new tab"
-  (`target="_blank" rel="noopener"`) at the top of each of that lecture's pages. It never replaces showing code
-  inline: every problem still shows the lines it is about. Those excerpts are slices of the code page (same numbers,
-  "..." for skips; a changed copy names its copy and marks removed and added lines), and `verify.ts` checks each one
-  line by line against it, with a table of the lines each unit must show.
+  (`target="_blank" rel="noopener"`) at the top of each of that lecture's pages. It is for reference: the lesson pages
+  and problems teach with whole small programs (above), so nothing there depends on having read it.
 - **Code gets a stepper.** Walk the lecture's code one line or one step at a time (see CSE 332 w01/w02
   `setupStepper` / `setupHeapStepper`). Keep the step logic pure in `sim.ts`, narrate arithmetic and comparisons in a
   fixed form ("10/2 = 5", "1.5 < 7 is true"), and have `verify.ts` recheck every narrated claim and end state against

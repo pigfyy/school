@@ -23,16 +23,6 @@ const VARIANTS: Record<string, Variant> = {
     65: "            if (stack.size() < 2) {\n                throw new CalcStack.TooFewOperandsException(\n                    \"need two numbers to swap\");\n            }\n            int a = stack.pop();" } },
   parseNoCatch: { file: "Calculator", label: "parse without its catch", blank: [81, 82, 83, 84, 85], replace: { 80: "        return Integer.parseInt(token);" } },
   catchAll: { file: "Calculator", label: "main catching Exception", blank: [], replace: { 34: "                } catch (Exception e) {" } },
-  gqInt: { file: "GenericQueue", label: "the client that joins a number", blank: [], replace: { 22: "        queue.join(1234567);\n        queue.join(\"eve\");" } },
-  gqPrim: { file: "GenericQueue", label: "the client with int as the type argument", blank: [], replace: { 31: "        Queue<int> tickets = new ListQueue<int>();" } },
-  cheapUnbounded: { file: "Cheapest", label: "cheapest with no bound", blank: [], replace: { 38: "    public static <P> P cheapest(List<P> list) {" } },
-  cartsExact: { file: "Carts", label: "total taking a List<Product>", blank: [], replace: { 39: "    public static double total(List<Product> cart) {" } },
-  cartsBag: { file: "Carts", label: "total that adds a bag", blank: [], replace: { 40: "        cart.add(new Product(\"bag\", 0.1));\n        double sum = 0.0;" } },
-  mintsRead: { file: "Carts", label: "addMints that reads the first element", blank: [], replace: { 53: "        SaleProduct first = list.get(0);\n    }" } },
-  erasureString: { file: "Erasure", label: "instanceof Queue<String>", blank: [], replace: { 27: "        System.out.println(\"Queue<String>: \" + (o instanceof Queue<String>));" } },
-  oqLate: { file: "ObjectQueue", label: "the client that joins bob, then 42", blank: [], replace: { 24: "        queue.join(\"bob\");", 25: "        queue.join(42);" } },
-  gqStringTicket: { file: "GenericQueue", label: "the client that joins the text 41", blank: [], replace: { 32: "        tickets.join(\"41\");" } },
-  cheapName: { file: "Cheapest", label: "cheapest that prints the name it found", blank: [], replace: { 45: "        System.out.println(best.getName());\n        return best;" } },
 };
 // The copy's lines, from the file's lines (an array of strings, line 1 first).
 function applyVariant(lines: string[], v: string) {
@@ -65,22 +55,6 @@ const TRACES: Record<string, Stepper> = {
       { line: "26-27,29,33", stack: ["main at 33"], state: [["token", '"p"']], note: "The last token goes to step." },
       { line: "50-51", stack: ["step at 51", "main at 33"], out: "[]", note: "p prints the stack: empty." },
       { line: "26,21-23", stack: ["main at 23"], note: "No tokens and no lines left, so main ends." },
-    ],
-  },
-  objectQueue: {
-    file: "ObjectQueue", show: "20-32", lang: "java", methods: ["main"],
-    start: "The client of the queue of Objects. Its first comment says every element is a NetID.",
-    paths: { "queue's list": "queue.queue" },
-    steps: [
-      { line: "22", state: [["queue's list", "[]"]], note: "An empty queue of Objects." },
-      { line: "23", state: [["queue's list", "[ada]"]], note: "A String is an Object." },
-      { line: "24", state: [["queue's list", "[ada, 1234567]"]], note: "The mistake. javac accepts it: join takes an Object, and Java wraps the int in an Integer, which is one." },
-      { line: "25", state: [["queue's list", "[ada, 1234567, eve]"]], note: "Three elements, one of them not a NetID." },
-      { line: "28", cmp: "queue.size() > 0 is true", note: "Three are waiting." },
-      { line: "29", state: [["netid", '"ada"']], note: "next returns an Object; the cast checks that it is a String, while the program runs. It is." },
-      { line: "30", out: "now helping ada", note: "The first element was a String." },
-      { line: "28", cmp: "queue.size() > 0 is true", note: "Two are waiting." },
-      { line: "29", threw: "ClassCastException", note: "next returns the Integer, and the cast throws: an Integer is not a String. The mistake was on line 24, five lines earlier." },
     ],
   },
 };
