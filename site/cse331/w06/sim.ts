@@ -17,13 +17,6 @@ const VARIANTS: Record<string, Variant> = {
   durOverload: { file: "Duration", label: "Duration whose equals takes a Duration", blank: [33, 37, 38, 39, 40, 41, 42, 43, 44], replace: OVERLOAD },
   durOverloadTagged: { file: "Duration", label: "the equals that takes a Duration, with @Override", blank: [37, 38, 39, 40, 41, 42, 43, 44], replace: OVERLOAD },
   durNoHash: { file: "Duration", label: "Duration with equals(Object) and no hashCode", blank: [40, 41, 42, 43, 44], replace: {} },
-  nanoSuper: { file: "NanoDuration", label: "NanoDuration whose equals hands a Duration to super.equals", blank: [], replace: {
-    30: "    /**\n     * @return whether o is a NanoDuration of the same length as this,\n     *     or a Duration of the same length in whole seconds\n     */",
-    36: "        return super.equals(o);",
-    40: "        Duration nd1 = new NanoDuration(5, 10, 15);",
-    41: "        Duration d = new Duration(5, 10);\n        Duration nd2 = new NanoDuration(5, 10, 30);",
-    42: "        System.out.println(\"d.equals(nd1): \" + d.equals(nd1));\n        System.out.println(\"nd1.equals(d): \" + nd1.equals(d));",
-    43: "        System.out.println(\"d.equals(nd2): \" + d.equals(nd2));\n        System.out.println(\"nd1.equals(nd2): \" + nd1.equals(nd2));" } },
   linkedNoEq: { file: "LinkedQueue", label: "LinkedQueue without equals and hashCode", blank: [69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81], replace: {} },
   eqTwo: { file: "EqualQueues", label: "EqualQueues that stops after two questions", blank: [39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49], replace: {} },
   swapFixed: { file: "Calculator", label: "the swap that checks first", blank: [], replace: {

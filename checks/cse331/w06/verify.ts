@@ -263,7 +263,7 @@ const with_ = (keysList: string[], over: Record<string, string> = {}): Record<st
 /** What the Java runs found, by name: sections 4 and 5 check the pages and keys against them. */
 type Results = {
   queues: string[]; fields: Record<string, string>; alias: boolean; declared: boolean; minKeeps: boolean; zeroKeeps: boolean;
-  patch: Record<string, string>; composed: string[]; counted: Record<string, string>; same: Record<string, string>; setCalls: string[];
+  composed: string[]; counted: Record<string, string>; same: Record<string, string>; setCalls: string[];
   equalQueues: string[]; lost: string; oneSided: Record<string, string>; ticket: boolean; lateLine: number; cheapest: string[];
   cheapName: boolean; equalQueue: Record<string, string>; equalQueueE: boolean; tableNull: boolean; objlist: boolean; store: boolean;
   printAll: { extends: boolean; exact: boolean; super: boolean };
@@ -324,8 +324,6 @@ ok("java", JSON.stringify(term("l16-value", "Queues")) === JSON.stringify(R.queu
   // NanoDuration, the patch, composition, CountedDuration, Same
   const nano = lines(out(build({ Duration: textOf("Duration"), NanoDuration: textOf("NanoDuration") }), "NanoDuration"));
   ok("java", JSON.stringify(nano) === JSON.stringify(["d.equals(nd): true", "nd.equals(d): false"]), `NanoDuration's run: ${nano}`);
-  R.patch = Object.fromEntries(lines(out(build({ Duration: textOf("Duration"), NanoDuration: textOf("NanoDuration", ran("nanoSuper", "run for #l16-subclass")) }), "NanoDuration")).map((l: string) => l.split(": ")));
-  ok("java", JSON.stringify(R.patch) === JSON.stringify({ "d.equals(nd1)": "true", "nd1.equals(d)": "true", "d.equals(nd2)": "true", "nd1.equals(nd2)": "false" }), `the patch's run: ${JSON.stringify(R.patch)}`);
   R.composed = lines(out(build({ Duration: textOf("Duration"), NanoComposed: textOf("NanoComposed") }), "NanoDuration"));
   ok("java", JSON.stringify(R.composed) === JSON.stringify(["d.equals(nd): false", "nd.equals(d): false"]), `composition: ${R.composed}`);
   R.counted = Object.fromEntries(lines(out(build({ Duration: textOf("Duration"), CountedDuration: textOf("CountedDuration") }), "CountedDuration")).map((l: string) => l.split(": ")));
@@ -530,26 +528,23 @@ public class MutProbe { public static void main(String[] a) {
       ok("java", byKey[key]?.[call] === value, `#${page} at ${key}: ${call} is ${value}; the run says ${byKey[key]?.[call]}`);
     }
   }
-  // the time line: every arc's calls, run on the version it belongs to
-  const arcs = [...pageOf("l16-subclass").matchAll(/<g class="arc [\w ]+" data-k="[\w ]+" data-calls="([^"]+)" data-version="(\w+)">/g)];
-  const nanoFiles: Record<string, Record<string, string>> = {
-    first: { Duration: textOf("Duration"), NanoDuration: textOf("NanoDuration") },
-    patch: { Duration: textOf("Duration"), NanoDuration: textOf("NanoDuration", "nanoSuper") },
-    composed: { Duration: textOf("Duration"), NanoComposed: textOf("NanoComposed") },
-  };
-  const nanoProbe = (version: string, calls: string[]) => pairs(out(build({ ...nanoFiles[version], ArcProbe: `public class ArcProbe { public static void main(String[] a) {
-    Duration d = new Duration(5, 10); var nd1 = new NanoDuration(5, 10, 15); var nd2 = new NanoDuration(5, 10, 30);
-${calls.map((c) => `    System.out.println("${c}=" + ${c});`).join("\n")} } }` }), "ArcProbe"));
-  ok("java", arcs.length === 5, `#l16-subclass draws five arcs: ${arcs.length}`);
-  for (const [, calls, version] of arcs) {
-    const want = Object.fromEntries(calls.split(" ").map((c) => c.split("=")));
-    const got = nanoProbe(version, Object.keys(want));
-    claims += Object.keys(want).length;
-    ok("java", JSON.stringify(got) === JSON.stringify(want), `#l16-subclass, ${version}: the arc says ${calls}; Java: ${JSON.stringify(got)}`);
+  // #l16-subclass: each block of calls, run on the ColorPoint it follows
+  const sub = pageOf("l16-subclass");
+  const pointsMain = ent(/<pre class="code" data-not-lecture data-java-main="Points">([\s\S]*?)<\/pre>/.exec(sub)![1]);
+  const indent = (t: string) => t.split("\n").map((l) => `        ${l}`).join("\n");
+  const callBlocks = [...sub.matchAll(/<pre class="code" data-not-lecture data-calls="(\w+)">([\s\S]*?)<\/pre>/g)];
+  ok("java", callBlocks.map((b) => b[1]).join() === "ColorPoint1,ColorPoint2,ColorPoint3", `#l16-subclass runs each ColorPoint once: ${callBlocks.map((b) => b[1])}`);
+  for (const [, version, body] of callBlocks) {
+    const shown = lines(ent(body)).map((l) => /^(\w+\.equals\(\w+\))\s+→ (true|false)$/.exec(l)!);
+    const run = made(`${classes("Point")}\n\n${classes(version)}`, `${indent(pointsMain)}\n${shown.map((m) => `        System.out.println(${m[1]});`).join("\n")}`);
+    ok("java", run.ok, `${version} compiles: ${run.err}`);
+    const got = lines(run.out);
+    shown.forEach((m, i) => { claims++; ok("java", got[i] === m[2], `#l16-subclass, ${version}: ${m[1]} is ${m[2]}; Java says ${got[i]}`); });
   }
-  ok("java", /<text x="\d+" y="\d+" class="sub">5:10<\/text>/.test(pageOf("l16-subclass")) && pageOf("l16-subclass").includes(">+15 ns<") && pageOf("l16-subclass").includes(">+30 ns<"), "the time line's labels are the probe's spans");
+  const draws = (version: string) => made(`${classes("Point")}\n\n${classes(version)}`, `${indent(pointsMain)}\n        draw(red);\n    }\n    static void draw(Point q) {`).ok;
+  ok("java", draws("ColorPoint1") && draws("ColorPoint2"), "a ColorPoint that extends Point can be drawn");
+  keyIs("cse331-w6-l16-qc-not-a-point", draws("ColorPoint3") ? "yes" : "no");
   console.log(`l16: ${claims} stated results on Lecture 16's walks match runs`);
-  keyIs("cse331-w6-l16-qc-composed", nanoProbe("composed", ["new NanoDuration(5, 10, 0).equals(new Duration(5, 10))"])["new NanoDuration(5, 10, 0).equals(new Duration(5, 10))"] === "true" ? "yes" : "no");
   keyIs("cse331-w6-l16-qc-counted", R.counted["d.equals(cd)"] === "true" && R.counted["cd.equals(d)"] === "true" ? "no" : "yes");
   keyIs("cse331-w6-l16-qc-alias", R.alias ? "yes" : "no");
   keyIs("cse331-w6-l16-qc-declared", R.declared ? "yes" : "no");
@@ -587,12 +582,14 @@ ${Object.entries(HASH).map(([k, e]) => `        { java.util.function.ToIntFuncti
     ok("java", tagPage.includes(`data-part="${k}" data-label="<code>return ${e};</code>"`), `p-tag.${k} shows return ${e};`);
     keyIs(`cse331-w6-l16-p-tag.${k}`, yn(T[k]));
   }
-  const pointUse = 'Point p = new Point(1, 2);\nPoint cp = new ColorPoint(1, 2, "red");';
-  uses(pointUse);
-  const P = made(classes("Point"), `${ind(pointUse)}\n        System.out.println(p.equals(cp) + "\\n" + cp.equals(p));`).out.split("\n");
-  keyIs("cse331-w6-l16-p-point.pcp", yn(P[0]));
-  keyIs("cse331-w6-l16-p-point.cpp", yn(P[1]));
-  keyIs("cse331-w6-l16-p-point.broken", P[0] !== P[1] ? "sym" : "?");
+  const coinUse = "Coin c = new Coin(25);\nCoin old = new DatedCoin(25, 1999);\nCoin later = new DatedCoin(25, 2024);";
+  uses(coinUse);
+  const C = made(classes("Coin"), `${ind(coinUse)}\n        System.out.println(old.equals(c) + "\\n" + c.equals(later) + "\\n" + old.equals(later) + "\\n" + c.equals(old) + "\\n" + later.equals(c));`).out.split("\n");
+  keyIs("cse331-w6-l16-p-coin.oldc", yn(C[0]));
+  keyIs("cse331-w6-l16-p-coin.clater", yn(C[1]));
+  keyIs("cse331-w6-l16-p-coin.oldlater", yn(C[2]));
+  ok("java", C[0] === C[3] && C[1] === C[4], `the coins are symmetric: ${C}`);
+  keyIs("cse331-w6-l16-p-coin.broken", C[0] === "true" && C[1] === "true" && C[2] === "false" ? "trans" : "?");
   const boxUse = "Set<Cell> set = new HashSet<Cell>();\nCell b = new Cell(1);\nset.add(b);\nb.n = 2;";
   uses(boxUse);
   const B = made(classes("Cell"), `${ind(boxUse)}\n        System.out.println(set.contains(b) + "\\n" + set.contains(new Cell(1)) + "\\n" + set.size());`).out.split("\n");
@@ -980,8 +977,6 @@ const SHOWS: Record<string, string[]> = {
   "l16-override:example": ["durOverload@Duration:32-44", "Duration:32-39,47-55"],
   "cse331-w6-l16-qc-declared": ["durOverload@Duration:34-36"],
   "l16-hash:example": ["durNoHash@Duration:40-44", "Duration:41-44,47-51,55"],
-  "l16-subclass:example": ["Duration:32-39", "NanoDuration:2-3,25-28,30-37", "nanoSuper@NanoDuration:30-37", "NanoComposed:2-4"],
-  "cse331-w6-l16-qc-composed": ["NanoComposed:31-38"],
   "l16-mutable": ["HelpQueue:31-38", "LinkedQueue:70-81"],
   "l16-mutable:example": ["EqualQueues:41-43,47-49"],
   "cse331-w6-l16-qc-instanceof": ["LinkedQueue:71-73"],

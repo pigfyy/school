@@ -1401,7 +1401,7 @@ static int power(int base, int exp) {
     <li><strong>Equal means the same abstract value.</strong> Not the same fields, and not the same object. <code>==</code> asks about the object.</li>
     <li><strong><code>equals</code> takes an <code>Object</code>.</strong> An <code>equals(Duration d)</code> is a second method, an overload, and a call through <code>Object</code>, like a <code>HashSet</code>'s, never reaches it. <code>@Override</code> catches it.</li>
     <li><strong>Equal objects, equal hash codes.</strong> Write <code>hashCode</code> from the same value as <code>equals</code>, or a <code>HashSet</code> looks in the wrong bucket.</li>
-    <li><strong>A subclass can't add to the value.</strong> A NanoDuration breaks symmetry or transitivity, whatever its <code>equals</code> says. Hold a Duration in a field instead.</li>
+    <li><strong>A subclass can't add to the value.</strong> A ColorPoint that extends Point breaks symmetry or transitivity, whatever its <code>equals</code> says. Hold a Point in a field instead.</li>
     <li><strong>A changing value gets lost in a set.</strong> Don't change an object while it sits in a <code>HashSet</code>.</li>
   </ul>
 
@@ -1728,108 +1728,122 @@ set.contains(d2): false</pre>
   <h1>When no answer exists</h1>
 
   <div class="example">
-    <p class="example-head">Worked example: a Duration with nanoseconds</p>
-    <p class="example-q">A NanoDuration is a Duration with a count of nanoseconds added, written as a subclass. Write its <code>equals</code> so that all five promises hold.</p>
-    <div class="walk" data-start="Three spans: <code>d</code> is 5 minutes 10 seconds, a plain Duration. <code>nd1</code> and <code>nd2</code> are NanoDurations 15 and 30 nanoseconds longer. An arc joins two spans when <code>equals</code> calls them equal. Press Start.">
-      <div class="walk-pic stack-pic">
-        <div class="line-side">
-          <svg class="tline" viewBox="0 0 600 230" role="img" aria-label="Three spans on a time line, and which pairs equals calls equal">
-            <line x1="40" y1="170" x2="560" y2="170" class="axis"/>
-            <g class="arc oneway" data-k="try1" data-calls="d.equals(nd1)=true nd1.equals(d)=false" data-version="first">
-              <path d="M100 160 Q200 60 300 160"/><text x="200" y="98">d says yes, nd1 says no</text></g>
-            <g class="arc yes" data-k="patch why" data-calls="d.equals(nd1)=true nd1.equals(d)=true" data-version="patch">
-              <path d="M100 160 Q200 60 300 160"/><text x="200" y="98">equal</text></g>
-            <g class="arc yes" data-k="patch why" data-calls="d.equals(nd2)=true nd2.equals(d)=true" data-version="patch">
-              <path d="M100 160 Q300 -60 500 160"/><text x="300" y="40">equal</text></g>
-            <g class="arc no" data-k="patch why" data-calls="nd1.equals(nd2)=false nd2.equals(nd1)=false" data-version="patch">
-              <path d="M300 160 Q400 60 500 160"/><text x="400" y="98">not equal</text></g>
-            <g class="arc none" data-k="comp" data-calls="d.equals(nd1)=false nd1.equals(d)=false" data-version="composed">
-              <text x="300" y="98">never equal, either way</text></g>
-            <g class="pt"><circle cx="100" cy="170" r="7"/><text x="100" y="200">d</text><text x="100" y="222" class="sub">5:10</text></g>
-            <g class="pt"><circle cx="300" cy="170" r="7"/><text x="300" y="200">nd1</text><text x="300" y="222" class="sub">+15 ns</text></g>
-            <g class="pt pt-nd2" data-k="patch why"><circle cx="500" cy="170" r="7"/><text x="500" y="200">nd2</text><text x="500" y="222" class="sub">+30 ns</text></g>
-          </svg>
-          <p class="line-say" data-when="try1">Symmetry is broken.</p>
-          <p class="line-say" data-when="patch">Transitivity is broken.</p>
-          <p class="line-say" data-when="why">No <code>equals</code> keeps all five.</p>
-          <p class="line-say ok" data-when="comp">Two separate types.</p>
-        </div>
-        <div class="walk-code">
-          <pre class="code excerpt" data-file="Duration"><div class="ln"><span class="no">32</span><span class="src">/** @return whether o is a Duration of the same length as this */</span></div>
-<div class="ln"><span class="no">33</span><span class="src">@Override</span></div>
-<div class="ln"><span class="no">34</span><span class="src">public boolean equals(Object o) {</span></div>
-<div class="ln"><span class="no">35</span><span class="src">    if (o instanceof Duration d) {</span></div>
-<div class="ln"><span class="no">36</span><span class="src">        return seconds() == d.seconds();</span></div>
-<div class="ln"><span class="no">37</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">38</span><span class="src">    return false;</span></div>
-<div class="ln"><span class="no">39</span><span class="src">}</span></div></pre>
-          <pre class="code excerpt" data-file="NanoDuration"><div class="ln"><span class="no">2</span><span class="src">public class NanoDuration extends Duration {</span></div>
-<div class="ln"><span class="no">3</span><span class="src">    private final int nano;</span></div>
-<div class="ln elide"><span class="no"></span><span class="src">...</span></div>
-<div class="ln"><span class="no">25</span><span class="src">/** @return the length of this span, in nanoseconds */</span></div>
-<div class="ln"><span class="no">26</span><span class="src">public long nanos() {</span></div>
-<div class="ln"><span class="no">27</span><span class="src">    return 1_000_000_000L * seconds() + nano;</span></div>
-<div class="ln"><span class="no">28</span><span class="src">}</span></div></pre>
-          <div data-when="start try1"><pre class="code excerpt" data-file="NanoDuration"><div class="ln"><span class="no">30</span><span class="src">/** @return whether o is a NanoDuration of the same length as this */</span></div>
-<div class="ln"><span class="no">31</span><span class="src">@Override</span></div>
-<div class="ln"><span class="no">32</span><span class="src">public boolean equals(Object o) {</span></div>
-<div class="ln"><span class="no">33</span><span class="src">    if (o instanceof NanoDuration n) {</span></div>
-<div class="ln"><span class="no">34</span><span class="src">        return nanos() == n.nanos();</span></div>
-<div class="ln"><span class="no">35</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">36</span><span class="src">    return false;</span></div>
-<div class="ln"><span class="no">37</span><span class="src">}</span></div></pre></div>
-          <div data-when="patch why"><pre class="code excerpt" data-file="NanoDuration" data-changed="nanoSuper"><div class="ln removed"><span class="no">30</span><span class="src">/** @return whether o is a NanoDuration of the same length as this */</span></div>
-<div class="ln added"><span class="no">30</span><span class="src">/**</span></div>
-<div class="ln added"><span class="no">30</span><span class="src"> * @return whether o is a NanoDuration of the same length as this,</span></div>
-<div class="ln added"><span class="no">30</span><span class="src"> *     or a Duration of the same length in whole seconds</span></div>
-<div class="ln added"><span class="no">30</span><span class="src"> */</span></div>
-<div class="ln"><span class="no">31</span><span class="src">@Override</span></div>
-<div class="ln"><span class="no">32</span><span class="src">public boolean equals(Object o) {</span></div>
-<div class="ln"><span class="no">33</span><span class="src">    if (o instanceof NanoDuration n) {</span></div>
-<div class="ln"><span class="no">34</span><span class="src">        return nanos() == n.nanos();</span></div>
-<div class="ln"><span class="no">35</span><span class="src">    }</span></div>
-<div class="ln removed"><span class="no">36</span><span class="src">    return false;</span></div>
-<div class="ln added"><span class="no">36</span><span class="src">    return super.equals(o);</span></div>
-<div class="ln"><span class="no">37</span><span class="src">}</span></div></pre></div>
-          <div data-when="comp"><pre class="code excerpt" data-file="NanoComposed"><div class="ln"><span class="no">2</span><span class="src">public class NanoDuration {</span></div>
-<div class="ln"><span class="no">3</span><span class="src">    private final Duration whole;</span></div>
-<div class="ln"><span class="no">4</span><span class="src">    private final int nano;</span></div></pre></div>
-        </div>
-      </div>
-      <ol class="walk-steps">
-        <li data-on="try1" data-ln="Duration:35-36 NanoDuration:33-34">First try: compare nanoseconds with another NanoDuration. <code>d.equals(nd1)</code> runs Duration's <code>equals</code>: <code>nd1</code> is a Duration, by <code>extends</code>, with the same whole seconds, so yes. <code>nd1.equals(d)</code> runs NanoDuration's, by dynamic dispatch: <code>d</code> isn't a NanoDuration, so no.</li>
-        <li data-on="patch" data-ln="NanoDuration:36 Duration:35-36">The usual patch: hand a plain Duration to Duration's <code>equals</code>, with <code>super.equals(o)</code>. Now <code>d</code> and <code>nd1</code> agree, and so do <code>d</code> and <code>nd2</code>. But <code>nd1</code> and <code>nd2</code> differ by 15 nanoseconds, so they aren't equal.</li>
-        <li data-on="why">Ask what each stands for. <code>d</code> is a span of whole seconds; <code>nd1</code> and <code>nd2</code> are spans of nanoseconds. If <code>d</code> were the same value as both, then <code>nd1</code> and <code>nd2</code> would be the same value as each other. They aren't. "The same abstract value" has no answer between the two classes.</li>
-        <li data-on="comp">The way out: NanoDuration holds a Duration in a field, and isn't one. It writes <code>equals</code> and <code>hashCode</code> from nanoseconds, and a Duration and a NanoDuration never compare equal.</li>
-      </ol>
+    <p class="example-head">Worked example: a point with a color</p>
+    <p class="example-q">A Point is an x and a y. ColorPoint extends Point and adds a color. Write ColorPoint's <code>equals</code> so these two promises still hold.</p>
+    <div class="words promises">
+      <div class="word"><h3>Symmetric</h3><pre class="code" data-not-lecture>a.equals(b) == b.equals(a)</pre></div>
+      <div class="word"><h3>Transitive</h3><pre class="code" data-not-lecture>a.equals(b) &amp;&amp; b.equals(c)
+  → a.equals(c)</pre></div>
     </div>
+    <p>Point compares x and y:</p>
+    <pre class="code" data-not-lecture data-java="Point">class Point {
+    int x, y;
+    Point(int x, int y) {
+        this.x = x;
+        this.y = y;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o instanceof Point q) {
+            return x == q.x &amp;&amp; y == q.y;
+        }
+        return false;
+    }
+}</pre>
+    <p>ColorPoint's first try compares x, y and the color, and only with another ColorPoint:</p>
+    <pre class="code" data-not-lecture data-java="ColorPoint1">class ColorPoint extends Point {
+    String color;
+    ColorPoint(int x, int y, String color) {
+        super(x, y);
+        this.color = color;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o instanceof ColorPoint c) {
+            return x == c.x &amp;&amp; y == c.y
+                &amp;&amp; color.equals(c.color);
+        }
+        return false;
+    }
+}</pre>
+    <p>Three points, all at (1, 2). <code>hashCode</code> is left out to keep the code short.</p>
+    <pre class="code" data-not-lecture data-java-main="Points">Point p = new Point(1, 2);
+ColorPoint red = new ColorPoint(1, 2, "red");
+ColorPoint blue = new ColorPoint(1, 2, "blue");</pre>
     <div class="steps"><ol>
-      <li data-ask="Is NanoDuration's equals wrong?">Every version breaks a promise, so the trouble isn't in the method.</li>
-      <li data-ask="Then what is?"><code>extends Duration</code>. Duration's <code>equals</code> promises symmetry and transitivity to every client. A NanoDuration handed to that client breaks one or the other, so it isn't a behavioral subtype.</li>
+      <li data-ask="Does p equal red?">It depends on who asks.
+        <pre class="code" data-not-lecture data-calls="ColorPoint1">p.equals(red)    → true
+red.equals(p)    → false</pre>
+        <p><code>p.equals(red)</code> runs Point's <code>equals</code>. <code>red</code> is a Point (ColorPoint extends Point) at (1, 2), so true.</p>
+        <p><code>red.equals(p)</code> runs ColorPoint's. <code>p</code> isn't a ColorPoint, so false.</p>
+        <p><strong>Symmetry is broken.</strong></p></li>
+      <li data-ask="Fix it: when o is a plain Point, compare only x and y?">That's the usual patch. One line changes: the last <code>return</code> hands a plain Point to Point's <code>equals</code>.
+        <pre class="code" data-not-lecture data-java="ColorPoint2">class ColorPoint extends Point {
+    String color;
+    ColorPoint(int x, int y, String color) {
+        super(x, y);
+        this.color = color;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o instanceof ColorPoint c) {
+            return x == c.x &amp;&amp; y == c.y
+                &amp;&amp; color.equals(c.color);
+        }
+        // was: return false;
+        return super.equals(o);
+    }
+}</pre>
+        <pre class="code" data-not-lecture data-calls="ColorPoint2">red.equals(p)     → true
+p.equals(blue)    → true
+red.equals(blue)  → false</pre>
+        <p>Now <code>red</code> and <code>p</code> agree both ways. But red equals p, and p equals blue, while red doesn't equal blue.</p>
+        <p><strong>Transitivity is broken.</strong></p></li>
+      <li data-ask="Is there a third try that works?">No. <code>p.equals</code> is Point's, already written, and it ignores color: p equals red and p equals blue. Symmetry then needs red equals p and blue equals p. Transitivity then needs red equals blue. So ColorPoint's <code>equals</code> either breaks a promise or ignores the color.</li>
+      <li data-ask="Then what's wrong?"><code>extends Point</code>. Make ColorPoint hold a Point in a field instead:
+        <pre class="code" data-not-lecture data-java="ColorPoint3">// no longer extends Point
+class ColorPoint {
+    Point at;
+    String color;
+    ColorPoint(int x, int y, String color) {
+        at = new Point(x, y);
+        this.color = color;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o instanceof ColorPoint c) {
+            return at.equals(c.at)
+                &amp;&amp; color.equals(c.color);
+        }
+        return false;
+    }
+}</pre>
+        <pre class="code" data-not-lecture data-calls="ColorPoint3">p.equals(red)     → false
+red.equals(p)     → false
+red.equals(blue)  → false</pre>
+        <p><code>red</code> isn't a Point any more, so Point's <code>equals</code> says false too. Every promise holds.</p></li>
+      <li data-ask="And the lecture's version?">The same story: Duration holds minutes and seconds, and NanoDuration extends it with nanoseconds. Its two tries break symmetry, then transitivity, and the fix holds a Duration in a field. It is on the <a href="#l16-code" target="_blank" rel="noopener">Lecture 16 code page</a>.</li>
     </ol></div>
   </div>
 
   <div class="rule">
-    <p><strong>A subclass can't add to the abstract value and keep the promises of <code>equals</code>.</strong></p>
+    <p><strong>A subclass that adds to the value (a color, nanoseconds) can't keep the promises of <code>equals</code>.</strong></p>
     <ul>
       <li>Hold the class in a field instead, and write <code>equals</code> and <code>hashCode</code> from the new value.</li>
       <li>A subclass that adds nothing to the value, such as one that only counts its objects, can keep the inherited <code>equals</code>.</li>
     </ul>
   </div>
 
-  <div class="check" data-id="cse331-w6-l16-qc-composed">
-    <p>Quick check: with NanoDuration holding a Duration in a field, does <code>new NanoDuration(5, 10, 0).equals(new Duration(5, 10))</code> return true?</p>
-    <pre class="code excerpt" data-file="NanoComposed"><div class="ln"><span class="no">31</span><span class="src">/** @return whether o is a NanoDuration of the same length as this */</span></div>
-<div class="ln"><span class="no">32</span><span class="src">@Override</span></div>
-<div class="ln"><span class="no">33</span><span class="src">public boolean equals(Object o) {</span></div>
-<div class="ln"><span class="no">34</span><span class="src">    if (o instanceof NanoDuration n) {</span></div>
-<div class="ln"><span class="no">35</span><span class="src">        return nanos() == n.nanos();</span></div>
-<div class="ln"><span class="no">36</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">37</span><span class="src">    return false;</span></div>
-<div class="ln"><span class="no">38</span><span class="src">}</span></div></pre>
+  <div class="check" data-id="cse331-w6-l16-qc-not-a-point">
+    <p>Quick check: with ColorPoint holding a Point in a field, does <code>draw(red)</code> compile, for a method <code>static void draw(Point q)</code>?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
+
   <div class="check" data-id="cse331-w6-l16-qc-counted">
     <p>Quick check: a subclass of Duration adds only a <code>static</code> count of the objects it has made, which belongs to the class, not to any span. Must it override <code>equals</code>, which compares lengths in seconds?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
@@ -2041,53 +2055,54 @@ Object o = b;</pre>
 
   <h2 class="practice-group">Subclasses</h2>
   <p class="note">Lesson: <a href="#l16-subclass">When no answer exists</a></p>
-  <article class="task" data-id="cse331-w6-l16-p-point" data-part-checks>
-    <h2>4. A point with a color</h2>
-    <p class="prompt">The NanoDuration bug, in new code.</p>
-    <pre class="code" data-not-lecture data-java="Point">class Point {
-    int x, y;
-    Point(int x, int y) {
-        this.x = x;
-        this.y = y;
+  <article class="task" data-id="cse331-w6-l16-p-coin" data-part-checks>
+    <h2>4. A coin with a year</h2>
+    <p class="prompt">The colored point's patch, on coins. DatedCoin extends Coin and adds a year; a plain Coin goes to Coin's <code>equals</code>.</p>
+    <pre class="code" data-not-lecture data-java="Coin">class Coin {
+    int cents;
+    Coin(int cents) {
+        this.cents = cents;
     }
 
     @Override
     public boolean equals(Object o) {
-        if (o instanceof Point p) {
-            return x == p.x &amp;&amp; y == p.y;
+        if (o instanceof Coin c) {
+            return cents == c.cents;
         }
         return false;
     }
 }
 
-class ColorPoint extends Point {
-    String color;
-    ColorPoint(int x, int y, String color) {
-        super(x, y);
-        this.color = color;
+class DatedCoin extends Coin {
+    int year;
+    DatedCoin(int cents, int year) {
+        super(cents);
+        this.year = year;
     }
 
     @Override
     public boolean equals(Object o) {
-        if (o instanceof ColorPoint c) {
-            return x == c.x &amp;&amp; y == c.y
-                &amp;&amp; color.equals(c.color);
+        if (o instanceof DatedCoin d) {
+            return cents == d.cents &amp;&amp; year == d.year;
         }
-        return false;
+        return super.equals(o);
     }
 }</pre>
-    <pre class="code" data-not-lecture>Point p = new Point(1, 2);
-Point cp = new ColorPoint(1, 2, "red");</pre>
-    <div class="answer-spec" data-part="pcp" data-label="Is <code>p.equals(cp)</code> true?"></div>
-    <div class="answer-spec" data-part="cpp" data-label="Is <code>cp.equals(p)</code> true?"></div>
+    <pre class="code" data-not-lecture>Coin c = new Coin(25);
+Coin old = new DatedCoin(25, 1999);
+Coin later = new DatedCoin(25, 2024);</pre>
+    <div class="answer-spec" data-part="oldc" data-label="Is <code>old.equals(c)</code> true?"></div>
+    <div class="answer-spec" data-part="clater" data-label="Is <code>c.equals(later)</code> true?"></div>
+    <div class="answer-spec" data-part="oldlater" data-label="Is <code>old.equals(later)</code> true?"></div>
     <div class="answer-spec" data-part="broken" data-options="sym:Symmetric|trans:Transitive|refl:Reflexive" data-label="Which promise breaks?"></div>
     <ol class="hints">
-      <li>Which class's <code>equals</code> runs for each call?</li>
+      <li>For each call, which class's <code>equals</code> runs, and which branch does it take?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>p.equals(cp)</code> runs Point's: a ColorPoint is a Point, at 1, 2. True.</li>
-      <li><code>cp.equals(p)</code> runs ColorPoint's, by dynamic dispatch: <code>p</code> isn't a ColorPoint. False.</li>
-      <li class="answer">Yes; no; symmetric.</li>
+      <li><code>old.equals(c)</code> runs DatedCoin's. <code>c</code> isn't a DatedCoin, so <code>super.equals(c)</code> compares cents: true.</li>
+      <li><code>c.equals(later)</code> runs Coin's. <code>later</code> is a Coin worth 25: true.</li>
+      <li><code>old.equals(later)</code> runs DatedCoin's. Both are DatedCoins, and 1999 isn't 2024: false.</li>
+      <li class="answer">Yes; yes; no. old equals c and c equals later, but old doesn't equal later: transitive.</li>
     </ol></div></div>
   </article>
 

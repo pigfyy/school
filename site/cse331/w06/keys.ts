@@ -168,7 +168,7 @@ export const keys: Keys = {
   ]),
   "cse331-w6-l16-qc-min": yesno("no", yes("d1 and d2 are equal by equals. What does return min give for each?")),
   "cse331-w6-l16-qc-zero": yesno("yes", no("Equal objects get 0 and 0. Does the rule ask anything of unequal objects?")),
-  "cse331-w6-l16-qc-composed": yesno("no", yes("This equals asks o instanceof NanoDuration. Is a Duration one?")),
+  "cse331-w6-l16-qc-not-a-point": yesno("no", yes("This ColorPoint has no extends. Is it a Point?")),
   "cse331-w6-l16-qc-counted": yesno("no", yes("Does the count change what span an object stands for? Then is Duration's equals already right for it?")),
   "cse331-w6-l16-qc-instanceof": choice("spec", [
     m("compile", "compiles", "A class may test instanceof against itself; that compiles."),
@@ -188,11 +188,12 @@ export const keys: Keys = {
   "cse331-w6-l16-p-tag.plain": yesno("no", yes("Do \"Java\" and \"JAVA\" have the same String hash code?")),
   "cse331-w6-l16-p-tag.length": yesno("yes", no("Two names equal up to case have the same length. Does the rule ask more?")),
   "cse331-w6-l16-p-tag.lower": yesno("yes", no("Equal tags' names are the same String once lower-cased.")),
-  "cse331-w6-l16-p-point.pcp": yesno("yes", no("p.equals runs Point's: is a ColorPoint a Point at 1, 2?")),
-  "cse331-w6-l16-p-point.cpp": yesno("no", yes("cp.equals runs ColorPoint's, by dynamic dispatch. Is p a ColorPoint?")),
-  "cse331-w6-l16-p-point.broken": choice("sym", [
-    m("trans", "trans", "Only two objects are involved."),
-    m("refl", "refl", "Each object here equals itself."),
+  "cse331-w6-l16-p-coin.oldc": yesno("yes", no("old.equals runs DatedCoin's. c isn't a DatedCoin, so which line runs?")),
+  "cse331-w6-l16-p-coin.clater": yesno("yes", no("c.equals runs Coin's, which compares only cents.")),
+  "cse331-w6-l16-p-coin.oldlater": yesno("no", yes("Both are DatedCoins. Do their years match?")),
+  "cse331-w6-l16-p-coin.broken": choice("trans", [
+    m("sym", "sym", "Check old.equals(c) and c.equals(old): both compare cents."),
+    m("refl", "refl", "Does any coin fail to equal itself?"),
   ]),
   "cse331-w6-l16-p-box.b": yesno("no", yes("b was filed under hash code 1. What is its hash code now?")),
   "cse331-w6-l16-p-box.one": yesno("no", yes("The bucket for 1 holds b. Does new Cell(1) equal b now?")),
