@@ -599,16 +599,33 @@ ${Object.entries(HASH).map(([k, e]) => `        { java.util.function.ToIntFuncti
 // Lecture 17
 // Each pre[data-run] is the body of main in Main.java, with the pre[data-java] its data-with names: a static method goes
 // in Main, a class after it. Its pre[data-out] is what javac or java printed, quoting the line it stopped at.
-type Run = { compiled: boolean; at?: string; msg?: string; out: string[]; threw?: string };
-const runOf = (stmts: string, withNames: string[] = []): Run => {
+type Run = { compiled: boolean; line?: number; at?: string; msg?: string; out: string[]; threw?: string };
+// Main.java for a run, and the rows a step-through shows (week.ts builds the same): each piece its data-with names, then
+// a blank row, then the statements, numbered from 1. toDisplay maps a Main.java line to its row.
+const layout = (stmts: string, withNames: string[] = []) => {
   const pieces = withNames.map((n) => classes(n));
-  const pad = (t: string, n: number) => t.split("\n").map((l) => (l ? " ".repeat(n) + l : l)).join("\n");
-  const methods = pieces.filter((p) => p.startsWith("static ")).map((p) => pad(p, 4)).join("\n\n");
-  const types = pieces.filter((p) => !p.startsWith("static ")).join("\n\n");
-  const src = `${IMPORTS}public class Main {\n${methods}\n    public static void main(String[] args) {\n${pad(stmts, 8)}\n    }\n}\n${types}\n`;
+  const display = [...pieces.flatMap((p) => [...p.split("\n"), ""]), ...stmts.split("\n")];
+  const starts: number[] = [];
+  let rows = 0;
+  for (const p of pieces) { starts.push(rows); rows += p.split("\n").length + 1; }
+  const src = [...IMPORTS.split("\n").slice(0, -1), "public class Main {"];
+  const toDisplay = new Map<number, number>();
+  const put = (lines: string[], indent: number, first: number | null) => lines.forEach((l, k) => {
+    src.push(l ? " ".repeat(indent) + l : l);
+    if (first !== null) toDisplay.set(src.length, first + k + 1);
+  });
+  pieces.forEach((p, i) => { if (p.startsWith("static ")) put([...p.split("\n"), ""], 4, starts[i]); });
+  put(["public static void main(String[] args) {"], 4, null);
+  put(stmts.split("\n"), 8, rows);
+  put(["    }", "}"], 0, null);
+  pieces.forEach((p, i) => { if (!p.startsWith("static ")) put(p.split("\n"), 0, starts[i]); });
+  return { src: src.join("\n") + "\n", display, toDisplay };
+};
+const runOf = (stmts: string, withNames: string[] = []): Run => {
+  const { src } = layout(stmts, withNames);
   const at = (n: number) => src.split("\n")[n - 1].trim();
   const b = build({ Main: src });
-  if (!b.ok) { const m = /Main\.java:(\d+): error: ([^\n]*)/.exec(b.err)!; return { compiled: false, at: at(Number(m[1])), msg: m[2], out: [] }; }
+  if (!b.ok) { const m = /Main\.java:(\d+): error: ([^\n]*)/.exec(b.err)!; return { compiled: false, line: Number(m[1]), at: at(Number(m[1])), msg: m[2], out: [] }; }
   const r = jrun(b.dir, ["Main"]);
   const threw = /^Exception in thread "main" (?:java\.lang\.)?(\w+)/m.exec(r.stderr)?.[1];
   const frame = /at Main\.\w+\(Main\.java:(\d+)\)/.exec(r.stderr);
@@ -721,7 +738,7 @@ function resolve(ev: TraceState, path: string) {
   for (const seg of rest) v = (v as JavaObject | null | undefined)?.fields?.[seg];
   return v;
 }
-const render = (v: JavaValue | undefined) => (v === undefined ? "(not visible)" : v === null ? "null" : typeof v === "string" ? JSON.stringify(v) : typeof v !== "object" ? String(v) : v.str !== undefined ? v.str : Array.isArray(v) ? `[${v.join(", ")}]` : JSON.stringify(v));
+const render = (v: JavaValue | undefined): string => (v === undefined ? "(not visible)" : v === null ? "null" : typeof v === "string" ? JSON.stringify(v) : typeof v !== "object" ? String(v) : v.str !== undefined ? v.str : v.items ? `[${v.items.map(render).join(", ")}]` : Array.isArray(v) ? `[${v.join(", ")}]` : JSON.stringify(v));
 // steps: each consumes the next run of events whose lines are in its line set; its values must be the state right
 // after (the next event, or `final`)
 function fitSteps<Ev extends { line: number }, After>(name: string, T: Stepper, E: Ev[], final: After, stateOk: (s: StepperStep, after: Ev | After, evs: Ev[]) => string[]) {
@@ -788,6 +805,64 @@ for (const [name, files, cls] of [["swap", CALC(), "Calculator"]] as [name: stri
   const printed = name === "swap" ? calc(T.input + "\n").out : lines(jrun(build(files).dir, [cls]).stdout);
   ok("narration", JSON.stringify(T.steps.filter((s) => s.out !== undefined).map((s) => s.out)) === JSON.stringify(printed), `${name}: the steps print what the program prints: ${printed}`);
   countFacts(T);
+}
+// A double outside a JSON string becomes {"str": its written form}, so 1.0 shows as 1.0, not 1.
+const keepDoubles = (json: string) => {
+  let out = "", inStr = false;
+  for (let i = 0; i < json.length; i++) {
+    const c = json[i];
+    if (inStr) { out += c; if (c === "\\") out += json[++i]; else if (c === '"') inStr = false; continue; }
+    if (c === '"') { inStr = true; out += c; continue; }
+    const num = /^-?\d+\.\d+(?:E-?\d+)?/.exec(json.slice(i));
+    if (num && !/[\w.]/.test(json[i - 1] ?? "")) { out += `{"str":"${num[0]}"}`; i += num[0].length - 1; continue; }
+    out += c;
+  }
+  return out;
+};
+// Lecture 17's programs: each step-through on the rows week.ts builds from the page's own code (layout, above). A run
+// is traced under Tracer, its Main.java lines mapped to rows; a javac step-through must stop on the row javac refuses.
+{
+  const html17 = ["l17-cast", "l17-generic", "l17-bound", "l17-invariant", "l17-wildcard", "l17-erasure"].map(pageOf).join("\n");
+  const placed = [...html17.matchAll(/<div class="code-step" data-program="(\w+)"><\/div>/g)].map((m) => m[1]);
+  ok("narration", JSON.stringify([...placed].sort()) === JSON.stringify(Object.keys(W.PROGRAMS).sort()), `every program step-through is on a page once: ${placed}`);
+  for (const name of placed) {
+    const P = W.PROGRAMS[name];
+    const m = new RegExp(`<pre class="code" data-not-lecture data-run="${name}"(?: data-with="([\\w ]+)")?>([\\s\\S]*?)</pre>`).exec(html17)!;
+    const { src, display, toDisplay } = layout(ent(m[2]), m[1] ? m[1].split(" ") : []);
+    const term = lines(ent(new RegExp(`<pre class="wp-term" data-out="${name}">([\\s\\S]*?)</pre>`).exec(html17)![1]));
+    const shown = P.steps.flatMap((s) => [...(s.out !== undefined ? [s.out] : []), ...(s.err || [])]);
+    ok("narration", term[0] === (P.javac ? "$ javac Main.java" : "$ java Main") && JSON.stringify(shown) === JSON.stringify(term.slice(1)), `${name}: the console ends as the terminal above it shows: ${JSON.stringify(shown)}`);
+    for (const s of P.steps) for (const l of W.lineList(s.line)) ok("narration", (display[l - 1] ?? "").trim() !== "", `${name}: step "${s.line}" names a blank row ${l}`);
+    const r = RUNS[name];
+    if (P.javac) {
+      const last = W.lineList(P.steps.at(-1)!.line).at(-1);
+      ok("narration", !r.compiled && toDisplay.get(r.line!) === last, `${name}: the last step stops on row ${last}; javac refuses row ${toDisplay.get(r.line!)}`);
+      const read = P.steps.flatMap((s) => W.lineList(s.line));
+      ok("narration", read.every((l, i) => !i || l > read[i - 1]), `${name}: javac's steps read rows in order, none past the one it refuses: ${read}`);
+      continue;
+    }
+    const b = build({ Main: src }, ["-g", "-XDstringConcat=inline"]);
+    ok("narration", b.ok, `${name} compiles for Tracer: ${b.err}`);
+    const raw = execFileSync("java", ["-cp", `${tracerDir}:${b.dir}`, "Tracer", "Main", "main", "-cp", b.dir, "Main"], { encoding: "utf8", maxBuffer: 1 << 26, timeout: 120000 });
+    const rows = raw.trim().split("\n").map((l): TraceRow => JSON.parse(keepDoubles(l)));
+    const E = rows.filter((x): x is TraceState => "line" in x && toDisplay.has(x.line!) && !/^\s*}\s*$/.test(display[toDisplay.get(x.line!)! - 1]))
+      .map((x) => ({ ...x, line: toDisplay.get(x.line!)! }));
+    const classAt = (row: number) => display.slice(0, row).reverse().map((t) => /^class (\w+)/.exec(t)?.[1]).find(Boolean);
+    let main = 0;
+    const mainAt = E.map((ev) => (ev.method === "main" ? (main = ev.line) : main));
+    fitSteps(name, { file: "", show: "", lang: "java", start: P.start, steps: P.steps }, E, E.at(-1)!, (s, after, evs) => {
+      const bad: string[] = [];
+      for (const [label, value] of s.state || []) { const v = resolve(after, label); if (value !== render(v)) bad.push(`${label} = ${value} (Java: ${render(v)})`); }
+      const last = evs.at(-1)!;
+      const frames = last.method === "main" ? [`main at ${last.line}`] : [`${last.method === "<init>" ? `new ${classAt(last.line)}` : last.method} at ${last.line}`, `main at ${mainAt[E.indexOf(last)]}`];
+      if (s.stack && JSON.stringify(s.stack) !== JSON.stringify(frames)) bad.push(`stack ${s.stack} (Java: ${frames})`);
+      return bad;
+    });
+    const end = rows.find((x) => "threw" in x), threw = P.steps.filter((s) => s.threw);
+    ok("narration", end ? threw.length === 1 && threw[0] === P.steps.at(-1) && end.threw!.replace(/^java\.lang\./, "").startsWith(threw[0].threw!) : !threw.length, `${name}: the run ends ${end ? `by ${end.threw}` : "normally"}, as its steps say`);
+    P.steps.forEach((s) => { traceFacts += (s.state || []).length + (s.stack ? 1 : 0) + (s.threw ? 1 : 0) + (s.out !== undefined ? 1 : 0); });
+  }
+  console.log(`narration: ${placed.length} Lecture 17 step-throughs on the pages' own code`);
 }
 console.log(`narration: ${Object.keys(W.TRACES).length} code steppers, ${traceFacts} stated facts matched to real runs`);
 

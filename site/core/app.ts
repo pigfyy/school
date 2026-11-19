@@ -329,8 +329,9 @@ export type TraceStep = {
   cmp?: string;
   note: string;
 };
-export type TraceOptions = { pre: HTMLElement; steps: TraceStep[]; intro?: string; cmd?: string };
-function trace(box: HTMLElement, { pre, steps, intro, cmd }: TraceOptions) {
+/** valuesTitle names the values panel ("Values" by default; "What javac knows" for a compile). */
+export type TraceOptions = { pre: HTMLElement; steps: TraceStep[]; intro?: string; cmd?: string; valuesTitle?: string };
+function trace(box: HTMLElement, { pre, steps, intro, cmd, valuesTitle = "Values" }: TraceOptions) {
   const rows = new Map($$(".ln[data-line]", pre).map((r) => [Number(r.dataset.line), r]));
   const back = el("button", { class: "btn", type: "button", text: "← Back" });
   const next = el("button", { class: "btn primary", type: "button" });
@@ -346,7 +347,7 @@ function trace(box: HTMLElement, { pre, steps, intro, cmd }: TraceOptions) {
   box.classList.add("trace");
   box.replaceChildren(...(intro ? [el("p", { class: "tr-intro", text: intro })] : []),
     el("div", { class: "tr-grid" }, pre,
-      el("div", { class: "tr-side" }, panel("Call stack", stack), panel("Values", state)),
+      el("div", { class: "tr-side" }, panel("Call stack", stack), panel(valuesTitle, state)),
       el("div", { class: "tr-say" }, el("div", { class: "tr-bar" }, back, next, el("span", { class: "tr-dots" }, ...dots)), head, note),
       panel("Console", con, "tr-con")));
   TRACE_NEXT.set(box, () => { if (k === steps.length) return false; next.click(); return true; });

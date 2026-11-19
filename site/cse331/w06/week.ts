@@ -4,6 +4,8 @@
      .code-index a[data-to]     a code page's index: scrolls to the element with that id
      .code-step[data-trace]     a real run (W6Sim.TRACES) in core's debugger view (api.trace), on rows copied from the
                                 code page of the session it is on (the page id's prefix: l15, s5, l16, l17)
+     .code-step[data-program]   a Lecture 17 program (W6Sim.PROGRAMS) in the same view, on rows numbered from the page's
+                                own pre[data-run] and the pre[data-java] it uses
      .walk                      a worked example's own picture (the page and the data behind it, hash buckets, a type
                                 ladder, …), lit one step at a time
      .dur-versions              the home page's four versions of Duration (W6Sim.VERSIONS): pick one, see its methods
@@ -58,6 +60,30 @@ week.widgets = function ({ $, $$, el, trace }) {
       pre: traceRows(box, T), intro: T.start, cmd: T.cmd,
       steps: T.steps.map((s) => ({
         lines: W.lineList(s.line), state: s.state, cmp: s.cmp, note: s.note, flight: s.threw,
+        out: s.out === undefined ? undefined : [s.out], frames: s.stack?.map(frame),
+      })),
+    });
+  });
+
+  // .code-step[data-program]: a Lecture 17 program (W6Sim.PROGRAMS), its rows built from the page's own code: the
+  // pre[data-java] its pre[data-run] names in data-with, each followed by a blank row, then the run, numbered from 1.
+  $$(".code-step[data-program]").forEach((box) => {
+    const name = box.dataset.program!, P = W.PROGRAMS[name];
+    const run = $(`pre[data-run="${name}"]`)!;
+    // core has split each pre into highlighted span.line rows by now; a row is a copy of one, or blank between pieces
+    const linesOf = (p: HTMLElement): Node[][] => {
+      const spans = $$(":scope > .line", p);
+      return spans.length ? spans.map((l) => [...l.cloneNode(true).childNodes]) : p.textContent.split("\n").map((t) => [document.createTextNode(t)]);
+    };
+    const pieces = (run.dataset.with ? run.dataset.with.split(" ") : []).flatMap((n) => [...linesOf($(`pre[data-java="${n}"]`)!), []]);
+    const rows = [...pieces, ...linesOf(run)].map((nodes, i) =>
+      el("div", { class: "ln", "data-line": String(i + 1) }, el("span", { class: "no", text: String(i + 1) }), el("span", { class: "src" }, ...(nodes.length ? nodes : [" "]))));
+    const pre = el("pre", { class: "code excerpt" }, ...rows);
+    splitIndent(pre);
+    trace(box, {
+      pre, intro: P.start, cmd: P.javac ? "$ javac Main.java" : "$ java Main", valuesTitle: P.javac ? "What javac knows" : undefined,
+      steps: P.steps.map((s) => ({
+        lines: W.lineList(s.line), state: s.state, note: s.note, flight: s.threw, err: s.err,
         out: s.out === undefined ? undefined : [s.out], frames: s.stack?.map(frame),
       })),
     });
