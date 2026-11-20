@@ -158,6 +158,22 @@ with a name no other week uses.
   (`svg.htree[data-step]`, with `data-cmp` circling the moving item) and have `verify.ts` match the pictures to the
   real algorithm. Wrong-answer feedback never reveals the answer. No "check by brute force" buttons.
 - No per-problem source lines; say where problems come from once, in the page intro.
+- **Teach the edges, not only the center.** The student lost exam points on questions that change one condition the
+  lecture took for granted (duplicates, a negative weight, a node already done, n replaced by 2ⁿ). So, on every lecture:
+  - **A near miss per idea** where one exists: two small cases side by side (`.pair`, each with a `.verdict`) that
+    differ in one thing and get opposite answers, shown with the example, before the rule (CSE 332 w06's two
+    triangles: an edge to a done node vs. to a waiting one).
+  - **Conditions in every rule box**: say what it assumes and when it fails ("final, *if no weight is negative*";
+    "Θ(|V| + |E|) with an adjacency list; Θ(|V|²) with a matrix").
+  - **One "Guess first" check on the goals page**, answered on a later page that it links to.
+  - **Every practice page ends with traps**: almost-true statements as `article.task[data-compact]` with an
+    always / sometimes / never choice, each solution naming the smallest case that decides it.
+- **Answer the follow-up as a check, not a reveal.** After a stepper, the natural next question ("so what is the path
+  to 7?") is a quick check the student answers from the finished state, not a `.steps` reveal.
+- **CSE 332 graphs** (weeks 6 onward): `site/cse332/w06/sim.ts` (graphs by name, BFS, DFS, hasCycle, Dijkstra's,
+  Prim's, Kruskal's) and `graph.ts` (`.gx` pictures, `.gx-step` steppers, `.gx-pic` still steps) are loaded by later
+  weeks' pages with `../w06/` paths; add new graphs there. `checks/cse332/graphs.ts` holds the independent algorithms
+  and the page-key checks each week's `verify.ts` calls.
 
 ## 5. Verify, once, at the end
 

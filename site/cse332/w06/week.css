@@ -1,0 +1,112 @@
+/* CSE 332 weeks 6 and 7: the graph pictures and steppers (graph.ts), word cards with tiny graphs, the near-miss
+   pairs and the trap sets. Week 7's page loads this file too. Base tokens only. */
+
+/* GRAPH ---------------------------------------------------------------- the picture */
+.gx, .gx-svgbox { margin: 0.4rem 0 0.6rem; }
+svg.gx-svg { display: block; width: 100%; height: auto; }
+.gx-edge { fill: none; stroke: var(--line-strong); stroke-width: 2.25; }
+.gx-edge.head { fill: var(--line-strong); stroke: none; }
+.gx-edge.tree, .gx-edge.pick { stroke: var(--accent); stroke-width: 4; }
+.gx-edge.tree.head, .gx-edge.pick.head { fill: var(--accent); stroke: none; }
+.gx-edge.look { stroke: var(--amber); stroke-width: 3; stroke-dasharray: 7 5; }
+.gx-edge.look.head { fill: var(--amber); stroke: none; }
+.gx-edge.back { stroke: var(--wrong); stroke-width: 4; }
+.gx-edge.back.head { fill: var(--wrong); stroke: none; }
+.gx-edge.cross, .gx-edge.fwd { stroke: var(--ink-soft); stroke-width: 2.5; stroke-dasharray: 3 4; }
+.gx-edge.cross.head, .gx-edge.fwd.head { fill: var(--ink-soft); stroke: none; }
+.gx-edge.reject { stroke: var(--line); stroke-width: 2; stroke-dasharray: 2 5; }
+.gx-edge.reject.head { fill: var(--line); stroke: none; }
+.gx-w { font: 600 13px var(--mono); fill: var(--ink-soft); paint-order: stroke; stroke: var(--surface); stroke-width: 4px; stroke-linejoin: round; }
+.gx-w.tree, .gx-w.pick { fill: var(--accent-deep); }
+.gx-w.reject { fill: var(--ink-faint); }
+.gx-node circle { fill: var(--surface); stroke: var(--ink); stroke-width: 1.75; }
+.gx-node text { font: 600 14px var(--mono); fill: var(--ink); }
+.gx-node.seen circle { fill: var(--amber-tint); stroke: var(--amber); stroke-width: 2.5; }
+.gx-node.done circle { fill: var(--right-tint); stroke: var(--right); stroke-width: 2.5; }
+.gx-node.cur circle, .gx-node.mark circle { fill: var(--accent); stroke: var(--accent-deep); stroke-width: 2.5; }
+.gx-node.cur text, .gx-node.mark text { fill: #fff; }
+.gx-key { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.85rem; color: var(--ink-soft); margin: 0 0 0.3rem; }
+.gx-key span::before { content: ""; display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 50%; vertical-align: -0.1rem; margin-right: 0.35rem; border: 2px solid var(--ink); background: var(--surface); }
+.gx-key .k-cur::before { border-color: var(--accent-deep); background: var(--accent); }
+.gx-key .k-seen::before { border-color: var(--amber); background: var(--amber-tint); }
+.gx-key .k-done::before { border-color: var(--right); background: var(--right-tint); }
+.gx-key .k-tree::before, .gx-key .k-back::before, .gx-key .k-look::before, .gx-key .k-cross::before { border-radius: 2px; height: 0; width: 1.2rem; border-width: 2px 0 0; background: none; vertical-align: 0.25rem; }
+.gx-key .k-tree::before { border-top: 4px solid var(--accent); }
+.gx-key .k-back::before { border-top: 4px solid var(--wrong); }
+.gx-key .k-look::before { border-top: 3px dashed var(--amber); }
+.gx-key .k-cross::before { border-top: 3px dotted var(--ink-soft); }
+
+/* GRAPH ---------------------------------------------------------------- table, queue/stack/PQ, stepper */
+.gx-table { overflow-x: auto; margin: 0.2rem 0 0.4rem; }
+table.gx-tab { border-collapse: collapse; font-size: 0.85rem; min-width: 0; }
+table.gx-tab th, table.gx-tab td { border: 1px solid var(--line); padding: 0.2rem 0.45rem; text-align: center; min-width: 1.9rem; }
+table.gx-tab thead th { font-family: var(--mono); background: var(--paper); }
+table.gx-tab thead th.cur { background: var(--accent); color: #fff; }
+table.gx-tab tbody th { text-align: left; font-weight: 600; color: var(--ink-soft); white-space: nowrap; background: var(--paper); }
+table.gx-tab td { font-family: var(--mono); font-weight: 600; }
+table.gx-tab td.chg { background: var(--amber-tint); box-shadow: inset 0 0 0 2px var(--amber); }
+.gx-list { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem; margin: 0.3rem 0; font-size: 0.85rem; }
+.gx-lab { font-weight: 600; color: var(--ink-soft); margin-right: 0.25rem; }
+.gx-chip { font: 600 0.85rem var(--mono); padding: 0.12rem 0.5rem; border: 1.5px solid var(--s1); background: var(--s1-tint, var(--surface)); border-radius: var(--r-sm); white-space: nowrap; }
+.gx-chip.gone { border-color: var(--line); color: var(--ink-faint); text-decoration: line-through; background: none; }
+.gx-chip.hot { border-color: var(--amber); background: var(--amber-tint); }
+.gx-list.out .gx-chip { border-color: var(--right); background: var(--right-tint); }
+.gx-none { color: var(--ink-faint); font-style: italic; }
+.gx-say { font-size: 0.92rem; background: var(--paper); border-radius: var(--r-sm); padding: 0.5rem 0.75rem; margin: 0.3rem 0 0; }
+.gx-pic { margin: 0.3rem 0 0.6rem; }
+.gx-pic .gx-svgbox { max-width: 30rem; }
+
+.example:has(.gx-step) { max-width: none; }
+.gx-stepper { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 0.75rem 1.25rem; align-items: start; margin: 0.5rem 0 1rem; }
+.gx-stepper .gx-main { min-width: 0; }
+.gx-stepper .gx-side { min-width: 0; position: sticky; top: 1rem; }
+.gx-stepper pre.gx-code { margin: 0; font-size: 0.78rem; overflow-x: auto; }
+.gx-stepper .controls { margin: 0.4rem 0 0; }
+.gx-stepper .step-say { background: var(--paper); border-radius: var(--r-sm); padding: 0.6rem 0.8rem; margin: 0.5rem 0 0; min-height: 4.5rem; }
+
+/* side by side: two small cases that differ in one thing (a near miss) */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin: 0.5rem 0 1rem; }
+.pair > div { min-width: 0; padding: 0.7rem 0.85rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.pair h3 { font-family: var(--display); font-size: 1.05rem; margin: 0 0 0.2rem; color: var(--accent-deep); }
+.pair .gx { max-width: 15rem; }
+.pair p { margin: 0.3rem 0 0; font-size: 0.93rem; }
+.pair .verdict { font-weight: 600; }
+.pair .verdict.yes { color: var(--right); }
+.pair .verdict.no { color: var(--wrong); }
+
+/* word cards: a tiny graph instead of tiny code */
+.word .gx { max-width: 12rem; margin: 0.2rem 0 0.4rem; }
+.word.wide .pair .gx { max-width: 28rem; }
+.goals li { margin-bottom: 0.45rem; }
+.practice-group { margin-top: 2.75rem; padding-top: 1.1rem; border-top: 2px solid var(--line); }
+.practice-group + .note { margin-top: -0.4rem; }
+.task .gx { max-width: 26rem; }
+.cheat .gx { max-width: 14rem; }
+table.vals.ops td, table.vals.ops th { text-align: left; }
+.matrix { border-collapse: collapse; font: 600 0.9rem var(--mono); margin: 0.3rem 0 0.6rem; }
+.matrix th, .matrix td { border: 1px solid var(--line); width: 2rem; height: 1.9rem; text-align: center; padding: 0; }
+.matrix th { background: var(--paper); color: var(--ink-soft); }
+.matrix td.on { background: var(--accent-tint); color: var(--accent-deep); }
+.matrix td.hit { box-shadow: inset 0 0 0 2px var(--amber); background: var(--amber-tint); }
+.adj { list-style: none; padding: 0; margin: 0.3rem 0 0.6rem; font: 0.9rem var(--mono); }
+.adj li { display: flex; align-items: center; gap: 0.3rem; margin: 0.2rem 0; }
+.adj b { display: inline-block; width: 1.8rem; text-align: center; border: 1.5px solid var(--ink); border-radius: var(--r-sm); background: var(--paper); }
+.adj span { padding: 0.05rem 0.45rem; border: 1.5px solid var(--s1); border-radius: var(--r-sm); }
+.adj span.hit { border-color: var(--amber); background: var(--amber-tint); }
+.adj em { color: var(--ink-faint); font-style: normal; }
+.rep-row { display: grid; grid-template-columns: repeat(3, minmax(0, auto)); gap: 1rem 1.75rem; align-items: start; justify-content: start; }
+.rep-row figure { margin: 0; min-width: 0; }
+.rep-row figcaption { font-size: 0.85rem; color: var(--ink-soft); margin-bottom: 0.2rem; }
+
+@media (max-width: 860px) {
+  .gx-stepper { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  .gx-stepper .gx-side { position: static; }
+  .gx-stepper pre.gx-code { max-height: calc(7 * 1.55em + 1.2rem); overflow-y: auto; }
+  .rep-row { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 600px) {
+  .pair { grid-template-columns: minmax(0, 1fr); }
+  table.gx-tab { font-size: 0.75rem; }
+  table.gx-tab th, table.gx-tab td { padding: 0.15rem 0.25rem; min-width: 1.4rem; }
+  .gx-chip { font-size: 0.75rem; padding: 0.1rem 0.35rem; }
+}

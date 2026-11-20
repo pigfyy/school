@@ -1,0 +1,1292 @@
+<!doctype html>
+<!--
+  CSE 332 (26au) · Week 6 (Mon Nov 2 – Fri Nov 6), plus Lecture 14 (Fri Oct 30), which opened graphs and had no page.
+  Built with the course-teaching-site skill from week 5's page and CSE 331's Lecture 14 shape.
+  Sources (materials/cse332/w06/): Lectures 14–16 (Graphs 1–3, slides and speaker notes), Section 6 (slides, worksheet,
+  official solutions), calendar, tasks. Section 6's worksheet also lists two Dijkstra problems; they are practiced in
+  week 7's Section 7, whose worksheet repeats them. Graded work (EX5–EX7) is listed by due date only.
+  Graphs, runs and every computed answer come from sim.ts and are rechecked by checks/cse332/w06/verify.ts.
+  Every stateful element has a stable data-id. Change the id when the question changes.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSE 332 week 6</title>
+<link rel="stylesheet" href="../../core/fonts.css">
+<link rel="stylesheet" href="../../core/base.css">
+<link rel="stylesheet" href="../../core/katex/katex.min.css">
+<link rel="stylesheet" href="week.css">
+<link rel="icon" href="../../favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="../../favicon.png" sizes="512x512">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png" sizes="180x180">
+</head>
+<body data-course="cse332" data-week="w06">
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+
+<nav class="rail" aria-label="Week 6 modules">
+  <div class="rail-top">
+    <a class="brand" href="#home"><span class="brand-kicker">CSE 332 · week 6</span>Graphs<small>words · storing a graph · BFS, DFS, Dijkstra's · Section 6</small></a>
+    <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
+  </div>
+  <div class="rail-body" id="rail-body">
+    <div>
+      <h2>Lecture 14: Graphs 1 <span class="today" data-date="2026-10-30">Fri Oct 30</span></h2>
+      <ol class="modules">
+        <li><a href="#l14-goals">What this lecture is for</a></li>
+        <li><a href="#l14-words">Graph words, in tiny pictures</a></li>
+        <li><a href="#l14-count">How many edges?</a></li>
+        <li><a href="#l14-model">Which graph is it?</a></li>
+        <li><a href="#l14-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Lecture 15: Graphs 2 <span class="today" data-date="2026-11-02">Mon Nov 2</span></h2>
+      <ol class="modules">
+        <li><a href="#l15-goals">What this lecture is for</a></li>
+        <li><a href="#l15-reps">One graph, stored two ways</a></li>
+        <li><a href="#l15-pick">List or matrix?</a></li>
+        <li><a href="#l15-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Lecture 16: Graphs 3 <span class="today" data-date="2026-11-04">Wed Nov 4</span></h2>
+      <ol class="modules">
+        <li><a href="#l16-goals">What this lecture is for</a></li>
+        <li><a href="#l16-bfs">Breadth-first: by layers</a></li>
+        <li><a href="#l16-dfs">Depth-first: as deep as it goes</a></li>
+        <li><a href="#l16-cycles">A cycle is a back edge</a></li>
+        <li><a href="#l16-dijkstra">Dijkstra's: least weight</a></li>
+        <li><a href="#l16-negative">Why no negative weights</a></li>
+        <li><a href="#l16-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Section 6: Graphs <span class="today" data-date="2026-11-05">Thu Nov 5</span></h2>
+      <ol class="modules">
+        <li><a href="#s6-goals">What this section is for</a></li>
+        <li><a href="#s6-table">Reading a BFS table</a></li>
+        <li><a href="#s6-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Later this week</h2>
+      <ul class="later-list">
+        <li><span>Fri Nov 6 · Midterm review</span><em>in both lectures · no materials posted</em></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Due</h2>
+      <ul class="later-list">
+        <li><span>Fri Nov 6 · EX5 Hashing</span><em><a href="https://courses.cs.washington.edu/courses/cse332/26au/tasks.html" target="_blank" rel="noopener">tasks page</a></em></li>
+        <li><span>Mon Nov 9 · Midterm, 5–6 pm</span><em>through AVL trees</em></li>
+        <li><span>Fri Nov 13 · EX6 Sorting</span><em><a href="https://courses.cs.washington.edu/courses/cse332/26au/tasks.html" target="_blank" rel="noopener">tasks page</a></em></li>
+        <li><span>Mon Nov 16 · EX7 Cycle Detection</span><em><a href="https://courses.cs.washington.edu/courses/cse332/26au/tasks.html" target="_blank" rel="noopener">tasks page</a></em></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Reference</h2>
+      <ul class="plain-links">
+        <li><a href="#home">Week overview</a></li>
+        <li><a href="#readings">Readings</a></li>
+        <li><a href="#cheatsheet">Cheat sheet</a></li>
+      </ul>
+    </div>
+    <p class="rail-foot"><kbd>←</kbd> <kbd>→</kbd> modules · <kbd>N</kbd> next step · <kbd>H</kbd> next hint</p>
+  </div>
+</nav>
+
+<main id="main">
+
+<!-- ================================================================ HOME -->
+<section class="page" id="home" data-title="Week overview">
+  <div class="hero">
+    <p class="kicker">Lecture 16 · <span data-date="2026-11-04" data-plain>Wed Nov 4</span></p>
+    <h1>Fewest edges, <em>most</em> weight</h1>
+    <p class="lede question">Breadth-first search finds the path from S to T with the fewest edges. Each edge here has a cost. What does that path cost?</p>
+    <div class="gx" data-graph="hero"></div>
+    <div class="check" data-id="cse332-w6-home-hero">
+      <p>Quick check: the fewest-edges path from S to T costs</p>
+      <div class="opts">
+        <label data-correct><input type="radio" name="cse332-w6-home-hero"> 20<span class="why" hidden>Right: S–T is one edge, so BFS takes it. But S–B–T costs 2 + 3 = 5. Fewest edges is not least weight. Dijkstra's algorithm finds the least weight.</span></label>
+        <label><input type="radio" name="cse332-w6-home-hero"> 5<span class="why" hidden>5 is the cheapest path, S–B–T. But it has two edges. BFS counts edges, so it takes the one-edge path S–T.</span></label>
+      </div>
+      <div class="row"><button class="btn primary">Check</button></div>
+      <p class="feedback" role="status"></p>
+    </div>
+  </div>
+  <div class="prose">
+    <p>BFS counts edges and ignores weights. <a href="#l16-bfs">Breadth-first</a> finds the fewest edges and <a href="#l16-dijkstra">Dijkstra's</a> finds the least weight, on one graph each.</p>
+  </div>
+
+  <h2>This week</h2>
+  <div class="week">
+    <a href="#l14-goals" class="day"><strong>Fri, Oct 30</strong><span class="tag-today" data-date="2026-10-30">Today</span><span>Lecture 14: Graphs 1</span><span>The words: directed, weighted, simple, degree, path, cycle, connected, tree. How many edges a graph can have. Weiss 9.1.</span></a>
+    <a href="#l15-goals" class="day"><strong>Mon, Nov 2</strong><span class="tag-today" data-date="2026-11-02">Today</span><span>Lecture 15: Graphs 2</span><span>Storing a graph: adjacency list and adjacency matrix, and what each costs. Weiss 9.2.</span></a>
+    <a href="#l16-goals" class="day"><strong>Wed, Nov 4</strong><span class="tag-today" data-date="2026-11-04">Today</span><span>Lecture 16: Graphs 3</span><span>Breadth-first and depth-first search, cycle detection, Dijkstra's shortest paths. Weiss 9.3.</span></a>
+    <a href="#s6-goals" class="day"><strong>Thu, Nov 5</strong><span class="tag-today" data-date="2026-11-05">Today</span><span>Section 6: Graphs</span><span>BFS and DFS by hand on one graph, and finding every cycle.</span></a>
+    <div class="day later"><span class="when">Fri, Nov 6</span><strong>Midterm review</strong><span>In both lectures. No materials posted.</span></div>
+  </div>
+
+  <h2>Due</h2>
+  <div class="table-wrap">
+  <table class="plain due">
+    <tr><th>Fri Nov 6</th><td>EX5 Hashing (programming, Gradescope)</td></tr>
+    <tr><th>Mon Nov 9</th><td>Midterm, 5:00–6:00 pm, in your lecture's room (A: Smith 120, B: Smith 205). Everything up to AVL trees. No lecture that day.</td></tr>
+    <tr><th>Fri Nov 13</th><td>EX6 Sorting</td></tr>
+    <tr><th>Mon Nov 16</th><td>EX7 Cycle Detection</td></tr>
+  </table>
+  </div>
+  <p class="note">Exercises are graded work, so this site lists their dates only.</p>
+
+  <h2>How to use this site</h2>
+  <div class="prose">
+    <ul>
+      <li>Each lecture starts with <strong>What this lecture is for</strong>: the question it answers, what to come out knowing, and its pages.</li>
+      <li>Each page opens on a problem and solves it with one stepper. Press <strong>Next step</strong>: the graph lights up, the table fills in (changed cells are amber), the queue, call stack or priority queue changes, and the lit line of pseudocode is the one running.</li>
+      <li>Where a rule has a catch, a <strong>near miss</strong> sits next to it: two small graphs that differ in one thing, with opposite answers.</li>
+      <li>Neighbors are always tried in increasing order (1 before 2, A before B). The lectures allow any order; fixing one makes every answer checkable.</li>
+      <li>Each practice page ends with <strong>traps</strong>: statements that are almost true. Decide always, sometimes or never.</li>
+      <li>Order answers are names separated by spaces or commas: <code>1 2 3 5</code>.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ L14: GOALS -->
+<section class="page" id="l14-goals" data-title="What Lecture 14 is for">
+  <p class="where">Lecture 14 · <span class="today-chip" data-date="2026-10-30">Fri Oct 30</span> · Graphs 1</p>
+  <h1>What this lecture is for</h1>
+  <p class="lede">Stacks, heaps and dictionaries hold items. Many data sets are really about how items connect: who follows whom, which course comes first. What words pin those connections down, and how many can there be?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>A graph is \(G = (V, E)\).</strong> Vertices (nodes) and the edges between them. Directed or undirected, weighted or not.</li>
+    <li><strong>Simple.</strong> No self-edges and no duplicate edges.</li>
+    <li><strong>Degree.</strong> The edges touching a node. Directed graphs split it into indegree (in) and outdegree (out).</li>
+    <li><strong>Paths and connectivity.</strong> Path, simple path, cycle; connected, strongly connected, weakly connected. A tree is connected with no cycles.</li>
+    <li><strong>\(|E|\) is between \(|V| - 1\) and \(\Theta(|V|^2)\).</strong> So running times keep \(|E|\) as its own variable. But \(\log |E| \in \Theta(\log |V|)\).</li>
+  </ul>
+
+  <div class="check" data-id="cse332-w6-l14-qc-guess" data-grader="exact" data-answer="10" data-miscon='{"20":"directed-count","25":"self-count","5":"min-not-max","4":"min-not-max"}'>
+    <p>Guess first (it's fine to be wrong; <a href="#l14-count">How many edges?</a> works it out): a simple undirected graph has 5 nodes. At most how many edges can it have?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#l14-words">Graph words, in tiny pictures</a></li>
+    <li><a href="#l14-count">How many edges?</a></li>
+    <li><a href="#l14-model">Which graph is it?</a></li>
+  </ol>
+  <p class="line">Then <a href="#l14-practice">Lecture 14 practice</a>.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L14: WORDS -->
+<section class="page" id="l14-words" data-title="Graph words, in tiny pictures">
+  <p class="where">Lecture 14 · <span class="today-chip" data-date="2026-10-30">Fri Oct 30</span></p>
+  <h1>Graph words, in tiny pictures</h1>
+  <div class="prose"><p>One card per word. Each picture is the smallest graph that shows it.</p></div>
+
+  <div class="words">
+    <div class="word">
+      <h3>Graph, vertex, edge</h3>
+      <p>\(G = (V, E)\): a set of vertices (nodes) and a set of edges, each joining two of them.</p>
+      <div class="gx" data-graph="w-undirected"></div>
+      <p class="note">\(V = \{1, 2, 3, 4\}\), \(E = \{(1,2), (1,3), (2,3), (3,4)\}\).</p>
+    </div>
+    <div class="word">
+      <h3>Directed</h3>
+      <p>Each edge points one way. \((3, 1)\) goes from 3 to 1; \((1, 3)\) would be a different edge.</p>
+      <div class="gx" data-graph="w-directed"></div>
+      <p class="note">If \((u, v)\) is an edge, \(v\) is a neighbor of \(u\), not the other way round.</p>
+    </div>
+    <div class="word">
+      <h3>Weighted</h3>
+      <p>Each edge \(e\) carries a number \(w(e)\): a distance, a price, a time.</p>
+      <div class="gx" data-graph="w-weighted"></div>
+    </div>
+    <div class="word">
+      <h3>Simple</h3>
+      <p>No self-edges and no duplicate edges. This one has both: \(1 \to 1\), and \(1 \to 2\) twice. It is not simple.</p>
+      <div class="gx" data-graph="w-nonsimple"></div>
+    </div>
+    <div class="word">
+      <h3>Degree</h3>
+      <p>Undirected: the edges touching a node. Directed: <strong>indegree</strong> counts edges in, <strong>outdegree</strong> edges out.</p>
+      <div class="gx" data-graph="w-degree"></div>
+      <p class="note">Node 2: indegree 3, outdegree 0. Node 1: indegree 0, outdegree 2.</p>
+    </div>
+    <div class="word">
+      <h3>Path, simple path, cycle</h3>
+      <p>A path is a sequence of nodes, each joined to the next by an edge. Simple: no node twice. A cycle starts and ends at the same node.</p>
+      <div class="gx" data-graph="w-path"></div>
+      <p class="note">1, 2, 4, 5 is a simple path. 1, 2, 4, 3, 1 is a cycle.</p>
+    </div>
+    <div class="word">
+      <h3>(Strongly) connected</h3>
+      <p>A path from every node to every other. For a directed graph this is called strongly connected.</p>
+      <div class="gx" data-graph="w-strong"></div>
+      <p class="note">1 → 2 → 3 → 4 → 1 goes all the way round, so every node reaches every other.</p>
+    </div>
+    <div class="word">
+      <h3>Weakly connected</h3>
+      <p>Directed, and connected only if you ignore the arrows.</p>
+      <div class="gx" data-graph="w-weak"></div>
+      <p class="note">No edge points into 4, so nothing else can reach 4. Not strongly connected, but weakly connected.</p>
+    </div>
+    <div class="word">
+      <h3>Tree</h3>
+      <p>Undirected, connected, and no cycles. Often one node is picked as the root.</p>
+      <div class="gx" data-graph="w-tree"></div>
+      <p class="note">5 nodes, 4 edges. A tree always has \(|V| - 1\) edges.</p>
+    </div>
+  </div>
+
+  <div class="check" data-id="cse332-w6-l14-qc-forest">
+    <p>Quick check: this undirected graph has 5 nodes and 4 edges, \(|V| - 1\), like the tree above. Is it a tree?</p>
+    <div class="gx" data-graph="p14-forest"></div>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l14-qc-forest"> No<span class="why" hidden>Right: 1, 2, 3, 1 is a cycle, and 4–5 is cut off from the rest. \(|V| - 1\) edges is necessary for a tree, not enough.</span></label>
+      <label><input type="radio" name="cse332-w6-l14-qc-forest"> Yes<span class="why" hidden>The edge count matches, but a tree also has to be connected with no cycles. Look at 1, 2, 3, and at 4 and 5.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w6-l14-qc-strong">
+    <p>Quick check: add one edge to the weakly connected graph (1 → 2, 2 → 3, 4 → 3, 4 → 1) to make it strongly connected. Which edge?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l14-qc-strong"> 3 → 4<span class="why" hidden>Right: now 1 → 2 → 3 → 4 → 1 is a cycle through every node. The fix had to give 4 an edge in.</span></label>
+      <label><input type="radio" name="cse332-w6-l14-qc-strong"> 1 → 3<span class="why" hidden>Still nothing points into 4, so no other node can reach 4.</span></label>
+      <label><input type="radio" name="cse332-w6-l14-qc-strong"> 2 → 1<span class="why" hidden>Still nothing points into 4, so no other node can reach 4.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L14: COUNT -->
+<section class="page" id="l14-count" data-title="How many edges?">
+  <p class="where">Lecture 14 · <span class="today-chip" data-date="2026-10-30">Fri Oct 30</span></p>
+  <h1>How many edges?</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: 1,000 users</p>
+    <p class="example-q">An app has 1,000 users. At most how many friendships can there be (undirected, one per pair)? At most how many follows (directed)?</p>
+    <div class="pair">
+      <div><h3>Complete, undirected</h3><div class="gx" data-graph="w-complete"></div><p>Every pair joined once: 6 edges.</p></div>
+      <div><h3>Complete, directed</h3><div class="gx" data-graph="w-complete-d"></div><p>Every pair joined both ways: 12 edges.</p></div>
+    </div>
+    <div class="steps"><ol>
+      <li data-ask="How many edges does each of 4 nodes get?">Each node joins the other 3: \(4 \cdot 3 = 12\) ends. Every undirected edge has two ends, so \(\frac{4 \cdot 3}{2} = 6\) edges.</li>
+      <li data-ask="And directed?">\((1, 2)\) and \((2, 1)\) are different edges, so nothing is halved: \(4 \cdot 3 = 12\).</li>
+      <li data-ask="And if self-edges are allowed?">Add \((1,1)\) to \((4,4)\): \(12 + 4 = 16 = 4^2\).</li>
+      <li data-ask="So for 1,000 users?">Friendships: \(\frac{1000 \cdot 999}{2} = 499{,}500\). Follows: \(1000 \cdot 999 = 999{,}000\).</li>
+      <li data-ask="And the fewest, if everyone must be connected?">A tree: \(1000 - 1 = 999\) edges. One fewer and some user is cut off.</li>
+    </ol></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>The rule.</strong></p>
+    <ul>
+      <li>Most edges: \(\frac{|V|(|V|-1)}{2}\) undirected and simple, \(|V|(|V|-1)\) directed and simple, \(|V|^2\) directed with self-edges (no duplicates). All \(\Theta(|V|^2)\).</li>
+      <li>Fewest for a <strong>connected</strong> graph: \(|V| - 1\). A graph that isn't connected can have 0.</li>
+      <li><strong>Dense</strong>: \(|E| \in \Theta(|V|^2)\). <strong>Sparse</strong>: \(|E| \in \Theta(|V|)\). Since \(|E|\) can be either, a running time keeps \(|E|\) and \(|V|\) as separate variables.</li>
+      <li>\(\log |E| \le \log |V|^2 = 2 \log |V|\), so \(\log |E| \in O(\log |V|)\) for any simple graph, and \(\Theta(\log |V|)\) once it is connected.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse332-w6-l14-qc-min" data-grader="exact" data-answer="9" data-miscon='{"10":"min-is-v","45":"max-not-min","0":"not-connected"}'>
+    <p>Quick check: a <em>connected</em> undirected graph has 10 nodes. What is the fewest edges it can have?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w6-l14-qc-sparse">
+    <p>Quick check: a road map has \(|V|\) intersections, and each touches at most 4 roads. Dense or sparse?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l14-qc-sparse"> Sparse<span class="why" hidden>Right: at most \(\frac{4|V|}{2} = 2|V|\) edges, which is \(\Theta(|V|)\).</span></label>
+      <label><input type="radio" name="cse332-w6-l14-qc-sparse"> Dense<span class="why" hidden>Count: each node touches at most 4 edges, so \(|E| \le 2|V|\). That grows like \(|V|\), not \(|V|^2\).</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L14: MODEL -->
+<section class="page" id="l14-model" data-title="Which graph is it?">
+  <p class="where">Lecture 14 · <span class="today-chip" data-date="2026-10-30">Fri Oct 30</span></p>
+  <h1>Which graph is it?</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: course prerequisites</p>
+    <p class="example-q">CSE 332 needs CSE 143 and CSE 311 first, and CSE 311 needs CSE 143. Turn that into a graph: what are the nodes, what are the edges, and what kind of graph is it?</p>
+    <div class="table-wrap"><table class="vals ops">
+      <tr><th>nodes</th><td>courses: 143, 311, 332</td></tr>
+      <tr><th>edges</th><td>"take first": 143 → 311, 143 → 332, 311 → 332</td></tr>
+      <tr><th>directed?</th><td class="yes">yes: 143 comes before 332, not the other way</td></tr>
+      <tr><th>weighted?</th><td class="no">no: an edge is there or not</td></tr>
+      <tr><th>simple?</th><td class="yes">yes: no course is its own prerequisite, and no pair is listed twice</td></tr>
+      <tr><th>cycles?</th><td class="no">none allowed: a cycle would mean no one could ever take the first course on it</td></tr>
+    </table></div>
+  </div>
+  <div class="rule"><p><strong>The questions to ask.</strong> What are the nodes, what are the edges? Directed: does the relation go one way (follows, comes before, inherits from)? Weighted: does an edge carry an amount (miles, dollars, minutes)? Simple: can something relate to itself, or twice?</p></div>
+  <div class="table-wrap"><table class="vals ops">
+    <thead><tr><th>the lecture's examples</th><th>nodes</th><th>edges</th><th>directed?</th></tr></thead>
+    <tr><th>LinkedIn connections</th><td>people</td><td>connected</td><td class="no">no: a connection is mutual</td></tr>
+    <tr><th>Twitter followers</th><td>accounts</td><td>follows</td><td class="yes">yes: you can follow someone who doesn't follow back</td></tr>
+    <tr><th>Java inheritance</th><td>classes</td><td>extends</td><td class="yes">yes, and each class extends exactly one other, so it's a tree under <code>Object</code></td></tr>
+    <tr><th>Airline routes</th><td>airports</td><td>flights</td><td>weighted: distance, price or time</td></tr>
+  </table></div>
+
+  <div class="check" data-id="cse332-w6-l14-qc-weight">
+    <p>Quick check: a map app finds the quickest drive between two intersections. Which property must its graph have that a "who follows whom" graph doesn't?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l14-qc-weight"> Weighted<span class="why" hidden>Right: each road needs a travel time. Follows are just there or not.</span></label>
+      <label><input type="radio" name="cse332-w6-l14-qc-weight"> Directed<span class="why" hidden>Follows are directed too. What does a road have that a follow doesn't?</span></label>
+      <label><input type="radio" name="cse332-w6-l14-qc-weight"> Simple<span class="why" hidden>Both can be simple. What does a road carry that a follow doesn't?</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w6-l14-qc-oneway" data-grader="yesno" data-answer="yes">
+    <p>Quick check: the same map has some one-way streets. Must its graph be directed?</p>
+    <div class="row"><input type="text" aria-label="Your answer"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L14: PRACTICE -->
+<section class="page" id="l14-practice" data-title="Lecture 14 practice">
+  <p class="where">Lecture 14 · <span class="today-chip" data-date="2026-10-30">Fri Oct 30</span></p>
+  <h1>Lecture 14 practice</h1>
+  <div class="prose"><p>Made-up graphs, one group per lesson, then traps. Each part checks on its own.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Graph words</h2>
+  <p class="note">Lesson: <a href="#l14-words">Graph words, in tiny pictures</a></p>
+  <article class="task" data-id="cse332-w6-l14-read" data-part-checks>
+    <h2>1. Read a directed graph</h2>
+    <p class="prompt">Answer each part from this picture. (D → E and E → D are two edges.)</p>
+    <div class="gx" data-graph="p14-read"></div>
+    <div class="answer-spec" data-part="indeg" data-grader="exact" data-answer="2" data-miscon='{"3":"degree-not-in"}' data-label="the indegree of D"></div>
+    <div class="answer-spec" data-part="outdeg" data-grader="exact" data-answer="2" data-miscon='{"3":"degree-not-out"}' data-label="the outdegree of C"></div>
+    <div class="answer-spec" data-part="strong" data-grader="yesno" data-answer="no" data-label="Is it strongly connected?"></div>
+    <div class="answer-spec" data-part="weak" data-grader="yesno" data-answer="yes" data-label="Is it weakly connected?"></div>
+    <div class="answer-spec" data-part="cycles" data-grader="exact" data-answer="2" data-label="How many different cycles does it have? (A cycle through the same nodes, started elsewhere, counts once.)"></div>
+    <ol class="hints">
+      <li>Indegree counts arrowheads at the node; outdegree counts tails leaving it.</li>
+      <li>Strongly connected needs a path from D back to A. Which edges leave D and E?</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">indegree D</span><span class="mth">C → D, E → D</span><span class="note">2</span></li>
+      <li><span class="lab">outdegree C</span><span class="mth">C → A, C → D</span><span class="note">2</span></li>
+      <li><span class="lab">strongly?</span><span class="mth">D and E only point at each other</span><span class="note">no path from D back to A: not strongly connected</span></li>
+      <li><span class="lab">weakly?</span><span class="mth">ignore the arrows: A–B–C–D–E</span><span class="note">every node joins the rest: weakly connected</span></li>
+      <li><span class="lab">cycles</span><span class="mth">A → B → C → A, and D → E → D</span><span class="note">2</span></li>
+      <li class="wide answer">2; 2; no; yes; 2.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Counting edges</h2>
+  <p class="note">Lesson: <a href="#l14-count">How many edges?</a></p>
+  <article class="task" data-id="cse332-w6-l14-count" data-part-checks>
+    <h2>2. Six nodes</h2>
+    <p class="prompt">Every graph here has the same 6 nodes and no duplicate edges.</p>
+    <div class="answer-spec" data-part="und" data-grader="exact" data-answer="15" data-miscon='{"30":"directed-count","36":"self-count"}' data-label="the most edges, undirected and simple"></div>
+    <div class="answer-spec" data-part="dir" data-grader="exact" data-answer="30" data-miscon='{"15":"undirected-count","36":"self-count"}' data-label="the most edges, directed and simple"></div>
+    <div class="answer-spec" data-part="self" data-grader="exact" data-answer="36" data-label="the most edges, directed, self-edges allowed"></div>
+    <div class="answer-spec" data-part="conn" data-grader="exact" data-answer="5" data-miscon='{"6":"min-is-v"}' data-label="the fewest edges, undirected and connected"></div>
+    <div class="answer-spec" data-part="tree" data-grader="yesno" data-answer="no" data-label="An undirected graph on these 6 nodes has exactly 5 edges. Must it be a tree?"></div>
+    <ol class="hints">
+      <li>Each of the 6 nodes can join the other 5. Undirected counts each edge from both ends.</li>
+      <li>For the last part, try to build 5 edges that make a cycle and leave a node alone.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">undirected</span><span class="mth">\(\frac{6 \cdot 5}{2} = 15\)</span><span class="note">each pair once</span></li>
+      <li><span class="lab">directed</span><span class="mth">\(6 \cdot 5 = 30\)</span><span class="note">each pair both ways</span></li>
+      <li><span class="lab">self-edges</span><span class="mth">\(30 + 6 = 36 = 6^2\)</span><span class="note">plus one loop per node</span></li>
+      <li><span class="lab">connected</span><span class="mth">\(6 - 1 = 5\)</span><span class="note">a tree</span></li>
+      <li><span class="lab">5 edges</span><span class="mth">a triangle, a separate edge, and one node alone</span><span class="note">5 edges, a cycle, not connected: not a tree</span></li>
+      <li class="wide answer">15; 30; 36; 5; no.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Which graph is it?</h2>
+  <p class="note">Lesson: <a href="#l14-model">Which graph is it?</a></p>
+  <article class="task" data-id="cse332-w6-l14-model" data-part-checks>
+    <h2>3. A group chat app</h2>
+    <p class="prompt">Nodes are users. Each part says what the edges are.</p>
+    <div class="answer-spec" data-part="block" data-grader="yesno" data-answer="yes" data-label="Edges are blocks (\(u\) blocked \(v\)). Directed?"></div>
+    <div class="answer-spec" data-part="same" data-grader="yesno" data-answer="no" data-label="Edges join two users in the same chat. Directed?"></div>
+    <div class="answer-spec" data-part="msgs" data-grader="choice" data-answer="weighted" data-options="weighted:weighted|simple:simple|tree:a tree" data-label="Edges join users who messaged each other, labeled with how many messages. The graph is"></div>
+    <ol class="hints"><li>Ask whether the relation can hold one way and not the other.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Blocking is one-way: \(u\) can block \(v\) without \(v\) blocking \(u\). Directed.</li>
+      <li>"In the same chat" is mutual. Undirected.</li>
+      <li>Each edge carries a count, so it is weighted.</li>
+      <li class="answer">yes; no; weighted.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements. Each one hides a condition the lecture took for granted.</p>
+  <details class="more hints-once"><summary>Stuck? Hints for these</summary><ol><li>Hunt for the smallest graph that breaks the statement: one or two nodes, a triangle plus a lonely node.</li><li>"Sometimes" needs one graph where it holds and one where it doesn't.</li></ol></details>
+  <article class="task" data-id="cse332-w6-l14-trap-tree-edges" data-part-checks data-compact>
+    <h2>A tree with 7 nodes has 7 edges.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="never" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never: a tree on 7 nodes has exactly \(7 - 1 = 6\) edges. A 7th edge would close a cycle.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w6-l14-trap-v-1" data-part-checks data-compact>
+    <h2>An undirected graph with \(|V|\) nodes and \(|V| - 1\) edges is a tree.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: the tree on <a href="#l14-words">the words page</a> is one, but a triangle plus a separate edge (5 nodes, 4 edges) is not. It also needs to be connected.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w6-l14-trap-weak" data-part-checks data-compact>
+    <h2>A weakly connected directed graph is strongly connected.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: 1 → 2 → 1 is both. 1 → 2 alone is weakly connected, but 2 can't reach 1.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w6-l14-trap-connected-min" data-part-checks data-compact>
+    <h2>A connected undirected graph with \(|V|\) nodes has at least \(|V| - 1\) edges.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: start with every node alone, \(|V|\) pieces. Each edge joins at most two pieces into one, so reaching one piece takes at least \(|V| - 1\) edges.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L15: GOALS -->
+<section class="page" id="l15-goals" data-title="What Lecture 15 is for">
+  <p class="where">Lecture 15 · <span class="today-chip" data-date="2026-11-02">Mon Nov 2</span> · Graphs 2</p>
+  <h1>What this lecture is for</h1>
+  <p class="lede">Graph algorithms ask two things over and over: is there an edge from \(v\) to \(w\), and who are \(v\)'s neighbors? How should a graph be stored so those answers are fast?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>The graph ADT.</strong> addEdge, removeEdge, exists (is there an edge?), getNeighbors, and for a directed graph, the incoming neighbors.</li>
+    <li><strong>Adjacency list.</strong> One list of neighbors per node. Space \(\Theta(n + m)\). Edge operations \(\Theta(\deg v)\).</li>
+    <li><strong>Adjacency matrix.</strong> An \(n \times n\) grid of yes/no (or weights). Space \(\Theta(n^2)\). Edge operations \(\Theta(1)\), neighbors \(\Theta(n)\).</li>
+    <li><strong>Which to use.</strong> Lists for sparse graphs, which is most real graphs. A matrix when the graph is dense or its edges change a lot.</li>
+  </ul>
+  <p class="note">Here \(n = |V|\) and \(m = |E|\), the lecture's names. The lecture also introduced breadth-first and depth-first search; Lecture 16 works them through, so they're on <a href="#l16-bfs">Lecture 16's pages</a>.</p>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#l15-reps">One graph, stored two ways</a></li>
+    <li><a href="#l15-pick">List or matrix?</a></li>
+  </ol>
+  <p class="line">Then <a href="#l15-practice">Lecture 15 practice</a>.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L15: REPRESENTATIONS -->
+<section class="page" id="l15-reps" data-title="One graph, stored two ways">
+  <p class="where">Lecture 15 · <span class="today-chip" data-date="2026-11-02">Mon Nov 2</span></p>
+  <h1>One graph, stored two ways</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: three questions, two ways</p>
+    <p class="example-q">Store this graph as an adjacency list and as an adjacency matrix. Then ask each one: is there an edge B → D? Who are B's neighbors? Who points at C? Count how many entries each has to read.</p>
+    <div class="rep" data-graph="p15-rep"></div>
+  </div>
+
+  <div class="table-wrap"><table class="vals ops">
+    <thead><tr><th>\(n\) nodes, \(m\) edges</th><th>adjacency list</th><th>adjacency matrix</th></tr></thead>
+    <tr><th>space</th><td>\(\Theta(n + m)\)</td><td>\(\Theta(n^2)\)</td></tr>
+    <tr><th>add or remove edge \((v, w)\)</th><td>\(\Theta(\deg v)\)</td><td>\(\Theta(1)\)</td></tr>
+    <tr><th>is there an edge \((v, w)\)?</th><td>\(\Theta(\deg v)\)</td><td>\(\Theta(1)\)</td></tr>
+    <tr><th>neighbors of \(v\) (outgoing)</th><td>\(\Theta(\deg v)\)</td><td>\(\Theta(n)\)</td></tr>
+    <tr><th>who points at \(v\) (incoming)</th><td>\(\Theta(n + m)\)</td><td>\(\Theta(n)\)</td></tr>
+  </table></div>
+  <div class="rule"><p><strong>The rule.</strong> A list stores only the edges that exist, so it is small and lists neighbors fast, but finding one edge means walking a list. A matrix has a cell for every possible edge, so any one edge is a single lookup, but a row always has \(n\) cells. Weights fit in either: in the list next to each neighbor, in the matrix as the cell's value. The list's add is \(\Theta(\deg v)\) because it checks for a duplicate first.</p></div>
+
+  <div class="check" data-id="cse332-w6-l15-qc-undirected">
+    <p>Quick check: store an <em>undirected</em> graph as a matrix. The edge between B and D sets which cells?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l15-qc-undirected"> Both M[B][D] and M[D][B]<span class="why" hidden>Right: the edge goes both ways, so an undirected graph's matrix is symmetric. In a list, D goes in B's list and B in D's.</span></label>
+      <label><input type="radio" name="cse332-w6-l15-qc-undirected"> Only M[B][D]<span class="why" hidden>That is a directed edge B → D. Undirected means D → B too.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w6-l15-qc-incoming">
+    <p>Quick check: why does "who points at \(v\)" cost \(\Theta(n + m)\) in a list, when "\(v\)'s neighbors" costs only \(\Theta(\deg v)\)?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l15-qc-incoming"> \(v\)'s list holds only edges out of \(v\); edges into \(v\) sit in other nodes' lists, so every list gets read<span class="why" hidden>Right: n list heads plus m entries in total.</span></label>
+      <label><input type="radio" name="cse332-w6-l15-qc-incoming"> The incoming edges are stored at the end of \(v\)'s list<span class="why" hidden>A node's list holds only its outgoing edges. Nothing in it says who points at \(v\).</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L15: PICK -->
+<section class="page" id="l15-pick" data-title="List or matrix?">
+  <p class="where">Lecture 15 · <span class="today-chip" data-date="2026-11-02">Mon Nov 2</span></p>
+  <h1>List or matrix?</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: same \(n\), different \(m\)</p>
+    <p class="example-q">Two graphs on 1,000 nodes. One has 3,000 edges, one has 900,000. How many entries does each representation store, and which should each graph use?</p>
+    <div class="table-wrap"><table class="vals ops">
+      <thead><tr><th></th><th>sparse: \(n = 1000\), \(m = 3000\)</th><th>dense: \(n = 1000\), \(m = 900{,}000\)</th></tr></thead>
+      <tr><th>list: \(n + m\)</th><td>\(1000 + 3000 = 4{,}000\)</td><td>\(1000 + 900{,}000 = 901{,}000\)</td></tr>
+      <tr><th>matrix: \(n^2\)</th><td>\(1{,}000{,}000\)</td><td>\(1{,}000{,}000\)</td></tr>
+      <tr><th>pick</th><td>list: 250 times smaller, and each node has about 3 neighbors to walk</td><td>about the same space, so the matrix's \(\Theta(1)\) edge checks are free</td></tr>
+    </table></div>
+  </div>
+  <div class="rule"><p><strong>The rule.</strong> Lists are the usual choice: most graphs have \(m \ll n^2\), most nodes have small degree, and getting neighbors is the common operation. A matrix pays off when the graph is dense (\(m\) near \(n^2\)), or when edges are added and removed often and each change should be \(\Theta(1)\).</p></div>
+
+  <div class="check" data-id="cse332-w6-l15-qc-social">
+    <p>Quick check: a social network with a billion users, each with about 200 friends. Which representation?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l15-qc-social"> Adjacency list<span class="why" hidden>Right: about \(10^9 + 10^{11}\) entries, against \(10^{18}\) cells for a matrix.</span></label>
+      <label><input type="radio" name="cse332-w6-l15-qc-social"> Adjacency matrix<span class="why" hidden>A matrix needs \(n^2 = 10^{18}\) cells, nearly all empty. Each user has 200 friends out of a billion.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w6-l15-qc-neighbors">
+    <p>Quick check: in the sparse graph above, a node has 3 neighbors. Which representation lists them slower, and by about how much?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l15-qc-neighbors"> The matrix: it reads 1,000 cells to find 3<span class="why" hidden>Right: a row always has \(n\) cells. The list reads just the 3 neighbors.</span></label>
+      <label><input type="radio" name="cse332-w6-l15-qc-neighbors"> The list: it has to walk from the front<span class="why" hidden>Walking the list is the job: it holds exactly the 3 neighbors. The matrix row holds 1,000 cells, 997 of them 0.</span></label>
+      <label><input type="radio" name="cse332-w6-l15-qc-neighbors"> Neither: both are \(\Theta(1)\)<span class="why" hidden>Listing neighbors is never \(\Theta(1)\) in general: the list walks \(\deg v\) entries, the matrix reads a row of \(n\).</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L15: PRACTICE -->
+<section class="page" id="l15-practice" data-title="Lecture 15 practice">
+  <p class="where">Lecture 15 · <span class="today-chip" data-date="2026-11-02">Mon Nov 2</span></p>
+  <h1>Lecture 15 practice</h1>
+  <div class="prose"><p>A made-up graph to store, costs to compare, then traps. Each part checks on its own.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Storing a graph</h2>
+  <p class="note">Lesson: <a href="#l15-reps">One graph, stored two ways</a></p>
+  <article class="task" data-id="cse332-w6-l15-store" data-part-checks>
+    <h2>1. Write it down both ways</h2>
+    <p class="prompt">This directed graph has 5 nodes and 6 edges (D → E and E → D are two). Lists keep neighbors in alphabetical order.</p>
+    <div class="gx" data-graph="p14-read"></div>
+    <div class="answer-spec" data-part="listC" data-grader="text" data-answer="A D|A, D" data-before="C: " data-label="C's adjacency list (names, in order)"></div>
+    <div class="answer-spec" data-part="cellAC" data-grader="choice" data-answer="0" data-options="1:1|0:0" data-label="the matrix cell M[A][C] (row A, column C)"></div>
+    <div class="answer-spec" data-part="cellCA" data-grader="choice" data-answer="1" data-options="1:1|0:0" data-label="the matrix cell M[C][A]"></div>
+    <div class="answer-spec" data-part="ones" data-grader="exact" data-answer="6" data-miscon='{"25":"cells-not-ones","12":"undirected-double"}' data-label="how many cells of the matrix hold 1"></div>
+    <div class="answer-spec" data-part="cells" data-grader="exact" data-answer="25" data-label="how many cells the matrix has in all"></div>
+    <ol class="hints">
+      <li>Row \(u\), column \(v\) is 1 when there is an edge \(u \to v\).</li>
+      <li>A directed graph's matrix has one 1 per edge.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">C's list</span><span class="mth">C → A, C → D</span><span class="note">A, D</span></li>
+      <li><span class="lab">M[A][C]</span><span class="mth">is there A → C? no</span><span class="note">0. (A → B → C is a path, not an edge.)</span></li>
+      <li><span class="lab">M[C][A]</span><span class="mth">is there C → A? yes</span><span class="note">1: direction matters, so the matrix isn't symmetric</span></li>
+      <li><span class="lab">ones</span><span class="mth">one per edge</span><span class="note">6</span></li>
+      <li><span class="lab">cells</span><span class="mth">\(5 \times 5\)</span><span class="note">25, whatever the edges</span></li>
+      <li class="wide answer">A, D; 0; 1; 6; 25.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Costs</h2>
+  <p class="note">Lessons: <a href="#l15-reps">One graph, stored two ways</a> · <a href="#l15-pick">List or matrix?</a></p>
+  <article class="task" data-id="cse332-w6-l15-costs" data-part-checks>
+    <h2>2. What does each operation cost?</h2>
+    <p class="prompt">A directed graph with \(n\) nodes and \(m\) edges. Pick the running time.</p>
+    <div class="answer-spec" data-part="exists-list" data-grader="choice" data-answer="deg" data-options="one:Θ(1)|deg:Θ(deg v)|n:Θ(n)|nm:Θ(n + m)" data-label="is there an edge \((v, w)\)? with an adjacency list"></div>
+    <div class="answer-spec" data-part="exists-mat" data-grader="choice" data-answer="one" data-options="one:Θ(1)|deg:Θ(deg v)|n:Θ(n)|nm:Θ(n + m)" data-label="is there an edge \((v, w)\)? with a matrix"></div>
+    <div class="answer-spec" data-part="nbr-mat" data-grader="choice" data-answer="n" data-options="one:Θ(1)|deg:Θ(deg v)|n:Θ(n)|nm:Θ(n + m)" data-label="all of \(v\)'s outgoing neighbors, with a matrix"></div>
+    <div class="answer-spec" data-part="in-list" data-grader="choice" data-answer="nm" data-options="one:Θ(1)|deg:Θ(deg v)|n:Θ(n)|nm:Θ(n + m)" data-label="all nodes with an edge into \(v\), with an adjacency list"></div>
+    <div class="answer-spec" data-part="space" data-grader="exact" data-answer="2100" data-label="entries a list stores for \(n = 100\), \(m = 2000\)"></div>
+    <ol class="hints"><li>A list answers by walking the lists it must read; a matrix answers by reading cells.</li></ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">exists, list</span><span class="mth">walk \(v\)'s list</span><span class="note">\(\Theta(\deg v)\)</span></li>
+      <li><span class="lab">exists, matrix</span><span class="mth">read M[v][w]</span><span class="note">\(\Theta(1)\)</span></li>
+      <li><span class="lab">neighbors, matrix</span><span class="mth">read row \(v\)</span><span class="note">\(n\) cells, even if only one holds 1: \(\Theta(n)\)</span></li>
+      <li><span class="lab">incoming, list</span><span class="mth">every list, looking for \(v\)</span><span class="note">\(\Theta(n + m)\)</span></li>
+      <li><span class="lab">space</span><span class="mth">\(100 + 2000\)</span><span class="note">2100</span></li>
+      <li class="wide answer">\(\Theta(\deg v)\); \(\Theta(1)\); \(\Theta(n)\); \(\Theta(n + m)\); 2100.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements. Each one hides a condition.</p>
+  <article class="task" data-id="cse332-w6-l15-trap-smaller" data-part-checks data-compact>
+    <h2>An adjacency list uses asymptotically less space than an adjacency matrix.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: for a sparse graph, \(\Theta(n + m)\) is far less than \(\Theta(n^2)\). For a dense graph, \(m \in \Theta(n^2)\), so both are \(\Theta(n^2)\).</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w6-l15-trap-matrix-nbrs" data-part-checks data-compact>
+    <h2>With an adjacency matrix, listing \(v\)'s neighbors takes \(\Theta(\deg v)\).</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes, and only by luck: it always reads all \(n\) cells of row \(v\), \(\Theta(n)\). That equals \(\Theta(\deg v)\) only when \(v\) is joined to nearly every node.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w6-l15-trap-symmetric" data-part-checks data-compact>
+    <h2>The adjacency matrix of an undirected graph is symmetric (M[u][v] = M[v][u]).</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: an undirected edge goes both ways, so it sets both cells.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L16: GOALS -->
+<section class="page" id="l16-goals" data-title="What Lecture 16 is for">
+  <p class="where">Lecture 16 · <span class="today-chip" data-date="2026-11-04">Wed Nov 4</span> · Graphs 3</p>
+  <h1>What this lecture is for</h1>
+  <p class="lede">Start at one node and visit the rest. The order you visit them in answers three questions: how far is each node, does the graph have a cycle, and what is the cheapest way to each node?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>Breadth-first search (BFS).</strong> A queue, so nodes come out in order of distance: layer = fewest edges from the start, and previous traces the path. \(\Theta(|V| + |E|)\).</li>
+    <li><strong>Depth-first search (DFS).</strong> Recursion: go as deep as you can, mark a node done on the way back. \(\Theta(|V| + |E|)\).</li>
+    <li><strong>A cycle is a back edge.</strong> An edge to a node that is visited but not done. Visited and done is not a cycle.</li>
+    <li><strong>Dijkstra's algorithm.</strong> A priority queue by distance: the closest not-done node has its final distance. \(\Theta(|E| \log |V|)\) with a binary heap.</li>
+    <li><strong>Only with non-negative weights.</strong> One negative edge can leave a done node with the wrong distance.</li>
+  </ul>
+
+  <div class="check" data-id="cse332-w6-l16-qc-guess">
+    <p>Guess first (<a href="#l16-dijkstra">Dijkstra's</a> answers it): BFS finds a path with the fewest edges. When is that also the path of least total weight?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l16-qc-guess"> When every edge has the same weight<span class="why" hidden>Right: then weight is just edges times that weight. With different weights, the week overview's S–T edge (20) loses to S–B–T (5).</span></label>
+      <label><input type="radio" name="cse332-w6-l16-qc-guess"> Always<span class="why" hidden>BFS never reads a weight. One heavy edge on a short path makes it the expensive one.</span></label>
+      <label><input type="radio" name="cse332-w6-l16-qc-guess"> Never<span class="why" hidden>If every edge weighs the same, fewest edges is least weight.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#l16-bfs">Breadth-first: by layers</a></li>
+    <li><a href="#l16-dfs">Depth-first: as deep as it goes</a></li>
+    <li><a href="#l16-cycles">A cycle is a back edge</a></li>
+    <li><a href="#l16-dijkstra">Dijkstra's: least weight</a></li>
+    <li><a href="#l16-negative">Why no negative weights</a></li>
+  </ol>
+  <p class="line">Then <a href="#l16-practice">Lecture 16 practice</a>. Dijkstra's uses <a href="../w02/index.html#l4-goals">week 2's min heap</a>, with a decreaseKey.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L16: BFS -->
+<section class="page" id="l16-bfs" data-title="Breadth-first: by layers">
+  <p class="where">Lecture 16 · <span class="today-chip" data-date="2026-11-04">Wed Nov 4</span></p>
+  <h1>Breadth-first: by layers</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: the lecture's graph, from node 1</p>
+    <p class="example-q">How few edges does it take to get from node 1 to each node, and along which path? Can every node be reached?</p>
+    <p class="gx-key"><span class="k-cur">dequeued now</span><span class="k-seen">visited, in the queue</span><span class="k-done">dequeued</span><span class="k-tree">edge to a node's previous</span><span class="k-look">looked at, already visited</span></p>
+    <div class="gx-step" data-algo="bfs" data-graph="lec-bfs" data-start="1"></div>
+  </div>
+
+  <div class="check" data-id="cse332-w6-l16-qc-bfs-path" data-grader="text" data-answer="1 2 5 8 7|1, 2, 5, 8, 7" data-miscon='{"7 8 5 2 1":"path-backwards","7, 8, 5, 2, 1":"path-backwards"}'>
+    <p>Quick check: from the finished table, write the path BFS found from 1 to 7. Start at 7 and follow previous back.</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="e.g. 1 3 6"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <div class="rule">
+    <p><strong>The rule.</strong></p>
+    <ul>
+      <li>The queue hands out nodes in order of layer: every layer-1 node before any layer-2 node. So a node's layer is its distance in <strong>edges</strong>, and previous gives a shortest path. Weights are ignored.</li>
+      <li>A node is marked visited when it is <em>enqueued</em>, so it is never enqueued twice.</li>
+      <li>Nodes with no path from the start are never visited (9 here: it has edges out, none in).</li>
+      <li>\(\Theta(|V| + |E|)\) with an adjacency list: each node is dequeued once, and each edge is looked at once, from its tail.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse332-w6-l16-qc-bfs-from3" data-grader="exact" data-answer="3" data-miscon='{"4":"wrong-start","2":"layer-off"}'>
+    <p>Quick check: run the same BFS from node 3 instead. What is node 8's layer?</p>
+    <div class="gx" data-graph="lec-bfs" data-mark="3"></div>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w6-l16-qc-bfs-order" data-grader="yesno" data-answer="no">
+    <p>Quick check: back to starting at 1. Suppose node 3 tried its neighbors in the order 6, 4, 2 instead of 2, 4, 6. Would any node's layer change?</p>
+    <div class="row"><input type="text" aria-label="Your answer"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L16: DFS -->
+<section class="page" id="l16-dfs" data-title="Depth-first: as deep as it goes">
+  <p class="where">Lecture 16 · <span class="today-chip" data-date="2026-11-04">Wed Nov 4</span></p>
+  <h1>Depth-first: as deep as it goes</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: the lecture's DFS graph, from node 1</p>
+    <p class="example-q">Same question, opposite strategy: from node 1, follow one neighbor as far as possible before trying the next. In what order are nodes visited, and in what order are they done?</p>
+    <p class="gx-key"><span class="k-cur">running now</span><span class="k-seen">visited, still on the call stack</span><span class="k-done">done</span><span class="k-tree">edge DFS followed</span><span class="k-back">edge to a node not done</span><span class="k-cross">edge to a node already done</span></p>
+    <div class="gx-step" data-algo="dfs" data-graph="lec-dfs" data-start="1"></div>
+  </div>
+
+  <h2>BFS and DFS on the same graph</h2>
+  <div class="table-wrap"><table class="vals ops">
+    <tr><th>BFS from 1, dequeue order</th><td><code>1 2 3 5 4 6 8 7</code></td><td>near nodes first: 2 and 3 are one edge away</td></tr>
+    <tr><th>DFS from 1, visit order</th><td><code>1 2 5 8 7 3 4 6</code></td><td>down one branch to 7 before 3, which is one edge away</td></tr>
+  </table></div>
+
+  <div class="rule">
+    <p><strong>The rule.</strong></p>
+    <ul>
+      <li>DFS finishes everything reachable from one neighbor before trying the next. The call stack is always the path from the start to the current node.</li>
+      <li>A node is <strong>visited</strong> when its call starts and <strong>done</strong> when its call returns. A done node has had everything reachable from it visited.</li>
+      <li>\(\Theta(|V| + |E|)\) with an adjacency list, like BFS. The lecture's non-recursive version swaps BFS's queue for a stack.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse332-w6-l16-qc-dfs-stack">
+    <p>Quick check: when <code>dfs(6)</code> is called, which calls are waiting on the call stack under it?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l16-qc-dfs-stack"> dfs(1), dfs(3), dfs(4)<span class="why" hidden>Right: 1 called 3, 3 called 4, 4 called 6. Calls for 2, 5, 8 and 7 had already returned.</span></label>
+      <label><input type="radio" name="cse332-w6-l16-qc-dfs-stack"> dfs(1), dfs(2), dfs(5), dfs(8), dfs(7), dfs(3), dfs(4)<span class="why" hidden>That's every node visited so far. 2, 5, 8 and 7 are done: their calls returned before dfs(3) started.</span></label>
+      <label><input type="radio" name="cse332-w6-l16-qc-dfs-stack"> dfs(3), dfs(4)<span class="why" hidden>dfs(1) is still waiting too: it called dfs(3) and hasn't returned.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w6-l16-qc-dfs-first-done">
+    <p>Quick check: which node is marked done first?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l16-qc-dfs-first-done"> 7<span class="why" hidden>Right: 7 is the deepest call on the first branch, and its only neighbor, 2, is already visited.</span></label>
+      <label><input type="radio" name="cse332-w6-l16-qc-dfs-first-done"> 1<span class="why" hidden>1 is visited first but done last: its call waits for every other call to return.</span></label>
+      <label><input type="radio" name="cse332-w6-l16-qc-dfs-first-done"> 2<span class="why" hidden>2 waits for 5, which waits for 8, which waits for 7.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L16: CYCLES -->
+<section class="page" id="l16-cycles" data-title="A cycle is a back edge">
+  <p class="where">Lecture 16 · <span class="today-chip" data-date="2026-11-04">Wed Nov 4</span></p>
+  <h1>A cycle is a back edge</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: does the DFS graph have a cycle?</p>
+    <p class="example-q">Run the lecture's <code>hasCycle</code> from node 1. Which edge gives the cycle away, and what does the code do after it finds one?</p>
+    <p class="gx-key"><span class="k-cur">running now</span><span class="k-seen">visited, not done</span><span class="k-done">done</span><span class="k-back">back edge: a cycle</span></p>
+    <div class="gx-step" data-algo="cycle" data-graph="lec-dfs" data-start="1"></div>
+  </div>
+
+  <h2>The near miss: visited is not enough</h2>
+  <div class="pair">
+    <div>
+      <h3>A → C</h3>
+      <div class="gx" data-graph="p16-tri-acyclic"></div>
+      <p>DFS from A runs A, B, C. C finishes and is done. Back in A, the edge A → C reaches C <em>visited and done</em>.</p>
+      <p class="verdict yes">No cycle: C's call is over, so C isn't on the path to A.</p>
+    </div>
+    <div>
+      <h3>C → A</h3>
+      <div class="gx" data-graph="p16-tri-cycle"></div>
+      <p>Same picture, one arrow flipped. DFS from A runs A, B, C. From C, the edge C → A reaches A <em>visited but not done</em>.</p>
+      <p class="verdict no">A cycle: A is still waiting on the call stack, so there is a path A → … → C, and C → A closes it.</p>
+    </div>
+  </div>
+
+  <div class="table-wrap"><table class="vals ops">
+    <thead><tr><th>DFS at \(a\) looks at \((a, b)\)</th><th>\(b\) is</th><th>name</th><th>cycle?</th></tr></thead>
+    <tr><td>\(b\) not visited yet</td><td>about to be called</td><td>tree edge</td><td class="no">no</td></tr>
+    <tr><td>\(b\) visited, not done</td><td>an ancestor of \(a\), on the call stack</td><td>back edge</td><td class="yes">yes</td></tr>
+    <tr><td>\(b\) done, visited after \(a\) was</td><td>a descendant of \(a\)</td><td>forward edge</td><td class="no">no</td></tr>
+    <tr><td>\(b\) done before \(a\) was visited</td><td>on another branch</td><td>cross edge</td><td class="no">no</td></tr>
+  </table></div>
+  <div class="rule"><p><strong>The rule.</strong> A directed graph has a cycle exactly when DFS finds a back edge. To check the whole graph, the lecture's outer <code>hasCycle(graph)</code> starts a DFS from every node that isn't done yet, because one start may not reach everything. (This is for directed graphs. In an undirected graph, the edge back to the node you came from would look like a back edge.)</p></div>
+
+  <div class="check" data-id="cse332-w6-l16-qc-63">
+    <p>Quick check: a plain DFS of this graph (the previous page) also finds the back edge 6 → 3. Why does <code>hasCycle</code> never look at it?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l16-qc-63"> cycleFound was already true when 1 reached its neighbor 3, so it never called hasCycle(3)<span class="why" hidden>Right: once one cycle is found, the answer is true, and the code stops starting new calls.</span></label>
+      <label><input type="radio" name="cse332-w6-l16-qc-63"> 6 → 3 is not a back edge<span class="why" hidden>It is one: in the plain DFS, 3 is visited and not done when 6 looks at it. hasCycle just never gets that far.</span></label>
+      <label><input type="radio" name="cse332-w6-l16-qc-63"> 3 can't be reached from 1<span class="why" hidden>1 → 3 is an edge. Look at what 1 does with neighbor 3 in the last step.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w6-l16-qc-32">
+    <p>Quick check: in the plain DFS from 1, which kind of edge is 3 → 2?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l16-qc-32"> Cross edge<span class="why" hidden>Right: 2 was done (its whole branch finished) before 3 was visited.</span></label>
+      <label><input type="radio" name="cse332-w6-l16-qc-32"> Back edge<span class="why" hidden>2 is visited, but it is also done when 3 looks at it. A back edge needs a node that is not done.</span></label>
+      <label><input type="radio" name="cse332-w6-l16-qc-32"> Tree edge<span class="why" hidden>A tree edge leads to a node not visited yet. 2 was visited long before.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L16: DIJKSTRA -->
+<section class="page" id="l16-dijkstra" data-title="Dijkstra's: least weight">
+  <p class="where">Lecture 16 · <span class="today-chip" data-date="2026-11-04">Wed Nov 4</span></p>
+  <h1>Dijkstra's: least weight</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: the lecture's weighted graph, from node 0</p>
+    <p class="example-q">Edges now have weights, and a path's cost is the sum of its weights. From node 0, what is the least cost to reach each node, and by which path?</p>
+    <p class="gx-key"><span class="k-cur">extracted now</span><span class="k-seen">seen, in the priority queue</span><span class="k-done">done: distance final</span><span class="k-tree">edge to a done node's previous</span><span class="k-look">current best edge to a waiting node</span></p>
+    <div class="gx-step" data-algo="dijkstra" data-graph="lec-dij" data-start="0"></div>
+  </div>
+
+  <div class="check" data-id="cse332-w6-l16-qc-dij-path" data-grader="text" data-answer="0 1 4 7 8|0, 1, 4, 7, 8" data-miscon='{"8 7 4 1 0":"path-backwards","8, 7, 4, 1, 0":"path-backwards","0 2 5 6 8":"bfs-path","0, 2, 5, 6, 8":"bfs-path"}'>
+    <p>Quick check: from the finished table, write the least-weight path from 0 to 8.</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="e.g. 0 2 3"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2>Why the extracted node's distance is final</h2>
+  <div class="prose"><ol>
+    <li>Say node \(a\) is about to come out of the queue. Any other path to \(a\) must leave the done nodes somewhere, along an edge into some not-done node \(b\).</li>
+    <li>\(a\) came out first, so the best known way to \(b\) is no shorter than \(a\)'s distance.</li>
+    <li>The rest of that path, from \(b\) to \(a\), adds weight \(\ge 0\). So it can't beat \(a\)'s distance, which is final.</li>
+  </ol></div>
+  <div class="rule">
+    <p><strong>The rule.</strong></p>
+    <ul>
+      <li>Extract the closest not-done node, mark it done, and update its not-done neighbors. A done node's distance is final, <em>if no edge weight is negative</em> (step 3 above).</li>
+      <li>Seen = added to the queue. Done = removed from it. Each node is inserted once; its priority may drop later with decreaseKey.</li>
+      <li>\(\Theta(|E| \log |V|)\) with a binary heap: each edge causes at most one insert or decreaseKey, and each costs \(\Theta(\log |V|)\).</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse332-w6-l16-qc-dij-changed">
+    <p>Quick check: which nodes had their distance lowered after it was first set?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l16-qc-dij-changed"> 3 and 8<span class="why" hidden>Right: 3 went from 15 to 14 (through 5), and 8 from 31 to 26 (through 7).</span></label>
+      <label><input type="radio" name="cse332-w6-l16-qc-dij-changed"> Only 3<span class="why" hidden>3 dropped from 15 to 14. Watch 8 near the end too.</span></label>
+      <label><input type="radio" name="cse332-w6-l16-qc-dij-changed"> 2 and 4<span class="why" hidden>2 and 4 kept their first distances: 10 + 9 = 19 ≥ 12 for 2, and 14 + 7 = 21 ≥ 18 for 4.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w6-l16-qc-dij-dense">
+    <p>Quick check: Dijkstra's with a binary heap on a dense graph, \(|E| \approx |V|^2\). What is its running time in terms of \(|V|\)?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l16-qc-dij-dense"> \(\Theta(|V|^2 \log |V|)\)<span class="why" hidden>Right: put \(|V|^2\) in for \(|E|\) in \(\Theta(|E| \log |V|)\).</span></label>
+      <label><input type="radio" name="cse332-w6-l16-qc-dij-dense"> \(\Theta(|V| \log |V|)\)<span class="why" hidden>That would need only \(\Theta(|V|)\) edges. Every edge can cause a decreaseKey.</span></label>
+      <label><input type="radio" name="cse332-w6-l16-qc-dij-dense"> \(\Theta(|V|^2)\)<span class="why" hidden>Each of those edges can cost a \(\Theta(\log |V|)\) heap operation.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L16: NEGATIVE -->
+<section class="page" id="l16-negative" data-title="Why no negative weights">
+  <p class="where">Lecture 16 · <span class="today-chip" data-date="2026-11-04">Wed Nov 4</span></p>
+  <h1>Why no negative weights</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: one sign flipped</p>
+    <p class="example-q">Two graphs that differ only in the sign of C → B. Run Dijkstra's from A on each. Is the distance it reports for B right?</p>
+    <div class="pair">
+      <div>
+        <h3>C → B weighs 4</h3>
+        <div class="gx-pic" data-algo="dijkstra" data-graph="neg-ok" data-start="A" data-only="graph table"></div>
+        <p>B comes out at 2 and is done. The other way to B costs 5 + 4 = 9.</p>
+        <p class="verdict yes">Right: B's least cost is 2.</p>
+      </div>
+      <div>
+        <h3>C → B weighs −4</h3>
+        <div class="gx-pic" data-algo="dijkstra" data-graph="neg-bad" data-start="A" data-only="graph table"></div>
+        <p>B comes out at 2 and is done. Then C finds 5 − 4 = 1 &lt; 2, but B is done, so the code skips it.</p>
+        <p class="verdict no">Wrong: it reports 2, but A → C → B costs 1.</p>
+      </div>
+    </div>
+  </div>
+  <div class="rule">
+    <p><strong>The rule.</strong> Dijkstra's is guaranteed right only when every weight is \(\ge 0\): that's step 3 of <a href="#l16-dijkstra">why the extracted distance is final</a>. With a negative edge, a cheaper path can show up after a node is done, and the code never revisits a done node. It may still happen to be right (Section 7 has a graph where it is); it just isn't guaranteed.</p>
+  </div>
+  <details class="more">
+    <summary>The lecture's version: its graph with the 3–4 edge at −13</summary>
+    <p>Node 3 comes out at 14, and 14 − 13 = 1 makes 4 the closest node. When 4 comes out, 1 + 8 = 9 beats node 1's distance of 10, but 1 is already done. The lecture stops there with "10 or 9?". (In an undirected graph a negative edge is worse still: you can walk 3–4–3 forever, and each lap lowers the cost.)</p>
+    <div class="gx-step" data-algo="dijkstra" data-graph="lec-dij-neg" data-start="0"></div>
+  </details>
+
+  <div class="check" data-id="cse332-w6-l16-qc-neg2" data-grader="yesno" data-answer="yes">
+    <p>Quick check: in the right-hand graph, change C → B to −2. Is the distance Dijkstra's reports for B right now?</p>
+    <div class="row"><input type="text" aria-label="Your answer"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w6-l16-qc-neg-done">
+    <p>Quick check: once a node is done, can the code change its distance?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-l16-qc-neg-done"> No, never: the update checks <code>!done[neighbor]</code> first<span class="why" hidden>Right. That's the whole problem with negative edges: a done node's distance is never fixed, even when it's wrong.</span></label>
+      <label><input type="radio" name="cse332-w6-l16-qc-neg-done"> Yes, if a shorter path shows up<span class="why" hidden>Look at line 13 of the code: the update only happens for a neighbor that is not done.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L16: PRACTICE -->
+<section class="page" id="l16-practice" data-title="Lecture 16 practice">
+  <p class="where">Lecture 16 · <span class="today-chip" data-date="2026-11-04">Wed Nov 4</span></p>
+  <h1>Lecture 16 practice</h1>
+  <div class="prose"><p>Made-up graphs, one group per lesson, then traps. Neighbors are tried in alphabetical order. Write the table on paper as you go; each solution draws it after every step.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Breadth-first</h2>
+  <p class="note">Lesson: <a href="#l16-bfs">Breadth-first: by layers</a></p>
+  <article class="task" data-id="cse332-w6-l16-bfs" data-part-checks>
+    <h2>1. BFS from A</h2>
+    <p class="prompt">Run BFS from A on this directed graph, using the lecture's code: mark a node visited when it is enqueued, and record its layer and previous.</p>
+    <div class="gx" data-graph="p16-trav"></div>
+    <div class="answer-spec" data-part="order" data-grader="text" data-answer="A B C D E F G|A, B, C, D, E, F, G" data-label="the order nodes are dequeued"></div>
+    <div class="answer-spec" data-part="layerF" data-grader="exact" data-answer="3" data-label="F's layer"></div>
+    <div class="answer-spec" data-part="prevF" data-grader="text" data-answer="D" data-miscon='{"e":"later-previous"}' data-label="F's previous"></div>
+    <div class="answer-spec" data-part="pathG" data-grader="text" data-answer="A B D F G|A, B, D, F, G" data-label="a fewest-edges path from A to G, as BFS's previous column gives it"></div>
+    <ol class="hints">
+      <li>Keep the queue on paper. A node's previous is set once, by whichever dequeued node finds it first.</li>
+      <li>D and E both point at F. Which of them is dequeued first?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="gx-pic" data-algo="bfs" data-graph="p16-trav" data-start="A" data-at="1" data-say></div></li>
+      <li><div class="gx-pic" data-algo="bfs" data-graph="p16-trav" data-start="A" data-at="3" data-say></div></li>
+      <li><div class="gx-pic" data-algo="bfs" data-graph="p16-trav" data-start="A" data-at="4" data-say></div></li>
+      <li><div class="gx-pic" data-algo="bfs" data-graph="p16-trav" data-start="A" data-at="7" data-say></div></li>
+      <li class="answer">A B C D E F G; layer 3; previous D (D is dequeued before E); G ← F ← D ← B ← A, so A B D F G.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Depth-first</h2>
+  <p class="note">Lesson: <a href="#l16-dfs">Depth-first: as deep as it goes</a></p>
+  <article class="task" data-id="cse332-w6-l16-dfs" data-part-checks>
+    <h2>2. DFS from A</h2>
+    <p class="prompt">Run the lecture's recursive DFS from A on the same graph. Visited is marked when a call starts, done when it returns.</p>
+    <div class="gx" data-graph="p16-trav"></div>
+    <div class="answer-spec" data-part="visit" data-grader="text" data-answer="A B D F G E C|A, B, D, F, G, E, C" data-label="the order nodes are visited"></div>
+    <div class="answer-spec" data-part="done" data-grader="text" data-answer="E G F D B C A|E, G, F, D, B, C, A" data-label="the order nodes are done"></div>
+    <div class="answer-spec" data-part="back" data-grader="choice" data-answer="EF" data-options="EF:E → F|CE:C → E|CD:C → D|GE:G → E" data-label="the one back edge"></div>
+    <ol class="hints">
+      <li>From A, B comes before C. Follow B → D → F → G as deep as it goes.</li>
+      <li>When E looks at F, is F's call still running?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="gx-pic" data-algo="dfs" data-graph="p16-trav" data-start="A" data-at="5" data-say></div></li>
+      <li><div class="gx-pic" data-algo="dfs" data-graph="p16-trav" data-start="A" data-at="6" data-say></div></li>
+      <li><div class="gx-pic" data-algo="dfs" data-graph="p16-trav" data-start="A" data-at="13" data-say></div></li>
+      <li class="answer">Visited A B D F G E C; done E G F D B C A; E → F is the back edge: F is still on the call stack (F → G → E → F is a cycle). C → D and C → E reach done nodes: cross edges.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Cycles</h2>
+  <p class="note">Lesson: <a href="#l16-cycles">A cycle is a back edge</a></p>
+  <article class="task" data-id="cse332-w6-l16-cycle" data-part-checks>
+    <h2>3. Which hasCycle returns true?</h2>
+    <p class="prompt">Run the lecture's <code>hasCycle</code> from A on each graph. They differ in one edge: D → B on the left, B → D on the right.</p>
+    <div class="pair">
+      <div><h3>Left</h3><div class="gx" data-graph="p16-diamond-cycle"></div></div>
+      <div><h3>Right</h3><div class="gx" data-graph="p16-diamond"></div></div>
+    </div>
+    <div class="answer-spec" data-part="left" data-grader="yesno" data-answer="yes" data-label="Left: does hasCycle return true?"></div>
+    <div class="answer-spec" data-part="right" data-grader="yesno" data-answer="no" data-label="Right: does hasCycle return true?"></div>
+    <div class="answer-spec" data-part="rightD" data-grader="choice" data-answer="done" data-options="notvisited:not visited|waiting:visited, not done|done:visited and done" data-label="Right: when B looks at D (its second neighbor), D is"></div>
+    <ol class="hints"><li>For each graph, write the call stack at the moment an edge reaches an already-visited node.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="gx-pic" data-algo="cycle" data-graph="p16-diamond-cycle" data-start="A" data-only="graph list" data-at="4" data-say></div></li>
+      <li><div class="gx-pic" data-algo="cycle" data-graph="p16-diamond" data-start="A" data-only="graph list" data-say></div></li>
+      <li class="answer">Left: yes, D → B reaches B while B is still on the call stack: B → C → D → B. Right: no. B reaches D a second way after D is done; B → C → D and B → D are two paths, not a cycle.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Dijkstra's</h2>
+  <p class="note">Lesson: <a href="#l16-dijkstra">Dijkstra's: least weight</a></p>
+  <article class="task" data-id="cse332-w6-l16-dij" data-part-checks>
+    <h2>4. Dijkstra's from A</h2>
+    <p class="prompt">Run Dijkstra's from A on this undirected graph, with the lecture's code. A tie in the queue goes to the earlier letter.</p>
+    <div class="gx" data-graph="p16-dij"></div>
+    <div class="answer-spec" data-part="order" data-grader="text" data-answer="A C B D E F|A, C, B, D, E, F" data-label="the order nodes are done"></div>
+    <div class="answer-spec" data-part="distB" data-grader="exact" data-answer="3" data-miscon='{"4":"no-decrease"}' data-label="B's distance"></div>
+    <div class="answer-spec" data-part="distD" data-grader="exact" data-answer="8" data-miscon='{"9":"no-decrease"}' data-label="D's distance"></div>
+    <div class="answer-spec" data-part="prevE" data-grader="text" data-answer="C" data-miscon='{"d":"tie-replaces"}' data-label="E's previous (careful: two paths cost the same)"></div>
+    <div class="answer-spec" data-part="distF" data-grader="exact" data-answer="13" data-miscon='{"14":"no-decrease"}' data-label="F's distance"></div>
+    <ol class="hints">
+      <li>A goes first; C (1) next. From C, B gets 1 + 2 = 3, which beats its 4.</li>
+      <li>The update needs <code>new_dist &lt; distances[neighbor]</code>, strictly less.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="gx-pic" data-algo="dijkstra" data-graph="p16-dij" data-start="A" data-at="2" data-say></div></li>
+      <li><div class="gx-pic" data-algo="dijkstra" data-graph="p16-dij" data-start="A" data-at="4" data-say></div></li>
+      <li><div class="gx-pic" data-algo="dijkstra" data-graph="p16-dij" data-start="A" data-at="6" data-say></div></li>
+      <li class="answer">A C B D E F; B 3; D 8; E's previous stays C: D finds 8 + 3 = 11, not less than 11; F 13, through E.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w6-l16-neg" data-part-checks>
+    <h2>5. A negative edge</h2>
+    <p class="prompt">One edge, B → C, weighs −2. Run Dijkstra's from A.</p>
+    <div class="gx" data-graph="p16-neg"></div>
+    <div class="answer-spec" data-part="d" data-grader="exact" data-answer="0" data-miscon='{"4":"forgot-negative","6":"no-decrease"}' data-label="the distance it reports for D"></div>
+    <div class="answer-spec" data-part="ok" data-grader="yesno" data-answer="yes" data-label="Is every distance it reports the true least cost?"></div>
+    <div class="answer-spec" data-part="why" data-grader="choice" data-answer="notdone" data-options="notdone:C wasn't done yet when B lowered it|neverneg:Dijkstra's handles negative edges|small:the weights are small" data-label="Why does it come out right here?"></div>
+    <ol class="hints"><li>When B is extracted, is C done? A negative edge only hurts when it points at a done node.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="gx-pic" data-algo="dijkstra" data-graph="p16-neg" data-start="A" data-at="2" data-say></div></li>
+      <li><div class="gx-pic" data-algo="dijkstra" data-graph="p16-neg" data-start="A" data-say></div></li>
+      <li class="answer">D: 0 (A → B → C → D costs 1 − 2 + 1). Yes, every distance is right: B → C lowers C before C is done. Dijkstra's isn't guaranteed right with a negative edge, but here it is.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Running times</h2>
+  <article class="task" data-id="cse332-w6-l16-times" data-part-checks>
+    <h2>6. Which running time?</h2>
+    <p class="prompt">Adjacency lists, a binary heap for Dijkstra's.</p>
+    <div class="answer-spec" data-part="bfs" data-grader="choice" data-answer="ve" data-options="ve:Θ(|V| + |E|)|elogv:Θ(|E| log |V|)|v2:Θ(|V|²)" data-label="BFS"></div>
+    <div class="answer-spec" data-part="dfs" data-grader="choice" data-answer="ve" data-options="ve:Θ(|V| + |E|)|elogv:Θ(|E| log |V|)|v2:Θ(|V|²)" data-label="DFS"></div>
+    <div class="answer-spec" data-part="dij" data-grader="choice" data-answer="elogv" data-options="ve:Θ(|V| + |E|)|elogv:Θ(|E| log |V|)|v2:Θ(|V|²)" data-label="Dijkstra's"></div>
+    <div class="answer-spec" data-part="bfsmat" data-grader="choice" data-answer="v2" data-options="ve:Θ(|V| + |E|)|elogv:Θ(|E| log |V|)|v2:Θ(|V|²)" data-label="BFS, but the graph is stored as an adjacency matrix"></div>
+    <ol class="hints"><li>With a matrix, getting one node's neighbors reads a whole row.</li></ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">BFS, DFS</span><span class="mth">each node once, each edge once</span><span class="note">\(\Theta(|V| + |E|)\)</span></li>
+      <li><span class="lab">Dijkstra's</span><span class="mth">up to one heap operation per edge</span><span class="note">\(\Theta(|E| \log |V|)\)</span></li>
+      <li><span class="lab">BFS, matrix</span><span class="mth">\(|V|\) rows of \(|V|\) cells</span><span class="note">\(\Theta(|V|^2)\), whatever \(|E|\) is</span></li>
+      <li class="wide answer">\(\Theta(|V| + |E|)\); \(\Theta(|V| + |E|)\); \(\Theta(|E| \log |V|)\); \(\Theta(|V|^2)\).</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements. Each one hides a condition.</p>
+  <details class="more hints-once"><summary>Stuck? Hints for these</summary><ol><li>Draw the smallest graph that could break it: two or three nodes.</li><li>Look for the word the statement leaves out: weighted, directed, done, negative.</li></ol></details>
+  <article class="task" data-id="cse332-w6-l16-trap-bfs-weight" data-part-checks data-compact>
+    <h2>BFS finds the least-weight path in a weighted graph.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: when every edge weighs the same, fewest edges is least weight. The week overview's S–T edge (20 against 5) is a counterexample.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w6-l16-trap-visited-cycle" data-part-checks data-compact>
+    <h2>In a directed graph, if DFS finds an edge to an already-visited node, the graph has a cycle.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: only if that node is not done yet (a back edge). In the triangle A → B → C with A → C, A → C reaches a visited node, and there is no cycle.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w6-l16-trap-neg" data-part-checks data-compact>
+    <h2>Dijkstra's gives the wrong answer when some edge is negative.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: problem 5's graph has a negative edge and comes out right. It goes wrong when the negative edge points at a node that is already done.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w6-l16-trap-final" data-part-checks data-compact>
+    <h2>After Dijkstra's marks a node done, the code never changes its distance.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: the update requires <code>!done[neighbor]</code>. Whether that frozen distance is <em>correct</em> is a different question: only with non-negative weights.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w6-l16-trap-decrease" data-part-checks data-compact>
+    <h2>In Dijkstra's, a node's priority is lowered at most once.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: in the lecture's graph, no node drops twice. But a node can drop once for each neighbor that finishes before it. Take edges A–B (10), A–C (1), C–B (1), A–D (20), C–D (5), B–D (1), from A: D gets 20, then 1 + 5 = 6 through C, then 2 + 1 = 3 through B.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S6: GOALS -->
+<section class="page" id="s6-goals" data-title="What Section 6 is for">
+  <p class="where">Section 6 · <span class="today-chip" data-date="2026-11-05">Thu Nov 5</span> · Graphs</p>
+  <h1>What this section is for</h1>
+  <p class="lede">Run BFS and DFS by hand on one graph, read the tables they leave, and use DFS to find every cycle.</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>BFS's predecessor column is a tree.</strong> Each node points at the node that found it. Walk it back for a fewest-edges path.</li>
+    <li><strong>DFS's two columns.</strong> Visited when the call starts, done when it returns.</li>
+    <li><strong>Every back edge is a cycle.</strong> A plain DFS that keeps going finds every back edge, not just the first.</li>
+  </ul>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#s6-table">Reading a BFS table</a></li>
+  </ol>
+  <p class="line">Then <a href="#s6-practice">Section 6 practice</a>: the worksheet's BFS, DFS and cycle problems. Its two Dijkstra problems come back in Section 7.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S6: TABLE -->
+<section class="page" id="s6-table" data-title="Reading a BFS table">
+  <p class="where">Section 6 · <span class="today-chip" data-date="2026-11-05">Thu Nov 5</span></p>
+  <h1>Reading a BFS table</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: Section 6's graph, from S</p>
+    <p class="example-q">BFS from S leaves this table. What tree does its previous column draw, and what is the path from S to X?</p>
+    <div class="gx-pic" data-algo="bfs" data-graph="s6" data-start="S" data-only="graph table"></div>
+    <div class="steps"><ol>
+      <li data-ask="Which edges make the tree?">One per node except S: (previous, node). S–T, S–Y, T–X, T–Z. They are the purple edges.</li>
+      <li data-ask="Why is Y's previous S and not T?">S is dequeued first and reaches Y before T can. T → Y is looked at later, when Y is already visited.</li>
+      <li data-ask="And the path to X?">previous[X] = T, previous[T] = S. Forwards: S → T → X, 2 edges, the fewest.</li>
+    </ol></div>
+  </div>
+  <div class="rule"><p><strong>The rule.</strong> Every visited node except the start has exactly one previous, so the previous edges form a tree rooted at the start: \(k\) reachable nodes, \(k - 1\) tree edges. Section's pseudocode calls the column "predecessor". Nodes the start can't reach have none and aren't in the tree.</p></div>
+
+  <div class="check" data-id="cse332-w6-s6-qc-treeedges" data-grader="exact" data-answer="4" data-miscon='{"5":"tree-edges-v","9":"all-edges"}'>
+    <p>Quick check: how many edges are in the BFS tree from S?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w6-s6-qc-fromY">
+    <p>Quick check: run the same BFS from Y instead. Which node is never visited?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w6-s6-qc-fromY"> S<span class="why" hidden>Right: no edge points into S, so only a search that starts at S reaches it.</span></label>
+      <label><input type="radio" name="cse332-w6-s6-qc-fromY"> T<span class="why" hidden>Y → X → T reaches T.</span></label>
+      <label><input type="radio" name="cse332-w6-s6-qc-fromY"> None<span class="why" hidden>Look for a node with no edges pointing into it.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S6: PRACTICE -->
+<section class="page" id="s6-practice" data-title="Section 6 practice">
+  <p class="where">Section 6 · <span class="today-chip" data-date="2026-11-05">Thu Nov 5</span></p>
+  <h1>Section 6 practice</h1>
+  <div class="prose"><p>The worksheet's problems 0–2, with its official answers, then traps. Neighbors in alphabetical order, as the section's solutions use.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">BFS</h2>
+  <p class="note">Lessons: <a href="#s6-table">Reading a BFS table</a> · <a href="#l16-bfs">Breadth-first</a></p>
+  <article class="task" data-id="cse332-w6-s6-bfs" data-part-checks>
+    <h2>0. Simulating BFS</h2>
+    <p class="prompt">Do a BFS from S. Fill in each node's predecessor. Section's code marks a node visited, sets its predecessor and enqueues it, all when it is first found.</p>
+    <div class="gx" data-graph="s6"></div>
+    <div class="answer-spec" data-part="T" data-grader="text" data-answer="S" data-before="pred[T] = " data-label="T's predecessor"></div>
+    <div class="answer-spec" data-part="X" data-grader="text" data-answer="T" data-miscon='{"y":"later-previous","z":"later-previous"}' data-before="pred[X] = " data-label="X's predecessor"></div>
+    <div class="answer-spec" data-part="Y" data-grader="text" data-answer="S" data-miscon='{"t":"later-previous"}' data-before="pred[Y] = " data-label="Y's predecessor"></div>
+    <div class="answer-spec" data-part="Z" data-grader="text" data-answer="T" data-miscon='{"y":"later-previous"}' data-before="pred[Z] = " data-label="Z's predecessor"></div>
+    <ol class="hints"><li>Dequeue S: T and Y. Dequeue T next. A node's predecessor never changes after it's set.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="gx-pic" data-algo="bfs" data-graph="s6" data-start="S" data-at="1" data-say></div></li>
+      <li><div class="gx-pic" data-algo="bfs" data-graph="s6" data-start="S" data-at="2" data-say></div></li>
+      <li class="answer">T: S; X: T; Y: S; Z: T. The tree is S–T, S–Y, T–X, T–Z.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">DFS</h2>
+  <p class="note">Lesson: <a href="#l16-dfs">Depth-first</a></p>
+  <article class="task" data-id="cse332-w6-s6-dfs" data-part-checks>
+    <h2>1. Simulating DFS</h2>
+    <p class="prompt">Do the recursive DFS from S on the same graph.</p>
+    <div class="gx" data-graph="s6"></div>
+    <div class="answer-spec" data-part="visit" data-grader="text" data-answer="S T X Y Z|S, T, X, Y, Z" data-label="the order nodes are visited"></div>
+    <div class="answer-spec" data-part="done" data-grader="text" data-answer="X Z Y T S|X, Z, Y, T, S" data-label="the order nodes are done"></div>
+    <div class="answer-spec" data-part="stack" data-grader="text" data-answer="S T Y Z|S, T, Y, Z" data-label="the call stack when Z is called, bottom first"></div>
+    <ol class="hints"><li>S's first neighbor is T, and T's first is X. X → T leads back to a node still running.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="gx-pic" data-algo="dfs" data-graph="s6" data-start="S" data-at="3" data-say></div></li>
+      <li><div class="gx-pic" data-algo="dfs" data-graph="s6" data-start="S" data-at="5" data-say></div></li>
+      <li><div class="gx-pic" data-algo="dfs" data-graph="s6" data-start="S" data-say></div></li>
+      <li class="answer">Visited S T X Y Z; done X Z Y T S; when Z is called the stack is S, T, Y, Z.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Cycles</h2>
+  <p class="note">Lesson: <a href="#l16-cycles">A cycle is a back edge</a></p>
+  <article class="task" data-id="cse332-w6-s6-cycles" data-part-checks>
+    <h2>2. Detecting cycles</h2>
+    <p class="prompt">Do a DFS from S on this graph, and keep going after the first cycle: list every back edge.</p>
+    <div class="gx" data-graph="s6-cyc"></div>
+    <div class="answer-spec" data-part="count" data-grader="exact" data-answer="3" data-label="how many back edges"></div>
+    <div class="answer-spec" data-part="atY" data-grader="choice" data-answer="YX" data-options="YX:Y → X|YZ:Y → Z|XY:X → Y" data-label="the back edge found while at Y"></div>
+    <div class="answer-spec" data-part="atZ" data-grader="choice" data-answer="both" data-options="ZS:only Z → S|ZX:only Z → X|both:Z → S and Z → X" data-label="the back edges found while at Z"></div>
+    <div class="answer-spec" data-part="XU" data-grader="yesno" data-answer="no" data-label="Is X → U a back edge?"></div>
+    <ol class="hints"><li>S visits U first; U has no edges out, so it's done right away. Then X, Y, Z go deep.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="gx-pic" data-algo="dfs" data-graph="s6-cyc" data-start="S" data-at="5" data-say></div></li>
+      <li><div class="gx-pic" data-algo="dfs" data-graph="s6-cyc" data-start="S" data-at="6" data-say></div></li>
+      <li class="answer">3 back edges. At Y: Y → X, the cycle (X, Y). At Z: Z → S and Z → X, the cycles (S, X, Y, Z) and (X, Y, Z). X → U reaches U done: no cycle.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements.</p>
+  <article class="task" data-id="cse332-w6-s6-trap-tree" data-part-checks data-compact>
+    <h2>BFS from any node of a directed graph builds a tree containing every node.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: from S, yes. From Y, S is never reached, because no edge points into S.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w6-s6-trap-firstdone" data-part-checks data-compact>
+    <h2>The first node DFS marks done has no unvisited neighbors when it finishes.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: any node is done only after its loop has tried every neighbor, and an unvisited one would have been called first.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ READINGS -->
+<section class="page" id="readings" data-title="Readings">
+  <h1>Readings</h1>
+  <div class="prose"><p>The textbook is optional; the calendar lists sections per lecture. There is no topic summary for graphs yet.</p></div>
+  <div class="table-wrap">
+  <table class="plain">
+    <tr><th>Fri Oct 30 · Graphs 1</th><td>Weiss 9.1. <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/slides/cse332-26au-lec14-Graphs-1.pdf" target="_blank" rel="noopener">Slides (pdf)</a></td></tr>
+    <tr><th>Mon Nov 2 · Graphs 2</th><td>Weiss 9.2. <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/slides/cse332-26au-lec15-Graphs-2.pdf" target="_blank" rel="noopener">Slides (pdf)</a></td></tr>
+    <tr><th>Wed Nov 4 · Graphs 3</th><td>Weiss 9.3. <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/slides/cse332-26au-lec16-Graphs-3.pdf" target="_blank" rel="noopener">Slides (pdf)</a></td></tr>
+    <tr><th>Thu Nov 5 · Section 6</th><td><a href="https://courses.cs.washington.edu/courses/cse332/26au/files/section/Section06.pdf" target="_blank" rel="noopener">Slides</a> · <a href="https://docs.google.com/document/d/13ShidTLYboRtUPwR2s5PwlT-V_5zUZmB/edit" target="_blank" rel="noopener">worksheet</a> · <a href="https://docs.google.com/document/d/1tHPdxXsYwy0U5c9iMSS8sNXlZx-WTsZU/edit" target="_blank" rel="noopener">solutions</a></td></tr>
+  </table>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ CHEATSHEET -->
+<section class="page" id="cheatsheet" data-title="Cheat sheet">
+  <h1>Week 6 cheat sheet</h1>
+  <p class="where">Print with <kbd>Ctrl</kbd>+<kbd>P</kbd>; only this page prints.</p>
+  <div class="table-wrap"><table class="vals ops">
+    <thead><tr><th></th><th>uses</th><th>answers</th><th>time (adjacency list)</th></tr></thead>
+    <tr><th>BFS</th><td>queue</td><td>fewest edges from \(s\) (layer), the path (previous), what \(s\) reaches</td><td>\(\Theta(|V| + |E|)\)</td></tr>
+    <tr><th>DFS</th><td>recursion (stack)</td><td>what \(s\) reaches, cycles (back edges)</td><td>\(\Theta(|V| + |E|)\)</td></tr>
+    <tr><th>Dijkstra's</th><td>min heap by distance</td><td>least weight from \(s\), weights \(\ge 0\) only</td><td>\(\Theta(|E| \log |V|)\)</td></tr>
+  </table></div>
+  <div class="cheat">
+    <section>
+      <h3>Words</h3>
+      <p>\(G = (V, E)\). Directed, weighted, simple (no self-edges or duplicates). Degree; indegree, outdegree. Path, simple path, cycle. Connected (strongly, for directed); weakly: connected ignoring arrows. Tree: connected, no cycles, \(|V| - 1\) edges.</p>
+    </section>
+    <section>
+      <h3>How many edges</h3>
+      <p>Most: \(\frac{|V|(|V|-1)}{2}\) undirected, \(|V|(|V|-1)\) directed, \(|V|^2\) with self-edges. Connected: at least \(|V| - 1\). Dense \(\Theta(|V|^2)\), sparse \(\Theta(|V|)\). \(\log |E| \in O(\log |V|)\).</p>
+    </section>
+    <section>
+      <h3>List vs matrix</h3>
+      <p>List: space \(\Theta(n + m)\); edge ops and neighbors \(\Theta(\deg v)\); incoming \(\Theta(n + m)\). Matrix: space \(\Theta(n^2)\); edge ops \(\Theta(1)\); neighbors and incoming \(\Theta(n)\). Lists for sparse graphs.</p>
+    </section>
+    <section>
+      <h3>BFS</h3>
+      <p>Enqueue \(s\). Dequeue; for each unvisited neighbor: mark visited, layer + 1, previous, enqueue. Mark when enqueued. Walk previous back for the path.</p>
+    </section>
+    <section>
+      <h3>DFS and cycles</h3>
+      <p>Mark visited; recurse on each unvisited neighbor; mark done. Edge to visited and not done: back edge, a cycle (directed graphs). Visited and done: forward or cross edge, no cycle.</p>
+    </section>
+    <section>
+      <h3>Dijkstra's</h3>
+      <p>Insert \(s\) at 0. Extract the smallest; mark done; for each neighbor: new = dist + weight; not seen: insert; not done and new &lt; dist: decreaseKey. Done is final only if every weight \(\ge 0\).</p>
+    </section>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+</main>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="../../core/katex/katex.min.js"></script>
+<script src="../../core/katex/contrib/auto-render.min.js"></script>
+<script src="../../courses.ts"></script>
+<script src="../../core/grader.ts"></script>
+<script src="../../core/store.ts"></script>
+<script src="sim.ts"></script>
+<script src="graph.ts"></script>
+<script src="week.ts"></script>
+<script src="../../core/app.ts"></script>
+</body>
+</html>

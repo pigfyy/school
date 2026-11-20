@@ -1,0 +1,627 @@
+<!doctype html>
+<!--
+  CSE 332 (26au) · Week 7 (Mon Nov 9 – Fri Nov 13). Built with the course-teaching-site skill from week 6's page.
+  Sources (materials/cse332/w07/): Section 7 More Graphs (slides with notes, worksheet, official solutions),
+  Lecture 17 Graphs 4, MSTs (slides and speaker notes), calendar, tasks. Mon Nov 9 was the midterm (no lecture) and
+  Wed Nov 11 was Veterans Day (no class). Graded work (EX6–EX9) is listed by due date only.
+  The graphs, runs and pictures come from week 6's sim.ts and graph.ts (loaded below); every computed answer is
+  rechecked by checks/cse332/w07/verify.ts. Every stateful element has a stable data-id.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSE 332 week 7</title>
+<link rel="stylesheet" href="../../core/fonts.css">
+<link rel="stylesheet" href="../../core/base.css">
+<link rel="stylesheet" href="../../core/katex/katex.min.css">
+<link rel="stylesheet" href="../w06/week.css">
+<link rel="icon" href="../../favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="../../favicon.png" sizes="512x512">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png" sizes="180x180">
+</head>
+<body data-course="cse332" data-week="w07">
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+
+<nav class="rail" aria-label="Week 7 modules">
+  <div class="rail-top">
+    <a class="brand" href="#home"><span class="brand-kicker">CSE 332 · week 7</span>Minimum spanning trees<small>Dijkstra's paths · spanning trees · Prim's and Kruskal's</small></a>
+    <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
+  </div>
+  <div class="rail-body" id="rail-body">
+    <div>
+      <h2>Section 7: More Graphs <span class="today" data-date="2026-11-12">Thu Nov 12</span></h2>
+      <ol class="modules">
+        <li><a href="#s7-goals">What this section is for</a></li>
+        <li><a href="#s7-paths">From distances to paths</a></li>
+        <li><a href="#s7-trees">Spanning trees, in tiny pictures</a></li>
+        <li><a href="#s7-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Lecture 17: Graphs 4, MSTs <span class="today" data-date="2026-11-13">Fri Nov 13</span></h2>
+      <ol class="modules">
+        <li><a href="#l17-goals">What this lecture is for</a></li>
+        <li><a href="#l17-prim">Prim's: grow one tree</a></li>
+        <li><a href="#l17-vs">Prim's or Dijkstra's?</a></li>
+        <li><a href="#l17-kruskal">Kruskal's: cheapest edges first</a></li>
+        <li><a href="#l17-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Due</h2>
+      <ul class="later-list">
+        <li><span>Fri Nov 13 · EX6 Sorting</span><em><a href="https://courses.cs.washington.edu/courses/cse332/26au/tasks.html" target="_blank" rel="noopener">tasks page</a></em></li>
+        <li><span>Mon Nov 16 · EX7 Cycle Detection</span><em><a href="https://courses.cs.washington.edu/courses/cse332/26au/tasks.html" target="_blank" rel="noopener">tasks page</a></em></li>
+        <li><span>Fri Nov 20 · EX8 Dijkstra's</span><em><a href="https://courses.cs.washington.edu/courses/cse332/26au/tasks.html" target="_blank" rel="noopener">tasks page</a></em></li>
+        <li><span>Mon Nov 23 · EX9 MSTs</span><em>not posted yet</em></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Reference</h2>
+      <ul class="plain-links">
+        <li><a href="#home">Week overview</a></li>
+        <li><a href="#readings">Readings</a></li>
+        <li><a href="#cheatsheet">Cheat sheet</a></li>
+      </ul>
+    </div>
+    <p class="rail-foot"><kbd>←</kbd> <kbd>→</kbd> modules · <kbd>N</kbd> next step · <kbd>H</kbd> next hint</p>
+  </div>
+</nav>
+
+<main id="main">
+
+<!-- ================================================================ HOME -->
+<section class="page" id="home" data-title="Week overview">
+  <div class="hero">
+    <p class="kicker">Lecture 17 · <span data-date="2026-11-13" data-plain>Fri Nov 13</span></p>
+    <h1>Same start, <em>different</em> tree</h1>
+    <p class="lede question">Dijkstra's and Prim's run the same loop from A on this triangle, and each keeps an edge to every node. One wants the cheapest way <em>to</em> each node; the other the cheapest way to <em>connect</em> them all. Which edges does each keep?</p>
+    <div class="pair">
+      <div><h3>Dijkstra's from A</h3><div class="gx" data-graph="tri-pd" data-hl="A-B A-C"></div><p>A–B and A–C: C is 3 away directly, 4 through B. Weight 5.</p></div>
+      <div><h3>Prim's from A</h3><div class="gx" data-graph="tri-pd" data-hl="A-B B-C"></div><p>A–B and B–C: C joins by its cheapest edge, 2. Weight 4.</p></div>
+    </div>
+  </div>
+  <div class="prose">
+    <p>One line of the loop differs: Dijkstra's compares a neighbor's whole distance from the start, Prim's only the weight of the edge that would join it. <a href="#l17-vs">Prim's or Dijkstra's?</a> works through it.</p>
+  </div>
+
+  <h2>This week</h2>
+  <div class="week">
+    <div class="day later"><span class="when">Mon, Nov 9</span><strong>Midterm</strong><span>5–6 pm. No lecture.</span></div>
+    <div class="day later"><span class="when">Wed, Nov 11</span><strong>Veterans Day</strong><span>No class.</span></div>
+    <a href="#s7-goals" class="day"><strong>Thu, Nov 12</strong><span class="tag-today" data-date="2026-11-12">Today</span><span>Section 7: More Graphs</span><span>Dijkstra's by hand, reading paths from the table, and a first look at spanning trees.</span></a>
+    <a href="#l17-goals" class="day"><strong>Fri, Nov 13</strong><span class="tag-today" data-date="2026-11-13">Today</span><span>Lecture 17: Graphs 4, MSTs</span><span>Minimum spanning trees: Prim's and Kruskal's algorithms, and union-find. Weiss 9.5.</span></a>
+  </div>
+
+  <h2>Due</h2>
+  <div class="table-wrap">
+  <table class="plain due">
+    <tr><th>Fri Nov 13</th><td>EX6 Sorting</td></tr>
+    <tr><th>Mon Nov 16</th><td>EX7 Cycle Detection</td></tr>
+    <tr><th>Fri Nov 20</th><td>EX8 Dijkstra's</td></tr>
+    <tr><th>Mon Nov 23</th><td>EX9 MSTs (posted later)</td></tr>
+  </table>
+  </div>
+  <p class="note">Exercises are graded work, so this site lists their dates only.</p>
+
+  <h2>How to use this site</h2>
+  <div class="prose">
+    <ul>
+      <li>Same as <a href="../w06/index.html#home">week 6</a>: each page opens on a problem and solves it with one stepper. The table's changed cells are amber, and the lit line of pseudocode is the one running.</li>
+      <li>Neighbors are tried in alphabetical order, and a tie in the priority queue, or between equal-weight edges, goes to the earlier letter.</li>
+      <li>Each practice page ends with traps: almost-true statements to call always, sometimes or never.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ S7: GOALS -->
+<section class="page" id="s7-goals" data-title="What Section 7 is for">
+  <p class="where">Section 7 · <span class="today-chip" data-date="2026-11-12">Thu Nov 12</span> · More Graphs</p>
+  <h1>What this section is for</h1>
+  <p class="lede">Dijkstra's fills in a table of costs. How do you get the actual route out of it, and what happens when you want to connect every node instead of reaching one?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>Dijkstra's by hand.</strong> Take the unvisited node with the lowest cost, mark it visited, and lower its neighbors' costs. Write down the order nodes are visited.</li>
+    <li><strong>The predecessor column is the route.</strong> Store where each cost came from, then walk back from the target.</li>
+    <li><strong>A negative edge may or may not break it.</strong> It breaks only if it leads to a node already visited.</li>
+    <li><strong>Spanning tree.</strong> Edges that connect every node with no cycle: always \(|V| - 1\) of them. The minimum spanning tree has the least total weight, and there may be more than one.</li>
+  </ul>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#s7-paths">From distances to paths</a></li>
+    <li><a href="#s7-trees">Spanning trees, in tiny pictures</a></li>
+  </ol>
+  <p class="line">Then <a href="#s7-practice">Section 7 practice</a>. Dijkstra's is <a href="../w06/index.html#l16-dijkstra">week 6's Lecture 16</a>.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S7: PATHS -->
+<section class="page" id="s7-paths" data-title="From distances to paths">
+  <p class="where">Section 7 · <span class="today-chip" data-date="2026-11-12">Thu Nov 12</span></p>
+  <h1>From distances to paths</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: the velociraptors (worksheet problem 0)</p>
+    <p class="example-q">You are at A. Each edge's weight is how many velociraptors you'd meet on it. Find the fewest raptors to every node, and the route that meets the fewest on the way to C.</p>
+    <p class="gx-key"><span class="k-cur">extracted now</span><span class="k-seen">seen, waiting</span><span class="k-done">done (section: visited)</span><span class="k-tree">edge to a done node's previous</span><span class="k-look">current best edge to a waiting node</span></p>
+    <div class="gx-step" data-algo="dijkstra" data-graph="s7-raptor" data-start="A"></div>
+  </div>
+  <div class="rule">
+    <p><strong>The rule.</strong> The previous (section: predecessor) column records the edge each node's best cost came through. Walk it back from the target, then read it forwards: C ← D ← E ← F ← A gives A → F → E → D → C, \(1 + 3 + 5 + 2 = 11\). Each pointer can change while its node waits (C's went A, then D), but never after it is done.</p>
+    <p>Section's pseudocode has no heap: "select the unvisited vertex with the lowest cost" each round. Same order, same table; finding the lowest by scanning costs \(\Theta(|V|)\) per round instead.</p>
+  </div>
+
+  <div class="check" data-id="cse332-w7-s7-qc-pathB" data-grader="text" data-answer="A B|A, B" data-miscon='{"a f b":"longer-route","a, f, b":"longer-route"}'>
+    <p>Quick check: from the finished table, write the route to B.</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="e.g. A F E"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w7-s7-qc-order">
+    <p>Quick check: why is E visited before B, when A → B (8) is cheaper than A → E (13)?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w7-s7-qc-order"> F lowered E to 1 + 3 = 4 before either was picked<span class="why" hidden>Right: the order goes by the cost so far, and after F, E's cost is 4 against B's 8.</span></label>
+      <label><input type="radio" name="cse332-w7-s7-qc-order"> E comes first alphabetically<span class="why" hidden>Ties go to the earlier letter, but these aren't tied: compare E's cost and B's cost after F is visited.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S7: TREES -->
+<section class="page" id="s7-trees" data-title="Spanning trees, in tiny pictures">
+  <p class="where">Section 7 · <span class="today-chip" data-date="2026-11-12">Thu Nov 12</span></p>
+  <h1>Spanning trees, in tiny pictures</h1>
+  <div class="prose"><p>Section's microteach, the words Lecture 17 builds on. One card per word.</p></div>
+
+  <div class="words">
+    <div class="word">
+      <h3>Tree</h3>
+      <p>Connected, with no cycles. It needs no root, though one is often picked.</p>
+      <div class="gx" data-graph="w-tree"></div>
+    </div>
+    <div class="word">
+      <h3>Spanning tree</h3>
+      <p>Some of a graph's edges that connect <em>all</em> its nodes and form a tree.</p>
+      <div class="gx" data-graph="w-undirected" data-hl="1-2 1-3 3-4"></div>
+      <p class="note">The purple edges, 3 of the 4. Any \(|V| - 1\) edges with no cycle, or any \(|V| - 1\) edges that connect everything, is one.</p>
+    </div>
+    <div class="word wide">
+      <h3>Minimum spanning tree (MST)</h3>
+      <p>A spanning tree with the least total weight, \(\mathrm{Cost}(T) = \sum_{e \in E_T} w(e)\). Section's bonus graph has two, both weighing 33. They differ in one edge of weight 7:</p>
+      <div class="pair">
+        <div><h3>with F–G</h3><div class="gx" data-graph="s7-mst" data-hl="B-E B-C D-F G-H C-D H-I F-G A-C"></div><p>The section's answer.</p></div>
+        <div><h3>with E–H</h3><div class="gx" data-graph="s7-mst" data-hl="B-E B-C D-F G-H C-D H-I E-H A-C"></div><p>Also 33: F–G and E–H weigh the same.</p></div>
+      </div>
+    </div>
+  </div>
+  <div class="rule"><p><strong>The rule.</strong> A spanning tree of a connected graph has exactly \(|V| - 1\) edges. When edge weights tie, there can be more than one minimum spanning tree; "the MST" means any one of them.</p></div>
+
+  <div class="check" data-id="cse332-w7-s7-qc-edges" data-grader="exact" data-answer="8" data-miscon='{"9":"edges-v","14":"all-edges"}'>
+    <p>Quick check: section's bonus graph has 9 nodes and 14 edges. How many edges does any spanning tree of it have?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w7-s7-qc-unique" data-grader="yesno" data-answer="yes">
+    <p>Quick check: change F–G's weight from 7 to 6 and leave the rest. Is the MST unique now?</p>
+    <div class="row"><input type="text" aria-label="Your answer"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S7: PRACTICE -->
+<section class="page" id="s7-practice" data-title="Section 7 practice">
+  <p class="where">Section 7 · <span class="today-chip" data-date="2026-11-12">Thu Nov 12</span></p>
+  <h1>Section 7 practice</h1>
+  <div class="prose"><p>The worksheet's problem 1 and bonus with their official answers, one made-up route problem, then traps. (Problem 0 is the worked example.)</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Dijkstra's and routes</h2>
+  <p class="note">Lesson: <a href="#s7-paths">From distances to paths</a></p>
+  <article class="task" data-id="cse332-w7-s7-route" data-part-checks>
+    <h2>1. A route from S</h2>
+    <p class="prompt">Run Dijkstra's from S on this directed graph. Keep each node's predecessor.</p>
+    <div class="gx" data-graph="p-s7"></div>
+    <div class="answer-spec" data-part="order" data-grader="text" data-answer="S B A C D|S, B, A, C, D" data-label="the order nodes are visited"></div>
+    <div class="answer-spec" data-part="costD" data-grader="exact" data-answer="7" data-miscon='{"9":"no-decrease"}' data-label="D's cost"></div>
+    <div class="answer-spec" data-part="predA" data-grader="text" data-answer="B" data-miscon='{"s":"first-pred"}' data-label="A's predecessor"></div>
+    <div class="answer-spec" data-part="route" data-grader="text" data-answer="S B A C D|S, B, A, C, D" data-miscon='{"s b d":"fewest-not-cheapest","s, b, d":"fewest-not-cheapest"}' data-label="the cheapest route to D"></div>
+    <ol class="hints">
+      <li>S → B costs 1, so B is visited next. From B, A gets 1 + 2 = 3, which beats 4.</li>
+      <li>For the route, start at D and follow predecessors back to S.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="gx-pic" data-algo="dijkstra" data-graph="p-s7" data-start="S" data-at="2" data-say></div></li>
+      <li><div class="gx-pic" data-algo="dijkstra" data-graph="p-s7" data-start="S" data-at="4" data-say></div></li>
+      <li class="answer">S B A C D; 7; B; D ← C ← A ← B ← S, so S → B → A → C → D, \(1 + 2 + 1 + 3 = 7\). The two-edge route S → B → D costs 9.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w7-s7-neg" data-part-checks>
+    <h2>2. Better find the shortest path (worksheet problem 1)</h2>
+    <p class="prompt">One edge, C → D, weighs −5. Run Dijkstra's from A.</p>
+    <div class="gx" data-graph="s7-neg"></div>
+    <div class="answer-spec" data-part="order" data-grader="text" data-answer="A F B C D E|A, F, B, C, D, E" data-label="the order nodes are visited"></div>
+    <div class="answer-spec" data-part="d" data-grader="exact" data-answer="3" data-miscon='{"90":"no-decrease","13":"forgot-negative"}' data-label="D's cost"></div>
+    <div class="answer-spec" data-part="e" data-grader="exact" data-answer="13" data-miscon='{"60":"no-decrease","23":"forgot-negative"}' data-label="E's cost"></div>
+    <div class="answer-spec" data-part="ok" data-grader="yesno" data-answer="no" data-label="Are any of the costs wrong?"></div>
+    <ol class="hints"><li>F (4) and B (5) come first. When C is visited at 8, is D visited yet?</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="gx-pic" data-algo="dijkstra" data-graph="s7-neg" data-start="A" data-at="4" data-say></div></li>
+      <li><div class="gx-pic" data-algo="dijkstra" data-graph="s7-neg" data-start="A" data-say></div></li>
+      <li class="answer">A F B C D E; D 3; E 13; none are wrong. In general Dijkstra's doesn't work with negative edges, but here C → D lowers D before D is visited, so it returns the right result.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Spanning trees</h2>
+  <p class="note">Lesson: <a href="#s7-trees">Spanning trees, in tiny pictures</a></p>
+  <article class="task" data-id="cse332-w7-s7-mst" data-part-checks>
+    <h2>3. What is the minimum spanning tree? (bonus)</h2>
+    <p class="prompt">Find a minimum spanning tree of this graph by eye: take cheap edges, never close a cycle.</p>
+    <div class="gx" data-graph="s7-mst"></div>
+    <div class="answer-spec" data-part="cost" data-grader="exact" data-answer="33" data-label="its total weight"></div>
+    <div class="answer-spec" data-part="AB" data-grader="yesno" data-answer="no" data-label="Is A–B (11) in it?"></div>
+    <div class="answer-spec" data-part="AC" data-grader="yesno" data-answer="yes" data-label="Is A–C (8) in it?"></div>
+    <ol class="hints">
+      <li>Weights 1 and 2 first: B–E, B–C, D–F, G–H. None of them makes a cycle.</li>
+      <li>A must join by some edge. Which is its cheaper one?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="gx-pic" data-algo="kruskal" data-graph="s7-mst" data-at="4" data-only="graph list" data-say></div></li>
+      <li><div class="gx-pic" data-algo="kruskal" data-graph="s7-mst" data-only="graph list" data-say></div></li>
+      <li class="answer">33. A joins by A–C (8), not A–B (11). (With E–H or F–G as the 7, both weigh 33.)</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements.</p>
+  <article class="task" data-id="cse332-w7-s7-trap-pred" data-part-checks data-compact>
+    <h2>A node's predecessor in Dijkstra's can change after it is first set.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: C's went from A to D in the raptor example. B's never changed. And never after the node is visited.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w7-s7-trap-cheapest-first" data-part-checks data-compact>
+    <h2>The first node Dijkstra's visits after the start is the one joined to it by the cheapest edge.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always, with weights \(\ge 0\) (ties aside): every other path leaves the start by an edge at least that heavy.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w7-s7-trap-unique" data-part-checks data-compact>
+    <h2>A connected weighted graph has exactly one minimum spanning tree.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: the bonus graph has two, because F–G and E–H tie at 7. With all weights different there is only one.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L17: GOALS -->
+<section class="page" id="l17-goals" data-title="What Lecture 17 is for">
+  <p class="where">Lecture 17 · <span class="today-chip" data-date="2026-11-13">Fri Nov 13</span> · Graphs 4, MSTs</p>
+  <h1>What this lecture is for</h1>
+  <p class="lede">Connect every node using edges of least total weight: cables between buildings, roads between towns. Two greedy rules both get the minimum. Why does picking the cheapest thing, over and over, work here?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>Minimum spanning tree.</strong> \(|V| - 1\) edges, connecting every node, least total weight. See <a href="#s7-trees">Section 7's words</a>.</li>
+    <li><strong>Prim's.</strong> Grow one tree from a start: add the cheapest edge from the tree to a node not in it. It is Dijkstra's loop with the priority set to the edge's weight.</li>
+    <li><strong>Kruskal's.</strong> Look at edges cheapest first; keep one unless its ends are already connected.</li>
+    <li><strong>Union-find.</strong> Kruskal's asks "already connected?" with find, and merges with union.</li>
+    <li><strong>Both \(\Theta(|E| \log |V|)\).</strong> A heap for Prim's; sorting the edges for Kruskal's, \(\Theta(|E| \log |E|)\), which is the same class.</li>
+  </ul>
+
+  <div class="check" data-id="cse332-w7-l17-qc-guess">
+    <p>Guess first (<a href="#l17-vs">Prim's or Dijkstra's?</a> answers it): Dijkstra's from a start keeps one edge into every node, a tree of cheapest paths. Is that tree a minimum spanning tree?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w7-l17-qc-guess"> Sometimes<span class="why" hidden>Right: on the week overview's triangle, Dijkstra's tree weighs 5 and the MST weighs 4. On other graphs they match.</span></label>
+      <label><input type="radio" name="cse332-w7-l17-qc-guess"> Always<span class="why" hidden>Cheapest paths from one start aren't the cheapest way to connect everything. The week overview's triangle: Dijkstra's keeps A–C (3), the MST keeps B–C (2).</span></label>
+      <label><input type="radio" name="cse332-w7-l17-qc-guess"> Never<span class="why" hidden>Sometimes they agree: a graph that is already a tree has only one spanning tree.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#l17-prim">Prim's: grow one tree</a></li>
+    <li><a href="#l17-vs">Prim's or Dijkstra's?</a></li>
+    <li><a href="#l17-kruskal">Kruskal's: cheapest edges first</a></li>
+  </ol>
+  <p class="line">Then <a href="#l17-practice">Lecture 17 practice</a>.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L17: PRIM -->
+<section class="page" id="l17-prim" data-title="Prim's: grow one tree">
+  <p class="where">Lecture 17 · <span class="today-chip" data-date="2026-11-13">Fri Nov 13</span></p>
+  <h1>Prim's: grow one tree</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: the lecture's graph, from A</p>
+    <p class="example-q">Connect all seven nodes with the least total weight, growing a single tree out from A. Which edges, in what order, and what does the tree weigh?</p>
+    <p class="gx-key"><span class="k-cur">extracted now</span><span class="k-seen">seen, waiting</span><span class="k-done">in the tree</span><span class="k-tree">tree edge</span><span class="k-look">cheapest edge so far to a waiting node</span></p>
+    <div class="gx-step" data-algo="prim" data-graph="lec-mst" data-start="A"></div>
+  </div>
+  <div class="rule">
+    <p><strong>The rule.</strong></p>
+    <ul>
+      <li>Repeat \(|V| - 1\) times: add the cheapest edge with one end in the tree and one end out. A node's cost is the weight of that edge, not a distance from the start.</li>
+      <li>The graph must be connected; otherwise the tree spans only the start's piece.</li>
+      <li>\(\Theta(|E| \log |V|)\) with a binary heap, like Dijkstra's.</li>
+      <li>Java's <code>PriorityQueue</code> has no decreaseKey. Two fixes from the lecture: add the node again with the new cost and skip copies that come out already done, or put edges on the queue instead of nodes. Either way the queue holds up to \(|E|\) items: \(\Theta(|E| \log |E|)\), the same class because \(\log |E| \le 2 \log |V|\).</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse332-w7-l17-qc-fromG">
+    <p>Quick check: start Prim's at G instead. Which edge is added first?</p>
+    <div class="gx" data-graph="lec-mst" data-mark="G"></div>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w7-l17-qc-fromG"> E–G (3)<span class="why" hidden>Right: G's edges weigh 5, 3 and 10, and only edges touching the tree count.</span></label>
+      <label><input type="radio" name="cse332-w7-l17-qc-fromG"> A–D (1)<span class="why" hidden>That's the cheapest edge in the graph, but neither end is in the tree yet. Prim's only adds edges that touch the tree.</span></label>
+      <label><input type="radio" name="cse332-w7-l17-qc-fromG"> D–G (5)<span class="why" hidden>G has a cheaper edge.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w7-l17-qc-weight-from-G" data-grader="exact" data-answer="9" data-miscon='{"3":"first-edge-only"}'>
+    <p>Quick check: and what does the tree from G weigh in total?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L17: PRIM VS DIJKSTRA -->
+<section class="page" id="l17-vs" data-title="Prim's or Dijkstra's?">
+  <p class="where">Lecture 17 · <span class="today-chip" data-date="2026-11-13">Fri Nov 13</span></p>
+  <h1>Prim's or Dijkstra's?</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: one line apart</p>
+    <p class="example-q">Run both from A on the same triangle. Where do their tables first differ, and why?</p>
+    <div class="pair">
+      <div><h3>Dijkstra's</h3><div class="gx-pic" data-algo="dijkstra" data-graph="tri-pd" data-start="A" data-at="2" data-only="graph table" data-say></div></div>
+      <div><h3>Prim's</h3><div class="gx-pic" data-algo="prim" data-graph="tri-pd" data-start="A" data-at="2" data-only="graph table" data-say></div></div>
+    </div>
+    <div class="table-wrap"><table class="vals ops">
+      <thead><tr><th></th><th>the line that differs</th><th>C after B is done</th><th>tree</th></tr></thead>
+      <tr><th>Dijkstra's</th><td><code>new_dist = distances[current] + weight(current, v)</code></td><td>\(2 + 2 = 4 \ge 3\): stays 3, from A</td><td>A–B, A–C: weight 5</td></tr>
+      <tr><th>Prim's</th><td><code>d = weight(curr, v)</code></td><td>\(2 &lt; 3\): drops to 2, from B</td><td>A–B, B–C: weight 4</td></tr>
+    </table></div>
+  </div>
+  <div class="rule"><p><strong>The rule.</strong> Dijkstra's priority is the whole path's weight from the start; it builds the tree of cheapest paths <em>from that start</em>. Prim's priority is one edge's weight; it builds the cheapest tree <em>overall</em>, the same weight from any start. Same loop, same \(\Theta(|E| \log |V|)\), different question.</p></div>
+
+  <div class="check" data-id="cse332-w7-l17-qc-Gdist" data-grader="exact" data-answer="5" data-miscon='{"3":"prim-cost"}'>
+    <p>Quick check: on the lecture's graph from A, Prim's gives G a cost of 3 (the edge E–G). What distance does Dijkstra's give G?</p>
+    <div class="gx" data-graph="lec-mst" data-mark="A"></div>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w7-l17-qc-negprim">
+    <p>Quick check: Dijkstra's needs weights \(\ge 0\). Prim's only ever compares one edge's weight with another's. Does a negative weight break Prim's?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w7-l17-qc-negprim"> No: comparing single edges works the same with negative numbers<span class="why" hidden>Right: Dijkstra's argument needed "the rest of the path adds ≥ 0". Prim's never adds weights up along a path.</span></label>
+      <label><input type="radio" name="cse332-w7-l17-qc-negprim"> Yes, for the same reason as Dijkstra's<span class="why" hidden>Dijkstra's breaks because a path's later edges could lower its total. Prim's never adds weights along a path; it just picks the cheapest single edge.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L17: KRUSKAL -->
+<section class="page" id="l17-kruskal" data-title="Kruskal's: cheapest edges first">
+  <p class="where">Lecture 17 · <span class="today-chip" data-date="2026-11-13">Fri Nov 13</span></p>
+  <h1>Kruskal's: cheapest edges first</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: the same graph, edge by edge</p>
+    <p class="example-q">Forget the start node. Go through the edges from lightest to heaviest and keep each one unless it would close a cycle. Which edges are kept, and how does the code know when an edge closes a cycle?</p>
+    <p class="gx-key"><span class="k-cur">ends of the edge looked at now</span><span class="k-done">joined to some kept edge</span><span class="k-tree">kept</span><span class="k-cross">skipped</span></p>
+    <div class="gx-step" data-algo="kruskal" data-graph="lec-mst"></div>
+  </div>
+
+  <h2>Union-find: the "already connected?" question</h2>
+  <div class="words">
+    <div class="word">
+      <h3>find(x)</h3>
+      <p>The name of the set holding \(x\). Two nodes are connected exactly when find gives the same name.</p>
+      <p class="note">Sets {3, 5, 7, 1, 6}, {4, 2, 8}, {9}: <code>find(1)</code> returns 5, <code>find(4)</code> returns 8.</p>
+    </div>
+    <div class="word">
+      <h3>union(x, y)</h3>
+      <p>Replace the sets named \(x\) and \(y\) with their union.</p>
+      <p class="note">{3, 5, 7}, {4, 2, 8}, {9}, {1, 6}, then <code>union(5, 1)</code>: {3, 5, 7, 1, 6}, {4, 2, 8}, {9}.</p>
+    </div>
+  </div>
+  <div class="rule">
+    <p><strong>The rule.</strong></p>
+    <ul>
+      <li>Keep the edge \((u, v)\) when <code>find(u) != find(v)</code>, then <code>union</code> them. Same set means a path \(u \to v\) already exists, so the edge would close a cycle.</li>
+      <li>Stop at \(|V| - 1\) kept edges. The sets are the trees of the forest so far.</li>
+      <li>Equal weights can be taken in any order. Here ties go alphabetically; another order may keep a different tree with the same weight.</li>
+      <li>Time: \(|E|\) heap removals or a sort, \(\Theta(|E| \log |E|)\); \(2|E|\) finds and \(|V| - 1\) unions are cheaper. \(\Theta(|E| \log |E|) = \Theta(|E| \log |V|)\).</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse332-w7-l17-qc-looked" data-grader="exact" data-answer="8" data-miscon='{"6":"kept-not-looked","12":"all-edges"}'>
+    <p>Quick check: the graph has 12 edges. How many does Kruskal's look at before it stops?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w7-l17-qc-sets" data-grader="exact" data-answer="2" data-miscon='{"3":"union-not-done"}'>
+    <p>Quick check: start from {3, 5, 7}, {4, 2, 8}, {9}, {1, 6}. Do <code>union(5, 1)</code>, then <code>union(8, 9)</code>. How many sets are left?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L17: PRACTICE -->
+<section class="page" id="l17-practice" data-title="Lecture 17 practice">
+  <p class="where">Lecture 17 · <span class="today-chip" data-date="2026-11-13">Fri Nov 13</span></p>
+  <h1>Lecture 17 practice</h1>
+  <div class="prose"><p>One made-up graph for all three algorithms, then running times and traps. Each part checks on its own.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Prim's</h2>
+  <p class="note">Lesson: <a href="#l17-prim">Prim's: grow one tree</a></p>
+  <article class="task" data-id="cse332-w7-l17-prim" data-part-checks>
+    <h2>1. Prim's from A</h2>
+    <p class="prompt">Run Prim's from A on this undirected graph, with the lecture's code.</p>
+    <div class="gx" data-graph="p17"></div>
+    <div class="answer-spec" data-part="order" data-grader="text" data-answer="A C B D E F|A, C, B, D, E, F" data-label="the order nodes are extracted"></div>
+    <div class="answer-spec" data-part="costD" data-grader="exact" data-answer="2" data-miscon='{"6":"no-decrease","5":"dijkstra-dist"}' data-label="D's final cost"></div>
+    <div class="answer-spec" data-part="prevD" data-grader="text" data-answer="B" data-miscon='{"c":"first-pred"}' data-label="D's previous"></div>
+    <div class="answer-spec" data-part="total" data-grader="exact" data-answer="19" data-label="the tree's total weight"></div>
+    <ol class="hints">
+      <li>From A: C costs 1, B costs 3. C comes out first and offers D at 6 and E at 5.</li>
+      <li>When B comes out, B–D weighs 2, which beats D's 6.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="gx-pic" data-algo="prim" data-graph="p17" data-start="A" data-at="2" data-say></div></li>
+      <li><div class="gx-pic" data-algo="prim" data-graph="p17" data-start="A" data-at="3" data-say></div></li>
+      <li><div class="gx-pic" data-algo="prim" data-graph="p17" data-start="A" data-say></div></li>
+      <li class="answer">A C B D E F; 2; B; \(1 + 3 + 2 + 5 + 8 = 19\).</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Kruskal's</h2>
+  <p class="note">Lesson: <a href="#l17-kruskal">Kruskal's: cheapest edges first</a></p>
+  <article class="task" data-id="cse332-w7-l17-kruskal" data-part-checks>
+    <h2>2. Kruskal's on the same graph</h2>
+    <p class="prompt">Run Kruskal's: edges lightest first, keep an edge when its ends are in different sets.</p>
+    <div class="gx" data-graph="p17"></div>
+    <div class="answer-spec" data-part="third" data-grader="choice" data-answer="AB" data-options="AB:A–B (3)|BC:B–C (4)|CE:C–E (5)" data-label="the third edge kept"></div>
+    <div class="answer-spec" data-part="skip" data-grader="choice" data-answer="BC" data-options="AB:A–B (3)|BC:B–C (4)|CD:C–D (6)|DF:D–F (8)" data-label="the first edge skipped"></div>
+    <div class="answer-spec" data-part="sets" data-grader="exact" data-answer="3" data-miscon='{"4":"counted-singletons-out","1":"union-not-done"}' data-label="how many sets there are after the third edge is kept"></div>
+    <div class="answer-spec" data-part="same" data-grader="yesno" data-answer="yes" data-label="Does it keep the same edges as Prim's in problem 1?"></div>
+    <ol class="hints"><li>After A–C and B–D, A–B joins {A, C} and {B, D}. Then B–C has both ends in one set.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="gx-pic" data-algo="kruskal" data-graph="p17" data-at="3" data-only="graph list" data-say></div></li>
+      <li><div class="gx-pic" data-algo="kruskal" data-graph="p17" data-at="4" data-only="graph list" data-say></div></li>
+      <li><div class="gx-pic" data-algo="kruskal" data-graph="p17" data-only="graph list" data-say></div></li>
+      <li class="answer">A–B; B–C; 3 sets: {A, B, C, D}, {E} and {F}. The same 5 edges as Prim's: with all weights different, the MST is unique.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Prim's or Dijkstra's?</h2>
+  <p class="note">Lesson: <a href="#l17-vs">Prim's or Dijkstra's?</a></p>
+  <article class="task" data-id="cse332-w7-l17-vs" data-part-checks>
+    <h2>3. Same graph, Dijkstra's from A</h2>
+    <p class="prompt">Now run Dijkstra's from A on problem 1's graph and compare.</p>
+    <div class="gx" data-graph="p17"></div>
+    <div class="answer-spec" data-part="distD" data-grader="exact" data-answer="5" data-miscon='{"2":"prim-cost"}' data-label="D's distance"></div>
+    <div class="answer-spec" data-part="distF" data-grader="exact" data-answer="13" data-miscon='{"8":"prim-cost"}' data-label="F's distance"></div>
+    <div class="answer-spec" data-part="tree" data-grader="yesno" data-answer="yes" data-label="Do Dijkstra's previous edges here happen to form the same tree as Prim's?"></div>
+    <ol class="hints"><li>A distance adds up the whole path: D is A → B → D.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="gx-pic" data-algo="dijkstra" data-graph="p17" data-start="A" data-say></div></li>
+      <li class="answer">D: \(3 + 2 = 5\); F: \(5 + 8 = 13\). The previous edges are A–C, A–B, B–D, C–E, D–F: the same tree as Prim's on this graph, unlike the triangle on <a href="#l17-vs">Prim's or Dijkstra's?</a></li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Running times</h2>
+  <article class="task" data-id="cse332-w7-l17-times" data-part-checks>
+    <h2>4. Which running time?</h2>
+    <p class="prompt">A connected graph with \(|V|\) nodes and \(|E|\) edges.</p>
+    <div class="answer-spec" data-part="prim" data-grader="choice" data-answer="elogv" data-options="ve:Θ(|V| + |E|)|elogv:Θ(|E| log |V|)|v2logv:Θ(|V|² log |V|)" data-label="Prim's with a binary heap"></div>
+    <div class="answer-spec" data-part="kruskal" data-grader="choice" data-answer="elogv" data-options="ve:Θ(|V| + |E|)|elogv:Θ(|E| log |V|)|v2logv:Θ(|V|² log |V|)" data-label="Kruskal's"></div>
+    <div class="answer-spec" data-part="dense" data-grader="choice" data-answer="v2logv" data-options="ve:Θ(|V| + |E|)|elogv:Θ(|E| log |V|)|v2logv:Θ(|V|² log |V|)" data-label="Kruskal's on a dense graph, in terms of \(|V|\) only"></div>
+    <ol class="hints"><li>\(\log |E| \le \log |V|^2 = 2 \log |V|\).</li></ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">Prim's</span><span class="mth">a heap operation per edge</span><span class="note">\(\Theta(|E| \log |V|)\)</span></li>
+      <li><span class="lab">Kruskal's</span><span class="mth">sort the edges</span><span class="note">\(\Theta(|E| \log |E|) = \Theta(|E| \log |V|)\)</span></li>
+      <li><span class="lab">dense</span><span class="mth">\(|E| \approx |V|^2\)</span><span class="note">\(\Theta(|V|^2 \log |V|)\)</span></li>
+      <li class="wide answer">\(\Theta(|E| \log |V|)\); \(\Theta(|E| \log |V|)\); \(\Theta(|V|^2 \log |V|)\).</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements. Each one hides a condition.</p>
+  <details class="more hints-once"><summary>Stuck? Hints for these</summary><ol><li>Try a triangle, or a graph whose weights tie.</li><li>A bridge is an edge whose removal disconnects the graph: every spanning tree must use it.</li></ol></details>
+  <article class="task" data-id="cse332-w7-l17-trap-lightest" data-part-checks data-compact>
+    <h2>Kruskal's keeps the graph's lightest edge.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always (for a simple graph): it is looked at first, when every node is alone, so its ends are in different sets.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w7-l17-trap-heaviest" data-part-checks data-compact>
+    <h2>The graph's heaviest edge is never in a minimum spanning tree.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes true: in problem 1, E–F (9) is left out. But if the heaviest edge is the only way to reach some node, every spanning tree must use it: in Section 7's bonus graph, add a node J joined only by an edge of weight 50.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w7-l17-trap-same-tree" data-part-checks data-compact>
+    <h2>Prim's and Kruskal's keep the same edges.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: with all weights different (problem 1), the MST is unique, so yes. In Section 7's bonus graph, Prim's from A keeps F–G and Kruskal's keeps E–H. Both trees weigh 33.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w7-l17-trap-start" data-part-checks data-compact>
+    <h2>Prim's tree weighs the same whichever start node it uses.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: from any start it builds a minimum spanning tree, and every MST has the same weight (9 from A or from G on the lecture's graph). The edges may differ when weights tie.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ READINGS -->
+<section class="page" id="readings" data-title="Readings">
+  <h1>Readings</h1>
+  <div class="prose"><p>The textbook is optional; the calendar lists sections per lecture.</p></div>
+  <div class="table-wrap">
+  <table class="plain">
+    <tr><th>Thu Nov 12 · Section 7</th><td><a href="https://courses.cs.washington.edu/courses/cse332/26au/files/section/Section07.pdf" target="_blank" rel="noopener">Slides</a> · <a href="https://docs.google.com/document/d/1IaDftqyUfffJF3eR0gQQ28IeYKYyeoRn/edit" target="_blank" rel="noopener">worksheet</a> · <a href="https://docs.google.com/document/d/1zfiwtKfc-5LchtbfqXPXcjSYOlDygqnw/edit" target="_blank" rel="noopener">solutions</a></td></tr>
+    <tr><th>Fri Nov 13 · Graphs 4, MSTs</th><td>Weiss 9.5. <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/slides/cse332-26au-lec17-Graphs-4.pdf" target="_blank" rel="noopener">Slides (pdf)</a></td></tr>
+  </table>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ CHEATSHEET -->
+<section class="page" id="cheatsheet" data-title="Cheat sheet">
+  <h1>Week 7 cheat sheet</h1>
+  <p class="where">Print with <kbd>Ctrl</kbd>+<kbd>P</kbd>; only this page prints.</p>
+  <div class="table-wrap"><table class="vals ops">
+    <thead><tr><th></th><th>priority / order</th><th>builds</th><th>time</th></tr></thead>
+    <tr><th>Dijkstra's</th><td>distance from start + edge</td><td>cheapest paths from the start; weights \(\ge 0\)</td><td>\(\Theta(|E| \log |V|)\)</td></tr>
+    <tr><th>Prim's</th><td>the edge's weight alone</td><td>an MST, grown from the start</td><td>\(\Theta(|E| \log |V|)\)</td></tr>
+    <tr><th>Kruskal's</th><td>all edges, lightest first</td><td>an MST, as a forest that merges</td><td>\(\Theta(|E| \log |E|) = \Theta(|E| \log |V|)\)</td></tr>
+  </table></div>
+  <div class="cheat">
+    <section>
+      <h3>Paths from Dijkstra's</h3>
+      <p>Keep predecessor (previous) per node. Walk back from the target to the start, read forwards. A predecessor can change while its node waits, never after it is done.</p>
+    </section>
+    <section>
+      <h3>Spanning trees</h3>
+      <p>Connects all nodes, no cycles: exactly \(|V| - 1\) edges. MST: least total weight. Ties can give several MSTs, all the same weight.</p>
+    </section>
+    <section>
+      <h3>Prim's</h3>
+      <p>Dijkstra's loop with <code>d = weight(curr, v)</code>. Extract, mark done, add (previous, curr). No decreaseKey: re-add and skip done copies, or queue edges: \(\Theta(|E| \log |E|)\).</p>
+    </section>
+    <section>
+      <h3>Kruskal's and union-find</h3>
+      <p>Edges lightest first. <code>find(u) != find(v)</code>: keep it, <code>union</code>. Same set: skip (cycle). Stop at \(|V| - 1\) edges.</p>
+    </section>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+</main>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="../../core/katex/katex.min.js"></script>
+<script src="../../core/katex/contrib/auto-render.min.js"></script>
+<script src="../../courses.ts"></script>
+<script src="../../core/grader.ts"></script>
+<script src="../../core/store.ts"></script>
+<script src="../w06/sim.ts"></script>
+<script src="../w06/graph.ts"></script>
+<script src="week.ts"></script>
+<script src="../../core/app.ts"></script>
+</body>
+</html>
