@@ -40,6 +40,7 @@ export const COURSES: Catalog = {
         { id: "w08", dates: "Nov 16 – Nov 20" },
         { id: "w09", dates: "Nov 23 – Nov 27" },
         { id: "w10", dates: "Nov 30 – Dec 4" },
+        { id: "final", title: "Practice finals", dates: "Final Thu Dec 17", posted: true },
       ],
     },
   ],

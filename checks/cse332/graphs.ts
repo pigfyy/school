@@ -10,7 +10,7 @@
 //    exists.
 import { Grader as G } from "../../site/core/grader.ts";
 import { Cse332GraphSim as Sim } from "../../site/cse332/w06/sim.ts";
-import type { AnswerType, MisconTable } from "../../site/core/grader.ts";
+import type { AnswerSpec, AnswerType, MisconTable } from "../../site/core/grader.ts";
 import type { Algo, Graph, Run } from "../../site/cse332/w06/sim.ts";
 
 export let pass = 0, fail = 0;
@@ -194,10 +194,11 @@ export function replay(algo: Algo, name: string, start = ""): Run {
 /* ---------------------------------------------------------------- the page's keys */
 const attr = (tag: string, name: string) => { const m = new RegExp(`\\s${name}='([^']*)'|\\s${name}="([^"]*)"`).exec(tag); return m ? (m[1] ?? m[2]).replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&") : null; };
 
-export function pageKeys(html: string, weekTs: string, EXPECT: Record<string, string>) {
+/** keys: answer specs a page sets in its week.ts (WEEK.keys), for items whose markup has no data-grader. */
+export function pageKeys(html: string, weekTs: string, EXPECT: Record<string, string>, weekKeys: Record<string, AnswerSpec> = {}) {
   const items: { id: string; tag: string; type: string | null; answer: string | null; miscon: string | null; body: string }[] = [];
   let curTask: string | null = null;
-  for (const m of html.matchAll(/<(article class="task"|div class="check|div class="answer-spec)[^>]*>/g)) {
+  for (const m of html.matchAll(/<(article class="task[ "]|div class="check|div class="answer-spec)[^>]*>/g)) {
     const tag = m[0];
     if (tag.startsWith("<article")) { curTask = attr(tag, "data-id"); continue; }
     const isPart = tag.includes("answer-spec");
@@ -210,18 +211,21 @@ export function pageKeys(html: string, weekTs: string, EXPECT: Record<string, st
   const seen = new Set<string>(), tagsUsed = new Set<string>();
   for (const it of items) {
     ok(!seen.has(it.id), `duplicate id ${it.id}`); seen.add(it.id);
+    const fromWeek = weekKeys[it.id];
+    if (!it.type && fromWeek) { it.type = fromWeek.type ?? null; it.answer = fromWeek.answer ?? null; }
+    if (it.type === "self") { ok(html.includes(`<div class="part-ans" data-part="${it.id.split(".").pop()}"`), `${it.id}: a written answer with an official answer to compare`); continue; }
     if (!it.type) {
       if (/class="opts"/.test(it.body)) { mcs++; ok((it.body.match(/data-correct/g) || []).length === 1, `${it.id}: exactly one correct option`); }
       else ok(false, `${it.id}: no type and no options`);
       continue;
     }
     keys++;
-    const spec = { type: it.type as AnswerType, answer: it.answer!, miscon: it.miscon ? (JSON.parse(it.miscon) as MisconTable) : undefined, messages: {} };
+    const spec = { ...fromWeek, type: it.type as AnswerType, answer: it.answer!, miscon: it.miscon ? (JSON.parse(it.miscon) as MisconTable) : undefined, messages: {} };
     const want = EXPECT[it.id];
     ok(want !== undefined, `${it.id}: no expected value in verify.ts`);
     if (want === undefined) continue;
     ok(G.grade(spec, want).status === "correct", `${it.id}: expected ${want} is graded correct against key ${it.answer}`);
-    if (it.type === "text" && want.includes(" ")) ok(G.grade(spec, want.split(" ").join(", ")).status === "correct", `${it.id}: the comma-separated form is accepted too`);
+    if (it.type === "text" && want.includes(" ") && it.answer!.includes(",")) ok(G.grade(spec, want.split(" ").join(", ")).status === "correct", `${it.id}: the comma-separated form is accepted too`);
     if (it.type === "choice") ok(new RegExp(`(^|\\|)${want}:`).test(attr(it.tag, "data-options")!), `${it.id}: ${want} is one of the options`);
     for (const [wrong, tag] of Object.entries(spec.miscon || {})) { ok(G.grade(spec, wrong).status !== "correct", `${it.id}: misconception ${wrong} is graded wrong`); ok(messages.has(tag), `${it.id}: tag ${tag} has a message`); tagsUsed.add(tag); }
   }

@@ -136,6 +136,13 @@ const GRAPH_LIST: Graph[] = [
   graph("tri-pd", false, "A@6,24 B@44,4 C@44,44", "A-B:2 B-C:2 A-C:3"),
   /* Lecture 17 practice. */
   graph("p17", false, "A@4,26 B@34,6 C@34,46 D@66,6 E@66,46 F@96,26", "A-B:3 A-C:1 B-C:4 B-D:2 C-D:6 C-E:5 D-E:7 D-F:8 E-F:9"),
+
+  /* Practice finals (site/cse332/final/): the exams' own graphs. */
+  graph("f23sp-dag", true, "A@6,8 Y@48,8 Z@92,14 X@6,48 B@50,48 C@92,50", "A>Y:2 A>X:7 Y>Z:1 Y>X:2 Z>B:5 Z>C:4 X>B:6 C>B:3"),
+  graph("f23wi-dag", true, "C@4,6 Z@52,6 A@96,14 B@4,46 Y@52,46 X@96,48", "Z>C:10 A>Z:2 Z>B:6 A>Y:5 A>X:9 B>C:1 Y>B:2 Y>X:3"),
+  graph("f23wi-mst", false, "C@4,6 Z@52,6 A@96,14 B@4,46 Y@52,46 X@96,48", "C-Z:10 A-Z:2 B-Z:6 A-Y:5 A-X:9 B-C:1 B-Y:2 X-Y:3"),
+  graph("f23sp-mst", false, "A@4,4 B@100,4 W@26,16 X@76,16 S@51,30 Y@26,44 Z@76,44 C@4,58 D@100,58",
+    "A-B:1 A-W:2 A-C:1 B-X:2 B-D:1 W-X:2 S-W:1 S-X:1 W-Y:2 X-Z:2 S-Y:1 S-Z:1 Y-Z:2 C-Y:2 D-Z:2 C-D:1"),
 ];
 export const GRAPHS: Record<string, Graph> = Object.fromEntries(GRAPH_LIST.map((g) => [g.name, g]));
 

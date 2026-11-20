@@ -16,7 +16,7 @@ let pass = 0, fail = 0;
 const ok = (cond: unknown, msg: string) => { if (cond) pass++; else { fail++; console.log("FAIL", msg); } };
 
 /* ---------------------------------------------------------------- the page's answer specs */
-const WEEK = weekConfig(new URL("week.ts", SITE), { document: { querySelectorAll: () => [] } });
+const WEEK = weekConfig(new URL("week.ts", SITE), { document: { querySelectorAll: () => [] }, window: { Cse332Exam: { prepare: () => {} } } });
 const KEYS = WEEK.keys!;
 const attr = (tag: string, name: string) => { const m = new RegExp(`\\s${name}=(?:"([^"]*)"|'([^']*)')`).exec(tag); return m ? (m[1] ?? m[2]).replace(/&gt;/g, ">").replace(/&lt;/g, "<").replace(/&amp;/g, "&") : undefined; };
 const SPECS = new Map<string, AnswerSpec>();
