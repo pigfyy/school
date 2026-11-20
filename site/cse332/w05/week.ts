@@ -165,7 +165,8 @@ week.widgets = function ({ $$, el, REDRAW }) {
     const back = el("button", { class: "btn", type: "button", text: "← Back" });
     const next = el("button", { class: "btn primary", type: "button", text: "Next step →" });
     const count = el("span", { class: "note" });
-    box.append(el("div", { class: `sx-stepper${sort === "merge" || sort === "radix" || sort === "bucket" ? " wide" : ""}` }, code, el("div", { class: "pic" }, badge, pic.node, el("div", { class: "controls" }, back, next, count), say)));
+    const twoPhase = steps.some((s) => s.badge);
+    box.append(el("div", { class: `sx-stepper${sort === "merge" || sort === "radix" || sort === "bucket" ? " wide" : ""}${twoPhase ? " two-phase" : ""}` }, code, el("div", { class: "pic" }, twoPhase ? badge : null, pic.node, el("div", { class: "controls" }, back, next, count), say)));
     let k = 0;
     function paint(fresh: boolean) {
       const st = steps[k], hl = new Set(st.line);
@@ -173,7 +174,6 @@ week.widgets = function ({ $$, el, REDRAW }) {
       fitHighlight(code);
       pic.draw(st, fresh && k ? steps[k - 1] : null);
       say.textContent = st.say;
-      badge.hidden = !st.badge;
       badge.className = `sx-cmp ${st.badge?.tone || ""}`.trim();
       badge.textContent = st.badge?.text || "";
       const upcoming = steps[k + 1]?.phase;

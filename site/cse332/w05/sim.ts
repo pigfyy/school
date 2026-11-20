@@ -101,7 +101,7 @@ export interface SortStep {
   blocks?: MergeBlock[]; lo?: number; mid?: number; hi?: number; total?: number; kind?: string; case?: number;
   pivot?: string; depth?: number; done?: number[]; min?: number; buckets?: string[][]; out?: string[]; place?: number; from?: string[];
   /** Two-phase steppers: "look" shows a comparison with nothing moved, "act" does the move it decided. */
-  phase?: "start" | "look" | "act"; badge?: { text: string; tone: "yes" | "no" | "act" };
+  phase?: "start" | "look" | "act"; badge?: { text: string; tone: "yes" | "no" | "act" | "info" };
 }
 export type MergeBlock = { lo: number; hi: number; depth: number; items: string[]; state: "now" | "sorted" | "split" };
 type InsertionData = Pick<SortStep, "i" | "x" | "at" | "swaps" | "comparisons">;
@@ -242,7 +242,7 @@ function partitionWalk(arr: string | string[]) {
   const ptrs = (bb = b, ee = e) => (bb === ee ? { [bb]: "begin=end" } : { [bb]: "begin", [ee]: "end" });
   const marks = (extra: Record<number, string> = {}) => ({ ...markAll(range(e + 1, hi), "ge", markAll(range(lo + 1, b - 1), "lt", { [lo]: "pivot" })), ...extra });
   const push = (s: Omit<SortStep, "a">) => steps.push({ a: a.slice(), ...s });
-  push({ line: [1, 2], phase: "start", marks: marks(), ptrs: ptrs(), say: `The pivot is p = ${p}, at a[${lo}]. begin starts at ${b} and end at ${e}. Everything between them is unchecked: each item will be compared with ${p} once.` });
+  push({ line: [1, 2], phase: "start", marks: marks(), ptrs: ptrs(), badge: { text: `p = ${val(p)}, begin = ${b}, end = ${e}`, tone: "info" }, say: `The pivot is p = ${p}, at a[${lo}]. begin starts at ${b} and end at ${e}. Everything between them is unchecked: each item will be compared with ${p} once.` });
   while (b < e) {
     const x = a[b], lt = val(x) < val(p);
     push({ line: [3, 4], phase: "look", marks: marks(lt ? { [b]: "cmp" } : { [b]: "cmp", [e]: "to" }), ptrs: ptrs(),
