@@ -256,6 +256,8 @@ week.widgets = function ({ $$, el, REDRAW }) {
     REDRAW.add((pid) => { if (box.closest(".page")!.id === pid) { if (sort === "heap") pic.draw(steps[k], null); lockSizes(); fitHighlight(code); } });
     paint(false);
     requestAnimationFrame(lockSizes);
+    // heights measured before the web fonts arrive are too small: measure again once they have
+    document.fonts?.ready.then(() => { lockedAt = 0; lockSizes(); });
   }
   $$(".sort-step[data-sort]").forEach(setupSortStepper);
 
