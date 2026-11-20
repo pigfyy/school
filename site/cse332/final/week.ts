@@ -6,6 +6,7 @@ const week = (globalThis.WEEK ||= {});
 const EDGES = ["SW", "SX", "SY", "SZ", "WX", "WY", "XZ", "YZ", "AW", "BX", "CY", "DZ", "AB", "BD", "AC", "CD"];
 const SORTS = ["insertion", "selection", "radix"];
 const CLASSES = ["NP-complete", "NP", "P"];
+const S4_QUICK = ["in-place", "stable", "comparison"];
 const set = (tokens: string[], answer: string): AnswerSpec => ({ type: "set", tokens, answer });
 week.keys = {
   "cse332-fin-23sp-q1.b": { type: "formula", answer: "2^(h+1)-1", points: { h: ["0", "1", "2", "3", "5"] }, wrongMessage: "A heap of height h has h + 1 levels: 1 + 2 + 4 + … + 2ʰ nodes. Add them up." },
@@ -21,6 +22,10 @@ week.keys = {
   "cse332-fin-23wi-q9.c": set(CLASSES, "NP, P"),
   "cse332-fin-23wi-q9.d": set(CLASSES, "NP-complete, NP"),
   "cse332-fin-23wi-q9.e": set(CLASSES, "NP, P"),
+  "cse332-fin-24sp-q1.b": { type: "formula", answer: "h+1", points: { h: ["0", "1", "2", "5", "9"] }, wrongMessage: "The fewest nodes is a chain: one node on each of the h + 1 levels." },
+  "cse332-fin-24sp-q3.c": set(S4_QUICK, "in-place, comparison"),
+  "cse332-fin-24sp-q9.c": set(CLASSES, "NP-complete, NP"),
+  "cse332-fin-24sp-q9.d": set(CLASSES, "NP, P"),
 };
 
 week.messages = {
@@ -54,6 +59,31 @@ week.messages = {
   "pack-uses-prefix": "Prefix sum is a step inside it. Name the pattern that places the kept elements in a new array.",
   "pack-not-map": "A map changes each element in place. Partitioning has to move the elements together, into a new array.",
   "partition-sequential": "That's the sequential partition. With a parallel pack, the span drops.",
+  "s4-log-of-power": "log₂(2ᴺ) is N, not log N: the log undoes the power.",
+  "s4-queue-not-pq": "A plain queue serves patients in arrival order. Triage serves the most severe first.",
+  "s4-span-not-work": "That's the span. Work counts every operation on every processor: each element is looked at.",
+  "s4-amdahl-parallel-fraction": "That uses the parallel 80%. The limit is 1 over the sequential part: 1 / 0.2.",
+  "s4-insert-needs-find": "A dictionary insert must first check whether the key is already there, and a chain can hold every key.",
+  "s4-work-not-span": "That's the work. The span is the longest chain of steps that must happen one after another.",
+  "s4-chain-front": "This table adds at the end of a chain, so the earlier key stays in front.",
+  "s4-pivot-first": "That's the first element. Median-of-3 takes the median of the first, middle and last.",
+  "s4-median-of-all": "Median-of-3 looks at only three items: the first, the middle and the last.",
+  "s4-kruskal-cycle-edge": "The weight-3 edge A–E would close a cycle with A–D and D–E, so Kruskal's skips it.",
+  "s4-edge-backwards": "The edge between A and C points from C to A. Nothing leads into C, so A can't reach it.",
+  "s4-not-least": "That path, through E, costs 29. A cheaper one goes straight from D.",
+  "s4-tie-order": "E and F both reach 18. Ties go to the lexicographically smallest letter.",
+  "s4-counted-odd": "That adds every string's length. Only the even-length strings count.",
+  "avl-dup-best": "Best case, every sum is equal: each insert finds the key at the root, constant time.",
+  "avl-insert-log": "There can be about n² different sums, and each AVL insert walks the tree's height, log of its size.",
+  "sorted-heap-adds": "The in-order traversal hands keys over smallest first, so each add to the min heap stays where it lands.",
+  "rec-not-halving": "The list shrinks by one each call, not by half.",
+  "rec-sum": "Each call also loops over the whole list: add n + (n − 1) + … + 1.",
+  "parent-before-rotation": "That's the parent before the rotations. Give the parent after them.",
+  "bfs-not-dijkstra": "That's a BFS order. Dijkstra's goes by total weight: 4 is 24 away, 2 is 25.",
+  "kruskal-not-prim": "That's Kruskal's order. Prim's only adds edges that touch the tree it has grown from 3.",
+  "leftsum-copied": "That copies the parent's leftSum, the rule for a left child. A right child also adds its left sibling's sum.",
+  "leftsum-own-sibling": "That's the left sibling's sum alone. Add the parent's leftSum too.",
+  "amdahl-all-parallel": "That divides all of the work by P. One sixth of it stays sequential.",
   "np-not-polynomial": "It doesn't mean \"not polynomial\". The N stands for a kind of machine.",
 };
 
