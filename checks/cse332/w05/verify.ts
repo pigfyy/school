@@ -154,6 +154,22 @@ function checkScenario(sort: string, arr: string, extra: { from?: string | numbe
     const cmpsSaid = st.reduce((n: number, s) => n + [...s.say.matchAll(/ < \d+ is (true|false)/g)].length, 0);
     ok(cmpsSaid === tr.cmps && tr.cmps === a.length - 1, `${tag}: all ${tr.cmps} comparisons narrated`);
     ok(st.slice(1, -1).every((s) => s.line.join() === (s.kind === "run" ? "3,4" : "3,5")) && fin.line.join() === (fin.case === 1 ? "7" : "8"), `${tag}: highlights match each step's branch`);
+    // the stepper's two-phase walk: a look never moves anything; the act after it does what the look said
+    const w = Sim.partitionWalk(arr), looks = w.filter((s) => s.phase === "look");
+    ok(sp(w.at(-1)!.a) === sp(fin.a) && w.at(-1)!.at === tr.at, `${tag} walk: ends where partition does`);
+    ok(looks.length === tr.cmps && w.length === 2 * tr.cmps + 1, `${tag} walk: one look and one act per comparison`);
+    w.forEach((s, k) => {
+      if (s.phase !== "look") return;
+      const t = `${tag} walk step ${k}`, next = w[k + 1], m = /(\d+) < (\d+) → (true|false)/.exec(s.badge!.text)!;
+      ok(k > 0 && sp(s.a) === sp(w[k - 1].a), `${t}: nothing moves on a look`);
+      ok((+m[1] < +m[2]) === (m[3] === "true") && +m[2] === V(a[0]), `${t}: ${m[0]}`);
+      checkCmps(t, s.say);
+      const bi = +Object.keys(s.marks!).find((i) => s.marks![+i] === "cmp")!;
+      ok(V(s.a[bi]) === +m[1], `${t}: the outlined item is the one compared`);
+      const swapped = next.badge!.text.startsWith("swap");
+      ok(next.phase === "act" && (k === w.length - 2 ? true : swapped === (m[3] === "false")), `${t}: the act does what the look decided`);
+      if (m[3] === "false" && k < w.length - 2) { const to = +Object.keys(s.marks!).find((i) => s.marks![+i] === "to")!; ok(next.a[to] === s.a[bi] && next.a[bi] === s.a[to], `${t}: swaps with the item marked`); }
+    });
   } else if (sort === "quick") {
     const st = Sim.quickSteps(arr), tr = quickTrace(a);
     ok(st.length === tr.length + 1, `${tag}: one step per partition`);

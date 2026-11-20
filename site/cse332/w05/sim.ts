@@ -100,6 +100,8 @@ export interface SortStep {
   i?: number; x?: string; at?: number; swaps?: number; comparisons?: number; size?: number; top?: string;
   blocks?: MergeBlock[]; lo?: number; mid?: number; hi?: number; total?: number; kind?: string; case?: number;
   pivot?: string; depth?: number; done?: number[]; min?: number; buckets?: string[][]; out?: string[]; place?: number; from?: string[];
+  /** Two-phase steppers: "look" shows a comparison with nothing moved, "act" does the move it decided. */
+  phase?: "start" | "look" | "act"; badge?: { text: string; tone: "yes" | "no" | "act" };
 }
 export type MergeBlock = { lo: number; hi: number; depth: number; items: string[]; state: "now" | "sorted" | "split" };
 type InsertionData = Pick<SortStep, "i" | "x" | "at" | "swaps" | "comparisons">;
@@ -230,6 +232,47 @@ function partitionRun(a: string[], lo: number, hi: number) {
   return { steps, at, comparisons: comparisons.length };
 }
 const partitionSteps = (arr: string | string[]) => partitionRun(parseArr(arr).slice(), 0, parseArr(arr).length - 1).steps;
+
+// The same partition for the stepper, two steps per comparison: a "look" step where nothing moves (the two items
+// compared are outlined, the comparison and its outcome are shown, and the item it will swap with is marked), then
+// an "act" step that does the move. Same comparisons, same states as partitionRun.
+function partitionWalk(arr: string | string[]) {
+  const a = parseArr(arr).slice(), lo = 0, hi = a.length - 1, p = a[lo], steps: SortStep[] = [];
+  let b = lo + 1, e = hi;
+  const ptrs = (bb = b, ee = e) => (bb === ee ? { [bb]: "begin=end" } : { [bb]: "begin", [ee]: "end" });
+  const marks = (extra: Record<number, string> = {}) => ({ ...markAll(range(e + 1, hi), "ge", markAll(range(lo + 1, b - 1), "lt", { [lo]: "pivot" })), ...extra });
+  const push = (s: Omit<SortStep, "a">) => steps.push({ a: a.slice(), ...s });
+  push({ line: [1, 2], phase: "start", marks: marks(), ptrs: ptrs(), say: `The pivot is p = ${p}, at a[${lo}]. begin starts at ${b} and end at ${e}. Everything between them is unchecked: each item will be compared with ${p} once.` });
+  while (b < e) {
+    const x = a[b], lt = val(x) < val(p);
+    push({ line: [3, 4], phase: "look", marks: marks(lt ? { [b]: "cmp" } : { [b]: "cmp", [e]: "to" }), ptrs: ptrs(),
+      badge: { text: `a[begin] < p:  ${val(x)} < ${val(p)} → ${tf(lt)}`, tone: lt ? "yes" : "no" },
+      say: lt ? `Compare a[begin] = ${x} with the pivot. ${val(x)} < ${val(p)} is true: ${x} belongs on the left, where it already is. So begin just moves past it.`
+        : `Compare a[begin] = ${x} with the pivot. ${val(x)} < ${val(p)} is false: ${x} belongs on the right. It will swap with a[end] = ${a[e]}, the outlined item at the back.` });
+    if (lt) {
+      b++;
+      const stop = b === e ? ` Now begin = end = ${b}: the loop stops.` : "";
+      push({ line: [4], phase: "act", marks: marks({ [b - 1]: "lt-new" }), ptrs: ptrs(), badge: { text: `begin: ${b - 1} → ${b}`, tone: "act" },
+        say: `begin moves right to index ${b}. ${x} is now inside the less-than side.${stop}` });
+    } else {
+      const y = a[e];
+      [a[b], a[e]] = [a[e], a[b]]; e--;
+      const stop = b === e ? ` Now begin = end = ${b}: the loop stops.` : ` begin stays at ${b}: ${y} came from the back unchecked, so it is compared next.`;
+      push({ line: [5], phase: "act", marks: marks({ [b]: "moved", [e + 1]: "ge-new" }), ptrs: ptrs(), badge: { text: `swap a[${b}] ↔ a[${e + 1}], end: ${e + 1} → ${e}`, tone: "act" },
+        say: `Swap a[${b}] and a[${e + 1}]: ${x} goes to the back, on the at-least side, and ${y} comes to a[${b}]. end moves left to ${e}.${stop}` });
+    }
+  }
+  const lt = val(a[b]) < val(p), at = lt ? b : b - 1;
+  push({ line: [lt ? 7 : 8], phase: "look", marks: marks(at === b ? { [b]: "cmp" } : { [b]: "cmp", [at]: "to" }), ptrs: ptrs(),
+    badge: { text: `a[begin] < p:  ${val(a[b])} < ${val(p)} → ${tf(lt)}`, tone: lt ? "yes" : "no" },
+    say: `begin and end meet at a[${b}] = ${a[b]}, which was never compared. One last comparison decides where the pivot goes. ${val(a[b])} < ${val(p)} is ${tf(lt)}: ${lt ? `${a[b]} belongs left of the pivot, so the pivot swaps with a[${b}] itself.` : `${a[b]} belongs right of the pivot, so the pivot swaps with a[${at}], the last item less than it${at === lo ? ": that's the pivot's own spot" : ""}.`}` });
+  const moved = a[at];
+  [a[lo], a[at]] = [a[at], a[lo]];
+  push({ line: [lt ? 7 : 8], phase: "act", marks: markAll(at !== lo ? [lo] : [], "moved", { ...markAll(range(at + 1, hi), "ge", markAll(range(lo + 1, at - 1), "lt")), [at]: "cur" }), ptrs: { [b]: "begin=end" }, at, case: lt ? 1 : 2,
+    badge: { text: at === lo ? `pivot stays at a[${lo}]` : `swap a[${lo}] ↔ a[${at}]`, tone: "act" },
+    say: `${at === lo ? `The pivot stays at a[${lo}].` : `Swap a[${lo}] and a[${at}]: ${moved} goes to the front and ${p} to index ${at}.`} ${p} lands at index ${at}: everything left of it is < ${val(p)}, everything right of it is ≥ ${val(p)}. That is its final place in the sorted array.` });
+  return steps;
+}
 
 // Lecture 13: quicksort with the first item as the pivot, one partition per step
 export type QuickCall = { lo: number; hi: number; pivot: string; at: number; depth: number; comparisons: number };
@@ -407,7 +450,7 @@ function hashRun({ size, mode, R = 0, ops }: HashScenario) {
 }
 
 export const Cse332W5Sim = {
-  val, parseArr, CODE, SORTS, insertionSteps, percolate, isMaxHeap, buildHeap, heapSteps, mergeSteps, partitionRun, partitionSteps, quickSteps,
+  val, parseArr, CODE, SORTS, insertionSteps, percolate, isMaxHeap, buildHeap, heapSteps, mergeSteps, partitionRun, partitionSteps, partitionWalk, quickSteps,
   selectionSteps, bucketSteps, radixSteps, digitAt, DECISION3,
   TOMB, parseOps, hashRun,
 };

@@ -65,15 +65,16 @@ week.widgets = function ({ $$, el, REDRAW }) {
     if (sort === "bucket") return Sim.bucketSteps(arr!, Number(box.dataset.k));
     return Sim.SORTS[sort as Exclude<keyof typeof Sim.SORTS, "insertion" | "bucket">](arr!);
   };
-  const ROLE_TEXT: Record<string, string> = { sorted: "in its final place", cur: "this step's item", moved: "moved", lt: "less than the pivot", ge: "at least the pivot", pivot: "pivot", range: "being sorted" };
+  const ROLE_TEXT: Record<string, string> = { sorted: "in its final place", cur: "this step's item", moved: "moved", lt: "less than the pivot", ge: "at least the pivot", pivot: "pivot", range: "being sorted", cmp: "being compared", to: "will swap", "lt-new": "just joined the less-than side", "ge-new": "just joined the at-least side" };
 
   function drawCells(box: HTMLElement, st: SortStep, prev?: SortStep | null) {
     box.style.setProperty("--n", String(st.a.length));
     box.replaceChildren(...st.a.map((tok, i) => {
       const role = st.marks![i] || (st.size !== undefined && i >= st.size ? "sorted" : "");
       const changed = prev && prev.a[i] !== tok;
+      const ptrMoved = prev && st.ptrs![i] && prev.ptrs?.[i] !== st.ptrs![i];
       return el("div", { class: `sx-cell ${role}`.trim() },
-        el("span", { class: "sx-ptr", text: st.ptrs![i] || "" }),
+        el("span", { class: `sx-ptr${ptrMoved ? " new" : ""}`, text: st.ptrs![i] || "" }),
         el("b", { class: changed && motion() ? "arrive" : null }, ...item(tok)),
         el("span", { class: "sx-idx", text: String(i) }));
     }));
@@ -154,14 +155,17 @@ week.widgets = function ({ $$, el, REDRAW }) {
   }
 
   function setupSortStepper(box: HTMLElement) {
-    const sort = box.dataset.sort!, steps = stepsOf(box), lines = Sim.CODE[sort as keyof typeof Sim.CODE];
+    const sort = box.dataset.sort!, lines = Sim.CODE[sort as keyof typeof Sim.CODE];
+    // partition steps through each comparison twice: look (nothing moves), then act (the move)
+    const steps = sort === "partition" ? Sim.partitionWalk(box.dataset.arr!) : stepsOf(box);
+    const badge = el("p", { class: "sx-cmp", "aria-live": "polite" });
     const code = el("pre", { class: `code${lines.length > 6 ? " long" : ""}` });
     const pic = makePic(sort);
     const say = el("p", { class: "step-say", role: "status" });
     const back = el("button", { class: "btn", type: "button", text: "← Back" });
     const next = el("button", { class: "btn primary", type: "button", text: "Next step →" });
     const count = el("span", { class: "note" });
-    box.append(el("div", { class: `sx-stepper${sort === "merge" || sort === "radix" || sort === "bucket" ? " wide" : ""}` }, code, el("div", { class: "pic" }, pic.node, el("div", { class: "controls" }, back, next, count), say)));
+    box.append(el("div", { class: `sx-stepper${sort === "merge" || sort === "radix" || sort === "bucket" ? " wide" : ""}` }, code, el("div", { class: "pic" }, badge, pic.node, el("div", { class: "controls" }, back, next, count), say)));
     let k = 0;
     function paint(fresh: boolean) {
       const st = steps[k], hl = new Set(st.line);
@@ -169,6 +173,11 @@ week.widgets = function ({ $$, el, REDRAW }) {
       fitHighlight(code);
       pic.draw(st, fresh && k ? steps[k - 1] : null);
       say.textContent = st.say;
+      badge.hidden = !st.badge;
+      badge.className = `sx-cmp ${st.badge?.tone || ""}`.trim();
+      badge.textContent = st.badge?.text || "";
+      const upcoming = steps[k + 1]?.phase;
+      next.textContent = upcoming === "act" ? "Do it →" : upcoming === "look" ? "Next comparison →" : "Next step →";
       back.disabled = k === 0;
       next.disabled = k === steps.length - 1;
       count.textContent = k === 0 ? "Press Next step." : k === steps.length - 1 ? "Done." : `Step ${k} of ${steps.length - 1}.`;
