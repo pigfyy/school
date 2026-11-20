@@ -1,0 +1,1604 @@
+<!doctype html>
+<!--
+  CSE 331 (26au) · Week 7 (Mon Nov 9 – Fri Nov 13). Built with the course-teaching-site skill, in the shape of CSE 331
+  week 6's Lecture 17.
+  Sources (materials/cse331/w07/, URLs in sources.json): Lecture 18 notes and slides (exam review and persistent data),
+  Section 6 handout, solution and slides (equals and hashCode), the calendar. No lecture Wed Nov 11 (Veterans Day); the
+  midterm is Fri Nov 13, practiced on the site's midterm page (../midterm/). Reading 4 is due Nov 20, next week.
+  Each session: a goals page (one question, takeaway cards), one page per idea, and one practice page. The lesson pages
+  teach with whole small programs: pre[data-java="Key"] holds made-up classes, pre[data-run="name"] the body of main,
+  using the classes its data-with names, and pre.wp-term[data-out="name"] the terminal session it was run in (each
+  command run in a fresh directory, in order, so files carry from one run to the next). .code-step[data-program="name"]
+  steps through one of those runs (sim.ts PROGRAMS) in core's debugger view, with the files it names shown beside the
+  variables. Answer keys live in keys.ts.
+  Lecture 18 has a code page (#l18-code) with the listings the notes print, with their line numbers.
+  Ground truth: checks/cse331/w07/verify.ts compiles and runs every program and terminal session, traces every
+  step-through under the debugger (reading the files at each step), runs the lecture's own Book, and recomputes every key.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSE 331 week 7</title>
+<link rel="stylesheet" href="../../core/fonts.css">
+<link rel="stylesheet" href="../../core/base.css">
+<link rel="stylesheet" href="week.css">
+<link rel="icon" href="../../favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="../../favicon.png" sizes="512x512">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png" sizes="180x180">
+</head>
+<body data-course="cse331" data-week="w07">
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+
+<nav class="rail" aria-label="Week 7 modules">
+  <div class="rail-top">
+    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · week 7</span>Persistent data, equals<small>Data that outlasts the run · crashes · overloading · hashCode · the midterm</small></a>
+    <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
+  </div>
+  <div class="rail-body" id="rail-body">
+    <div>
+      <h2>Lecture 18: Exam review and persistent data <span class="today" data-date="2026-11-09">Mon Nov 9</span></h2>
+      <ol class="modules">
+        <li><a href="#l18-code" target="_blank" rel="noopener">Lecture 18 code ↗</a></li>
+        <li><a href="#l18-goals">What this lecture is for</a></li>
+        <li><a href="#l18-forgets">The book forgets</a></li>
+        <li><a href="#l18-saving">Save the book to a file</a></li>
+        <li><a href="#l18-testing">Test a persistent program</a></li>
+        <li><a href="#l18-crash">A crash between writes</a></li>
+        <li><a href="#l18-rename">The old book or the new one</a></li>
+        <li><a href="#l18-power">A crash of the machine</a></li>
+        <li><a href="#l18-know">Three ways to know</a></li>
+        <li><a href="#l18-db">Databases, briefly</a></li>
+        <li><a href="#l18-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Section 6: Equals <span class="today" data-date="2026-11-10">Tue Nov 10</span></h2>
+      <ol class="modules">
+        <li><a href="#s6-goals">What this section is for</a></li>
+        <li><a href="#s6-words">Five words for "the same"</a></li>
+        <li><a href="#s6-overload">Which equals runs?</a></li>
+        <li><a href="#s6-hash">A hash code for a rectangle</a></li>
+        <li><a href="#s6-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Due</h2>
+      <ul class="later-list">
+        <li><span>Fri Nov 13 · Midterm, in lecture</span><em><a href="../midterm/">midterm practice</a></em></li>
+        <li><span>Fri Nov 20, 11:59 pm · Reading 4</span><em>next week</em></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Reference</h2>
+      <ul class="plain-links">
+        <li><a href="#home">Week overview</a></li>
+        <li><a href="#cheatsheet">Cheat sheet</a></li>
+      </ul>
+    </div>
+    <p class="rail-foot"><kbd>←</kbd> <kbd>→</kbd> modules · <kbd>N</kbd> next step · <kbd>H</kbd> next hint</p>
+  </div>
+</nav>
+
+<main id="main">
+
+<!-- ================================================================ HOME -->
+<section class="page" id="home" data-title="Week overview">
+  <div class="hero">
+    <p class="kicker">Week 7 · <span data-date="2026-11-09" data-plain>Mon Nov 9</span> to <span data-date="2026-11-13" data-plain>Fri Nov 13</span></p>
+    <h1>Ada and bob are saved. Cy's save crashes. <em>Who is left?</em></h1>
+    <p class="lede question">Lecture 18's book keeps its messages in <code>book.txt</code>. Ada and bob have posted. Then the program crashes while saving cy's message, right after it opens a file. Pick a way to save and read what the next run finds.</p>
+    <div class="save-versions"></div>
+  </div>
+  <details class="more">
+    <summary>The answer</summary>
+    <div class="prose">
+      <p>Writing <code>book.txt</code> over loses everyone: opening it cuts it to nothing, and the crash comes before the write. Writing a second file and then moving it into place keeps ada and bob. <a href="#l18-goals">Lecture 18</a> takes both, one line at a time. Every output above is from a real run.</p>
+    </div>
+  </details>
+
+  <h2>This week</h2>
+  <div class="week">
+    <a href="#l18-goals" class="day"><strong>Mon, Nov 9</strong><span class="tag-today" data-date="2026-11-09">Today</span><span>Lecture 18: Exam review and persistent data</span><span>What the midterm looks like, then data that outlasts the run: saving a file so that a crash can't lose it.</span></a>
+    <a href="#s6-goals" class="day"><strong>Tue, Nov 10</strong><span class="tag-today" data-date="2026-11-10">Today</span><span>Section 6: Equals</span><span>Which <code>equals</code> a call runs when it is overloaded, and which <code>hashCode</code> keeps the contract.</span></a>
+    <div class="day later"><strong>Wed, Nov 11</strong><span class="tag-today" data-date="2026-11-11">Today</span><span>No lecture</span><span>Veterans Day.</span></div>
+    <a href="../midterm/" class="day"><strong>Fri, Nov 13</strong><span class="tag-today" data-date="2026-11-13">Today</span><span>The midterm, in lecture</span><span>Practice it on the midterm page: the course's six practice units, in the exam's format.</span></a>
+  </div>
+
+  <h2>The midterm</h2>
+  <div class="table-wrap">
+  <table class="plain due">
+    <tr><th>When</th><td><span class="today-chip" data-date="2026-11-13">Fri Nov 13</span>, in lecture, in SAV 260. 50 minutes.</td></tr>
+    <tr><th>Covers</th><td>Lectures through Wed Nov 4: equality, not generics.</td></tr>
+    <tr><th>Bring</th><td>Your UW ID, ready to be checked. One letter-size sheet of notes, handwritten, both sides. Otherwise closed notes, and no electronics.</td></tr>
+    <tr><th>Before it</th><td>A mock midterm Tue Nov 10 and a review session Thu Nov 12, both 4:30 to 6:20 pm in CSE2 G01.</td></tr>
+  </table>
+  </div>
+  <div class="rule">
+    <p><strong>What a question looks like.</strong> A setup, then a grid: one row per item, one box per answer. In each box write only the answer (Y or N, say), clearly, inside the box. An answer that could be read two ways can earn 0. Do scratch work outside the boxes.</p>
+  </div>
+  <p class="note">The lecture's review questions are on the midterm page: the three candidate invariants for the first negative are <a href="../midterm/#loops-q2">Loop checks Q2</a>, and the three counters are <a href="../midterm/#subtyping-q1">Subtyping Q1</a>.</p>
+
+  <h2>Due</h2>
+  <div class="table-wrap">
+  <table class="plain due">
+    <tr><th>Fri Nov 13</th><td>Midterm, in lecture.</td></tr>
+    <tr><th>Fri Nov 20</th><td>Reading 4 reflection, 11:59 pm (next week).</td></tr>
+  </table>
+  </div>
+
+  <h2>How to use this site</h2>
+  <div class="prose">
+    <ul>
+      <li>Each lecture and the section start with <strong>What this … is for</strong>: the one question it answers, what to come out knowing, and its pages.</li>
+      <li>Each page teaches one idea with one small program, shown whole, and the terminal it ran in. Step through the run line by line: the variables and the files sit beside the code.</li>
+      <li>Lecture 18 has a <strong>code page</strong> with the lecture's own listings and line numbers. The lessons use smaller programs of the same shape, so nothing depends on it.</li>
+      <li>Each session ends with one <strong>Practice</strong> page of new small programs, one idea each.</li>
+      <li>Every answer on this site matches a real run: each program was compiled and run, and each step-through was matched to a run under the debugger, files included.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ L18: GOALS -->
+<section class="page" id="l18-goals" data-title="What Lecture 18 is for">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-09">Mon Nov 9</span> · Exam review and persistent data</p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>What this lecture is for</h1>
+  <p class="lede">A program's variables end with its run. How do we keep a guestbook's messages through every stop, a crash included, and how do we know we did?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>Persistent data outlasts the run.</strong> Variables live in the program's memory and end with it. A file on the disk stays. So a bad file stays too: with persistence, your bugs are forever.</li>
+    <li><strong>The promise.</strong> When the program answers a post, that message is saved forever. So save first, then answer.</li>
+    <li><strong>Writing over the only copy can lose everything.</strong> Opening the file cuts it to nothing. A crash before the write leaves an empty book. A crash point added for testing finds it.</li>
+    <li><strong>Write a second file, then move it into place.</strong> The move is atomic, so at every point the file holds the old book or the new one. <code>sync</code> covers a power loss.</li>
+    <li><strong>Three ways to know, each harder now.</strong> Tests crash at chosen points, reasoning covers every point, tools check every state a crash could leave. A database keeps the promise for you.</li>
+  </ul>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#l18-forgets">The book forgets</a></li>
+    <li><a href="#l18-saving">Save the book to a file</a></li>
+    <li><a href="#l18-testing">Test a persistent program</a></li>
+    <li><a href="#l18-crash">A crash between writes</a></li>
+    <li><a href="#l18-rename">The old book or the new one</a></li>
+    <li><a href="#l18-power">A crash of the machine</a></li>
+    <li><a href="#l18-know">Three ways to know</a></li>
+    <li><a href="#l18-db">Databases, briefly</a></li>
+  </ol>
+  <p class="line">Then <a href="#l18-practice">Lecture 18 practice</a>. The lecture opened with midterm review; that is on the <a href="#home">week overview</a>.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: FORGETS -->
+<section class="page" id="l18-forgets" data-title="The book forgets">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-09">Mon Nov 9</span></p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>The book forgets</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: two runs, one book?</p>
+    <p class="example-q">Each run of this program posts one message, its argument, and prints the book. Ada posts, then bob. Where did ada go?</p>
+    <pre class="code" data-not-lecture data-java="MemBook">class Book {
+    private List&lt;String&gt; messages = new ArrayList&lt;String&gt;();
+
+    void add(String message) {
+        messages.add(message);
+    }
+
+    List&lt;String&gt; messages() {
+        return new ArrayList&lt;String&gt;(messages);
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-run="forget" data-with="MemBook">Book book = new Book();
+if (args.length &gt; 0) {
+    book.add(args[0]);
+}
+System.out.println(book.messages());</pre>
+    <p class="note">The second box is the body of <code>main</code>. <code>args</code> holds the words after <code>java Main</code>. The imports (<code>java.io.*</code>, <code>java.nio.file.*</code>, <code>java.util.*</code>) are left out on every page.</p>
+    <pre class="wp-term" data-out="forget">$ java Main ada
+[ada]
+$ java Main bob
+[bob]</pre>
+    <div class="code-step" data-program="forget"></div>
+    <div class="steps"><ol>
+      <li data-ask="Is that a bug?">No. The book is a field, a list, in the program's <strong>memory</strong>: where a running program keeps its variables and objects. The operating system hands a program its memory when it starts and takes it back when it stops. So every variable ends with the run, and the next run starts with a new, empty Book.</li>
+      <li data-ask="Then where can a message outlast the run?">In a <strong>file</strong>. The operating system keeps a file on the disk, which keeps what is written on it with the power off, until some program deletes it. So the plan: keep the book in a file, and read it back when the program starts.</li>
+      <li data-ask="What does that cost?">Ask how long a mistake in the program's state can last:
+        <div class="table-wrap"><table class="plain mini">
+          <tr><th>A batch program</th><td>one run: the next run starts clean</td></tr>
+          <tr><th>An interactive program</th><td>one session: quitting and starting again clears it</td></tr>
+          <tr><th>Persistent data</th><td>as long as the data is kept: every later run reads the bad file</td></tr>
+        </table></div>
+        With persistence, your bugs are forever.</li>
+      <li data-ask="And the lecture's version?">The same story on the guestbook server from weeks 4 and 5: post with curl, stop the server with <kbd>Ctrl</kbd>+<kbd>C</kbd>, start it again, and the messages are <code>[]</code>.</li>
+    </ol></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>Persistent.</strong> Data is persistent if it outlasts the run of the program that wrote it. Variables don't; a file on the disk does.</p>
+  </div>
+
+  <div class="check" data-id="cse331-w7-l18-qc-third">
+    <p>Quick check: with the Book above, a third run, <code>java Main cy</code>. What does it print?</p>
+    <div class="opts">
+      <label data-option="cy"><input type="radio" name="cse331-w7-l18-qc-third"> <code>[cy]</code></label>
+      <label data-option="all"><input type="radio" name="cse331-w7-l18-qc-third"> <code>[ada, bob, cy]</code></label>
+      <label data-option="bobcy"><input type="radio" name="cse331-w7-l18-qc-third"> <code>[bob, cy]</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w7-l18-qc-batch">
+    <p>Quick check: a batch program reads one input file, writes a report to the screen, and exits. A bug puts a wrong total in its state. How long can that wrong total last?</p>
+    <div class="opts">
+      <label data-option="run"><input type="radio" name="cse331-w7-l18-qc-batch"> Until the run ends</label>
+      <label data-option="session"><input type="radio" name="cse331-w7-l18-qc-batch"> Until the user quits a session of many inputs</label>
+      <label data-option="forever"><input type="radio" name="cse331-w7-l18-qc-batch"> As long as the data is kept</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: SAVING -->
+<section class="page" id="l18-saving" data-title="Save the book to a file">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-09">Mon Nov 9</span></p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Save the book to a file</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: the book in <code>book.txt</code></p>
+    <p class="example-q">Make ada's message outlast the run. Keep the book in <code>book.txt</code>, one message per line, and read it back when the program starts.</p>
+    <pre class="code" data-not-lecture data-java="FileBook">class Book {
+    private Path file;
+    private List&lt;String&gt; messages = new ArrayList&lt;String&gt;();
+
+    Book(Path file) throws IOException {
+        this.file = file;
+        if (Files.exists(file)) {
+            messages.addAll(Files.readAllLines(file));
+        }
+    }
+
+    void add(String message) throws IOException {
+        messages.add(message);
+        save();
+    }
+
+    List&lt;String&gt; messages() {
+        return new ArrayList&lt;String&gt;(messages);
+    }
+
+    private void save() throws IOException {
+        String text = "";
+        for (String m : messages) {
+            text += m + "\n";
+        }
+        try (FileOutputStream out = new FileOutputStream(file.toFile())) {
+            out.write(text.getBytes());
+        }
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-run="saved" data-with="FileBook">Book book = new Book(Path.of("book.txt"));
+if (args.length &gt; 0) {
+    book.add(args[0]);
+}
+System.out.println(book.messages());</pre>
+    <pre class="wp-term" data-out="saved">$ java Main ada
+[ada]
+$ java Main bob
+[ada, bob]
+$ cat book.txt
+ada
+bob</pre>
+    <div class="code-step" data-program="saved"></div>
+    <div class="steps"><ol>
+      <li data-ask="Where is the book now?">In two places. The list is the copy the program reads. The file is the copy that outlasts the run. The constructor fills the list from the file, a line per message. <code>add</code> changes the list, then <code>save</code> writes the whole list to the file again.</li>
+      <li data-ask="What does new FileOutputStream do to the file?">It opens it for writing. Its specification: "If the file exists, it is truncated, otherwise a new file is created." To <strong>truncate</strong> is to cut short, here to no bytes at all. So for a moment, between the open and the write, <code>book.txt</code> is empty. The step-through shows that moment.</li>
+      <li data-ask="Why check Files.exists?">The first run has no file yet. <code>readAllLines</code> would throw, so the constructor starts from an empty book instead.</li>
+      <li data-ask="And the lecture's version?">The lecture's Book is this one with a name on each message, <code>add(name, message)</code>, inside the guestbook server. Its code is on the <a href="#l18-code" target="_blank" rel="noopener">Lecture 18 code page</a>.</li>
+    </ol></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>Saving and loading.</strong> Read the file when the program starts (none yet: an empty book). After each change, write the whole book to the file. The <code>try</code> closes the file when its block ends.</p>
+  </div>
+
+  <div class="check" data-id="cse331-w7-l18-qc-noarg">
+    <p>Quick check: with the Book above, <code>book.txt</code> holds ada and bob. <code>java Main</code> runs with no argument. Does it write <code>book.txt</code>?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w7-l18-qc-between">
+    <p>Quick check: during <code>java Main bob</code>, the file is open and <code>out.write</code> hasn't run yet. What does <code>book.txt</code> hold?</p>
+    <div class="opts">
+      <label data-option="old"><input type="radio" name="cse331-w7-l18-qc-between"> ada</label>
+      <label data-option="new"><input type="radio" name="cse331-w7-l18-qc-between"> ada and bob</label>
+      <label data-option="empty"><input type="radio" name="cse331-w7-l18-qc-between"> Nothing</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: TESTING -->
+<section class="page" id="l18-testing" data-title="Test a persistent program">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-09">Mon Nov 9</span></p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Test a persistent program</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: a test that chooses the file</p>
+    <p class="example-q">Each run of the Book starts from whatever <code>book.txt</code> holds, and leaves something there for the next run. Write a test of loading and saving.</p>
+    <pre class="code" data-not-lecture data-java="FileBook2">class Book {
+    private Path file;
+    private List&lt;String&gt; messages = new ArrayList&lt;String&gt;();
+
+    Book(Path file) throws IOException {
+        this.file = file;
+        if (Files.exists(file)) {
+            messages.addAll(Files.readAllLines(file));
+        }
+    }
+
+    void add(String message) throws IOException {
+        messages.add(message);
+        save();
+    }
+
+    List&lt;String&gt; messages() {
+        return new ArrayList&lt;String&gt;(messages);
+    }
+
+    private void save() throws IOException {
+        String text = "";
+        for (String m : messages) {
+            text += m + "\n";
+        }
+        try (FileOutputStream out = new FileOutputStream(file.toFile())) {
+            out.write(text.getBytes());
+        }
+    }
+}</pre>
+    <p>The test writes the input file itself, then checks what the program returns and what it leaves in the file:</p>
+    <pre class="code" data-not-lecture data-run="filetest" data-with="FileBook2">Files.writeString(Path.of("book.txt"), "ada\nbob\n");
+Book book = new Book(Path.of("book.txt"));
+System.out.println(book.messages());
+book.add("cy");
+System.out.print(Files.readString(Path.of("book.txt")));</pre>
+    <pre class="wp-term" data-out="filetest">$ java Main
+[ada, bob]
+ada
+bob
+cy</pre>
+    <div class="code-step" data-program="filetest"></div>
+    <div class="steps"><ol>
+      <li data-ask="What's new about testing it?">The file is a new <strong>input</strong>: a test chooses it, as it chooses the arguments. It is also a new <strong>output</strong>: a test checks what the run leaves in <code>book.txt</code>, since the next run starts from it.</li>
+      <li data-ask="Which files should the tests choose?">Each is a different input: no file, an empty file, a book, a book whose last line was only half written.</li>
+      <li data-ask="Is a normal stop enough?">No. The promise is that a message whose post got an answer is saved forever: through every stop, including a <strong>crash</strong>, where the program stops between two of its steps without finishing the one it was on. A bug, the operating system, or a power loss can cause one.</li>
+      <li data-ask="What may a crash lose, then?">Only a post that got no answer: its visitor was never told it was saved. So save first, and only then answer. Here, <code>main</code> prints the book only after <code>add</code> returns, and <code>add</code> returns only after <code>save</code>.</li>
+      <li data-ask="How does a test make a crash happen where it wants?">The program crashes itself, at a point the test names. That is <strong>fault injection</strong>. A crash point is one line, <code>Crash.at("opened")</code>, using this class:
+        <pre class="code" data-not-lecture data-java="Crash">class Crash {
+    static void at(String point) {
+        if (point.equals(System.getenv("CRASH"))) {
+            Runtime.getRuntime().halt(1);
+        }
+    }
+}</pre>
+        On a normal run it does nothing. Run as <code>CRASH=opened java Main</code>, the environment variable <code>CRASH</code> names the point, and <code>halt</code> stops the program at once: no <code>finally</code>, no output, as close to a crash as one line of Java gets. The next page puts one in <code>save</code>.</li>
+    </ol></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>Testing with a file.</strong></p>
+    <ul>
+      <li>The file is an input to choose and an output to check.</li>
+      <li>A crash can land between any two steps. A test reaches one only by injecting it.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse331-w7-l18-qc-empty">
+    <p>Quick check: the test above, but its first line writes an empty <code>book.txt</code> (<code>""</code>). What does the first <code>println</code> print?</p>
+    <div class="opts">
+      <label data-option="empty"><input type="radio" name="cse331-w7-l18-qc-empty"> <code>[]</code></label>
+      <label data-option="blank"><input type="radio" name="cse331-w7-l18-qc-empty"> <code>[]</code>, then the run throws</label>
+      <label data-option="one"><input type="radio" name="cse331-w7-l18-qc-empty"> <code>[ada, bob]</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w7-l18-qc-allowed">
+    <p>Quick check: a post crashes before the program printed anything, and the message isn't in the book afterwards. Does that break the promise, "when the program answers a post, that message is saved forever"?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: CRASH -->
+<section class="page" id="l18-crash" data-title="A crash between writes">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-09">Mon Nov 9</span></p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>A crash between writes</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: a crash just after the open</p>
+    <p class="example-q">Ada and bob are in the book. Cy's post crashes right after <code>save</code> opens the file. Cy got no answer, so losing cy is allowed. What else is lost?</p>
+    <p>The Book, with a crash point after the open:</p>
+    <pre class="code" data-not-lecture data-java="CrashBook">class Book {
+    private Path file;
+    private List&lt;String&gt; messages = new ArrayList&lt;String&gt;();
+
+    Book(Path file) throws IOException {
+        this.file = file;
+        if (Files.exists(file)) {
+            messages.addAll(Files.readAllLines(file));
+        }
+    }
+
+    void add(String message) throws IOException {
+        messages.add(message);
+        save();
+    }
+
+    List&lt;String&gt; messages() {
+        return new ArrayList&lt;String&gt;(messages);
+    }
+
+    private void save() throws IOException {
+        String text = "";
+        for (String m : messages) {
+            text += m + "\n";
+        }
+        try (FileOutputStream out = new FileOutputStream(file.toFile())) {
+            Crash.at("opened");
+            out.write(text.getBytes());
+        }
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-java="Crash">class Crash {
+    static void at(String point) {
+        if (point.equals(System.getenv("CRASH"))) {
+            Runtime.getRuntime().halt(1);
+        }
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-run="inplace" data-with="CrashBook Crash">Book book = new Book(Path.of("book.txt"));
+if (args.length &gt; 0) {
+    book.add(args[0]);
+}
+System.out.println(book.messages());</pre>
+    <pre class="wp-term" data-out="inplace">$ java Main ada
+[ada]
+$ java Main bob
+[ada, bob]
+$ CRASH=opened java Main cy
+$ java Main
+[]</pre>
+    <div class="code-step" data-program="inplace"></div>
+    <div class="steps"><ol>
+      <li data-ask="Where did ada and bob go?">The open truncated <code>book.txt</code> to nothing, and the crash came before the write. Writing a file over in place has a moment when it holds neither the old book nor the new one. The next run reads an empty file: <code>[]</code>.</li>
+      <li data-ask="Does that break the promise?">Yes. Ada's and bob's posts were answered before cy posted, and both are gone.</li>
+      <li data-ask="Why did every earlier test pass?">Every normal run passes: post, restart, read back. The bug shows only on a run that crashes inside <code>save</code>, at the point we chose. A test of a crash tells us about the one point it crashes at. Testing can refute the promise, never confirm it.</li>
+      <li data-ask="And the lecture's version?">The same crash point in the guestbook's <code>save</code>, line 160 of <code>inplace-crash/Guestbook.java</code>; curl then gets "Empty reply from server", and the book comes back <code>[]</code>. It is on the <a href="#l18-code" target="_blank" rel="noopener">Lecture 18 code page</a>.</li>
+    </ol></div>
+  </div>
+
+  <div class="rule warn">
+    <p><strong>Never write over the only copy.</strong> Opening a file for writing empties it first, so a crash between the open and the write loses the whole book.</p>
+  </div>
+
+  <div class="check" data-id="cse331-w7-l18-qc-after">
+    <p>Quick check: move <code>Crash.at("opened");</code> to just after <code>out.write(text.getBytes());</code>, in the Book above. Then the same four runs. What does the last <code>java Main</code> print?</p>
+    <div class="opts">
+      <label data-option="empty"><input type="radio" name="cse331-w7-l18-qc-after"> <code>[]</code></label>
+      <label data-option="old"><input type="radio" name="cse331-w7-l18-qc-after"> <code>[ada, bob]</code></label>
+      <label data-option="new"><input type="radio" name="cse331-w7-l18-qc-after"> <code>[ada, bob, cy]</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w7-l18-qc-first">
+    <p>Quick check: with no <code>book.txt</code> yet, <code>CRASH=opened java Main ada</code> runs, with the Book above. Does a <code>book.txt</code> exist afterwards?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: RENAME -->
+<section class="page" id="l18-rename" data-title="The old book or the new one">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-09">Mon Nov 9</span></p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>The old book or the new one</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: write a second file, then move it</p>
+    <p class="example-q">Change <code>save</code> so that a crash at any point leaves <code>book.txt</code> holding a whole book: the old one or the new one.</p>
+    <p>Only <code>save</code> changes. It writes the new book to <code>book.txt.tmp</code>, waits until it is on the disk, then moves it to the name <code>book.txt</code>:</p>
+    <pre class="code" data-not-lecture data-java="SafeBook">class Book {
+    private Path file;
+    private List&lt;String&gt; messages = new ArrayList&lt;String&gt;();
+
+    Book(Path file) throws IOException {
+        this.file = file;
+        if (Files.exists(file)) {
+            messages.addAll(Files.readAllLines(file));
+        }
+    }
+
+    void add(String message) throws IOException {
+        messages.add(message);
+        save();
+    }
+
+    List&lt;String&gt; messages() {
+        return new ArrayList&lt;String&gt;(messages);
+    }
+
+    private void save() throws IOException {
+        String text = "";
+        for (String m : messages) {
+            text += m + "\n";
+        }
+        Path temp = Path.of(file + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(temp.toFile())) {
+            Crash.at("opened");
+            out.write(text.getBytes());
+            out.getFD().sync();
+        }
+        Crash.at("written");
+        Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE);
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-java="Crash">class Crash {
+    static void at(String point) {
+        if (point.equals(System.getenv("CRASH"))) {
+            Runtime.getRuntime().halt(1);
+        }
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-run="moved" data-with="SafeBook Crash">Book book = new Book(Path.of("book.txt"));
+if (args.length &gt; 0) {
+    book.add(args[0]);
+}
+System.out.println(book.messages());</pre>
+    <pre class="wp-term" data-out="moved">$ java Main ada
+[ada]
+$ java Main bob
+[ada, bob]
+$ CRASH=opened java Main cy
+$ java Main
+[ada, bob]
+$ CRASH=written java Main cy
+$ cat book.txt.tmp
+ada
+bob
+cy
+$ java Main
+[ada, bob]</pre>
+    <div class="code-step" data-program="moved"></div>
+    <div class="steps"><ol>
+      <li data-ask="What's the claim?">At every point in <code>save</code>: <code>book.txt</code> holds a whole book, the old one (before this post) or the new one (with it).</li>
+      <li data-ask="Does it hold before the move?">Yes. Everything before the move writes only <code>book.txt.tmp</code>. Whatever state that file is in, <code>book.txt</code> holds the old book. The constructor reads only <code>book.txt</code>, so a leftover <code>book.txt.tmp</code> is never read, and the next save truncates it.</li>
+      <li data-ask="At the move?">The move is the one step that changes <code>book.txt</code>. <code>ATOMIC_MOVE</code> asks for it to happen all at once: anyone looking at the files sees them before the move or after it, never partway.</li>
+      <li data-ask="After the move?"><code>book.txt</code> is the new file, whole: the write finished before the move began.</li>
+      <li data-ask="So is it proved?">The claim holds at every point, including points with no <code>Crash.at</code>. The two crash tests agree with it, but they cover only their two points. The argument leans on the move: <code>Files.move</code>'s specification says that if the target exists, it is "implementation specific" whether it is replaced or the move throws. On macOS and Linux the JDK uses the system's rename, which POSIX says replaces the file atomically. On Windows no document the lecture read promises atomic. The argument is only as good as what lies below the specification.</li>
+    </ol></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>Old book or new book.</strong> Write the new data to a second file, sync it, then move it into place with <code>ATOMIC_MOVE</code>. A crash before the move leaves the old file, after it the new one.</p>
+  </div>
+
+  <div class="check" data-id="cse331-w7-l18-qc-tmp">
+    <p>Quick check: after <code>CRASH=written java Main cy</code> above, <code>book.txt.tmp</code> holds the new book, cy included. Does the next <code>java Main</code> show cy?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w7-l18-qc-gap">
+    <p>Quick check: suppose a move were done in two steps, delete <code>book.txt</code>, then rename, and a crash came between them. What would the next <code>java Main</code> print, with the Book above?</p>
+    <div class="opts">
+      <label data-option="empty"><input type="radio" name="cse331-w7-l18-qc-gap"> <code>[]</code></label>
+      <label data-option="old"><input type="radio" name="cse331-w7-l18-qc-gap"> The old book</label>
+      <label data-option="new"><input type="radio" name="cse331-w7-l18-qc-gap"> The new book</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: POWER -->
+<section class="page" id="l18-power" data-title="A crash of the machine">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-09">Mon Nov 9</span></p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>A crash of the machine</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: is the sync needed?</p>
+    <p class="example-q">A friend deletes <code>out.getFD().sync();</code> from the new <code>save</code>, and every run on the last page comes out the same. Is the line pointless?</p>
+    <pre class="code" data-not-lecture data-save="SafeBook">private void save() throws IOException {
+    String text = "";
+    for (String m : messages) {
+        text += m + "\n";
+    }
+    Path temp = Path.of(file + ".tmp");
+    try (FileOutputStream out = new FileOutputStream(temp.toFile())) {
+        Crash.at("opened");
+        out.write(text.getBytes());
+        out.getFD().sync();
+    }
+    Crash.at("written");
+    Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE);
+}</pre>
+    <p class="note">This is <code>save</code> from the Book on <a href="#l18-rename">the last page</a>: <code>file</code> is <code>book.txt</code>, and <code>messages</code> holds the book with the new message.</p>
+    <div class="walk" data-start="Without the sync: watch where the new book's bytes are when the power goes out.">
+      <div class="walk-pic three-pic">
+        <div class="tier" data-k="prog"><p class="pic-head">The program</p>
+          <p class="tier-say" data-when="start w">holds the new book: ada, bob</p>
+          <p class="tier-say" data-when="mv sw sm">has moved <code>book.txt.tmp</code> to <code>book.txt</code></p>
+          <p class="tier-say off" data-when="pw sp">gone: the machine is off</p></div>
+        <div class="tier" data-k="os"><p class="pic-head">The operating system's memory</p>
+          <p class="tier-say" data-when="start">nothing waiting</p>
+          <p class="tier-say" data-when="w mv">waiting to be written: <code>book.txt.tmp</code> holds ada, bob</p>
+          <p class="tier-say" data-when="sw sm">nothing waiting</p>
+          <p class="tier-say off" data-when="pw sp">gone: the power went out</p></div>
+        <div class="tier" data-k="disk"><p class="pic-head">The disk</p>
+          <p class="tier-say" data-when="start w sw">book.txt: ada</p>
+          <p class="tier-say" data-when="mv">book.txt: ada, the move recorded first</p>
+          <p class="tier-say bad" data-when="pw">book.txt: empty, or partly written</p>
+          <p class="tier-say" data-when="sm sp">book.txt: ada, bob</p></div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="os w">Without the sync. <code>out.write</code> hands the bytes to the operating system, which writes them to the disk later, when it chooses. Until then they wait in its memory.</li>
+        <li data-on="disk mv">The move. The operating system may put the move on the disk before the bytes it is still holding.</li>
+        <li data-on="disk pw">The power goes out. The waiting bytes are lost, and <code>book.txt</code> names a file that is empty or partly written. Both books are gone.</li>
+        <li data-on="os sw">With the sync. <code>sync</code> "will not return until all in-memory modified copies of buffers … have been written to the physical medium." The bytes are on the disk before it returns.</li>
+        <li data-on="disk sm">The move comes after the bytes.</li>
+        <li data-on="disk sp">The power goes out. <code>book.txt</code> holds the new book, whole.</li>
+      </ol>
+    </div>
+    <div class="steps"><ol>
+      <li data-ask="Why did every run come out the same?"><code>halt</code> crashes the program, not the machine. The operating system keeps running and still writes the waiting bytes. So no test that halts the program can tell the two versions apart.</li>
+      <li data-ask="Then how do we know the line is needed?">By reasoning from what <code>sync</code> promises. A test can reach it only with the right tool underneath: LazyFS is a file system that keeps unsynced bytes aside and drops them on command, as a power loss would.</li>
+      <li data-ask="Is it airtight now?">Not quite. The move changes the directory that holds <code>book.txt</code>, and after a power loss the move is safe only once the directory is on the disk too. Linux's manual for <code>fsync</code>, the call <code>sync</code> makes, says the directory needs its own <code>fsync</code>. Java's specification gives no way to do that.</li>
+    </ol></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>A write is not on the disk yet.</strong> It is safe from a crash of the program, not from a power loss. <code>out.getFD().sync()</code> returns once the bytes are on the disk, so sync before the move.</p>
+  </div>
+
+  <div class="check" data-id="cse331-w7-l18-qc-halt">
+    <p>Quick check: with no sync, a program calls <code>out.write</code>, closes the file, then <code>Runtime.getRuntime().halt(1)</code>. The machine keeps running. Are the written bytes lost?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w7-l18-qc-lazy">
+    <p>Quick check: which test could show that the sync line matters?</p>
+    <div class="opts">
+      <label data-option="lazyfs"><input type="radio" name="cse331-w7-l18-qc-lazy"> Run on LazyFS and drop the unsynced bytes right after the move</label>
+      <label data-option="written"><input type="radio" name="cse331-w7-l18-qc-lazy"> <code>CRASH=written</code>, then read the book</label>
+      <label data-option="opened"><input type="radio" name="cse331-w7-l18-qc-lazy"> <code>CRASH=opened</code>, then read the book</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: KNOW -->
+<section class="page" id="l18-know" data-title="Three ways to know">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-09">Mon Nov 9</span></p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Three ways to know</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: who found what</p>
+    <p class="example-q">The course motto: deliver code that you <em>know</em> works. The course's three ways to know are testing, tools and reasoning. What did each tell us about the promise, and why was each harder once the data persists?</p>
+    <div class="table-wrap"><table class="plain know">
+      <tr><th></th><th>What it told us</th><th>Why it was harder</th></tr>
+      <tr><th>Testing</th><td>Refuted the promise for the in-place save, with a run that crashed at a point we chose.</td><td>The file is a new input and output. A test covers only the points it crashes at, and only the crashes it can cause: halting the program is not cutting the power.</td></tr>
+      <tr><th>Reasoning</th><td>Confirmed it for the second save, at every point. Alone, it put the sync in.</td><td>The claim is about the files, in every state a crash could leave them: <code>book.txt.tmp</code> missing, partly written or whole, beside the old book or the new one. And it leans on the specifications of the move and the sync.</td></tr>
+      <tr><th>Tools</th><td>ALICE, a research tool, runs a program once, builds every state of its files a crash could leave, and checks the recovery from each. It found missed <code>fsync</code>s in widely used programs.</td><td>Like the type checker, it checks one kind of claim, more thoroughly than a person can.</td></tr>
+    </table></div>
+    <div class="steps"><ol>
+      <li data-ask="After a crash, what does the next run have?">Only the files. The variables are gone. That's why the argument talks about files, not variables.</li>
+      <li data-ask="Is there a tool that keeps the promise for us?">A database: another program, built and checked by others, that keeps the promise instead of checking our code that keeps it. Next page.</li>
+    </ol></div>
+  </div>
+
+  <div class="check" data-id="cse331-w7-l18-qc-who">
+    <p>Quick check: "a crash at any point in the second <code>save</code> leaves a whole book." Which way of knowing showed that?</p>
+    <div class="opts">
+      <label data-option="reasoning"><input type="radio" name="cse331-w7-l18-qc-who"> Reasoning, a claim checked at every point</label>
+      <label data-option="testing"><input type="radio" name="cse331-w7-l18-qc-who"> Testing, the runs with <code>CRASH=opened</code> and <code>CRASH=written</code></label>
+      <label data-option="tools"><input type="radio" name="cse331-w7-l18-qc-who"> The compiler</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: DB -->
+<section class="page" id="l18-db" data-title="Databases, briefly">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-09">Mon Nov 9</span></p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Databases, briefly</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: a million messages</p>
+    <p class="example-q">Our <code>save</code> writes the whole book on every post. With a million messages, each post writes a million lines to add one. Can it write less, and stay safe?</p>
+    <div class="steps"><ol>
+      <li data-ask="Append just the new line?">That changes the only copy in place again. A crash partway through the append leaves half a message at the end of <code>book.txt</code>, and the next run reads it as a whole one.</li>
+      <li data-ask="Can the move fix that?">No. The move swaps a whole new file for the old one. It can't swap in one line.</li>
+      <li data-ask="So what do real programs do?">They keep their data in a <strong>database</strong>: a program that keeps data in files and promises what our specification promised, that a change it said it saved is still there after a crash. It also changes only what changed, safely: SQLite first copies the parts of its file a change will alter into a second file, a journal, so that after a crash it can put them back. It lets many programs read and change the data at once, and answers questions like "every message posted by ada".</li>
+      <li data-ask="What should I ask of one?">The lecture's two questions, of any code that keeps your data: what does it promise after a crash, and how does it know? CSE 344 covers databases.</li>
+    </ol></div>
+  </div>
+
+  <div class="check" data-id="cse331-w7-l18-qc-append">
+    <p>Quick check: <code>book.txt</code> holds ada and bob, and the program appends cy's line. The machine crashes halfway through the append. What can the next run read?</p>
+    <div class="opts">
+      <label data-option="half"><input type="radio" name="cse331-w7-l18-qc-append"> ada, bob, and half of cy's message as a message</label>
+      <label data-option="empty"><input type="radio" name="cse331-w7-l18-qc-append"> Nothing: the file is empty</label>
+      <label data-option="old"><input type="radio" name="cse331-w7-l18-qc-append"> Exactly ada and bob</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: PRACTICE -->
+<section class="page" id="l18-practice" data-title="Lecture 18 practice">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-09">Mon Nov 9</span></p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Lecture 18 practice</h1>
+  <div class="prose"><p>Small made-up programs, one idea each, the last one the lecture's exercise 1. Each <code>Main</code> runs the box marked <code>main</code>; every answer is from a real run in a fresh directory. <code>Crash</code> is the class from the lessons:</p></div>
+  <pre class="code" data-not-lecture data-java="Crash">class Crash {
+    static void at(String point) {
+        if (point.equals(System.getenv("CRASH"))) {
+            Runtime.getRuntime().halt(1);
+        }
+    }
+}</pre>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Data that outlasts the run</h2>
+  <p class="note">Lessons: <a href="#l18-forgets">The book forgets</a>, <a href="#l18-saving">Save the book to a file</a></p>
+  <article class="task" data-id="cse331-w7-l18-p-visits" data-part-checks>
+    <h2>1. A visit counter</h2>
+    <p class="prompt">Each run counts one visit in <code>count.txt</code> and prints the count.</p>
+    <pre class="code" data-not-lecture data-java="Visits">class Visits {
+    static int next(Path file) throws IOException {
+        int n = 0;
+        if (Files.exists(file)) {
+            n = Integer.parseInt(Files.readString(file));
+        }
+        n = n + 1;
+        Files.writeString(file, "" + n);
+        return n;
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-java-main="Visits">// main
+System.out.println(Visits.next(Path.of("count.txt")));</pre>
+    <div class="answer-spec" data-part="third" data-label="With no <code>count.txt</code> at first, <code>java Main</code> runs three times. The third run prints" data-placeholder="a number"></div>
+    <div class="answer-spec" data-part="bad" data-label="Someone edits <code>count.txt</code> to hold <code>ten</code>. Does the next <code>java Main</code> print a number?"></div>
+    <div class="answer-spec" data-part="again" data-label="Does running <code>java Main</code> once more fix it?"></div>
+    <ol class="hints">
+      <li>What does each run start from, and what does it leave behind?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>The runs leave 1, 2, 3 in the file, and the third prints 3.</li>
+      <li><code>Integer.parseInt("ten")</code> throws <code>NumberFormatException</code>, so the run crashes before it prints.</li>
+      <li>It crashed before <code>writeString</code>, so the file still holds <code>ten</code>, and every later run crashes the same way. With persistence, a bad state lasts until someone repairs the file.</li>
+      <li class="answer">3; no; no.</li>
+    </ol></div></div>
+  </article>
+
+  <div class="check" data-id="cse331-w7-l18-qc-memvisits">
+    <p>Quick check: a version that keeps the count in a <code>static int</code> field instead of a file. What does its third <code>java Main</code> print?</p>
+    <pre class="code" data-not-lecture data-java="MemVisits">class Visits {
+    static int n = 0;
+
+    static int next() {
+        n = n + 1;
+        return n;
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-java-main="MemVisits">// main
+System.out.println(Visits.next());</pre>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2 class="practice-group">Crashes</h2>
+  <p class="note">Lessons: <a href="#l18-testing">Test a persistent program</a>, <a href="#l18-crash">A crash between writes</a></p>
+  <article class="task" data-id="cse331-w7-l18-p-inplace" data-part-checks>
+    <h2>2. A setting saved in place</h2>
+    <p class="prompt"><code>settings.txt</code> holds <code>theme=light</code>.</p>
+    <pre class="code" data-not-lecture data-java="InPlaceSettings">class Settings {
+    static void save(Path file, String theme) throws IOException {
+        try (FileOutputStream out = new FileOutputStream(file.toFile())) {
+            Crash.at("opened");
+            out.write(("theme=" + theme).getBytes());
+        }
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-java-main="InPlaceSettings">// main
+Settings.save(Path.of("settings.txt"), args[0]);</pre>
+    <div class="answer-spec" data-part="crash" data-options="empty:Nothing|light:&lt;code&gt;theme=light&lt;/code&gt;|dark:&lt;code&gt;theme=dark&lt;/code&gt;" data-label="<code>CRASH=opened java Main dark</code> runs. Then <code>settings.txt</code> holds"></div>
+    <div class="answer-spec" data-part="next" data-options="empty:Nothing|light:&lt;code&gt;theme=light&lt;/code&gt;|blue:&lt;code&gt;theme=blue&lt;/code&gt;" data-label="Then <code>java Main blue</code> runs, no crash. Then <code>settings.txt</code> holds"></div>
+    <ol class="hints">
+      <li>What does opening a file with <code>new FileOutputStream</code> do to it?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Opening truncates <code>settings.txt</code> to nothing; the crash comes before the write. The old setting is gone.</li>
+      <li>The next run opens it again and writes <code>theme=blue</code>.</li>
+      <li class="answer">Nothing; <code>theme=blue</code>.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse331-w7-l18-p-order" data-part-checks>
+    <h2>3. Answer, then save?</h2>
+    <p class="prompt">The bank promises: a deposit it has reported is saved. <code>balance.txt</code> doesn't exist yet.</p>
+    <pre class="code" data-not-lecture data-java="Bank">class Bank {
+    static void deposit(Path file, int amount) throws IOException {
+        System.out.println("deposited " + amount);
+        Crash.at("told");
+        Files.writeString(file, "" + amount);
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-java-main="Bank">// main
+Bank.deposit(Path.of("balance.txt"), 50);</pre>
+    <div class="answer-spec" data-part="told" data-label="<code>CRASH=told java Main</code> runs. Does it print <code>deposited 50</code>?"></div>
+    <div class="answer-spec" data-part="file" data-label="Does <code>balance.txt</code> exist afterwards?"></div>
+    <div class="answer-spec" data-part="order" data-options="save:Save, then print|print:Print, then save" data-label="Which order keeps the promise, whatever the crash point?"></div>
+    <ol class="hints">
+      <li>The printed line is the bank's answer. What may happen between it and the save?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>The <code>println</code> runs before the crash point: the user sees <code>deposited 50</code>.</li>
+      <li>The crash comes before <code>writeString</code>: no file. A reported deposit was lost.</li>
+      <li>Save first. A crash then can only cost a deposit that was never reported, which the promise allows.</li>
+      <li class="answer">Yes; no; save, then print.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">The old file or the new one</h2>
+  <p class="note">Lessons: <a href="#l18-rename">The old book or the new one</a>, <a href="#l18-power">A crash of the machine</a></p>
+  <article class="task" data-id="cse331-w7-l18-p-moved" data-part-checks>
+    <h2>4. A setting saved through a second file</h2>
+    <p class="prompt"><code>settings.txt</code> holds <code>theme=light</code>, and there is no <code>settings.txt.tmp</code>.</p>
+    <pre class="code" data-not-lecture data-java="MovedSettings">class Settings {
+    static void save(Path file, String theme) throws IOException {
+        Path temp = Path.of(file + ".tmp");
+        Files.writeString(temp, "theme=" + theme);
+        Crash.at("written");
+        Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE);
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-java-main="MovedSettings">// main
+Settings.save(Path.of("settings.txt"), args[0]);</pre>
+    <div class="answer-spec" data-part="file" data-options="light:&lt;code&gt;theme=light&lt;/code&gt;|dark:&lt;code&gt;theme=dark&lt;/code&gt;|empty:Nothing" data-label="<code>CRASH=written java Main dark</code> runs. Then <code>settings.txt</code> holds"></div>
+    <div class="answer-spec" data-part="tmp" data-options="light:&lt;code&gt;theme=light&lt;/code&gt;|dark:&lt;code&gt;theme=dark&lt;/code&gt;|none:There is no such file" data-label="and <code>settings.txt.tmp</code> holds"></div>
+    <div class="answer-spec" data-part="next" data-options="light:&lt;code&gt;theme=light&lt;/code&gt;|dark:&lt;code&gt;theme=dark&lt;/code&gt;|blue:&lt;code&gt;theme=blue&lt;/code&gt;" data-label="Then <code>java Main blue</code> runs, no crash. Then <code>settings.txt</code> holds"></div>
+    <ol class="hints">
+      <li>Which line is the only one that changes <code>settings.txt</code>?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>The crash comes before the move, so <code>settings.txt</code> still holds the old setting.</li>
+      <li>The new setting was written to the second file, which stays behind.</li>
+      <li>The next save writes <code>theme=blue</code> over the leftover second file and moves it into place.</li>
+      <li class="answer"><code>theme=light</code>; <code>theme=dark</code>; <code>theme=blue</code>.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse331-w7-l18-p-sync" data-part-checks>
+    <h2>5. Delete the sync?</h2>
+    <p class="prompt">The same setting, now with a sync.</p>
+    <pre class="code" data-not-lecture data-java="SyncSettings">class Settings {
+    static void save(Path file, String theme) throws IOException {
+        Path temp = Path.of(file + ".tmp");
+        try (FileOutputStream out = new FileOutputStream(temp.toFile())) {
+            out.write(("theme=" + theme).getBytes());
+            out.getFD().sync();
+        }
+        Crash.at("written");
+        Files.move(temp, file, StandardCopyOption.ATOMIC_MOVE);
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-java-main="SyncSettings">// main
+Settings.save(Path.of("settings.txt"), args[0]);</pre>
+    <div class="answer-spec" data-part="same" data-label="Delete <code>out.getFD().sync();</code>. Does <code>CRASH=written java Main dark</code>, from <code>theme=light</code>, leave a different <code>settings.txt</code>?"></div>
+    <div class="answer-spec" data-part="when" data-options="power:The machine loses power|halt:The program halts|both:Either one" data-label="Without the sync, which stop can leave <code>settings.txt</code> empty after the move?"></div>
+    <ol class="hints">
+      <li>Who writes the bytes to the disk after <code>out.write</code>, and who is still running after <code>halt</code>?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Both versions leave <code>theme=light</code>: a halt stops the program, and the operating system still writes the bytes.</li>
+      <li>Only a power loss drops bytes still waiting in the operating system's memory, after the move may already be on the disk.</li>
+      <li class="answer">No; the machine loses power.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">The file's form</h2>
+  <p class="note">Lessons: <a href="#l18-saving">Save the book to a file</a>, <a href="#l18-testing">Test a persistent program</a></p>
+  <article class="task" data-id="cse331-w7-l18-p-notes" data-part-checks>
+    <h2>6. A note with a line break</h2>
+    <p class="prompt">This is the lecture's exercise 1, made small: notes are kept one per line.</p>
+    <pre class="code" data-not-lecture data-java="Notes">class Notes {
+    static void add(Path file, String note) throws IOException {
+        String text = "";
+        if (Files.exists(file)) {
+            text = Files.readString(file);
+        }
+        Files.writeString(file, text + note + "\n");
+    }
+
+    static List&lt;String&gt; all(Path file) throws IOException {
+        return Files.readAllLines(file);
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-java-main="Notes">// main
+Path file = Path.of("notes.txt");
+Notes.add(file, "milk");
+Notes.add(file, "eggs\nflour");
+System.out.println(Notes.all(file).size());</pre>
+    <div class="answer-spec" data-part="count" data-label="With no <code>notes.txt</code> at first, it prints" data-placeholder="a number"></div>
+    <div class="answer-spec" data-part="fixed" data-label="Now <code>add</code> is fixed to refuse a note with a line break, and a run calls only <code>Notes.all(file).size()</code> on the same <code>notes.txt</code>. It prints" data-placeholder="a number"></div>
+    <ol class="hints">
+      <li><code>readAllLines</code> makes one element per line of the file.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>The file holds <code>milk</code>, <code>eggs</code>, <code>flour</code>, a line each. Two notes come back as 3.</li>
+      <li>Fixing <code>add</code> doesn't change the file: still 3. Someone has to repair <code>notes.txt</code> too.</li>
+      <li class="answer">3; 3.</li>
+    </ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S6: GOALS -->
+<section class="page" id="s6-goals" data-title="What Section 6 is for">
+  <p class="where">Section 6 · <span class="today-chip" data-date="2026-11-10">Tue Nov 10</span> · Equals</p>
+  <h1>What this section is for</h1>
+  <p class="lede">When a class writes its own <code>equals</code>, which one does a call actually run, and which <code>hashCode</code> goes with it?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>Three kinds of same.</strong> One object (<code>==</code>), no sequence of calls can tell them apart, or none can without changing one.</li>
+    <li><strong>An <code>equals(Thing)</code> is an overload, not an override.</strong> The compiler picks the method from the declared types; only <code>equals(Object)</code> overrides Object's.</li>
+    <li><strong><code>@Override</code> catches it.</strong> On an overload, the code doesn't compile.</li>
+    <li><strong>Equal objects must have equal hash codes.</strong> A hash code made from a field <code>equals</code> ignores breaks that.</li>
+    <li><strong>Unequal objects may collide.</strong> That is allowed but slow: <code>return 42;</code> keeps the contract and puts everything in one bucket.</li>
+  </ul>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#s6-words">Five words for "the same"</a></li>
+    <li><a href="#s6-overload">Which equals runs?</a></li>
+    <li><a href="#s6-hash">A hash code for a rectangle</a></li>
+  </ol>
+  <p class="line">Then <a href="#s6-practice">Section 6 practice</a>. The section's tasks are the two worked examples.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S6: WORDS -->
+<section class="page" id="s6-words" data-title="Five words for &quot;the same&quot;">
+  <p class="where">Section 6 · <span class="today-chip" data-date="2026-11-10">Tue Nov 10</span></p>
+  <h1>Five words for "the same"</h1>
+  <div class="prose"><p>The section's review, each word in tiny code. Every result shown was run.</p></div>
+  <div class="words">
+    <div class="word">
+      <h3>Reference equality</h3>
+      <p>Two names for one object. <code>==</code> asks this.</p>
+      <pre class="code" data-not-lecture data-calls="RefEq">String a = new String("hi");
+String b = a;
+a == b    → true</pre>
+    </div>
+    <div class="word">
+      <h3>Behavioral equivalence</h3>
+      <p>No sequence of calls, other than <code>==</code>, can tell the two apart. A String can't be changed, so two with the same letters are.</p>
+      <pre class="code" data-not-lecture data-calls="BehEq">String a = new String("hi");
+String b = new String("hi");
+a == b         → false
+a.equals(b)    → true</pre>
+    </div>
+    <div class="word">
+      <h3>Observational equivalence</h3>
+      <p>No calls can tell them apart without changing one (or using <code>==</code>).</p>
+      <pre class="code" data-not-lecture data-calls="ObsEq">Date a = new Date(0);
+Date b = new Date(0);
+a.getTime() == b.getTime()    → true
+a.setTime(5);
+b.getTime()    → 0</pre>
+      <p class="note">Changing <code>a</code> doesn't change <code>b</code>: a change tells them apart.</p>
+    </div>
+    <div class="word">
+      <h3>Overriding</h3>
+      <p>A subclass method with the same name and the same parameter types. It replaces the inherited one. To override <code>equals</code>, the parameter must be an <code>Object</code>.</p>
+      <pre class="code" data-not-lecture>@Override
+public boolean equals(Object o) { … }</pre>
+    </div>
+    <div class="word wide">
+      <h3>Overloading</h3>
+      <p>The same name with different parameter types: a second method, beside the inherited one. The compiler picks between them by the declared types of the call.</p>
+      <pre class="code" data-not-lecture>public boolean equals(Whale w) { … }   // not an override</pre>
+    </div>
+  </div>
+  <div class="rule">
+    <p><strong>The equals contract.</strong> Every override must be reflexive (<code>x.equals(x)</code>), symmetric (<code>x.equals(y) == y.equals(x)</code>), transitive, consistent (the same answer until the value changes), and false on <code>null</code>.</p>
+  </div>
+
+  <div class="check" data-id="cse331-w7-s6-qc-literal">
+    <p>Quick check: does this print <code>true</code>?</p>
+    <pre class="code" data-not-lecture data-java-main="Literal">String a = new String("bye");
+String b = new String("bye");
+System.out.println(a == b);</pre>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S6: OVERLOAD -->
+<section class="page" id="s6-overload" data-title="Which equals runs?">
+  <p class="where">Section 6 · <span class="today-chip" data-date="2026-11-10">Tue Nov 10</span></p>
+  <h1>Which equals runs?</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: Thing 1 and Thing 2 (task 1)</p>
+    <p class="example-q">Thing's <code>equals</code> takes a Thing, so it overloads <code>equals</code> instead of overriding it. For each of the five calls, which <code>equals</code> runs, and what does it print?</p>
+    <pre class="code" data-not-lecture data-java="Thing">class Thing {
+    private int contents;
+
+    public Thing(int value) {
+        this.contents = value;
+    }
+
+    public boolean equals(Thing other) {
+        return this.contents == other.contents;
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-run="things" data-with="Thing">Thing t = new Thing(17);
+Object o = t;
+Thing u = new Thing(17);
+
+System.out.println(t.equals(o));
+System.out.println(t.equals(u));
+System.out.println(o.equals(u));
+System.out.println(u.equals(o));
+System.out.println(u.equals((Thing) o));</pre>
+    <pre class="wp-term" data-out="things">$ java Main
+true
+true
+false
+false
+true</pre>
+    <div class="code-step" data-program="things"></div>
+    <div class="steps"><ol>
+      <li data-ask="How does Java pick?">In two steps. <strong>When it compiles</strong>, the compiler looks only at declared types: the declared type of the object before the dot names the class whose methods it searches, and the argument's declared type picks among the methods named <code>equals</code>. <strong>When it runs</strong>, the object's actual class picks which override of that method runs.</li>
+      <li data-ask="Thing has two equals methods?">Yes: its own <code>equals(Thing)</code> and the <code>equals(Object)</code> it inherits from Object, which is <code>==</code>.
+        <div class="table-wrap"><table class="plain mini calls">
+          <tr><th>Call</th><th>Declared types</th><th>Runs</th><th>Prints</th></tr>
+          <tr><td><code>t.equals(o)</code></td><td>Thing, Object</td><td>Object's: an Object isn't a Thing</td><td><code>true</code>: one object</td></tr>
+          <tr><td><code>t.equals(u)</code></td><td>Thing, Thing</td><td>Thing's</td><td><code>true</code>: 17 == 17</td></tr>
+          <tr><td><code>o.equals(u)</code></td><td>Object, Thing</td><td>Object's: an Object has only that one</td><td><code>false</code>: two objects</td></tr>
+          <tr><td><code>u.equals(o)</code></td><td>Thing, Object</td><td>Object's</td><td><code>false</code>: two objects</td></tr>
+          <tr><td><code>u.equals((Thing) o)</code></td><td>Thing, Thing</td><td>Thing's</td><td><code>true</code>: 17 == 17</td></tr>
+        </table></div></li>
+      <li data-ask="Wouldn't o.equals(u) find Thing's when it runs?">No. The compiler already chose <code>equals(Object)</code>. When it runs, Java looks for an override of <em>that</em> method in Thing, and there is none: <code>equals(Thing)</code> is a different method.</li>
+      <li data-ask="Would @Override have caught it?">Yes. Put <code>@Override</code> on Thing's <code>equals</code>:
+        <pre class="code" data-not-lecture data-java="ThingTagged">class Thing {
+    private int contents;
+
+    public Thing(int value) {
+        this.contents = value;
+    }
+
+    @Override
+    public boolean equals(Thing other) {
+        return this.contents == other.contents;
+    }
+}</pre>
+        <pre class="code" data-not-lecture data-run="tagged" data-with="ThingTagged">Thing t = new Thing(17);</pre>
+        <pre class="wp-term" data-out="tagged">$ javac Main.java
+error at: @Override
+method does not override or implement a method from a supertype</pre></li>
+      <li data-ask="And the fix?">Take an <code>Object</code>, so it overrides:
+        <pre class="code" data-not-lecture data-java="ThingFixed">class Thing {
+    private int contents;
+
+    public Thing(int value) {
+        this.contents = value;
+    }
+
+    @Override
+    public boolean equals(Object other) {
+        if (other instanceof Thing that) {
+            return this.contents == that.contents;
+        }
+        return false;
+    }
+}</pre>
+        <pre class="code" data-not-lecture data-run="fixed" data-with="ThingFixed">Thing t = new Thing(17);
+Object o = t;
+Thing u = new Thing(17);
+
+System.out.println(t.equals(o));
+System.out.println(t.equals(u));
+System.out.println(o.equals(u));
+System.out.println(u.equals(o));
+System.out.println(u.equals((Thing) o));</pre>
+        <pre class="wp-term" data-out="fixed">$ java Main
+true
+true
+true
+true
+true</pre>
+        Every call now reaches Thing's <code>equals</code>. It needs a <code>hashCode</code> to match: next page.</li>
+    </ol></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>Overloading is picked when the code compiles, overriding when it runs.</strong></p>
+    <ul>
+      <li>Write <code>public boolean equals(Object o)</code>, with <code>@Override</code>.</li>
+      <li>A library that compares objects, like a list or a set, calls <code>equals(Object)</code>, so it never sees an overload.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse331-w7-s6-qc-oo">
+    <p>Quick check: with the first Thing (its <code>equals</code> takes a Thing), which <code>equals</code> does <code>o.equals(o)</code> run?</p>
+    <div class="opts">
+      <label data-option="object"><input type="radio" name="cse331-w7-s6-qc-oo"> Object's</label>
+      <label data-option="thing"><input type="radio" name="cse331-w7-s6-qc-oo"> Thing's</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w7-s6-qc-contains">
+    <p>Quick check: with the first Thing, does this print <code>true</code>? <code>List.of</code> makes a list, and <code>contains</code> compares with <code>equals(Object)</code>.</p>
+    <pre class="code" data-not-lecture data-run="contains" data-with="Thing">Thing t = new Thing(17);
+Thing u = new Thing(17);
+System.out.println(List.of(t).contains(u));</pre>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S6: HASH -->
+<section class="page" id="s6-hash" data-title="A hash code for a rectangle">
+  <p class="where">Section 6 · <span class="today-chip" data-date="2026-11-10">Tue Nov 10</span></p>
+  <h1>A hash code for a rectangle</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: Wrecked Angle (task 2)</p>
+    <p class="example-q">Two ColoredRectangles are equal when they have the same width and height; color doesn't count. Which of five <code>hashCode</code>s keeps the contract, and where does each collide?</p>
+    <div class="words promises">
+      <div class="word"><h3>The hashCode contract</h3><pre class="code" data-not-lecture>x.equals(y)
+  → x.hashCode() == y.hashCode()</pre><p class="note">and the same answer on every call, until the value changes.</p></div>
+      <div class="word"><h3>A collision</h3><pre class="code" data-not-lecture>!x.equals(y)
+  &amp;&amp; x.hashCode() == y.hashCode()</pre><p class="note">Allowed, but a hash set then searches one bucket longer.</p></div>
+    </div>
+    <p>The section's class, with a constructor added, and the first try at <code>hashCode</code>:</p>
+    <pre class="code" data-not-lecture data-java="ColoredRectangle">class ColoredRectangle {
+    private int width;
+    private int height;
+    private String color;
+
+    ColoredRectangle(int width, int height, String color) {
+        this.width = width;
+        this.height = height;
+        this.color = color;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (!(o instanceof ColoredRectangle)) {
+            return false;
+        }
+        ColoredRectangle cr = (ColoredRectangle) o;
+        return this.width == cr.width &amp;&amp; this.height == cr.height;
+    }
+
+    @Override
+    public int hashCode() {
+        return color.hashCode();
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-run="rects" data-with="ColoredRectangle">ColoredRectangle red = new ColoredRectangle(2, 3, "red");
+ColoredRectangle blue = new ColoredRectangle(2, 3, "blue");
+System.out.println(red.equals(blue));
+System.out.println(red.hashCode() == blue.hashCode());
+
+Set&lt;ColoredRectangle&gt; set = new HashSet&lt;ColoredRectangle&gt;();
+set.add(red);
+System.out.println(set.contains(blue));</pre>
+    <pre class="wp-term" data-out="rects">$ java Main
+true
+false
+false</pre>
+    <div class="code-step" data-program="rects"></div>
+    <div class="steps"><ol>
+      <li data-ask="Why does the set miss blue?"><code>red</code> and <code>blue</code> are equal, but their hash codes differ, so the set looks for <code>blue</code> in a different bucket from <code>red</code>'s and never calls <code>equals</code>. That is the contract broken.</li>
+      <li data-ask="What about the other four?">Pick each one and read four rectangles' hash codes. The first two rectangles are equal; the others are not.
+        <div class="hash-picker"></div></li>
+      <li data-ask="So which is best?">Of the five, <code>width ^ height</code>: it keeps the contract and collides only on swapped sides. A typical good one combines exactly the fields <code>equals</code> compares: <code>return Objects.hash(width, height);</code></li>
+    </ol></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>Write <code>hashCode</code> from the fields <code>equals</code> compares.</strong></p>
+    <ul>
+      <li>A field <code>equals</code> ignores (here, <code>color</code>) breaks the contract: equal objects get different codes.</li>
+      <li>Using fewer fields, or none, keeps the contract and only adds collisions.</li>
+      <li>Override <code>hashCode</code> whenever you override <code>equals</code>.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse331-w7-s6-qc-height">
+    <p>Quick check: with the ColoredRectangle above, does <code>return height;</code> keep the hashCode contract?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w7-s6-qc-area">
+    <p>Quick check: with <code>return width * height;</code>, do a 2 by 3 and a 1 by 6 rectangle collide?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S6: PRACTICE -->
+<section class="page" id="s6-practice" data-title="Section 6 practice">
+  <p class="where">Section 6 · <span class="today-chip" data-date="2026-11-10">Tue Nov 10</span></p>
+  <h1>Section 6 practice</h1>
+  <div class="prose"><p>New small classes, one idea each. The section's own tasks are the worked examples on the lesson pages. Every answer is from a real run.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Overloading</h2>
+  <p class="note">Lessons: <a href="#s6-words">Five words for "the same"</a>, <a href="#s6-overload">Which equals runs?</a></p>
+  <article class="task" data-id="cse331-w7-s6-p-coin" data-part-checks>
+    <h2>1. Two quarters</h2>
+    <p class="prompt">Coin overloads <code>equals</code>. For each call, which <code>equals</code> runs, and what does it return?</p>
+    <pre class="code" data-not-lecture data-java="Coin">class Coin {
+    int cents;
+
+    Coin(int cents) {
+        this.cents = cents;
+    }
+
+    public boolean equals(Coin other) {
+        return cents == other.cents;
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-java-main="Coins">Coin a = new Coin(25);
+Coin b = new Coin(25);
+Object ob = b;</pre>
+    <div class="answer-spec" data-part="ab" data-options="coin:Coin's|object:Object's" data-label="<code>a.equals(b)</code> runs"></div>
+    <div class="answer-spec" data-part="abv" data-options="true:&lt;code&gt;true&lt;/code&gt;|false:&lt;code&gt;false&lt;/code&gt;" data-label="and returns"></div>
+    <div class="answer-spec" data-part="aob" data-options="coin:Coin's|object:Object's" data-label="<code>a.equals(ob)</code> runs"></div>
+    <div class="answer-spec" data-part="aobv" data-options="true:&lt;code&gt;true&lt;/code&gt;|false:&lt;code&gt;false&lt;/code&gt;" data-label="and returns"></div>
+    <div class="answer-spec" data-part="cast" data-options="true:&lt;code&gt;true&lt;/code&gt;|false:&lt;code&gt;false&lt;/code&gt;" data-label="<code>a.equals((Coin) ob)</code> returns"></div>
+    <ol class="hints">
+      <li>When it compiles, the argument's declared type picks the method. Is <code>ob</code> declared a Coin?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><code>b</code> is declared a Coin, so <code>equals(Coin)</code> fits: Coin's, 25 == 25, true.</li>
+      <li><code>ob</code> is declared an Object, so only <code>equals(Object)</code> fits, and Coin doesn't override it: Object's, which asks whether they are one object. They aren't: false.</li>
+      <li>The cast makes the declared type Coin again: Coin's, true.</li>
+      <li class="answer">Coin's, true; Object's, false; true.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse331-w7-s6-p-tag" data-part-checks>
+    <h2>2. Tag it</h2>
+    <p class="prompt">One line is added above Coin's <code>equals</code> in each version. Does it compile?</p>
+    <pre class="code" data-not-lecture data-java="Coin2">class Coin {
+    int cents;
+
+    Coin(int cents) {
+        this.cents = cents;
+    }
+
+    // one line goes here
+    public boolean equals(Coin other) {
+        return cents == other.cents;
+    }
+}</pre>
+    <div class="answer-spec" data-part="override" data-label="<code>@Override</code>"></div>
+    <div class="answer-spec" data-part="comment" data-label="<code>// @Override</code>"></div>
+    <ol class="hints">
+      <li>Does Coin's superclass, Object, have a method <code>equals(Coin)</code>?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><code>@Override</code> asks the compiler to check that the method overrides one. Object has no <code>equals(Coin)</code>: refused.</li>
+      <li>A comment is ignored: it compiles, still an overload.</li>
+      <li class="answer">No; yes.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">The contracts</h2>
+  <p class="note">Lessons: <a href="#s6-words">Five words for "the same"</a>, <a href="#s6-hash">A hash code for a rectangle</a></p>
+  <article class="task" data-id="cse331-w7-s6-p-ticket" data-part-checks>
+    <h2>3. Theater tickets</h2>
+    <p class="prompt">Two tickets are equal when they are for the same show and seat; the buyer doesn't count. Does each <code>hashCode</code> keep the contract?</p>
+    <pre class="code" data-not-lecture data-java="Ticket">class Ticket {
+    String show;
+    int seat;
+    String buyer;
+
+    Ticket(String show, int seat, String buyer) {
+        this.show = show;
+        this.seat = seat;
+        this.buyer = buyer;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o instanceof Ticket t) {
+            return show.equals(t.show) &amp;&amp; seat == t.seat;
+        }
+        return false;
+    }
+
+    @Override
+    public int hashCode() {
+        return 0;   // one line from below
+    }
+}</pre>
+    <div class="answer-spec" data-part="seat" data-label="<code>return seat;</code>"></div>
+    <div class="answer-spec" data-part="buyer" data-label="<code>return buyer.hashCode();</code>"></div>
+    <div class="answer-spec" data-part="sum" data-label="<code>return show.hashCode() + seat;</code>"></div>
+    <div class="answer-spec" data-part="all" data-label="<code>return Objects.hash(show, seat, buyer);</code>"></div>
+    <div class="answer-spec" data-part="collide" data-options="show:Hamlet seat 5 and Macbeth seat 5|buyer:Hamlet seat 5 for ada and Hamlet seat 5 for bob|seat:Hamlet seat 5 and Hamlet seat 6" data-label="With <code>return seat;</code>, which two tickets are unequal but collide?"></div>
+    <ol class="hints">
+      <li>Take two equal tickets with different buyers. Does each line give them the same code?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>The seat is part of what <code>equals</code> compares: equal tickets have equal seats. Keeps it.</li>
+      <li>The buyer isn't: the same seat bought by ada and by bob are equal, with different codes. Breaks it.</li>
+      <li>Show and seat are both compared: keeps it.</li>
+      <li><code>Objects.hash</code> mixes in the buyer: breaks it.</li>
+      <li>Hamlet seat 5 and Macbeth seat 5 are unequal, and <code>return seat;</code> gives both 5. (The two buyers' tickets are equal, so theirs isn't a collision.)</li>
+      <li class="answer">Yes; no; yes; no; Hamlet seat 5 and Macbeth seat 5.</li>
+    </ol></div></div>
+  </article>
+
+  <div class="check" data-id="cse331-w7-s6-qc-nohash">
+    <p>Quick check: Spot overrides <code>equals</code> but not <code>hashCode</code>. Does this print <code>true</code>?</p>
+    <pre class="code" data-not-lecture data-java="Spot">class Spot {
+    int x;
+
+    Spot(int x) {
+        this.x = x;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        return o instanceof Spot s &amp;&amp; x == s.x;
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-run="spots" data-with="Spot">Set&lt;Spot&gt; set = new HashSet&lt;Spot&gt;();
+set.add(new Spot(1));
+System.out.println(set.contains(new Spot(1)));</pre>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <article class="task" data-id="cse331-w7-s6-p-word" data-part-checks>
+    <h2>4. A word that ignores case</h2>
+    <p class="prompt">Word wants to equal a String with the same letters, in any case.</p>
+    <pre class="code" data-not-lecture data-java="Word">class Word {
+    String text;
+
+    Word(String text) {
+        this.text = text;
+    }
+
+    @Override
+    public boolean equals(Object o) {
+        if (o instanceof Word w) {
+            return text.equalsIgnoreCase(w.text);
+        }
+        if (o instanceof String s) {
+            return text.equalsIgnoreCase(s);
+        }
+        return false;
+    }
+}</pre>
+    <div class="answer-spec" data-part="ws" data-options="true:&lt;code&gt;true&lt;/code&gt;|false:&lt;code&gt;false&lt;/code&gt;" data-label="<code>new Word(&quot;hi&quot;).equals(&quot;HI&quot;)</code> returns"></div>
+    <div class="answer-spec" data-part="sw" data-options="true:&lt;code&gt;true&lt;/code&gt;|false:&lt;code&gt;false&lt;/code&gt;" data-label="<code>&quot;HI&quot;.equals(new Word(&quot;hi&quot;))</code> returns"></div>
+    <div class="answer-spec" data-part="which" data-options="symmetric:Symmetric|reflexive:Reflexive|null:False on &lt;code&gt;null&lt;/code&gt;" data-label="Which promise of the equals contract does Word break?"></div>
+    <ol class="hints">
+      <li>The second call runs String's <code>equals</code>. Does String know about Word?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Word's <code>equals</code> takes the String branch: "hi" and "HI" match ignoring case. True.</li>
+      <li>String's <code>equals</code> is true only for another String. False.</li>
+      <li><code>x.equals(y)</code> and <code>y.equals(x)</code> differ: symmetry is broken. Word can't fix it, because it can't change String.</li>
+      <li class="answer"><code>true</code>; <code>false</code>; symmetric.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse331-w7-s6-p-arrays" data-part-checks>
+    <h2>5. Two arrays</h2>
+    <p class="prompt">Java's own arrays. <code>Arrays.equals</code> compares the elements in order.</p>
+    <pre class="code" data-not-lecture data-java-main="Arrs">int[] a = {1, 2};
+int[] b = {1, 2};</pre>
+    <div class="answer-spec" data-part="same" data-label="Is <code>a == b</code> true?"></div>
+    <div class="answer-spec" data-part="elems" data-label="Is <code>Arrays.equals(a, b)</code> true?"></div>
+    <div class="answer-spec" data-part="kind" data-options="obs:Observationally, not behaviorally|beh:Behaviorally|none:Neither" data-label="Then <code>a[0] = 9;</code> runs, and <code>b[0]</code> is still 1. How are <code>a</code> and <code>b</code> (before the change) equivalent?"></div>
+    <ol class="hints">
+      <li>Can any sequence of operations tell them apart if it may change one of them?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Two arrays, two objects: <code>a == b</code> is false.</li>
+      <li>Same elements in the same order: true.</li>
+      <li>Reading alone can't tell them apart, but changing <code>a</code> and reading <code>b</code> can. Observationally equivalent, not behaviorally.</li>
+      <li class="answer">No; yes; observationally, not behaviorally.</li>
+    </ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ CHEAT SHEET -->
+<section class="page" id="cheatsheet" data-title="Cheat sheet">
+  <p class="where">Print with <kbd>Ctrl</kbd>+<kbd>P</kbd>; only this page prints.</p>
+  <h1>Week 7 cheat sheet</h1>
+  <div class="cheat">
+    <section>
+      <h3>Persistent data</h3>
+      <p>Persistent: outlasts the run of the program that wrote it. Variables end with the run; a file on the disk stays. A bad state lasts one run (batch), one session (interactive), or as long as the data is kept (persistent): your bugs are forever. Promise: when the program answers a post, the message is saved forever, through every stop; so save first, then answer. Tests choose the file as an input and check it as an output.</p>
+    </section>
+    <section>
+      <h3>Crashes</h3>
+      <p><code>new FileOutputStream(f)</code> truncates <code>f</code>: a crash before the write leaves an empty file. Fault injection: <code>Crash.at("opened")</code> halts when <code>CRASH=opened</code>. Fix: write <code>book.txt.tmp</code>, <code>out.getFD().sync()</code>, then <code>Files.move(temp, file, ATOMIC_MOVE)</code>. Claim at every point: <code>book.txt</code> holds the old book or the new one. <code>halt</code> crashes the program, not the machine; only <code>sync</code> covers a power loss (test with LazyFS). Testing refutes, reasoning confirms, tools (ALICE) check every crash state. A database keeps the promise for you, and writes only what changed (SQLite's journal).</p>
+    </section>
+    <section>
+      <h3>Equality</h3>
+      <p>Reference equality: <code>==</code>, one object. Behavioral equivalence: no sequence of calls tells them apart. Observational: none can without a change. Contract: reflexive, symmetric, transitive, consistent, false on <code>null</code>. <code>equals(Thing)</code> overloads; the compiler picks it only when the argument is declared a Thing. Override with <code>@Override public boolean equals(Object o)</code>; <code>@Override</code> on an overload doesn't compile.</p>
+    </section>
+    <section>
+      <h3>hashCode</h3>
+      <p>Equal objects, equal hash codes; the same code until the value changes. Use only fields <code>equals</code> compares (<code>Objects.hash(width, height)</code>). A field <code>equals</code> ignores breaks the contract. Collisions (unequal, same code) are allowed but slow: <code>return 42;</code> puts everything in one bucket; <code>width ^ height</code> collides on swapped sides. Override <code>hashCode</code> whenever you override <code>equals</code>.</p>
+    </section>
+    <section>
+      <h3>Midterm</h3>
+      <p>Fri Nov 13, in lecture, 50 minutes. UW ID; one handwritten letter-size sheet, both sides. Covers through equality, not generics. Write only the answer in each box, clearly.</p>
+    </section>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: THE CODE -->
+<section class="page" id="l18-code" data-title="Lecture 18 code">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-09">Mon Nov 9</span> · reference</p>
+  <h1>Lecture 18 code</h1>
+  <p class="note">The listings the notes print, with their line numbers. The lecture's guestbook server is the one from weeks 4 and 5; only <code>Book</code>, one line of <code>main</code>, and <code>save</code> change.</p>
+  <nav class="code-index" aria-label="Jump to">
+    <p><span>Parts</span><a href="#l18-code" data-to="l18-code-main"><code>main</code>'s line</a><a href="#l18-code" data-to="l18-code-book"><code>Book</code></a><a href="#l18-code" data-to="l18-code-handler">The handler</a><a href="#l18-code" data-to="l18-code-crash">The crash point</a><a href="#l18-code" data-to="l18-code-safe">The safe <code>save</code></a></p>
+  </nav>
+  <h2 id="l18-code-main"><code>main</code> makes the book from a file</h2>
+  <pre class="code" data-not-lecture>        book = new Book(Path.of("book.txt"));</pre>
+  <h2 id="l18-code-book"><code>Book</code>, in <code>inplace/Guestbook.java</code></h2>
+  <pre class="code listing" data-file="inplace"><div class="ln"><span class="no">117</span><span class="src">/** The messages posted so far, oldest first, kept in a file. */</span></div>
+<div class="ln"><span class="no">118</span><span class="src">class Book {</span></div>
+<div class="ln"><span class="no">119</span><span class="src">    private Path file;</span></div>
+<div class="ln"><span class="no">120</span><span class="src">    private List&lt;String&gt; messages = new ArrayList&lt;String&gt;();</span></div>
+<div class="ln"><span class="no">121</span><span class="src"> </span></div>
+<div class="ln"><span class="no">122</span><span class="src">    /**</span></div>
+<div class="ln"><span class="no">123</span><span class="src">     * @effects makes a book of the messages saved in file, one per</span></div>
+<div class="ln"><span class="no">124</span><span class="src">     *     line, or of no messages if there is no file</span></div>
+<div class="ln"><span class="no">125</span><span class="src">     */</span></div>
+<div class="ln"><span class="no">126</span><span class="src">    public Book(Path file) throws IOException {</span></div>
+<div class="ln"><span class="no">127</span><span class="src">        this.file = file;</span></div>
+<div class="ln"><span class="no">128</span><span class="src">        if (Files.exists(file)) {</span></div>
+<div class="ln"><span class="no">129</span><span class="src">            messages.addAll(Files.readAllLines(file, UTF_8));</span></div>
+<div class="ln"><span class="no">130</span><span class="src">        }</span></div>
+<div class="ln"><span class="no">131</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">132</span><span class="src"> </span></div>
+<div class="ln"><span class="no">133</span><span class="src">    /**</span></div>
+<div class="ln"><span class="no">134</span><span class="src">     * @modifies this, file</span></div>
+<div class="ln"><span class="no">135</span><span class="src">     * @effects adds the message, signed with the name, after the</span></div>
+<div class="ln"><span class="no">136</span><span class="src">     *     messages already posted, and saves the book in file</span></div>
+<div class="ln"><span class="no">137</span><span class="src">     */</span></div>
+<div class="ln"><span class="no">138</span><span class="src">    public void add(String name, String message) throws IOException {</span></div>
+<div class="ln"><span class="no">139</span><span class="src">        messages.add(name + ": " + message);</span></div>
+<div class="ln"><span class="no">140</span><span class="src">        save();</span></div>
+<div class="ln"><span class="no">141</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">142</span><span class="src"> </span></div>
+<div class="ln"><span class="no">143</span><span class="src">    /** @return the posted messages, oldest first, in a new list */</span></div>
+<div class="ln"><span class="no">144</span><span class="src">    public List&lt;String&gt; messages() {</span></div>
+<div class="ln"><span class="no">145</span><span class="src">        // A copy, so that a client cannot change the book through it.</span></div>
+<div class="ln"><span class="no">146</span><span class="src">        return new ArrayList&lt;String&gt;(messages);</span></div>
+<div class="ln"><span class="no">147</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">148</span><span class="src"> </span></div>
+<div class="ln"><span class="no">149</span><span class="src">    /**</span></div>
+<div class="ln"><span class="no">150</span><span class="src">     * @modifies file</span></div>
+<div class="ln"><span class="no">151</span><span class="src">     * @effects writes the messages to file, one per line</span></div>
+<div class="ln"><span class="no">152</span><span class="src">     */</span></div>
+<div class="ln"><span class="no">153</span><span class="src">    private void save() throws IOException {</span></div>
+<div class="ln"><span class="no">154</span><span class="src">        try (FileOutputStream out = new FileOutputStream(file.toFile())) {</span></div>
+<div class="ln"><span class="no">155</span><span class="src">            out.write(text().getBytes(UTF_8));</span></div>
+<div class="ln"><span class="no">156</span><span class="src">        }</span></div>
+<div class="ln"><span class="no">157</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">158</span><span class="src"> </span></div>
+<div class="ln"><span class="no">159</span><span class="src">    /** @return the messages, each followed by a line break */</span></div>
+<div class="ln"><span class="no">160</span><span class="src">    private String text() {</span></div>
+<div class="ln"><span class="no">161</span><span class="src">        String text = "";</span></div>
+<div class="ln"><span class="no">162</span><span class="src">        for (String m : messages) {</span></div>
+<div class="ln"><span class="no">163</span><span class="src">            text += m + "\n";</span></div>
+<div class="ln"><span class="no">164</span><span class="src">        }</span></div>
+<div class="ln"><span class="no">165</span><span class="src">        return text;</span></div>
+<div class="ln"><span class="no">166</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">167</span><span class="src">}</span></div></pre>
+  <h2 id="l18-code-handler">The handler: save first, then respond</h2>
+  <pre class="code" data-not-lecture>        } else if (path.equals("/api/messages")) {
+            if (method.equals("POST")) {
+                post(exchange);
+            }
+            send(exchange, 200, "application/json",
+                json(book.messages()).getBytes(UTF_8));</pre>
+  <p class="note"><code>post</code> calls <code>book.add</code>; <code>send</code> sends the response.</p>
+  <h2 id="l18-code-crash">The crash point, in <code>inplace-crash/Guestbook.java</code></h2>
+  <pre class="code listing" data-file="inplace-crash"><div class="ln"><span class="no">158</span><span class="src">    private void save() throws IOException {</span></div>
+<div class="ln"><span class="no">159</span><span class="src">        try (FileOutputStream out = new FileOutputStream(file.toFile())) {</span></div>
+<div class="ln"><span class="no">160</span><span class="src">            Crash.at("opened");</span></div>
+<div class="ln"><span class="no">161</span><span class="src">            out.write(text().getBytes(UTF_8));</span></div>
+<div class="ln"><span class="no">162</span><span class="src">        }</span></div>
+<div class="ln"><span class="no">163</span><span class="src">    }</span></div></pre>
+  <pre class="code listing" data-file="inplace-crash-Crash"><div class="ln"><span class="no">175</span><span class="src">/** Crashes the program on purpose, at a point a test names. */</span></div>
+<div class="ln"><span class="no">176</span><span class="src">class Crash {</span></div>
+<div class="ln"><span class="no">177</span><span class="src">    /**</span></div>
+<div class="ln"><span class="no">178</span><span class="src">     * @effects halts the program at once, as a crash would, if the</span></div>
+<div class="ln"><span class="no">179</span><span class="src">     *     environment variable CRASH names this point</span></div>
+<div class="ln"><span class="no">180</span><span class="src">     */</span></div>
+<div class="ln"><span class="no">181</span><span class="src">    static void at(String point) {</span></div>
+<div class="ln"><span class="no">182</span><span class="src">        if (point.equals(System.getenv("CRASH"))) {</span></div>
+<div class="ln"><span class="no">183</span><span class="src">            Runtime.getRuntime().halt(1);</span></div>
+<div class="ln"><span class="no">184</span><span class="src">        }</span></div>
+<div class="ln"><span class="no">185</span><span class="src">    }</span></div>
+<div class="ln"><span class="no">186</span><span class="src">}</span></div></pre>
+  <h2 id="l18-code-safe">The safe <code>save</code>, in <code>Guestbook.java</code></h2>
+  <pre class="code listing" data-file="safe"><div class="ln"><span class="no">154</span><span class="src">    /**</span></div>
+<div class="ln"><span class="no">155</span><span class="src">     * @modifies file</span></div>
+<div class="ln"><span class="no">156</span><span class="src">     * @effects writes the messages to file, one per line</span></div>
+<div class="ln"><span class="no">157</span><span class="src">     */</span></div>
+<div class="ln"><span class="no">158</span><span class="src">    private void save() throws IOException {</span></div>
+<div class="ln"><span class="no">159</span><span class="src">        Path temp = Path.of(file + ".tmp");</span></div>
+<div class="ln"><span class="no">160</span><span class="src">        try (FileOutputStream out = new FileOutputStream(temp.toFile())) {</span></div>
+<div class="ln"><span class="no">161</span><span class="src">            Crash.at("opened");</span></div>
+<div class="ln"><span class="no">162</span><span class="src">            out.write(text().getBytes(UTF_8));</span></div>
+<div class="ln"><span class="no">163</span><span class="src">            out.getFD().sync();</span></div>
+<div class="ln"><span class="no">164</span><span class="src">        }</span></div>
+<div class="ln"><span class="no">165</span><span class="src">        Crash.at("written");</span></div>
+<div class="ln"><span class="no">166</span><span class="src">        Files.move(temp, file, ATOMIC_MOVE);</span></div>
+<div class="ln"><span class="no">167</span><span class="src">    }</span></div></pre>
+  <p class="note"><code>ATOMIC_MOVE</code> is <code>StandardCopyOption.ATOMIC_MOVE</code>, imported on its own.</p>
+  <nav class="pager"></nav>
+</section>
+
+</main>
+</div>
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<script src="../../courses.ts"></script>
+<script src="../../core/grader.ts"></script>
+<script src="../../core/store.ts"></script>
+<script src="sim.ts"></script>
+<script src="keys.ts"></script>
+<script src="week.ts"></script>
+<script src="../../core/app.ts"></script>
+</body>
+</html>
