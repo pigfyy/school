@@ -143,6 +143,20 @@ week.widgets = function ({ $$, el, REDRAW }) {
     box.setAttribute("aria-label", `Buckets: ${st.buckets!.map((b, j) => `${j}: ${b.length ? b.join(", ") : "empty"}`).join("; ")}.${st.out!.length ? ` Read out: ${st.out!.join(" ")}.` : ""}`);
   }
 
+  // quicksort's recursion: one row per depth, each call a block over its columns. Waiting calls are dashed; the
+  // running call outlines its pivot; a partitioned call shows smaller items, the pivot and larger items.
+  function drawQTree(box: HTMLElement, st: SortStep) {
+    const nodes = st.qtree || [], n = st.a.length, depth = Math.max(0, ...nodes.map((x) => x.depth));
+    box.style.setProperty("--n", String(n));
+    box.replaceChildren(...Array.from({ length: depth + 1 }, (_, d) => el("div", { class: "ms-row" },
+      ...nodes.filter((x) => x.depth === d).map((x) => el("div", { class: `qt-block ${x.state}`, style: `grid-column: ${x.lo + 1} / ${x.hi + 2}; --m: ${x.hi - x.lo + 1}` },
+        ...x.items.map((tok, i) => {
+          const at = x.lo + i, role = x.state === "done" ? (at === x.at ? "pv" : at < x.at! ? "lt" : "ge") : x.state === "now" && i === 0 ? "pv-next" : "";
+          return el("b", { class: role || null }, ...item(tok));
+        }))))));
+    box.setAttribute("aria-label", nodes.map((x) => `quicksort a[${x.lo}..${x.hi}] ${x.state === "todo" ? "waiting" : x.state === "now" ? "running" : x.state === "base" ? "one item, done" : `pivot landed at ${x.at}`}: ${x.items.join(" ")}`).join("; "));
+  }
+
   // a merge in progress: the left and right halves (taken items struck, fronts outlined on a look) and the merged row
   function drawMerge(panel: HTMLElement, st: SortStep) {
     const m = st.merge, n = st.a.length;
@@ -161,6 +175,10 @@ week.widgets = function ({ $$, el, REDRAW }) {
       if (!walk) return { node: box, draw: (st) => drawLevels(box, st) };
       const panel = el("div", { class: "ms-panel" });
       return { node: el("div", {}, box, panel), draw: (st) => { drawLevels(box, st); drawMerge(panel, st); } };
+    }
+    if (sort === "quick" && walk) {
+      const cells = el("div", { class: "sx-cells", role: "img" }), tree = el("div", { class: "ms-levels qt", role: "img" });
+      return { node: el("div", {}, cells, el("p", { class: "qt-label", text: "The calls, one row per level of recursion" }), tree), draw: (st, prev) => { drawCells(cells, st, prev); drawQTree(tree, st); } };
     }
     if (sort === "bucket" || sort === "radix") { const box = el("div", { class: "bk", role: "img" }); return { node: box, draw: (st) => drawBuckets(box, st) }; }
     const cells = el("div", { class: "sx-cells", role: "img" });

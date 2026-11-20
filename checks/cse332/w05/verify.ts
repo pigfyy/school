@@ -236,6 +236,13 @@ function checkWalks(arr: string, k = 0) {
     const qw = Sim.quickWalk(arr), qs = Sim.quickSteps(arr);
     ok(qw.length === 2 * qs.length - 1 && qw.every((s, i) => i === 0 || (i % 2 ? s.phase === "look" && sp(s.a) === sp(qs[(i - 1) / 2].a) && s.marks![s.lo!] === "cmp" && s.a[s.lo!] === s.pivot : s.phase === "act" && sp(s.a) === sp(qs[i / 2].a))), `${tag} quick: a look (range, pivot) before each partition`);
     looksStill(qw, "quick");
+    qw.forEach((s, i) => {
+      if (s.phase !== "act") return;
+      const node = s.qtree!.find((x) => x.lo === s.lo && x.hi === s.hi)!;
+      ok(node.state === "done" && node.at === s.at && sp(node.items) === sp(s.a.slice(s.lo!, s.hi! + 1)) && s.qtree!.filter((x) => x.state === "now").length === 0, `${tag} quick step ${i}: the call's block shows its partitioned slice`);
+      ok(s.qtree!.filter((x) => x.state !== "todo" && x.state !== "now").every((x) => x.state === "base" ? x.lo === x.hi : true), `${tag} quick step ${i}: base cases are single items`);
+    });
+    ok(qw.at(-1)!.qtree!.every((x) => x.state === "done" || x.state === "base"), `${tag} quick: every call has run at the end`);
   }
   const rw = Sim.radixWalk(arr), rt = radixTrace(a);
   ok(sp(rw.at(-1)!.a) === sp(rt.at(-1)!.a) && rw.length === 1 + 3 * rt.length, `${tag} radix: one look and two acts per pass, ends sorted`);

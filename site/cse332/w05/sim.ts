@@ -109,6 +109,8 @@ export interface SortStep {
   /** Bucket walks: the input row's item being placed (inAt) and how many are placed (used), the bucket it goes to,
       the item just placed ([bucket, position]), the read-out cells just written (outFrom..outTo), and digit width. */
   bk?: { inAt?: number; used?: number; to?: number; placed?: [number, number]; outFrom?: number; outTo?: number; width?: number };
+  /** quicksort's recursion picture, one block per call */
+  qtree?: QNode[];
 }
 export type MergeBlock = { lo: number; hi: number; depth: number; items: string[]; state: "now" | "sorted" | "split" };
 type InsertionData = Pick<SortStep, "i" | "x" | "at" | "swaps" | "comparisons">;
@@ -409,22 +411,60 @@ function mergeWalk(arr: string | string[]) {
   return steps;
 }
 
+/** One call in quicksort's recursion picture: its range and depth, the items it holds (before it runs; after its
+    partition once done), where its pivot landed, and its state: waiting, running now, partitioned, or a base case. */
+export type QNode = { lo: number; hi: number; depth: number; state: "todo" | "now" | "done" | "base"; items: string[]; at?: number };
 function quickWalk(arr: string | string[]) {
-  const coarse = quickSteps(arr), n = coarse[0].a.length;
-  const steps: SortStep[] = [{ ...coarse[0], phase: "start", badge: { text: `quicksort(a, 0, ${n - 1})`, tone: "info" },
-    say: `quicksort(a, 0, ${n - 1}). Each call takes two presses: first its range and pivot, with nothing moved; then the partition, which puts the pivot in its final place. The pivot is always the first item of its range. (Partition's own comparisons are on the Partition page.)` }];
-  coarse.slice(1).forEach((st, k) => {
-    const prev = coarse[k], lo = st.lo!, hi = st.hi!, p = st.pivot!;
-    const marks = markAll(prev.done || [], "sorted", markAll(range(lo, hi), "range"));
-    marks[lo] = "cmp";
-    steps.push({ a: prev.a.slice(), marks, ptrs: { [lo]: "pivot", ...(hi > lo ? { [hi]: "hi" } : {}) }, line: [1, 2], phase: "look", lo, hi, pivot: p, done: prev.done,
+  const a = parseArr(arr).slice(), n = a.length, done = new Set<number>(), nodes: QNode[] = [], steps: SortStep[] = [];
+  let total = 0;
+  const tree = () => nodes.map((x) => ({ ...x, items: x.items.slice() }));
+  const fresh = (lo: number, hi: number, depth: number): QNode | null => {
+    if (lo > hi) return null;
+    const node: QNode = { lo, hi, depth, state: lo === hi ? "base" : "todo", items: a.slice(lo, hi + 1) };
+    if (lo === hi) done.add(lo);
+    nodes.push(node);
+    return node;
+  };
+  const span = (lo: number, hi: number) => (lo === hi ? `a[${lo}]` : `a[${lo}..${hi}]`);
+  const root = fresh(0, n - 1, 0);
+  steps.push({ a: a.slice(), marks: markAll([...done], "sorted"), ptrs: {}, line: [], qtree: tree(), phase: "start", badge: { text: `quicksort(a, 0, ${n - 1})`, tone: "info" },
+    say: `quicksort(a, 0, ${n - 1}). Each call takes two presses: first its range and pivot, with nothing moved; then the partition: smaller items to the pivot's left, the rest to its right, and the pivot in its final place. Below the array, each row is one level of calls. Dashed blocks are calls still waiting.` });
+  const waiting: string[] = []; // ranges called later, most recent first (the call stack's pending right sides)
+  const qs = (node: QNode | null, why: string): void => {
+    if (!node || node.state === "base") return;
+    const { lo, hi } = node, p = a[lo];
+    node.state = "now";
+    const look = markAll([...done], "sorted", markAll(range(lo, hi), "range"));
+    look[lo] = "cmp";
+    const wait = waiting.length ? ` Still waiting: ${waiting.map((r) => `quicksort of ${r}`).join(", then ")}.` : "";
+    steps.push({ a: a.slice(), marks: look, ptrs: { [lo]: "pivot", ...(hi > lo ? { [hi]: "hi" } : {}) }, line: [1, 2], phase: "look", lo, hi, pivot: p, qtree: tree(),
       badge: { text: `quicksort(a, ${lo}, ${hi}): pivot ${p}`, tone: "info" }, btn: "Next call →",
-      say: `quicksort(a, ${lo}, ${hi}) sorts a[${lo}..${hi}], ${plural(hi - lo + 1, "item")}. Its first item, ${p}, is the pivot. Partition will compare it with the other ${hi - lo} and put ${p} in its final place.` });
-    steps.push({ ...st, phase: "act", badge: { text: `${p} lands at index ${st.at}, ${plural(st.comparisons!, "comparison")}`, tone: "act" } });
-  });
+      say: `${why} It sorts ${span(lo, hi)}: ${words(a.slice(lo, hi + 1))}. The pivot is its first item, ${p}. Partition will send every item less than ${val(p)} to its left and the rest to its right.${wait}` });
+    const r = partitionRun(a, lo, hi);
+    total += r.comparisons;
+    done.add(r.at);
+    node.state = "done"; node.at = r.at; node.items = a.slice(lo, hi + 1);
+    const L = a.slice(lo, r.at), R = a.slice(r.at + 1, hi + 1);
+    const left = fresh(lo, r.at - 1, node.depth + 1), right = fresh(r.at + 1, hi, node.depth + 1);
+    const act = markAll([...done], "sorted", markAll(range(r.at + 1, hi), "ge", markAll(range(lo, r.at - 1), "lt")));
+    act[r.at] = "cur";
+    for (const i of done) if (i !== r.at) act[i] = "sorted";
+    const sideSay = (xs: string[], name: string, nd: QNode | null) => (!xs.length ? `nothing goes ${name}` : `${words(xs)} ${xs.length === 1 ? "goes" : "go"} ${name}${nd?.state === "base" ? ` (one item: already in place)` : ""}`);
+    const next = left && left.state === "todo" ? `Next: the left side, ${span(left.lo, left.hi)}${right && right.state === "todo" ? `; the right side, ${span(right.lo, right.hi)}, waits until the left is sorted` : ""}.`
+      : right && right.state === "todo" ? `Next: the right side, ${span(right.lo, right.hi)}.` : waiting.length ? `Both sides are done. Back to the waiting call: quicksort of ${waiting[0]}.` : "";
+    steps.push({ a: a.slice(), marks: act, ptrs: { [r.at]: "pivot" }, line: [3], phase: "act", lo, hi, at: r.at, pivot: p, comparisons: r.comparisons, total, done: [...done], qtree: tree(),
+      badge: { text: `${p} → index ${r.at}: ${L.length} left, ${R.length} right`, tone: "act" },
+      say: `Partition (${plural(r.comparisons, "comparison")}): ${sideSay(L, "left", left)}, ${sideSay(R, "right", right)}. ${p} lands at index ${r.at}, its final place. ${next}`.trim() });
+    const rightTodo = right && right.state === "todo";
+    if (rightTodo) waiting.unshift(span(right!.lo, right!.hi));
+    qs(left, `This call is the left side of the call on ${span(lo, hi)}.`);
+    if (rightTodo) waiting.shift();
+    qs(right, `This call is the right side of the call on ${span(lo, hi)}; ${left ? "its left side is done" : "its left side had nothing to sort"}.`);
+  };
+  qs(root, "The first call covers the whole array.");
   const last = steps.at(-1)!;
-  last.say += ` Every item is in its final place: sorted, ${coarse.total} comparisons in all.`;
-  return steps;
+  last.say = `${last.say} Every item is in its final place: sorted, ${total} comparisons in all.`;
+  return Object.assign(steps, { total });
 }
 
 function bucketWalk(arr: string | string[], k: number) {
