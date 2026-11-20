@@ -1,0 +1,1074 @@
+--- slide 1 ---
+CSE 332 Autumn 2026Lecture 19: Parallel Prefix
+Ruth Anderson
+http://www.cs.uw.edu/332
+
+1
+
+--- slide 2 ---
+Announcements
+Participate in Section, earn a late day (see Ed Board post)
+Exercise 8 Dijkstra’s: Due Friday Nov 20
+Exercise 9 MSTs: Due Monday Nov 23
+Exercise 10 ForkJoin, coming soon! Due Monday Nov 30
+Midterm: Read Ed post, View Solution, See Syllabus for Grade Info
+Next few weeks are on Parallelism and Concurrency
+There is reading for parallelism and concurrency!
+See course calendar for reading for each day
+Bring your laptop to section tomorrow! Practice ForkJoin Programming!
+2
+
+--- slide 3 ---
+ForkJoin Framework
+This strategy is common enough that Java (and C++, and C#, and…) provides a library to do it for you!
+
+{5C22544A-7EE6-4342-B048-85BDC9FD1C3A}What you would do in Threads
+What to instead in ForkJoin
+Subclass Thread
+Subclass RecursiveTask&lt;V&gt; (to return a value of type V) or RecursiveAction (for void return)
+Override run
+Override compute
+Store the answer in a field
+Return a V from compute
+Call start
+Call fork
+join synchronizes only
+join synchronizes and returns the answer
+Call run to execute sequentially
+Call compute to execute sequentially
+Have a topmost thread and call run
+Create a pool and call invoke
+3
+
+--- slide 4 ---
+Divide and Conquer with ForkJoin
+class SumTask extends RecursiveTask&lt;Integer&gt; { 
+	int lo; int hi; int[] arr; // fields to know what to do 
+	SumTask(int[] a, int l, int h) { … } // constructor
+	protected Integer compute() { // return answer 
+		if (hi – lo &lt; SEQUENTIAL_CUTOFF) {  // base case
+			int ans = 0; // local var, not a field 
+			for (int i=lo; i &lt; hi; i++) {
+				ans += arr[i]; } 
+			return ans; 
+		} else { 
+			SumTask left = new SumTask(arr,lo,(hi+lo)/2); // divide
+			SumTask right= new SumTask(arr,(hi+lo)/2,hi); // divide
+			left.fork(); // conquer in parallel
+			int rightAns = right.compute(); // conquer in this thread
+			int leftAns = left.join(); // wait
+			return leftAns + rightAns; // combine
+		} 
+	} } 
+4
+
+--- slide 5 ---
+Divide and Conquer with ForkJoin (continued)
+static final ForkJoinPool POOL = new ForkJoinPool(); 
+static int parallelSum(int[] arr) { 
+	SumTask task = new SumTask(arr,0,arr.length) 
+	return POOL.invoke(task); // invoke returns the value compute returns 
+} 
+5
+
+--- slide 6 ---
+Which Data Structures are “Suitable” for Parallelism?
+For each data structure, can we write a parallel algorithm to sum all of its values that’s more efficient than a sequential one?
+Array
+Linked List
+Binary Tree
+6
+
+--- slide 7 ---
+Find Max with ForkJoin
+class MaxTask extends RecursiveTask&lt;Integer&gt; { 
+	int lo; int hi; int[] arr; // fields to know what to do 
+	SumTask(int[] a, int l, int h) { … } 
+	protected Integer compute() {// return answer 
+		if (hi – lo &lt; SEQUENTIAL_CUTOFF) {  // base case
+			int ans = Integer.MIN_VALUE; // local var, not a field 
+			for(int i=lo; i &lt; hi; i++) {
+				ans = Math.max(ans, arr[i]);}
+			return ans; 
+		else { 
+			MaxTask left = new MaxTask(arr,lo,(hi+lo)/2); // divide
+			MaxTask right= new MaxTask(arr,(hi+lo)/2,hi); // divide
+			left.fork(); // fork a thread and calls compute (conquer)
+			int rightAns = right.compute(); //call compute directly (conquer)
+			int leftAns = left.join(); // get result from left 
+			return Math.max(rightAns, leftAns); // combine
+		} 
+	} 
+} 
+7
+
+--- slide 8 ---
+Other Problems that can be solved similarly
+Element Search 
+Is the value 17 in the array?
+Counting items with a certain property
+How many elements of the array are divisible by 5?
+Checking if the array is sorted
+Find the smallest rectangle that covers all points in the array
+Find the first thing that satisfies a property
+What is the leftmost item that is divisible by 20?
+
+8
+
+--- slide 9 ---
+Reduction/Fold
+Input: array
+Output: single object (sum, max, min, parity, histogram, etc.)
+We “reduce” all elements in an array to a single item
+Requirement: operation done among elements is associative
+𝑥+𝑦+𝑧=𝑥+(𝑦+𝑧)
+min(min(x,y),z) = min(x, min(y,z))
+parity(parity(x,y), z) = parity(x, parity(y,z))
+The “single item” can itself be complex
+E.g. Item = a set of quartile buckets, if creating a histogram of results from an array of trials
+ 
+9
+
+--- slide 10 ---
+Map
+Input: array(s)
+Output: array (of same size)
+Requirement: apply some function to individual array elements.
+Examples:
+Vector addition:
+sum[i] = arr1[i] + arr2[i]
+Function application:
+out[i] = f(arr[i]); 
+
+10
+style.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibility
+
+--- slide 11 ---
+Vector Addition (Map) with ForkJoin
+class AddTask extends RecursiveAction { 
+	int lo; int hi; int[] a; int[] b; int[] sum; 
+	AddTask(int[] a, int[] b, int[] sum, int l, int h) { … } 
+	protected void compute() { // return answer 
+		if (hi – lo &lt; SEQUENTIAL_CUTOFF) {  // base case
+			for (int i=lo; i &lt; hi; i++) {
+				sum[i] = a[i] + b[i]; }
+		} else { 
+			AddTask left = new AddTask(a,b,sum,lo,(hi+lo)/2); // divide
+			AddTask right= new AddTask(a,b,sum,(hi+lo)/2,hi); // divide
+			left.fork(); // fork a thread and calls compute (conquer)
+			right.compute(); //call compute directly (conquer)
+			left.join(); // get result from left 
+			return; // combine
+		} 
+	} 
+} 
+11
+
+--- slide 12 ---
+Function Application (Map) with ForkJoin
+public String mapFunction(int x) {…}
+class MapTask extends RecursiveAction { 
+	int lo; int hi; int[] arr; String[] out
+	MapTask(int[] arr, String[] out, int l, int h) { … } 
+	protected void compute() { // return answer 
+		if (hi – lo &lt; SEQUENTIAL_CUTOFF) {  // base case
+			for (int i=lo; i &lt; hi; i++) {
+				out[i] = mapFunction(arr[i]); }
+		} else { 
+			MapTask left = new MapTask(arr,out,lo,(hi+lo)/2); // divide
+			MapTask right= new MapTask(arr,out,(hi+lo)/2,hi); // divide
+			left.fork(); // fork a thread and calls compute (conquer)
+			right.compute(); //call compute directly (conquer)
+			left.join(); // get result from left 
+			return; // combine
+		} 
+	} 
+} 
+12
+
+--- slide 13 ---
+ForkJoin Execution Picture
+range: [0,8)  
+Thread: 1
+range: [0,2) 
+Thread: 3
+range: [2,4) 
+Thread: 2
+range: [0,4) 
+Thread: 2
+range: [4,8) 
+Thread: 1
+range: [4,6) 
+Thread: 4
+range: [6,8) 
+Thread: 1
+.compute()
+.compute()
+.compute()
+.fork()
+.fork()
+.fork()
+13
+
+--- slide 14 ---
+Map &amp; Reduction Example
+Task: Multiply together the lengths of all the odd-length strings in array
+Apply map to convert the array of strings into an array of their lengths
+Then do a map on that array so each value maps to 1 if it’s even and itself if it’s odd
+Then do a reduction to multiply together that final result
+
+Note: You could do this in a single ForkJoin RecursiveTask
+ but “deconstructing” useful since some languages designed specifically for parallelism have Map/Reduce built in.
+Map and Reduce are two from a trio, with Pack/Filter being the third
+14
+style.visibilitystyle.visibilitystyle.visibility
+
+--- slide 15 ---
+Pack/Filter
+Given an array of values and a Boolean function, return a new array which contains only elements that were “true”
+
+10
+16
+4
+18
+8
+2
+𝑓𝑥=𝑥&gt;9
+ 
+
+10
+16
+18
+Question: Can we Pack/Filter in parallel?
+Answer: yes, with help of parallel Prefix Sum
+15
+style.visibilitystyle.visibility
+
+--- slide 16 ---
+The prefix-sum problem
+Given int[] input, produce int[] output where: 
+	output[i] = input[0]+input[1]+…+input[i]
+
+Sequential :
+input
+output
+6
+4
+16
+10
+16
+14
+2
+8
+6
+ 10
+ 26
+ 36
+ 52
+ 66
+ 68
+ 76
+int[] prefix_sum(int[] input) {
+  int[] output = new int[input.length];
+  output[0] = input[0];
+
+  for (int i=1; i &lt; input.length; i++)
+    output[i] = output[i-1] + input[i];
+
+  return output;
+}
+Does not seem parallelizable!
+16
+
+--- slide 17 ---
+Partial Sums while finding the sum of input?
+input
+output
+6
+4
+16
+10
+16
+14
+2
+8
+6
+ 10
+ 26
+ 36
+ 52
+ 66
+ 68
+ 76
+17
+
+--- slide 18 ---
+Parallel Prefix Sum
+Algorithm will have two major parallel steps
+Called a “two pass” parallel algorithm
+First step:
+Create a tree data structure (in parallel)
+Second Step:
+Use the tree to fill in the output array (in parallel)
+
+Richard Ladner
+Allen School Faculty
+range: [lo,hi) 
+sum: 
+leftSum:
+The “subproblem” this node represents
+	lower bound is inclusive, upper is exclusive
+The sum of all values in the range
+The sum of all values to the left of the range
+	i.e. in the range [0, lo)
+Tree Node:
+18
+
+--- slide 19 ---
+range: [0,8) 
+sum: 
+leftSum:
+range: [0,2) 
+sum: 
+leftSum:
+range: [2,4) 
+sum: 
+leftSum:
+range: [0,4) 
+sum: 
+leftSum:
+range: [4,8) 
+sum: 
+leftSum:
+range: [4,6) 
+sum: 
+leftSum:
+range: [6,8) 
+sum: 
+leftSum:
+range: [0,1) 
+sum: 
+leftSum:
+range: [1,2) 
+sum: 
+leftSum:
+range: [2,3) 
+sum: 
+leftSum:
+range: [3,4) 
+sum: 
+leftSum:
+range: [4,5) 
+sum: 
+leftSum:
+range: [5,6) 
+sum: 
+leftSum:
+range: [6,7) 
+sum: 
+leftSum:
+range: [7,8) 
+sum: 
+leftSum:
+Step 1: Use Divide &amp; Conquer	Create a Tree, Fill in sum
+For this pass we will only fill in sum
+In the next pass we will find leftSum
+10
+16
+4
+18
+8
+2
+14
+9
+
+Input:
+Output:
+0
+1
+2
+3
+4
+5
+6
+7
+19
+
+--- slide 20 ---
+Step 1: Create a Tree,		Fill in sum
+10
+16
+4
+18
+8
+2
+14
+9
+4
+range: [2,3) 
+sum: 4
+leftSum:
+10
+16
+4
+18
+8
+2
+14
+9
+range: [0,4) 
+sum: 48
+leftSum:
+range: [4,8) 
+sum: 33 
+leftSum:
+range: [0,8) 
+sum: 81
+leftSum:
+range: [0,4) 
+sum: 48
+leftSum:
+range: [4,8) 
+sum: 33
+leftSum:
+Base Case: 
+If the range is smaller than the Sequential Cutoff, create a node for that range and find the sum sequentially
+
+Divide: 
+Split the list into two “sublists” of (roughly) equal length, create a thread for each sublist.
+
+Conquer:
+Call fork() for each thread to compute the left and right subtrees
+Optimization you should use: call fork on one and compute the other
+
+Combine:
+Create parent node, connect to children, fill in sum
+20
+
+--- slide 21 ---
+Step 1 pseudocode (create tree, compute sum)
+BuildTree(arr)
+If len(arr) &lt; ℓ: 
+Create new TreeNode Leaf
+Set Leaf.sum = sum of values in arr and return Leaf
+Else:
+Divide arr in half into arr1 and arr2
+Conquer: TreeNode leftChild = BuildTree(arr1) in new thread, TreeNode rightChild = BuildTree(arr2) in this thread
+Wait for parallel computations to finish
+Combine: Create TreeNode parent, set parent.sum = leftChild.sum + rightChild.sum, parent.left = leftChild, parent.right = rightChild
+Return parent
+
+ 
+21
+style.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibility
+
+--- slide 22 ---
+Step 1 BuildTreeJava Code
+class BuildTreeTask extends RecursiveTask&lt;PrefixSumNode&gt; { 
+	int lo; int hi; int[] arr;
+	public BuildTreeTask(int lo, int hi, int[] arr) {…}
+	protected PrefixSumNode compute() { 
+		if (hi – lo &lt; SEQUENTIAL_CUTOFF) {  // base case
+			int ans = 0; // local var, not a field 
+			for (int i=lo; i &lt; hi; i++)
+				ans += arr[i];
+			return new PrefixSumNode(lo, hi, ans);  
+		} else { 
+			BuildTreeTask left = new BuildTreeTask(arr,lo,(hi+lo)/2);
+			BuildTreeTask right= new BuildTreeTask(arr,(hi+lo)/2,hi); 
+			left.fork(); 
+			PrefixSumNode rightChild = right.compute(); 
+			PrefixSumNode leftChild = left.join(); 
+			int ans = rightChild.sum + leftChild.sum;
+			parent = new PrefixSumNode(lo, hi, ans);
+			parent.left = leftChild;
+			parent.right = rightChild;
+			return parent; } 
+	} }
+22
+
+--- slide 23 ---
+After Step 1
+range: [0,8) 
+sum: 81
+leftSum:
+range: [0,2) 
+sum: 26
+leftSum:
+range: [2,4) 
+sum: 22
+leftSum:
+range: [0,4) 
+sum: 48
+leftSum:
+range: [4,8) 
+sum: 33
+leftSum:
+range: [4,6) 
+sum: 10
+leftSum:
+range: [6,8) 
+sum: 23 
+leftSum:
+range: [0,1) 
+sum: 10
+leftSum:
+range: [1,2) 
+sum: 16 
+leftSum:
+range: [2,3) 
+sum: 4
+leftSum:
+range: [3,4) 
+sum: 18
+leftSum:
+range: [4,5) 
+sum: 8
+leftSum:
+range: [5,6) 
+sum: 2
+leftSum:
+range: [6,7) 
+sum: 14
+leftSum:
+range: [7,8) 
+sum: 9
+leftSum:
+All sums filled in per node
+In the next pass we will find leftSum
+
+leftSum is the sum of all elements strictly to the left of the current range
+10
+16
+4
+18
+8
+2
+14
+9
+
+Input:
+Output:
+0
+1
+2
+3
+4
+5
+6
+7
+23
+
+--- slide 24 ---
+Step 2: fill in leftSum 		and Output (1/4)
+range: [0,8) 
+sum: 81
+leftSum:
+range: [0,2) 
+sum: 26
+leftSum:
+range: [2,4) 
+sum: 22
+leftSum:
+range: [0,4) 
+sum: 48
+leftSum:
+range: [4,8) 
+sum: 33
+leftSum:
+range: [4,6) 
+sum: 10
+leftSum:
+range: [6,8) 
+sum: 23 
+leftSum:
+range: [0,1) 
+sum: 10
+leftSum:
+range: [1,2) 
+sum: 16 
+leftSum:
+range: [2,3) 
+sum: 4
+leftSum:
+range: [3,4) 
+sum: 18
+leftSum:
+range: [4,5) 
+sum: 8
+leftSum:
+range: [5,6) 
+sum: 2
+leftSum:
+range: [6,7) 
+sum: 14
+leftSum:
+range: [7,8) 
+sum: 9
+leftSum:
+leftSum is the sum of all elements strictly to the left of the current range
+
+We’re going to go root-down, so we can use: any node’s sum, parent’s leftSum
+10
+16
+4
+18
+8
+2
+14
+9
+
+Input:
+Output:
+0
+1
+2
+3
+4
+5
+6
+7
+24
+
+--- slide 25 ---
+range: [0,8) 
+sum: 81
+leftSum:
+range: [0,2) 
+sum: 26
+leftSum:
+range: [2,4) 
+sum: 22
+leftSum:
+range: [0,4) 
+sum: 48
+leftSum:
+range: [4,8) 
+sum: 33
+leftSum:
+range: [4,6) 
+sum: 10
+leftSum:
+range: [6,8) 
+sum: 23 
+leftSum:
+range: [0,1) 
+sum: 10
+leftSum:
+range: [1,2) 
+sum: 16 
+leftSum:
+range: [2,3) 
+sum: 4
+leftSum:
+range: [3,4) 
+sum: 18
+leftSum:
+range: [4,5) 
+sum: 8
+leftSum:
+range: [5,6) 
+sum: 2
+leftSum:
+range: [6,7) 
+sum: 14
+leftSum:
+range: [7,8) 
+sum: 9
+leftSum:
+If this is a left child:
+	leftSum = parent.leftSum
+If this is a right child:
+	leftSum = parent.leftSum + sibling.sum
+10
+16
+4
+18
+8
+2
+14
+9
+
+Input:
+Output:
+0
+1
+2
+3
+4
+5
+6
+7
+Step 2: fill in leftSum 		and Output (2/4)
+25
+
+--- slide 26 ---
+Step 2: fill in leftSum 		and Output (3/4)
+range: [0,8) 
+sum: 81
+leftSum: 0
+range: [0,2) 
+sum: 26
+leftSum: 0
+range: [2,4) 
+sum: 22
+leftSum: 26
+range: [0,4) 
+sum: 48
+leftSum: 0
+range: [4,8) 
+sum: 33
+leftSum: 48
+range: [4,6) 
+sum: 10
+leftSum: 48
+range: [6,8) 
+sum: 23 
+leftSum: 58
+range: [0,1) 
+sum: 10
+leftSum: 0
+range: [1,2) 
+sum: 16 
+leftSum: 10
+range: [2,3) 
+sum: 4
+leftSum: 26
+range: [3,4) 
+sum: 18
+leftSum: 30
+range: [4,5) 
+sum: 8
+leftSum: 48
+range: [5,6) 
+sum: 2
+leftSum: 56
+range: [6,7) 
+sum: 14
+leftSum: 58
+range: [7,8) 
+sum: 9
+leftSum: 72
+If this is a left child:
+	leftSum = parent.leftSum
+If this is a right child:
+	leftSum = parent.leftSum + sibling.sum
+
+For the leaves:
+	use leftSum+sum 
+	to complete output
+10
+16
+4
+18
+8
+2
+14
+9
+
+Input:
+Output:
+0
+1
+2
+3
+4
+5
+6
+7
+26
+
+--- slide 27 ---
+Step 2: fill in leftSum 		and Output (4/4)
+range: [0,8) 
+sum: 81
+leftSum: 0
+range: [0,2) 
+sum: 26
+leftSum: 0
+range: [2,4) 
+sum: 22
+leftSum: 26
+range: [0,4) 
+sum: 48
+leftSum: 0
+range: [4,8) 
+sum: 33
+leftSum: 48
+range: [4,6) 
+sum: 10
+leftSum: 48
+range: [6,8) 
+sum: 23 
+leftSum: 58
+range: [0,1) 
+sum: 10
+leftSum: 0
+range: [1,2) 
+sum: 16 
+leftSum: 10
+range: [2,3) 
+sum: 4
+leftSum: 26
+range: [3,4) 
+sum: 18
+leftSum: 30
+range: [4,5) 
+sum: 8
+leftSum: 48
+range: [5,6) 
+sum: 2
+leftSum: 56
+range: [6,7) 
+sum: 14
+leftSum: 58
+range: [7,8) 
+sum: 9
+leftSum: 72
+If this is a left child:
+	leftSum = parent.leftSum
+If this is a right child:
+	leftSum = parent.leftSum + sibling.sum
+
+For the leaves:
+	use leftSum+sum 
+	to complete output
+10
+16
+4
+18
+8
+2
+14
+9
+10
+26
+30
+48
+56
+58
+72
+81
+Input:
+Output:
+0
+1
+2
+3
+4
+5
+6
+7
+27
+
+--- slide 28 ---
+Step 2 pseudocode (Compute Leftsum)
+CompleteTree(Node curr)
+If curr is a left child of curr.parent: 
+Set curr.LeftSum = curr.parent.LeftSum
+Else:
+Set curr.LeftSum = curr.parent.LeftSum + curr.sibling.Sum
+If curr is not a leaf:
+Divide and conquer: call CompleteTree(curr.left) and CompleteTree(curr.right) in parallel threads
+Wait for parallel computations to finish
+Else (curr is a leaf):
+Set output[curr.lo] = curr.LeftSum + input[curr.lo]
+for i = curr.lo + 1 to curr.hi:
+Set output[i] = output[i-1] + input[i]
+
+Base Case
+28
+style.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibility
+
+--- slide 29 ---
+class CompleteTree extends RecursiveAction { 
+	public CompleteTree(PrefixSumNode curr, PrefixSumNode parent, PrefixSumNode sibling, boolean isLeftChild, int[] output, int[] input) {…}
+	protected void compute() { 
+		if (parent == null) {curr.sumLeft = 0;} // if curr is the root
+		else if (isLeftChild) {curr.sumLeft = parent.sumLeft;} // if curr is a left child
+		else {curr.sumLeft = parent.sumLeft + sibling.sum;} // if curr is a right child
+		if (curr.leftChild != null &amp;&amp; curr.rightChild != null) {  // if this isn’t a leaf
+			CompleteTree left = new CompleteTree(curr.leftChild, curr, curr.rightChild, true, output, input);
+			left.fork(); 
+			CompleteTree right = new CompleteTree(curr.rightChild, curr, curr.leftChild, false, output, input);
+			right.compute();
+			left.join();
+		} else {  // if it is a leaf
+			output[curr.lo] = curr.sumLeft + input[curr.lo];
+			for (int i = curr.lo+1; i &lt; curr.hi; i++) {
+				output[i] = output[i-1] + input[i]
+			} 
+		}}} 
+Step 2 Java Code
+29
+
+--- slide 30 ---
+Whew! Back to Pack/Filter
+Given an array of values and a Boolean function, return a new array which contains only elements that were “true”
+
+𝑓𝑥=𝑥&gt;9
+ 
+
+10
+16
+4
+18
+8
+2
+14
+9
+10
+16
+18
+14
+30
+
+--- slide 31 ---
+Parallel Pack
+10
+16
+4
+18
+8
+2
+14
+9
+10
+16
+18
+14
+Input:
+Output:
+0
+1
+2
+3
+4
+5
+6
+7
+, 𝑓𝑥=𝑥&gt;9
+ 
+Do a map to identify the true elements
+
+Do prefix sum on the result  count of true elements seen to the left of each position
+
+Populate in the output in parallel:
+
+1
+1
+0
+1
+0
+0
+1
+0
+1
+2
+2
+3
+3
+3
+4
+4
+10
+16
+18
+14
+31
+
+--- slide 32 ---
+3. Populate in the output in parallel:
+Because the last value in the prefix result is 4, the length of the output is 4
+Each time there is a 1 in the map result, we want to include that element in the output
+If element 𝑖 should be included, its position matches prefixResult[𝑖]-1
+
+ 
+In parallel: if mapResult[i] == 1:
+		 output[prefixResult[i]-1] = input[i]
+1
+2
+2
+3
+3
+3
+4
+4
+1
+1
+0
+1
+0
+0
+1
+0
+Map Result:
+Prefix Result:
+10
+16
+4
+18
+8
+2
+14
+9
+Input:
+
+Output:
+32
+
+--- slide 33 ---
+class PopulateTask extends RecursiveAction { 
+	int lo; int hi; int[] arr; int[] map; int[] prefix; int[] out;
+	PopulateTask(int[] arr, int[] map, int[] prefix, int[] out, int l, int h) { … } 
+	protected void compute() {// return answer 
+		if (hi – lo &lt; SEQUENTIAL_CUTOFF) {  // base case
+			for(int i=lo; i &lt; hi; i++) {
+				if (map[i] == 1) {
+					out[prefix[i]-1]=arr[i];
+				}
+			}
+		else { 
+			PopulateTask left = new PopulateTask(arr, map, prefix, out, lo,(hi+lo)/2); // divide
+			 PopulateTask right= new PopulateTask(arr, map, prefix, out, (hi+lo)/2,hi); // divide
+			left.fork(); // fork a thread and calls compute (conquer)
+			right.compute(); //call compute directly (conquer)
+			left.join(); // get result from left 
+			return; // combine
+		} 
+	} 
+} 
+Pack Step 3 Java Code
+33
+
+--- slide 34 ---
+Parallel Pack Java Code
+public Boolean mapFunction(int x) {…}
+static final ForkJoinPool POOL = new ForkJoinPool();
+public int[] parallelPrefixSum(int[] arr) {
+	int[] out = new int[arr.length];
+	PrefixSumNode root = POOL.invoke(new BuildTreeTask(0, arr.length, arr));
+	POOL.invoke(new CompleteTree(root, null, null, false, out, arr));
+	return out;	
+}
+public int[] parallelPack(int[] arr) {
+	int[] map = new int[arr.length];
+	POOL.invoke(new MapTask(arr, map, 0, arr.length));
+	int[] prefix = parallelPrefixSum(map);
+	int[] pack = new int[prefix[prefix.length-1]];
+	POOL.invoke(new PopulateTask(arr, map, prefix, pack, 0, arr.length));
+	return pack;
+}
+34
+
+--- slide 35 ---
+Map/Reduction/Pack Example
+Multiply together the lengths of all of the odd-length strings in a given array
+First, do a map to covert the array of strings into an array of their lengths
+Then do a map on that array so each value maps to 1 if it’s even and itself if it’s odd
+Alternatively, do a pack on the array to remove all even values
+Then do a reduction to multiply together that final result
+
+35
+style.visibility
+

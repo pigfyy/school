@@ -1,0 +1,406 @@
+--- slide 1 ---
+Parallel Programming
+CSE 332 26au - Section 7 
+Original slides by James Richie Sulaeman
+Made accessible by Rubee Zhao and Vicky Ye
+
+--- slide 2 ---
+Parallel
+Suppose we wanted to take the sum of all the elements in the array arr
+// pseudocode
+function parallelSum(arr, start, end):
+    if (end - start) &lt; threshold:
+        return sumSequential(arr, start, end)
+    else:
+        mid = (start + end) / 2
+        left = parallelSum(arr, start, mid)
+        right = parallelSum(arr, mid, end)
+        return left + right
+
+--- slide 3 ---
+Java ForkJoin Library Methods
+{FC00E74A-EA8F-4411-9A85-829492DD1105}Conceptual Action
+Java Fork/Join Library
+Explanation
+Define a unit of recursive work
+RecursiveTask&lt;T&gt;
+Abstract class used to define a task that returns a result.
+Implement the recursive logic
+compute()
+Method where the task defines its base case and recursive splitting.
+Start a subtask in parallel
+fork()
+Asynchronously execute a subtask.
+Wait for subtask result
+join()
+Block and wait for the result of a previously forked task.
+Run the top-level task
+ForkJoinPool.invoke(task)
+Starts the task and returns its final result.
+
+--- slide 4 ---
+ForkJoin Example
+class SumTask extends RecursiveTask&lt;Integer&gt; {
+  int lo; int hi; int[] arr;
+  SumTask(int[] arr, int low, int hi) { … }
+
+  protected Integer compute(){
+    // Base case: sequential
+
+    // Recursive
+
+  }
+
+  
+}
+{FC00E74A-EA8F-4411-9A85-829492DD1105}Conceptual Action
+Java’s Fork/Join Library
+Define a unit of recursive work
+RecursiveTask&lt;T&gt;
+Implement the recursive logic
+compute()
+Start a subtask in parallel
+fork()
+Wait for subtask result
+join()
+Run the top-level task
+ForkJoinPool.invoke(task)
+[notes] Accessibility note: should we turn the table into an image as well? What if the student only accesses this slide? Ask uw accessibility folks for advice
+
+Add change tags! Have a change starts here, change ends here between what was changed between slides
+
+--- slide 5 ---
+ForkJoin Example: Base case
+class SumTask extends RecursiveTask&lt;Integer&gt; {
+  int lo; int hi; int[] arr;
+  SumTask(int[] arr, int low, int hi) { … }
+
+  protected Integer compute(){
+    if (hi - lo &lt;= CUTOFF) {
+      return sequential(arr, lo, hi);
+    }
+
+    // Recursive
+
+  }
+
+  protected Integer sequential(...){...}
+}
+{FC00E74A-EA8F-4411-9A85-829492DD1105}Conceptual Action
+Java’s Fork/Join Library
+Define a unit of recursive work
+RecursiveTask&lt;T&gt;
+Implement the recursive logic
+compute()
+Start a subtask in parallel
+fork()
+Wait for subtask result
+join()
+Run the top-level task
+ForkJoinPool.invoke(task)
+
+--- slide 6 ---
+ForkJoin Example: Recursive Portion 
+class SumTask extends RecursiveTask&lt;Integer&gt; {
+  int lo; int hi; int[] arr;
+  SumTask(int[] arr, int low, int hi) { … }
+
+  protected Integer compute(){
+    if (hi - lo &lt;= CUTOFF) {
+      return sequential(arr, lo, hi);
+    }
+
+    // Recursive
+    // Divide into 2 subtasks
+
+    // start a parallel subtask
+    // implement recursive logic
+    // wait for subtask
+
+    // return result
+  }
+
+  protected Integer sequential(...){...}
+}
+{FC00E74A-EA8F-4411-9A85-829492DD1105}Conceptual Action
+Java’s Fork/Join Library
+Define a unit of recursive work
+RecursiveTask&lt;T&gt;
+Implement the recursive logic
+compute()
+Start a subtask in parallel
+fork()
+Wait for subtask result
+join()
+Run the top-level task
+ForkJoinPool.invoke(task)
+
+--- slide 7 ---
+ForkJoin Example: Divide Into Subtasks
+class SumTask extends RecursiveTask&lt;Integer&gt; {
+  int lo; int hi; int[] arr;
+  SumTask(int[] arr, int low, int hi) { … }
+
+  protected Integer compute(){
+    if (hi - lo &lt;= CUTOFF) {
+      return sequential(arr, lo, hi);
+    }
+
+    int mid = lo + (hi - lo) / 2;
+    SumTask left = new SumTask(arr, lo, mid);
+    SumTask right = new SumTask(arr, mid, hi);
+
+    // start a parallel subtask
+    // implement recursive logic
+    // wait for subtask
+
+    // return result
+  }
+
+  protected Integer sequential(...){...}
+}
+{FC00E74A-EA8F-4411-9A85-829492DD1105}Conceptual Action
+Java’s Fork/Join Library
+Define a unit of recursive work
+RecursiveTask&lt;T&gt;
+Implement the recursive logic
+compute()
+Start a subtask in parallel
+fork()
+Wait for subtask result
+join()
+Run the top-level task
+ForkJoinPool.invoke(task)
+
+--- slide 8 ---
+ForkJoin Example: Start Parallel Subtask
+class SumTask extends RecursiveTask&lt;Integer&gt; {
+  int lo; int hi; int[] arr;
+  SumTask(int[] arr, int low, int hi) { … }
+
+  protected Integer compute(){
+    if (hi - lo &lt;= CUTOFF) {
+      return sequential(arr, lo, hi);
+    }
+
+    int mid = lo + (hi - lo) / 2;
+    SumTask left = new SumTask(arr, lo, mid);
+    SumTask right = new SumTask(arr, mid, hi);
+
+    left.fork();                     
+    int rightSum = right.compute();
+    int leftSum = left.join();
+
+    // return result
+  }
+
+  protected Integer sequential(...){...}
+}
+{FC00E74A-EA8F-4411-9A85-829492DD1105}Conceptual Action
+Java’s Fork/Join Library
+Define a unit of recursive work
+RecursiveTask&lt;T&gt;
+Implement the recursive logic
+compute()
+Start a subtask in parallel
+fork()
+Wait for subtask result
+join()
+Run the top-level task
+ForkJoinPool.invoke(task)
+
+--- slide 9 ---
+ForkJoin Example: Return Result
+class SumTask extends RecursiveTask&lt;Integer&gt; {
+  int lo; int hi; int[] arr;
+  SumTask(int[] arr, int low, int hi) { … }
+
+  protected Integer compute(){
+    if (hi - lo &lt;= CUTOFF) {
+      return sequential(arr, lo, hi);
+    }
+
+    int mid = lo + (hi - lo) / 2;
+    SumTask left = new SumTask(arr, lo, mid);
+    SumTask right = new SumTask(arr, mid, hi);
+
+    left.fork();                     
+    int rightSum = right.compute();
+    int leftSum = left.join();
+
+    return rightSum + leftSum;
+  }
+
+  protected Integer sequential(...){...}
+}
+{FC00E74A-EA8F-4411-9A85-829492DD1105}Conceptual Action
+Java’s Fork/Join Library
+Define a unit of recursive work
+RecursiveTask&lt;T&gt;
+Implement the recursive logic
+compute()
+Start a subtask in parallel
+fork()
+Wait for subtask result
+join()
+Run the top-level task
+ForkJoinPool.invoke(task)
+
+--- slide 10 ---
+ForkJoin Example: Invoke Recursive Task
+static final ForkJoinPool POOL = new ForkJoinPool();
+static int parallelSum(int[] arr){
+  SumTask task = new SumTask(arr,0,arr.length)
+  return POOL.invoke(task); 
+} 
+{FC00E74A-EA8F-4411-9A85-829492DD1105}Conceptual Action
+Java’s Fork/Join Library
+Define a unit of recursive work
+RecursiveTask&lt;T&gt;
+Implement the recursive logic
+compute()
+Start a subtask in parallel
+fork()
+Wait for subtask result
+join()
+Run the top-level task
+ForkJoinPool.invoke(task)
+
+--- slide 11 ---
+ForkJoin Example: Final Version of compute()
+protected Integer compute() {
+    // base case
+    if (hi - lo &lt;= CUTOFF) {
+        return sequential(arr, lo, hi);         // sequentially handles arr[lo, ..., hi-1]
+    }
+    // recursive case
+    int mid = lo + (hi - lo) / 2;
+    SumTask left = new SumTask(arr, lo, mid);   // handles [lo, mid)
+    SumTask right = new SumTask(arr, mid, hi);  // handles [mid, hi)
+
+    left.fork();                     // fork a Thread (i.e. call compute() on a new Thread)                      
+    int rightSum = right.compute();  // compute the right task using current Thread
+    int leftSum = left.join();       // possibly wait and get result from left
+
+    return rightSum + leftSum;       // combine outputs from left task and right task
+}
+
+--- slide 12 ---
+Thread Execution Pattern - WIP
+Suppose we wanted to take the sum of all the elements in the array arr
+protected Integer compute() {
+    // base case
+    if (hi - lo &lt;= CUTOFF) {
+        return sequential(arr, lo, hi);
+    }
+    // recursive case
+    int mid = lo + (hi - lo) / 2;
+    SumTask left = new SumTask(arr, lo, mid);
+    SumTask right = new SumTask(arr, mid, hi);
+
+    left.fork();                     
+    int rightSum = right.compute();
+    int leftSum = left.join();
+
+    return rightSum + leftSum;
+}
+CUTOFF = 2
+Thread 1
+lo: 0
+hi: 8
+{456DA828-9E10-4D59-A31E-779FF3DC4670}4
+{456DA828-9E10-4D59-A31E-779FF3DC4670}2
+{456DA828-9E10-4D59-A31E-779FF3DC4670}10
+{456DA828-9E10-4D59-A31E-779FF3DC4670}0
+{456DA828-9E10-4D59-A31E-779FF3DC4670}1
+{456DA828-9E10-4D59-A31E-779FF3DC4670}5
+{456DA828-9E10-4D59-A31E-779FF3DC4670}7
+{456DA828-9E10-4D59-A31E-779FF3DC4670}8
+Thread 3
+lo: 0
+hi: 2
+Thread 2
+lo: 2
+hi: 4
+Thread 4
+lo: 4
+hi: 6
+Thread 1
+lo: 6
+hi: 8
+Thread 2
+lo: 0
+hi: 4
+Thread 1
+lo: 4
+hi: 8
+
+arr =
+[notes] Accessibility question: is it better to make the code chunk a picture? Otherwise the screen reader might read the code every single time. Same thing for the thread execution animation.
+
+--- slide 13 ---
+ForkJoin
+Suppose we wanted to take the sum of all the elements in the array arr
+protected Integer compute() {
+    // base case
+    if (hi - lo &lt;= CUTOFF) {
+        return sequential(arr, lo, hi);
+    }
+    // recursive case
+    int mid = lo + (hi - lo) / 2;
+    SumTask left = new SumTask(arr, lo, mid);
+    SumTask right = new SumTask(arr, mid, hi);
+
+    left.fork();                     
+    int rightSum = right.compute();
+    int leftSum = left.join();
+
+    return rightSum + leftSum;
+}
+CUTOFF = 2
+Thread 1
+lo: 0
+hi: 8
+{456DA828-9E10-4D59-A31E-779FF3DC4670}4
+{456DA828-9E10-4D59-A31E-779FF3DC4670}2
+{456DA828-9E10-4D59-A31E-779FF3DC4670}10
+{456DA828-9E10-4D59-A31E-779FF3DC4670}0
+{456DA828-9E10-4D59-A31E-779FF3DC4670}1
+{456DA828-9E10-4D59-A31E-779FF3DC4670}5
+{456DA828-9E10-4D59-A31E-779FF3DC4670}7
+{456DA828-9E10-4D59-A31E-779FF3DC4670}8
+Thread 3
+lo: 0
+hi: 2
+Thread 2
+lo: 2
+hi: 4
+Thread 4
+lo: 4
+hi: 6
+Thread 1
+lo: 6
+hi: 8
+Thread 2
+lo: 0
+hi: 4
+Thread 1
+lo: 4
+hi: 8
+
+arr =
+
+--- slide 14 ---
+Your Turn!
+Starter code can be downloaded from the course webpage in the calendar page or sections page.
+
+Suggested order:
+LessThan7
+CountStrs
+Parity
+PowMod
+SecondSmallest
+
+--- slide 15 ---
+Thank You!
+

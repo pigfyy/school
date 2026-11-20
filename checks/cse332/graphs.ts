@@ -248,7 +248,7 @@ export function pageKeys(html: string, weekTs: string, EXPECT: Record<string, st
   const pages = [...html.matchAll(/<section class="page" id="([^"]+)"/g)].map((m) => m[1]);
   const sessions = [...new Set(pages.filter((p) => /^(l|s)\d+-/.test(p)).map((p) => p.split("-")[0]))];
   for (const s of sessions) ok(pages.includes(`${s}-goals`) && pages.includes(`${s}-practice`), `${s}: a goals page and a practice page`);
-  ok(pages.filter((p) => /^(l|s)\d+-/.test(p)).every((p) => html.includes(`<li><a href="#${p}">`)), "every session page is in the rail");
+  ok(pages.filter((p) => /^(l|s)\d+-/.test(p)).every((p) => html.includes(`<li><a href="#${p}"`)), "every session page is in the rail");
   ok(!/cyu-list|Check your understanding|details class="notes"|[Ss]lides? \d|the slide/.test(html), "no quiz pages, teaching notes or slide references");
   ok(!/brute force/i.test(html), "no brute-force buttons");
   for (const p of pages.filter((x) => x.endsWith("-goals"))) {

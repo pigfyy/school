@@ -1,0 +1,446 @@
+CSE 332 Autumn 2026
+ Lecture 18: ForkJoin
+           Ruth Anderson
+     http://www.cs.uw.edu/332
+
+
+
+
+                                1
+Announcements
+• Participate in Section, earn a late day (see Ed Board post)
+• Exercise 7 Cycle Detection: Due TONIGHT, Monday Nov 16
+• Exercise 8 Dijkstra’s: Due Friday Nov 20
+• Exercise 9 MSTs: Due Monday Nov 23
+• Exercise 10 ForkJoin, coming soon! Due Monday Nov 30
+• Midterm: Returned later today(?)
+• Next few weeks are on Parallelism and Concurrency
+   • There is reading for parallelism and concurrency!
+   • See course calendar for reading for each day
+                                                                2
+Parallelism vs. Concurrency (with Potatoes)
+• Sequential:
+   • The task is completed by just one processor doing one thing at a time
+   • There is one cook who peels all the potatoes
+• Parallelism:
+   • One task being completed by many threads/processors
+   • Recruit several cooks to peel a lot of potatoes faster
+• Concurrency:
+   • Parallel tasks using a shared resource
+   • Several cooks are making their own recipes, but there is only 1 oven
+
+
+                                                                             3
+New Story of Code Execution
+• Old Story:
+   • One program counter (current line of code)
+   • One call stack (with each stack frame holding local variables)
+   • Objects in the heap created by memory allocation (i.e., new ___)
+       • (nothing to do with data structure called a heap)
+   • Operating System time slicing where programs may be paused by the OS at any time, with
+     their execution being resumed later
+• New Story:
+   • Collection of threads each with its own:
+       •   Program Counter
+       •   Call Stack
+       •   Local Variables
+       •   References to objects in the heap
+   • One shared heap
+   • Time slicing
+
+
+
+                                                                                              4
+  Old Story
+
+                                  Heap Containing Objects and
+           Call Stack                    Static Fields
+       Program Counter
+Local Variables (primitives and
+ references to Heap objects)
+
+
+
+
+                                                                5
+   New Story
+ Threads, each with its own unshared:
+                 Call Stack
+            Program Counter                  Heap Containing Objects and
+Local Variables (primitives and references          Static Fields
+             to Heap objects)
+
+
+
+
+                                                                      6
+  Running Example: Summing an Array
+• Goal: Find the sum of an array            Input: array (arr) of integers
+                                            1. In parallel: split array into 4 equal pieces,
+• Idea: Split array into 4 pieces,
+                                               sum up those four pieces.
+  sum those pieces in parallel,
+                                               1. res[i] = sum arr[i*len/4, (i+1)*len/4]
+  and then sum the results.
+                                            2. Return res[0] + res[1] + res[2] + res[3]
+
+       • Needs from Programming language
+           • Way to create threads, and run them in parallel
+           • Way to access shared memory (refs to common objects)
+           • Way to synchronize threads (wait until finished)
+              • Cannot sum res[0] + … + res[3] until each thread has finished!
+
+                                                                                         7
+ Accomplishing this in Java (Java.lang.Thread)
+
+1. Create class C extending java.lang.Thread
+   1. C must have a run method (acts as main)
+2. Create an instance of class C
+3. Call C’s start method on that C object to:
+   1. create a new thread (i.e. parallel task, not Thread object in java)
+   2. execute run in that separate, parallel thread
+• Calling “run” directly causes the program to execute “run” sequentially
+
+
+
+
+                                                                            8
+Back to Summing an Array
+• Goal: Find the sum of an array
+• Idea: 4 threads each find the sum of one quarter of the array
+• Process:
+   • Create 4 thread objects, each given a portion of the work
+   • Call start() on each thread object to run it in parallel
+   • Wait for threads to finish using join()
+   • Add together their 4 answers for the final result
+
+
+
+            +                 +                  +               +
+
+                                                                     9
+                                       +
+First Attempt (part 1, Defining Thread Object)
+class SumThread extends java.lang.Thread {
+       int lo; int hi; int[] arr; int ans = 0;
+       SumThread(int[] a, int l, int h) {
+              lo=l; hi=h; arr=a;
+       }
+       public void run() { //override, must have this signature
+                             // no arguments and no return allowed
+                             // must use the object’s fields for input/output
+              for (int i=lo; i < hi; i++)
+                     ans += arr[i];
+       }
+                                                                            10
+First Attempt (part 2, Creating Thread Objects)
+static int parallelSum(int[] arr) { // this method could be anywhere
+         int len = arr.length;
+         int ans = 0;
+         SumThread[] threads = new SumThread[4];
+         for (int i=0; i < 4; i++) // create threads
+                   threads[i] = new SumThread(arr, i*len/4, (i+1)*len/4);
+         // more stuff to follow
+}
+
+
+                                                       class SumThread extends java.lang.Thread {
+                                                                int lo, int hi, int[] arr; int ans = 0;
+                                                                SumThread(int[] a, int l, int h) { … }
+                                                                public void run() { … } // override
+                                                       }
+                                                                                                          11
+First Attempt (part 3, Running Thread Objects)
+static int parallelSum(int[] arr) { // this method could be anywhere
+         int len = arr.length;
+         int ans = 0;
+         SumThread[] threads = new SumThread[4];
+         for (int i=0; i < 4; i++) { // create threads, do parallel computations
+                   threads[i] = new SumThread(arr,i*len/4,(i+1)*len/4);
+                   threads[i].start(); // start not run
+         }
+         for (int i=0; i < 4; i++) // combine results
+                  ans += threads[i].ans;                        class SumThread extends java.lang.Thread {
+                                                                         int lo, int hi, int[] arr; int ans = 0;
+         return ans;
+                                                                         SumThread(int[] a, int l, int h) { … }
+}                                                                        public void run() { … } // override
+                                                                }
+                                                                                                         12
+First Attempt (part 4, Synchronizing)
+static int parallelSum(int[] arr) { // this method could be anywhere
+         int len = arr.length;
+         int ans = 0;
+         SumThread[] threads = new SumThread[4];
+         for (int i=0; i < 4; i++) { // do parallel computations
+                   threads[i] = new SumThread(arr,i*len/4,(i+1)*len/4);
+                   threads[i].start(); // start not run
+         }
+         for (int i=0; i < 4; i++) { // combine results
+                  threads[i].join(); // wait for thread to finish!
+                  ans += threads[i].ans;                          class SumThread extends java.lang.Thread {
+                                                                           int lo, int hi, int[] arr; int ans = 0;
+         }                                                                 SumThread(int[] a, int l, int h) { … }
+         return ans;                                                       public void run() { … } // override
+}                                                                 }                                          13
+Join
+• Causes program to pause until the other thread completes its run
+  method
+• Avoids a race condition
+   • Without join the other thread’s ans field may not have its final answer yet
+
+
+
+
+                                                                                   14
+What is the running time for this code?
+static int parallelSum(int[] arr) { // this method could be anywhere
+         int len = arr.length;
+         int ans = 0;
+         SumThread[] threads = new SumThread[4];
+         for (int i=0; i < 4; i++) { // do parallel computations
+                   threads[i] = new SumThread(arr,i*len/4,(i+1)*len/4);
+                   threads[i].start(); // start not run
+         }
+         for (int i=0; i < 4; i++) { // combine results
+                  threads[i].join(); // wait for thread to finish!
+                  ans += threads[i].ans;                          class SumThread extends java.lang.Thread {
+                                                                           int lo, int hi, int[] arr; int ans = 0;
+         }                                                                 SumThread(int[] a, int l, int h) { … }
+         return ans;                                                       public void run() { … } // override
+}                                                                 }                                          15
+Recap so far
+• Way to create threads, and run them in parallel
+   • C extends java.lang.Thread
+   • C.start()
+• Way to wait for threads to finish
+   • C.join()
+
+
+
+
+                                                    16
+More Threads?
+• Issue: our parallel algorithm is not that parallel! Each thread takes
+      𝑛𝑛
+  𝑂𝑂     = 𝑂𝑂(𝑛𝑛) time.
+     4
+• Idea 1: make # of threads (# of array chunks) a parameter. Each
+                    𝑛𝑛
+  thread runs in 𝑂𝑂    time, combining takes 𝑂𝑂(𝑘𝑘) time.
+                           𝑘𝑘
+   • Pros: Different machines have different # processors. More efficient/reusable
+     across machines
+   • Cons: OS ultimately in charge of how processors get used, and perhaps not all
+     subproblems take same amount of time
+         • Runtime barrier: cannot do better than 𝑂𝑂   𝑛𝑛
+
+
+
+
+                                                                                 17
+A Better Solution: Divide and Conquer!
+• Idea: Each thread checks its input size. If smaller than ℓ, sum
+  sequentially. Otherwise, split the problem in half across two separate
+  threads.
+   • ℓ is the “sequential cutoff” (typical range: 500 to 5000)
+   • Creating threads takes some time, at some point it’s more efficient to do
+     things sequentially!
+
+
+
+
+                                                                                 18
+                                                                          5   8   2   9   4   1
+
+        Merge Sort
+    5
+                        • Base Case:
+                           • If the list is of length 1 or 0, it’s already sorted, so just return it
+
+5   8   2   9   4   1   • Divide:
+                           • Split the list into two “sublists” of (roughly) equal length
+
+2   5   8   1   4   9   • Conquer:
+                           • Sort both lists recursively
+
+2   5   8   1   4   9   • Combine:
+                           • Merge sorted sublists into one sorted list
+1   2   4   5   8   9
+                                                                                                       19
+                                                                          5   8   2   9   4   1
+
+          Parallel Sum
+                  5           • Base Case:
+                                 • If the list’s length is smaller than the Sequential Cutoff, find the sum
+                                   sequentially
+5     8   2
+                              • Divide:
+              9       4   1
+                                 • Split the list into two “sublists” of (roughly) equal length, create a
+                                   Thread to sum each sublist.
+    ans=15
+
+               ans=14
+                              • Conquer:
+                                 • Call start() for each thread
+
+                              • Combine:
+          ans=29                 • Sum together the answers from each thread
+                                                                                                    20
+Parallel Divide and Conquer Pseudocode
+  RecursiveSum(arr)
+  1. If len(arr) < ℓ: return sum of elements in arr
+  2. Else:
+     1. Divide arr in half into arr1 and arr2
+     2. Conquer in parallel: call RecursiveSum(arr1) and
+          RecursiveSum(arr2) in new threads
+  3. Wait for the recursive calls/threads to finish
+  4. Combine the sum of the two recursive calls (and return)
+
+
+
+
+                                                               21
+       Divide and Conquer with Java Threads
+class SumThread extends java.lang.Thread {
+          public void run() { // override
+                      if (hi – lo < SEQUENTIAL_CUTOFF) // “base case”
+                                  for (int i=lo; i < hi; i++) ans += arr[i];
+                      else {
+                                  SumThread left = new SumThread(arr,lo,(hi+lo)/2); // divide
+                                  SumThread right= new SumThread(arr,(hi+lo)/2,hi); // divide
+                                  left.start(); // conquer
+                                  right.start();
+                                  left.join(); // wait
+                                  right.join();
+                                  ans = left.ans + right.ans; // combine
+                      }
+          }
+}
+int sum(int[] arr) { // just make one thread!
+          SumThread t = new SumThread(arr,0,arr.length);
+          t.run();
+          return t.ans; }                                                                       22
+       Order of start and join calls?
+class SumThread extends java.lang.Thread {
+         public void run() { // override
+                   if (hi – lo < SEQUENTIAL_CUTOFF) // “base case”
+                               for (int i=lo; i < hi; i++) ans += arr[i];
+                   else {
+                               SumThread left = new SumThread(arr,lo,(hi+lo)/2); // divide
+                               SumThread right= new SumThread(arr,(hi+lo)/2,hi); // divide
+                               left.start(); // conquer
+                               right.start();                                  Opt1:What if we do:   Opt2: What if we do:
+                            left.join(); // wait
+                                                                               left.start();          left.start();
+                            right.join();
+                                                                               left.join();           right.start();
+                            ans = left.ans + right.ans; // combine             right.start();         right.join();
+                   }                                                           right.join();          left.join();
+         }
+}
+int sum(int[] arr) { // just make one thread!
+          SumThread t = new SumThread(arr,0,arr.length);
+          t.run();
+          return t.ans; }                                                                                          23
+Small optimization
+• Instead of calling two separate threads for the two subproblems,
+  create one parallel thread (using start) and one sequential thread
+  (using run)
+
+
+
+
+                                                                       24
+                Creating Fewer threads pictorially
+2 new threads at each step                                1
+(and only the leaf threads              2                 +                3
+do much work!)                          +                                  +
+                                4                5                 6              7
+Total = 15 threads              +           10   +   11       12   + 13        14 +
+                           8        9                                                  15
+                           +                +        +        +      +         +       +
+                                    +
+
+
+
+                                                          1
+1 new thread at each step
+                                        2                 +                1
+Total = 8 threads
+                                        +                                  +
+                                3                2                 4               1
+                                +   3       6    +   2        7    +   4       8   +   1
+                            5
+                            +       +       +        +        +        +       +       +
+
+
+
+                                                                                            25
+Divide and Conquer with Threads (optimized)
+class SumThread extends java.lang.Thread {
+          public void run() { // override
+                      if (hi – lo < SEQUENTIAL_CUTOFF) // “base case”
+                                  for (int i=lo; i < hi; i++) ans += arr[i];
+                      else {
+                                  SumThread left = new SumThread(arr,lo,(hi+lo)/2); // divide
+                                  SumThread right= new SumThread(arr,(hi+lo)/2,hi); // divide
+                                  left.start(); // conquer in parallel in new thread
+                                  right.run(); // conquer in this thread
+                                  left.join(); // don’t move this up a line – why?
+                                  //right.join();
+                                  ans = left.ans + right.ans; // combine
+                      }
+          }
+}
+int sum(int[] arr) { // just make one thread!
+          SumThread t = new SumThread(arr,0,arr.length);
+          t.run();
+          return t.ans; }                                                                       26
+ForkJoin Framework
+• This strategy is common enough that Java (and C++, and C#, and…)
+  provides a library to do it for you!
+    What you would do in Threads         What to instead in ForkJoin
+    Subclass Thread                      Subclass RecursiveTask<V> (to return a value
+                                         of type V) or RecursiveAction (for void return)
+    Override run                         Override compute
+    Store the answer in a field          Return a V from compute
+    Call start                           Call fork
+    join synchronizes only               join synchronizes and returns the answer
+    Call run to execute sequentially     Call compute to execute sequentially
+    Have a topmost thread and call run   Create a pool and call invoke
+
+                                                                                           27
+Divide and Conquer with ForkJoin
+class SumTask extends RecursiveTask<Integer> {
+        int lo; int hi; int[] arr; // fields to know what to do
+        SumTask(int[] a, int l, int h) { … } // constructor
+        protected Integer compute() { // return answer
+                 if (hi – lo < SEQUENTIAL_CUTOFF) { // base case
+                           int ans = 0; // local var, not a field
+                           for (int i=lo; i < hi; i++) {
+                                    ans += arr[i]; }
+                           return ans;
+                 } else {
+                           SumTask left = new SumTask(arr,lo,(hi+lo)/2); // divide
+                           SumTask right= new SumTask(arr,(hi+lo)/2,hi); // divide
+                           left.fork(); // conquer in parallel
+                           int rightAns = right.compute(); // conquer in this thread
+                           int leftAns = left.join(); // wait
+                           return leftAns + rightAns; // combine
+                 }
+        }}                                                                             28
+Divide and Conquer with ForkJoin (continued)
+
+static final ForkJoinPool POOL = new ForkJoinPool();
+static int parallelSum(int[] arr) {
+        SumTask task = new SumTask(arr,0,arr.length)
+        return POOL.invoke(task); // invoke returns the value compute returns
+}
+
+
+
+
+                                                                        29
+

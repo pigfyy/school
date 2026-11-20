@@ -1,0 +1,134 @@
+/* CSE 332 w08: steppers (four threads, the fork-join tree, the prefix tree, pack), start/join timelines, task graphs,
+   near-miss pairs and word cards. Base tokens only. */
+
+/* STEPPER ------------------------------------------------------------- chrome shared by every stepper */
+.example:has(.ps-stepper), .example:has(.sched) { max-width: none; }
+.ps-stepper { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 0.75rem 1.25rem; align-items: start; margin: 0.5rem 0 1rem; }
+.ps-stepper.solo { grid-template-columns: minmax(0, 1fr); }
+.ps-main { min-width: 0; }
+.ps-side { min-width: 0; position: sticky; top: 1rem; }
+.ps-stepper pre.ps-code { margin: 0; font-size: 0.78rem; overflow-x: auto; }
+.ps-stepper .controls { margin: 0.4rem 0 0; }
+.ps-stepper .step-say { background: var(--paper); border-radius: var(--r-sm); padding: 0.6rem 0.8rem; margin: 0.5rem 0 0; min-height: 4.5rem; }
+.ps-say { font-size: 0.92rem; background: var(--paper); border-radius: var(--r-sm); padding: 0.5rem 0.75rem; margin: 0.3rem 0 0; }
+.fj-pic, .pp-pic, .pk-pic { margin: 0.3rem 0 0.6rem; }
+
+/* ARRAYS --------------------------------------------------------------- one row of cells, lined up with the tree */
+.ps-row { display: grid; grid-template-columns: 3.6rem minmax(0, 1fr); align-items: start; gap: 0.4rem; margin: 0.25rem 0; }
+.ps-lab { font-size: 0.8rem; font-weight: 600; color: var(--ink-soft); padding-top: 0.35rem; overflow-wrap: anywhere; }
+.ps-cells { display: grid; grid-template-columns: repeat(var(--n, 8), minmax(0, 1fr)); gap: 3px; max-width: calc(var(--n, 8) * 3.6rem); }
+.ps-cell { display: flex; flex-direction: column; min-width: 0; }
+.ps-cell b { display: block; text-align: center; font: 600 0.92rem var(--mono); padding: 0.3rem 0; border: 2px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); overflow: hidden; white-space: nowrap; min-height: 1.95rem; }
+.ps-cell .ps-idx { text-align: center; font: 0.7rem var(--mono); color: var(--ink-soft); }
+.ps-cell.slot b { border-style: dashed; border-color: var(--line); background: none; }
+.ps-cell.new b { background: var(--amber-tint); border-color: var(--amber); }
+.ps-cell.keep b { background: var(--right-tint); border-color: var(--right); }
+.ps-cell.drop b { color: var(--ink-faint); }
+.ps-cell.q0 b { background: var(--accent-tint); border-color: var(--accent); }
+.ps-cell.q1 b { background: var(--s1-tint); border-color: var(--s1); }
+.ps-cell.q2 b { background: var(--s2-tint); border-color: var(--s2); }
+.ps-cell.q3 b { background: var(--paper-2); border-color: var(--s3); }
+
+/* FOUR THREADS --------------------------------------------------------- one lane per thread */
+.lane { display: grid; grid-template-columns: 4.6rem 3.6rem minmax(0, 1fr) auto; gap: 0.5rem; align-items: center; padding: 0.3rem 0.55rem; border: 1.5px solid var(--line); border-left-width: 6px; border-radius: var(--r-sm); margin: 0.25rem 0; background: var(--surface); font-size: 0.88rem; }
+.lane.main { grid-template-columns: 4.6rem minmax(0, 1fr) auto; border-left-color: var(--ink); }
+.lane.q0 { border-left-color: var(--accent); }
+.lane.q1 { border-left-color: var(--s1); }
+.lane.q2 { border-left-color: var(--s2); }
+.lane.q3 { border-left-color: var(--s3); }
+.lane.none { opacity: 0.55; }
+.ln-who { font-weight: 700; }
+.ln-range, .ln-ans { font-family: var(--mono); font-weight: 600; }
+.ln-state { color: var(--ink-soft); }
+.ln-state.run, .ln-state.running { color: var(--accent-deep); font-weight: 600; }
+.ln-state.waiting { color: var(--amber-deep); font-weight: 600; }
+.ln-state.done { color: var(--right); font-weight: 600; }
+
+/* TREES ---------------------------------------------------------------- one row per level, each task over its range */
+.tt { display: grid; grid-template-columns: repeat(var(--n, 8), minmax(0, 1fr)); gap: 4px 3px; margin: 0.4rem 0 0.4rem calc(3.6rem + 0.4rem); max-width: calc(var(--n, 8) * 3.6rem); }
+.tt-node { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0.2rem 0.1rem; border: 2px solid var(--line-strong); border-radius: var(--r-sm); background: var(--surface); text-align: center; }
+.tt-r { font: 0.68rem var(--mono); color: var(--ink-soft); white-space: nowrap; overflow: hidden; max-width: 100%; }
+.tt-t { font: 700 0.72rem var(--font); padding: 0 0.35rem; border-radius: 999px; background: var(--paper-2); color: var(--ink); }
+.tt-v { font: 700 0.92rem var(--mono); }
+.tt-node.todo { border-style: dashed; border-color: var(--line); background: none; }
+.tt-node.todo .tt-r { color: var(--ink-faint); }
+.tt-node.run { border-color: var(--accent); }
+.tt-node.wait { border-color: var(--amber); background: var(--amber-tint); }
+.tt-node.done { border-color: var(--right); background: var(--right-tint); }
+.tt-node.hot { box-shadow: 0 0 0 3px var(--accent-tint), inset 0 0 0 1px var(--accent-deep); }
+.tt-node.th1 .tt-t { background: var(--accent); color: #fff; }
+.tt-node.th2 .tt-t { background: var(--s1); color: #fff; }
+.tt-node.th3 .tt-t { background: var(--s2); color: #fff; }
+.tt-node.th4 .tt-t { background: var(--s3); color: #fff; }
+.pp-node.todo { border-style: solid; border-color: var(--line-strong); background: var(--surface); }
+.pp-v, .pp-f { font: 700 0.88rem var(--mono); width: 100%; border-radius: 3px; line-height: 1.35; }
+.pp-v { background: var(--s1-tint); }
+.pp-f { background: var(--s2-tint); }
+.pp-key { display: flex; flex-wrap: wrap; gap: 0.3rem 1rem; font-size: 0.82rem; color: var(--ink-soft); margin: 0 0 0.2rem; }
+.pp-key span::before { content: ""; display: inline-block; width: 0.9rem; height: 0.9rem; border-radius: 3px; vertical-align: -0.12rem; margin-right: 0.35rem; }
+.pp-key .k-v::before { background: var(--s1-tint); border: 1.5px solid var(--s1); }
+.pp-key .k-f::before { background: var(--s2-tint); border: 1.5px solid var(--s2); }
+
+/* TIMELINES ------------------------------------------------------------ start / run / join */
+.sched .choice-btns { margin: 0.3rem 0 0.6rem; }
+.sched-grid { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr); gap: 0.75rem 1.25rem; align-items: start; }
+.sched-code { margin: 0; font-size: 0.82rem; }
+.sched-lane, .sched-axis { display: grid; grid-template-columns: 5.6rem minmax(0, 1fr); gap: 0.4rem; align-items: center; margin: 0.3rem 0; }
+.sched-track { position: relative; height: 2rem; border-bottom: 1.5px solid var(--line); background: repeating-linear-gradient(90deg, transparent 0 calc(50% - 1px), var(--line) calc(50% - 1px) 50%); }
+.sched-bar { position: absolute; top: 0.2rem; bottom: 0.2rem; display: flex; align-items: center; justify-content: center; font-size: 0.78rem; font-weight: 600; border-radius: var(--r-sm); border: 2px solid; overflow: hidden; white-space: nowrap; }
+.sched-bar.l { background: var(--s1-tint); border-color: var(--s1); }
+.sched-bar.r { background: var(--s2-tint); border-color: var(--s2); }
+.sched-bar.wait { background: repeating-linear-gradient(135deg, var(--amber-tint) 0 6px, var(--surface) 6px 12px); border-color: var(--amber); border-style: dashed; color: var(--amber-deep); }
+.sched-ticks { display: flex; justify-content: space-between; font: 0.72rem var(--mono); color: var(--ink-soft); }
+.sched .step-say { background: var(--paper); border-radius: var(--r-sm); padding: 0.5rem 0.75rem; margin: 0.5rem 0 0; }
+
+/* TASK GRAPHS ---------------------------------------------------------- work and span */
+.dag { margin: 0.4rem 0 0.6rem; }
+svg.dag-svg { display: block; width: 100%; height: auto; }
+.dag-n rect { fill: var(--surface); stroke: var(--ink); stroke-width: 1.6; }
+.dag-n.on rect { fill: var(--accent-tint); stroke: var(--accent-deep); stroke-width: 2.5; }
+.dag-id { font: 700 14px var(--mono); fill: var(--ink); }
+.dag-w { font: 12px var(--font); fill: var(--ink-soft); }
+.dag-e { stroke: var(--line-strong); stroke-width: 2; }
+.dag-h { fill: var(--line-strong); }
+.dag-e.on { stroke: var(--accent); stroke-width: 3.5; }
+.dag-h.on { fill: var(--accent); }
+
+/* PAIRS, CARDS, PRACTICE ------------------------------------------------ */
+.pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.75rem; margin: 0.5rem 0 1rem; }
+.pair > div { min-width: 0; padding: 0.7rem 0.85rem; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-lg); }
+.pair h3 { font-family: var(--display); font-size: 1.05rem; margin: 0 0 0.3rem; color: var(--accent-deep); }
+.pair p { margin: 0.3rem 0 0; font-size: 0.93rem; }
+.pair pre.code { font-size: 0.8rem; margin: 0.3rem 0; }
+.pair .verdict { font-weight: 600; }
+.pair .verdict.yes { color: var(--right); }
+.pair .verdict.no { color: var(--wrong); }
+.pair .tt { margin-left: 0; }
+.goals li { margin-bottom: 0.45rem; }
+.practice-group { margin-top: 2.75rem; padding-top: 1.1rem; border-top: 2px solid var(--line); }
+.practice-group + .note { margin-top: -0.4rem; }
+table.vals.ops td, table.vals.ops th { text-align: left; }
+.code-tab { display: inline-block; font-size: 0.88rem; margin: 0 0 0.6rem; }
+pre.code.listing { font-size: 0.8rem; }
+.cheat .tt { margin-left: 0; }
+
+@media (max-width: 860px) {
+  .ps-stepper, .sched-grid { grid-template-columns: minmax(0, 1fr); gap: 0.5rem; }
+  .ps-side { position: static; }
+  .ps-stepper pre.ps-code { max-height: calc(7 * 1.55em + 1.2rem); overflow-y: auto; }
+}
+@media (max-width: 600px) {
+  .pair { grid-template-columns: minmax(0, 1fr); }
+  .ps-row { grid-template-columns: 2.9rem minmax(0, 1fr); gap: 0.25rem; }
+  .tt { margin-left: calc(2.9rem + 0.25rem); gap: 3px 2px; }
+  .ps-cell b { font-size: 0.8rem; }
+  .tt-r { font-size: 0.56rem; }
+  .tt-v, .pp-v, .pp-f { font-size: 0.78rem; }
+  .tt-t { font-size: 0.64rem; padding: 0 0.2rem; }
+  .lane { grid-template-columns: 4.1rem 3.2rem minmax(0, 1fr); font-size: 0.8rem; }
+  .lane .ln-ans { grid-column: 2 / -1; }
+  .lane.main { grid-template-columns: 4.1rem minmax(0, 1fr) auto; }
+  .lane.main .ln-ans { grid-column: auto; }
+  .sched-lane, .sched-axis { grid-template-columns: 4.4rem minmax(0, 1fr); }
+  .sched-bar { font-size: 0.68rem; }
+}

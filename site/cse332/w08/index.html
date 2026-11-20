@@ -1,0 +1,1522 @@
+<!doctype html>
+<!--
+  CSE 332 (26au) · Week 8 (Mon Nov 16 – Fri Nov 20). Built with the course-teaching-site skill from week 7's page.
+  Sources (materials/cse332/w08/): Lecture 18 ForkJoin and Lecture 19 Parallel Prefix (slides), Section 8 (ForkJoin
+  slides, starter and solution code; Parallel Prefix slides, worksheet and official solutions), Grossman's notes
+  (the assigned reading), calendar, tasks. Lecture 20 (Fri Nov 20, Analysis and Amdahl's Law) had no posted materials;
+  Section 8's work, span and Amdahl problems are taught here from the section's own definitions.
+  Every picture and stepper comes from sim.ts; every computed answer is rechecked by checks/cse332/w08/verify.ts,
+  which also runs the Java on these pages. Every stateful element has a stable data-id.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSE 332 week 8</title>
+<link rel="stylesheet" href="../../core/fonts.css">
+<link rel="stylesheet" href="../../core/base.css">
+<link rel="stylesheet" href="../../core/katex/katex.min.css">
+<link rel="stylesheet" href="week.css">
+<link rel="icon" href="../../favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="../../favicon.png" sizes="512x512">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png" sizes="180x180">
+</head>
+<body data-course="cse332" data-week="w08">
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+
+<nav class="rail" aria-label="Week 8 modules">
+  <div class="rail-top">
+    <a class="brand" href="#home"><span class="brand-kicker">CSE 332 · week 8</span>Parallelism<small>threads · ForkJoin · reduce, map, prefix, pack</small></a>
+    <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
+  </div>
+  <div class="rail-body" id="rail-body">
+    <div>
+      <h2>Lecture 18: ForkJoin <span class="today" data-date="2026-11-16">Mon Nov 16</span></h2>
+      <ol class="modules">
+        <li><a href="#l18-code" target="_blank" rel="noopener">Lecture 18 code ↗</a></li>
+        <li><a href="#l18-goals">What this lecture is for</a></li>
+        <li><a href="#l18-threads">Four threads, one array</a></li>
+        <li><a href="#l18-split">Split in half until small</a></li>
+        <li><a href="#l18-order">Where start and join go</a></li>
+        <li><a href="#l18-forkjoin">ForkJoin: the library version</a></li>
+        <li><a href="#l18-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Lecture 19: Parallel Prefix <span class="today" data-date="2026-11-18">Wed Nov 18</span></h2>
+      <ol class="modules">
+        <li><a href="#l19-code" target="_blank" rel="noopener">Lecture 19 code ↗</a></li>
+        <li><a href="#l19-goals">What this lecture is for</a></li>
+        <li><a href="#l19-reduce">Reduce: many items, one answer</a></li>
+        <li><a href="#l19-map">Map: one answer per item</a></li>
+        <li><a href="#l19-prefix">Prefix sum in two passes</a></li>
+        <li><a href="#l19-pack">Pack: keep only some</a></li>
+        <li><a href="#l19-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Section 8: Parallel programs <span class="today" data-date="2026-11-19">Thu Nov 19</span></h2>
+      <ol class="modules">
+        <li><a href="#s8-goals">What this section is for</a></li>
+        <li><a href="#s8-recipe">The ForkJoin recipe</a></li>
+        <li><a href="#s8-combine">When combining is the hard part</a></li>
+        <li><a href="#s8-scan">Suffix and min: same tree, new rules</a></li>
+        <li><a href="#s8-work">Work, span and Amdahl's law</a></li>
+        <li><a href="#s8-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Coming up</h2>
+      <ul class="later-list">
+        <li><span>Fri Nov 20 · Lecture 20: Analysis and Amdahl's Law</span><em>materials not posted yet</em></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Due</h2>
+      <ul class="later-list">
+        <li><span>Mon Nov 16 · EX7 Cycle Detection</span><em><a href="https://courses.cs.washington.edu/courses/cse332/26au/tasks.html" target="_blank" rel="noopener">tasks page</a></em></li>
+        <li><span>Fri Nov 20 · EX8 Dijkstra's</span><em><a href="https://courses.cs.washington.edu/courses/cse332/26au/tasks.html" target="_blank" rel="noopener">tasks page</a></em></li>
+        <li><span>Mon Nov 23 · EX9 MSTs</span><em><a href="https://courses.cs.washington.edu/courses/cse332/26au/tasks.html" target="_blank" rel="noopener">tasks page</a></em></li>
+        <li><span>Mon Nov 30 · EX10 ForkJoin</span><em><a href="https://courses.cs.washington.edu/courses/cse332/26au/tasks.html" target="_blank" rel="noopener">tasks page</a></em></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Reference</h2>
+      <ul class="plain-links">
+        <li><a href="#home">Week overview</a></li>
+        <li><a href="#readings">Readings</a></li>
+        <li><a href="#cheatsheet">Cheat sheet</a></li>
+      </ul>
+    </div>
+    <p class="rail-foot"><kbd>←</kbd> <kbd>→</kbd> modules · <kbd>N</kbd> next step · <kbd>H</kbd> next hint</p>
+  </div>
+</nav>
+
+<main id="main">
+
+<!-- ================================================================ HOME -->
+<section class="page" id="home" data-title="Week overview">
+  <div class="hero">
+    <p class="kicker">Lecture 19 · <span data-date="2026-11-18" data-plain>Wed Nov 18</span></p>
+    <h1>Every entry needs the one <em>before</em> it</h1>
+    <p class="lede question">A running total, output[i] = input[0] + … + input[i], looks hopelessly one-at-a-time: each entry is the previous entry plus one item. Yet 8 processors can fill all 8 entries at once. How?</p>
+    <div class="pp-pic" data-arr="10 16 4 18 8 2 14 9" data-op="sum" data-dir="left"></div>
+  </div>
+  <div class="prose">
+    <p>Two passes over a tree of halves. Going up, each node learns the sum of its range; going down, it learns the sum of everything to its left. Then every entry is just "what's to my left, plus me". <a href="#l19-prefix">Prefix sum in two passes</a> steps through it.</p>
+  </div>
+
+  <h2>This week</h2>
+  <div class="week">
+    <a href="#l18-goals" class="day"><strong>Mon, Nov 16</strong><span class="tag-today" data-date="2026-11-16">Today</span><span>Lecture 18: ForkJoin</span><span>Threads, start and join, divide and conquer with a sequential cutoff, and Java's ForkJoin library. Grossman 2.1–3.4.</span></a>
+    <a href="#l19-goals" class="day"><strong>Wed, Nov 18</strong><span class="tag-today" data-date="2026-11-18">Today</span><span>Lecture 19: Parallel Prefix</span><span>Reduce, map, the two-pass prefix sum, and pack. Grossman 3.5–3.6, 5.1–5.2.</span></a>
+    <a href="#s8-goals" class="day"><strong>Thu, Nov 19</strong><span class="tag-today" data-date="2026-11-19">Today</span><span>Section 8: Writing parallel programs</span><span>ForkJoin from scratch, harder combine steps, prefix variants, pack, work and span, Amdahl's law.</span></a>
+    <div class="day later"><span class="when">Fri, Nov 20</span><strong>Lecture 20: Analysis and Amdahl's Law</strong><span>Grossman 4. Materials not posted yet.</span></div>
+  </div>
+
+  <h2>Due</h2>
+  <div class="table-wrap">
+  <table class="plain due">
+    <tr><th>Mon Nov 16</th><td>EX7 Cycle Detection</td></tr>
+    <tr><th>Fri Nov 20</th><td>EX8 Dijkstra's</td></tr>
+    <tr><th>Mon Nov 23</th><td>EX9 MSTs</td></tr>
+    <tr><th>Mon Nov 30</th><td>EX10 ForkJoin</td></tr>
+  </table>
+  </div>
+  <p class="note">Exercises are graded work, so this site lists their dates only.</p>
+
+  <h2>How to use this site</h2>
+  <div class="prose">
+    <ul>
+      <li>Each page opens on a problem and solves it with one stepper. In the code beside it, the lit lines are the ones running in that step.</li>
+      <li>Threads run at the same time, so a stepper moves one level of the tree per press: everything on that level happens together.</li>
+      <li>Each practice page ends with traps: almost-true statements to call always, sometimes or never.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ L18: GOALS -->
+<section class="page" id="l18-goals" data-title="What Lecture 18 is for">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-16">Mon Nov 16</span> · ForkJoin</p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>What this lecture is for</h1>
+  <p class="lede">One cook peels the potatoes one at a time. Hire more cooks and split the pile: how do you split the work, and how do you know when every share is done so you can add them up?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>Threads.</strong> Each has its own program counter, call stack and local variables; all of them share one heap of objects.</li>
+    <li><strong>start, not run.</strong> <code>start()</code> runs <code>run()</code> in a new thread and returns at once. Calling <code>run()</code> yourself runs it here, one at a time.</li>
+    <li><strong>join waits.</strong> Read a thread's answer only after <code>join()</code>, or it may not be there yet.</li>
+    <li><strong>Divide and conquer.</strong> Halve the range until it is under the sequential cutoff, then loop. Start one half, run the other yourself, then join.</li>
+    <li><strong>ForkJoin.</strong> The library version: <code>RecursiveTask</code>, <code>compute</code>, <code>fork</code>, <code>join</code> (which returns the answer), <code>POOL.invoke</code>.</li>
+  </ul>
+
+  <div class="check" data-id="cse332-w8-l18-qc-guess">
+    <p>Guess first (<a href="#l18-order">Where start and join go</a> answers it): a task splits its range in two and does <code>left.start(); left.join(); right.start(); right.join();</code>. Do the two halves run at the same time?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-l18-qc-guess"> No: one after the other<span class="why" hidden>Right: left.join() waits for the left half to finish before the right half is even started.</span></label>
+      <label><input type="radio" name="cse332-w8-l18-qc-guess"> Yes: both are started<span class="why" hidden>Both are started, but not together: left.join() blocks until the left half is done, and only then is the right half started.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#l18-threads">Four threads, one array</a></li>
+    <li><a href="#l18-split">Split in half until small</a></li>
+    <li><a href="#l18-order">Where start and join go</a></li>
+    <li><a href="#l18-forkjoin">ForkJoin: the library version</a></li>
+  </ol>
+  <p class="line">Then <a href="#l18-practice">Lecture 18 practice</a>.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: THREADS -->
+<section class="page" id="l18-threads" data-title="Four threads, one array">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-16">Mon Nov 16</span></p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Four threads, one array</h1>
+
+  <div class="words">
+    <div class="word">
+      <h3>Thread</h3>
+      <p>One line of execution: its own program counter, call stack and locals. All threads share the heap (every object made with <code>new</code>).</p>
+      <pre class="code">class SumThread extends Thread {
+  int lo, hi; int[] arr; int ans = 0;
+  public void run() {   // no arguments, no return:
+    for (int i = lo; i &lt; hi; i++)
+      ans += arr[i];     // output goes in a field
+  }
+}</pre>
+    </div>
+    <div class="word">
+      <h3>start() and join()</h3>
+      <p><code>t.start()</code> runs <code>t.run()</code> in a new thread and returns at once. <code>t.join()</code> waits until that run has returned.</p>
+      <pre class="code">t.start();   // t sums in parallel
+// ... this thread keeps going ...
+t.join();    // now t.ans is final
+int got = t.ans;</pre>
+    </div>
+  </div>
+
+  <div class="example">
+    <p class="example-head">Worked example: the lecture's first attempt</p>
+    <p class="example-q">Sum arr = [5, 8, 2, 9, 4, 1, 6, 3] with four threads, a quarter each. When can main safely add up their answers?</p>
+    <div class="lanes-step" data-arr="5 8 2 9 4 1 6 3"></div>
+  </div>
+
+  <h2>Without join: a near miss</h2>
+  <div class="pair">
+    <div><h3>With join</h3><pre class="code">threads[i].join();
+ans += threads[i].ans;</pre><p class="verdict yes">Always 38.</p><p>main waits for thread i before it reads thread i's answer.</p></div>
+    <div><h3>Without join</h3><pre class="code">ans += threads[i].ans;</pre><p class="verdict no">38, or less.</p><p>main may read a thread's <code>ans</code> before that thread has finished (or started): it reads 0 or a partial sum. Which, depends on timing.</p></div>
+  </div>
+  <div class="rule">
+    <p><strong>The rule.</strong></p>
+    <ul>
+      <li><code>start()</code> makes the new thread; <code>run()</code> is just a method call. Call <code>run()</code> yourself and the answer is right but nothing runs in parallel.</li>
+      <li>Read another thread's results only after <code>join()</code> on it. Reading earlier is a race: the answer depends on timing.</li>
+      <li>Four threads are not very parallel: each sums \(n/4\) items, still \(O(n)\). And a machine may not have 4 free processors, or the quarters may take different times.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse332-w8-l18-qc-run">
+    <p>Quick check: main calls <code>threads[i].run()</code> in place of <code>threads[i].start()</code>, and keeps the joins. What happens?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-l18-qc-run"> It returns 38, but the quarters are summed one at a time, by main<span class="why" hidden>Right: run() is an ordinary call. Each quarter is summed before the loop moves on. (join() on a thread never started returns at once.)</span></label>
+      <label><input type="radio" name="cse332-w8-l18-qc-run"> It returns 38, with the four quarters summed in parallel<span class="why" hidden>Only start() makes a new thread. run() runs the loop right here, in main.</span></label>
+      <label><input type="radio" name="cse332-w8-l18-qc-run"> It returns 0<span class="why" hidden>run() does the summing before it returns, so every ans is filled in when main reads it.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w8-l18-qc-k" data-grader="exact" data-answer="2" data-miscon='{"3":"int-div"}'>
+    <p>Quick check: make it <code>k</code> threads, thread i summing <code>[i*len/k, (i+1)*len/k)</code>. With len = 8 and k = 3, how many items does thread 0 sum?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: SPLIT -->
+<section class="page" id="l18-split" data-title="Split in half until small">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-16">Mon Nov 16</span></p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Split in half until small</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: the same 8 items, divided and conquered</p>
+    <p class="example-q">Instead of 4 fixed quarters, each thread halves its range and hands the halves on, until a range has fewer than <code>SEQUENTIAL_CUTOFF</code> items; that one just loops. With a cutoff of 2 every base case is one item. How many threads does that take, and can it take fewer?</p>
+    <pre class="code">public void run() {
+  if (hi - lo &lt; SEQUENTIAL_CUTOFF)
+    for (int i = lo; i &lt; hi; i++) ans += arr[i];
+  else {
+    SumThread left = new SumThread(arr, lo, (hi + lo) / 2);
+    SumThread right = new SumThread(arr, (hi + lo) / 2, hi);
+    left.start();
+    right.start();   // version 2: right.run();
+    left.join();
+    right.join();    // version 2: (not needed)
+    ans = left.ans + right.ans;
+  }
+}</pre>
+    <div class="pair">
+      <div><h3>Version 1: start both halves</h3><div class="fj-pic" data-arr="3 1 4 1 5 9 2 6" data-cutoff="2" data-base="lt" data-spawn="both" data-count></div><p>Every task but the top one gets a new thread. The 7 inner threads only split and wait.</p></div>
+      <div><h3>Version 2: start left, run right</h3><div class="fj-pic" data-arr="3 1 4 1 5 9 2 6" data-cutoff="2" data-base="lt" data-spawn="one" data-count></div><p>The right half runs in the thread that split, so each split adds one thread. Every thread ends up summing one base case.</p></div>
+    </div>
+  </div>
+  <div class="rule">
+    <p><strong>The rule.</strong></p>
+    <ul>
+      <li>Base case: under the sequential cutoff (typically 500 to 5000 items), loop. Making a thread costs time, so tiny ranges are cheaper done in place.</li>
+      <li>Otherwise split at the middle, solve both halves in parallel, wait, combine. Same shape as merge sort.</li>
+      <li>Start one half, <code>run()</code> the other yourself: half the threads, same speed. The top call uses <code>run()</code> too, since its caller would only wait.</li>
+      <li>Version 2 makes one thread per base case. Version 1 makes about twice as many.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse332-w8-l18-qc-cut3" data-grader="exact" data-answer="4" data-miscon='{"8":"leaf-count","7":"both-threads"}'>
+    <p>Quick check: same 8 items and version 2, but <code>SEQUENTIAL_CUTOFF = 3</code>. How many threads now?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w8-l18-qc-top">
+    <p>Quick check: <code>sum(arr)</code> makes the top <code>SumThread t</code> and calls <code>t.run()</code>, not <code>t.start()</code>. Why?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-l18-qc-top"> sum would only wait for it, so the thread already running can do the work<span class="why" hidden>Right: start() then join() at once is a new thread doing what this one could, plus the cost of making it.</span></label>
+      <label><input type="radio" name="cse332-w8-l18-qc-top"> start() would give the wrong sum<span class="why" hidden>start() then join() gives the same sum. It just makes one more thread than needed.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: ORDER -->
+<section class="page" id="l18-order" data-title="Where start and join go">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-16">Mon Nov 16</span></p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Where start and join go</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: five orders of the same calls</p>
+    <p class="example-q">A task has split its range into a left and a right half, each taking 1 unit of time. Which orders of <code>start</code>, <code>run</code> and <code>join</code> finish at time 1, and which take 2, no better than one thread? Tap each order.</p>
+    <div class="sched"
+      data-orders="start L,start R,join L,join R|start L,join L,start R,join R|start L,start R,join R,join L|start L,run R,join L|start L,join L,run R"
+      data-names="start, start, join, join|start, join, start, join|joins swapped|start left, run right|join moved up"></div>
+  </div>
+  <div class="rule">
+    <p><strong>The rule.</strong> Start every half you hand off before you join any of them. The half you run yourself goes between the start and the join. The order of the joins doesn't matter: by then both halves are running, and the caller waits for the slower one either way.</p>
+  </div>
+  <div class="rule warn"><p><strong>Common mistake.</strong> Moving <code>left.join()</code> above <code>right.run()</code>: the left half finishes before the right half starts, so the split gained nothing. The lecture's code warns "don't move this up a line".</p></div>
+
+  <div class="check" data-id="cse332-w8-l18-qc-runjoin">
+    <p>Quick check: why does the "start left, run right" order need no <code>right.join()</code>?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-l18-qc-runjoin"> right.run() is an ordinary call: when it returns, right.ans is done<span class="why" hidden>Right: join waits for another thread. The right half ran in this one.</span></label>
+      <label><input type="radio" name="cse332-w8-l18-qc-runjoin"> left.join() also waits for right<span class="why" hidden>join waits only for the thread it is called on.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w8-l18-qc-uneven" data-grader="exact" data-answer="3" data-miscon='{"2":"join-waits","5":"start-is-run"}'>
+    <p>Quick check: with "start left, run right", the left half takes 3 units of time and the right half takes 2. When can the caller combine?</p>
+    <div class="row"><span class="gap"><code>at time</code><input type="text" aria-label="Your answer" placeholder="?"></span><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: FORKJOIN -->
+<section class="page" id="l18-forkjoin" data-title="ForkJoin: the library version">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-16">Mon Nov 16</span></p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>ForkJoin: the library version</h1>
+
+  <div class="table-wrap"><table class="vals ops">
+    <thead><tr><th>With Thread</th><th>With ForkJoin</th></tr></thead>
+    <tr><td>subclass <code>Thread</code></td><td>subclass <code>RecursiveTask&lt;V&gt;</code> (returns a V) or <code>RecursiveAction</code> (returns nothing)</td></tr>
+    <tr><td>override <code>run</code>, store the answer in a field</td><td>override <code>compute</code>, return the answer</td></tr>
+    <tr><td><code>start()</code></td><td><code>fork()</code></td></tr>
+    <tr><td><code>join()</code> only waits</td><td><code>join()</code> waits and returns the answer</td></tr>
+    <tr><td><code>run()</code> to work in this thread</td><td><code>compute()</code> to work in this thread</td></tr>
+    <tr><td>a top thread, <code>t.run()</code></td><td>a pool: <code>POOL.invoke(task)</code></td></tr>
+  </table></div>
+
+  <div class="example">
+    <p class="example-head">Worked example: Section 8's sum, thread by thread</p>
+    <p class="example-q">SumTask sums arr = [4, 2, 10, 0, 1, 5, 7, 8] with <code>CUTOFF = 2</code>. Which thread runs each range, and how do the answers come back up? (Threads are numbered as Section 8 numbers them: T1 runs the first task, and each fork makes the next number, level by level, left to right.)</p>
+    <div class="fj-step" data-arr="4 2 10 0 1 5 7 8" data-cutoff="2" data-base="le" data-spawn="one"></div>
+  </div>
+  <div class="rule">
+    <p><strong>The rule.</strong> The top call goes through a pool, which returns what <code>compute</code> returns:</p>
+    <pre class="code">static final ForkJoinPool POOL = new ForkJoinPool();
+static int parallelSum(int[] arr) {
+  return POOL.invoke(new SumTask(arr, 0, arr.length));
+}</pre>
+    <p>Fork the left, <code>compute()</code> the right, then <code>join()</code> the left: the same order as start, run, join. Section's base case is <code>hi - lo &lt;= CUTOFF</code>; the lecture's is <code>hi - lo &lt; SEQUENTIAL_CUTOFF</code>. One character changes the tree:</p>
+  </div>
+  <div class="pair">
+    <div><h3><code>hi - lo &lt;= 2</code></h3><div class="fj-pic" data-arr="4 2 10 0 1 5 7 8" data-cutoff="2" data-base="le" data-spawn="one" data-count></div><p>Two items is already a base case.</p></div>
+    <div><h3><code>hi - lo &lt; 2</code></h3><div class="fj-pic" data-arr="4 2 10 0 1 5 7 8" data-cutoff="2" data-base="lt" data-spawn="one" data-count></div><p>Two items still splits; every base case is one item.</p></div>
+  </div>
+
+  <div class="check" data-id="cse332-w8-l18-qc-join">
+    <p>Quick check: in SumTask, what does <code>left.join()</code> give back?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-l18-qc-join"> The Integer that left's compute() returned<span class="why" hidden>Right: unlike Thread's join, ForkJoin's join waits and hands back the answer.</span></label>
+      <label><input type="radio" name="cse332-w8-l18-qc-join"> Nothing: it only waits, and the answer is in a field<span class="why" hidden>That's Thread's join. A RecursiveTask&lt;Integer&gt;'s join returns the Integer.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w8-l18-qc-cut1" data-grader="exact" data-answer="8" data-miscon='{"15":"both-threads"}'>
+    <p>Quick check: same array, Section's code, but <code>CUTOFF = 1</code>. How many threads?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: PRACTICE -->
+<section class="page" id="l18-practice" data-title="Lecture 18 practice">
+  <p class="where">Lecture 18 · <span class="today-chip" data-date="2026-11-16">Mon Nov 16</span></p>
+  <a class="code-tab" href="#l18-code" target="_blank" rel="noopener">Open the Lecture 18 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Lecture 18 practice</h1>
+  <div class="prose"><p>Small made-up arrays run through the lecture's code, then traps. Each part checks on its own.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Threads</h2>
+  <p class="note">Lesson: <a href="#l18-threads">Four threads, one array</a></p>
+  <article class="task" data-id="cse332-w8-l18-quarters" data-part-checks>
+    <h2>1. Four threads, ten items</h2>
+    <p class="prompt">The lecture's <code>parallelSum</code> gives thread i the range <code>[i*len/4, (i+1)*len/4)</code>, with Java's int division. Run it on these 10 items.</p>
+    <div class="ps-row"><span class="ps-lab">arr</span><div class="ps-cells" style="--n: 10"><div class="ps-cell"><b>3</b><span class="ps-idx">0</span></div><div class="ps-cell"><b>1</b><span class="ps-idx">1</span></div><div class="ps-cell"><b>4</b><span class="ps-idx">2</span></div><div class="ps-cell"><b>1</b><span class="ps-idx">3</span></div><div class="ps-cell"><b>5</b><span class="ps-idx">4</span></div><div class="ps-cell"><b>9</b><span class="ps-idx">5</span></div><div class="ps-cell"><b>2</b><span class="ps-idx">6</span></div><div class="ps-cell"><b>6</b><span class="ps-idx">7</span></div><div class="ps-cell"><b>5</b><span class="ps-idx">8</span></div><div class="ps-cell"><b>3</b><span class="ps-idx">9</span></div></div></div>
+    <div class="answer-spec" data-part="lo" data-grader="exact" data-answer="2" data-miscon='{"2.5":"int-div"}' data-label="thread 1's lo"></div>
+    <div class="answer-spec" data-part="hi" data-grader="exact" data-answer="5" data-miscon='{"4":"range-hi"}' data-label="thread 1's hi"></div>
+    <div class="answer-spec" data-part="ans" data-grader="exact" data-answer="10" data-miscon='{"5":"range-hi","19":"range-hi"}' data-label="thread 1's ans"></div>
+    <div class="answer-spec" data-part="n2" data-grader="exact" data-answer="2" data-miscon='{"3":"int-div"}' data-label="how many items thread 2 sums"></div>
+    <ol class="hints">
+      <li>\(1 \cdot 10 / 4 = 10/4\), and int division drops the fraction.</li>
+      <li>hi is exclusive: thread 1 sums arr[2], arr[3], arr[4].</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">bounds</span><span class="mth">\(0,\ 10/4 = 2,\ 20/4 = 5,\ 30/4 = 7,\ 10\)</span><span class="note">int division</span></li>
+      <li><span class="lab">ranges</span><span class="mth">[0, 2), [2, 5), [5, 7), [7, 10)</span><span class="note">sizes 2, 3, 2, 3</span></li>
+      <li><span class="lab">thread 1</span><span class="mth">\(4 + 1 + 5 = 10\)</span><span class="note">arr[2..4]</span></li>
+      <li class="wide answer">lo 2, hi 5, ans 10; thread 2 sums 2 items (9 and 2).</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Divide and conquer</h2>
+  <p class="note">Lesson: <a href="#l18-split">Split in half until small</a></p>
+  <article class="task" data-id="cse332-w8-l18-count" data-part-checks>
+    <h2>2. How many threads?</h2>
+    <p class="prompt">The lecture's divide and conquer sum on 16 items, with <code>SEQUENTIAL_CUTOFF = 3</code>:</p>
+    <pre class="code">if (hi - lo &lt; SEQUENTIAL_CUTOFF)
+  for (int i = lo; i &lt; hi; i++) ans += arr[i];
+else { /* split at the middle into left and right */ }</pre>
+    <div class="answer-spec" data-part="leaves" data-grader="exact" data-answer="8" data-miscon='{"16":"leaf-count"}' data-label="how many base cases"></div>
+    <div class="answer-spec" data-part="both" data-grader="exact" data-answer="15" data-miscon='{"8":"one-thread"}' data-label="threads, if every split starts both halves (counting the top one)"></div>
+    <div class="answer-spec" data-part="one" data-grader="exact" data-answer="8" data-miscon='{"15":"both-threads"}' data-label="threads, if every split starts left and runs right"></div>
+    <ol class="hints">
+      <li>Sizes go 16, 8, 4, 2. Is 2 under 3?</li>
+      <li>A tree with \(b\) base cases has \(b - 1\) splits.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">sizes</span><span class="mth">16 → 8 → 4 → 2</span><span class="note">\(2 &lt; 3\): base case</span></li>
+      <li><span class="lab">tree</span><span class="mth">8 base cases, 7 splits</span><span class="note">15 tasks</span></li>
+      <li><span class="lab">both</span><span class="mth">\(1 + 2 \cdot 7 = 15\)</span><span class="note">a thread per task</span></li>
+      <li><span class="lab">one</span><span class="mth">\(1 + 7 = 8\)</span><span class="note">a thread per base case</span></li>
+      <li class="wide answer">8 base cases; 15 threads; 8 threads.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Where start and join go</h2>
+  <p class="note">Lesson: <a href="#l18-order">Where start and join go</a></p>
+  <article class="task" data-id="cse332-w8-l18-orders" data-part-checks>
+    <h2>3. Parallel, or one at a time?</h2>
+    <p class="prompt">Each version is the middle of a task that split into <code>left</code> and <code>right</code>. Do the two halves run at the same time?</p>
+    <pre class="code">// version a
+left.start(); left.join(); right.start(); right.join();
+// version b
+left.start(); right.start(); right.join(); left.join();
+// version c
+left.fork(); left.join(); right.compute();
+// version d
+left.fork(); right.compute(); left.join();</pre>
+    <div class="answer-spec" data-part="a" data-grader="choice" data-answer="seq" data-options="par:At the same time|seq:One at a time" data-label="version a"></div>
+    <div class="answer-spec" data-part="b" data-grader="choice" data-answer="par" data-options="par:At the same time|seq:One at a time" data-label="version b"></div>
+    <div class="answer-spec" data-part="c" data-grader="choice" data-answer="seq" data-options="par:At the same time|seq:One at a time" data-label="version c"></div>
+    <div class="answer-spec" data-part="d" data-grader="choice" data-answer="par" data-options="par:At the same time|seq:One at a time" data-label="version d"></div>
+    <ol class="hints"><li>Find the first join. Has the other half been started (or begun running here) before it?</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>(a) left.join() waits before right is started. (b) Both are started before either join. (c) left.join() waits before right.compute() begins. (d) right.compute() runs while left runs.</li>
+      <li class="answer">One at a time; at the same time; one at a time; at the same time.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">ForkJoin</h2>
+  <p class="note">Lesson: <a href="#l18-forkjoin">ForkJoin: the library version</a></p>
+  <article class="task" data-id="cse332-w8-l18-fj" data-part-checks>
+    <h2>4. Trace SumTask</h2>
+    <p class="prompt">Section 8's SumTask on arr = [6, 1, 3, 8, 2, 7, 5, 4] with <code>CUTOFF = 2</code>:</p>
+    <pre class="code">protected Integer compute() {
+  if (hi - lo &lt;= CUTOFF) return sequential(arr, lo, hi);
+  int mid = lo + (hi - lo) / 2;
+  SumTask left = new SumTask(arr, lo, mid);
+  SumTask right = new SumTask(arr, mid, hi);
+  left.fork();
+  int rightSum = right.compute();
+  int leftSum = left.join();
+  return rightSum + leftSum;
+}</pre>
+    <div class="answer-spec" data-part="threads" data-grader="exact" data-answer="4" data-miscon='{"8":"le-vs-lt","7":"both-threads"}' data-label="how many threads, counting the first"></div>
+    <div class="answer-spec" data-part="who" data-grader="choice" data-answer="first" data-miscon='{"new":"fork-new"}' data-options="first:The first thread (T1)|new:A thread forked for it" data-label="Which thread computes [6, 8)?"></div>
+    <div class="answer-spec" data-part="r48" data-grader="exact" data-answer="18" data-miscon='{"9":"right-only"}' data-label="what the task for [4, 8) returns"></div>
+    <div class="answer-spec" data-part="total" data-grader="exact" data-answer="36" data-label="what invoke returns"></div>
+    <ol class="hints">
+      <li>Sizes go 8, 4, 2, and \(2 \le 2\) is a base case: 4 base cases.</li>
+      <li>The right half of every split stays in the splitting thread. Follow right halves down from [0, 8).</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="fj-pic" data-arr="6 1 3 8 2 7 5 4" data-cutoff="2" data-base="le" data-spawn="one" data-at="3" data-say></div></li>
+      <li><div class="fj-pic" data-arr="6 1 3 8 2 7 5 4" data-cutoff="2" data-base="le" data-spawn="one" data-say></div></li>
+      <li class="answer">4 threads; T1 ([0, 8) → [4, 8) → [6, 8) are all right halves); \(9 + 9 = 18\); 36.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements. Each one hides a condition.</p>
+  <article class="task" data-id="cse332-w8-l18-trap-run" data-part-checks data-compact>
+    <h2>Calling <code>run()</code> instead of <code>start()</code> gives a wrong sum.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="never" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never: run() does the same loop, just in the calling thread. The sum is right; nothing is parallel.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w8-l18-trap-nojoin" data-part-checks data-compact>
+    <h2>Reading <code>threads[i].ans</code> without <code>join()</code> gives 0.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: 0 if thread i hasn't added anything yet, a partial sum if it is midway, the right answer if it happened to finish. That's the race.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w8-l18-trap-leaves" data-part-checks data-compact>
+    <h2>With "fork left, compute right", the number of threads equals the number of base cases.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: each split adds one thread, and a tree with \(b\) base cases has \(b - 1\) splits, so \(1 + (b - 1) = b\). Even for one item: 1 base case, 1 thread.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w8-l18-trap-cutoff" data-part-checks data-compact>
+    <h2>A smaller sequential cutoff makes the sum finish sooner.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: more pieces can use more processors, but each thread costs time to make. With a cutoff of 1, making threads costs far more than adding two numbers; that's why cutoffs are in the hundreds or thousands.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L19: GOALS -->
+<section class="page" id="l19-goals" data-title="What Lecture 19 is for">
+  <p class="where">Lecture 19 · <span class="today-chip" data-date="2026-11-18">Wed Nov 18</span> · Parallel Prefix</p>
+  <a class="code-tab" href="#l19-code" target="_blank" rel="noopener">Open the Lecture 19 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>What this lecture is for</h1>
+  <p class="lede">Summing an array in parallel is one pattern. Which other jobs fit the same split, solve, combine shape, and what about a job where every answer depends on the one before?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>Reduce.</strong> Many items, one answer (sum, max, count). The combine must be associative.</li>
+    <li><strong>Map.</strong> One answer per item, into an array the same size. Tasks never touch each other's slots.</li>
+    <li><strong>Prefix sum.</strong> Two passes over a tree of halves: sums up, then "sum of everything to my left" down. Then each output is that plus its own item.</li>
+    <li><strong>Pack.</strong> Keep the items that pass a test, in order: map to bits, prefix-sum the bits, write each kept item to output[bitsum − 1].</li>
+    <li><strong>Which structures.</strong> Arrays and balanced trees split in half quickly. A linked list doesn't.</li>
+  </ul>
+
+  <div class="check" data-id="cse332-w8-l19-qc-guess">
+    <p>Guess first (<a href="#l19-prefix">Prefix sum in two passes</a> answers it): the plain loop is <code>output[i] = output[i-1] + input[i]</code>. Can 8 processors fill 8 outputs faster than 8 steps one after another?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-l19-qc-guess"> Yes<span class="why" hidden>Right: each output only needs the sum of everything to its left, and a tree of halves can deliver that to every position in about log n levels.</span></label>
+      <label><input type="radio" name="cse332-w8-l19-qc-guess"> No: each output needs the one before it<span class="why" hidden>The loop is written that way, but output[i] is just input[0] + … + input[i]. Sums of ranges can be computed in parallel.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#l19-reduce">Reduce: many items, one answer</a></li>
+    <li><a href="#l19-map">Map: one answer per item</a></li>
+    <li><a href="#l19-prefix">Prefix sum in two passes</a></li>
+    <li><a href="#l19-pack">Pack: keep only some</a></li>
+  </ol>
+  <p class="line">Then <a href="#l19-practice">Lecture 19 practice</a>. The fork, compute, join pattern is <a href="#l18-forkjoin">Lecture 18's</a>.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L19: REDUCE -->
+<section class="page" id="l19-reduce" data-title="Reduce: many items, one answer">
+  <p class="where">Lecture 19 · <span class="today-chip" data-date="2026-11-18">Wed Nov 18</span></p>
+  <a class="code-tab" href="#l19-code" target="_blank" rel="noopener">Open the Lecture 19 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Reduce: many items, one answer</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: the largest item</p>
+    <p class="example-q">Find the largest of an int array with ForkJoin. What has to change from SumTask?</p>
+    <pre class="code">class MaxTask extends RecursiveTask&lt;Integer&gt; {
+  int lo, hi; int[] arr;
+  MaxTask(int[] a, int l, int h) { arr = a; lo = l; hi = h; }
+  protected Integer compute() {
+    if (hi - lo &lt; SEQUENTIAL_CUTOFF) {
+      int ans = Integer.MIN_VALUE;
+      for (int i = lo; i &lt; hi; i++) ans = Math.max(ans, arr[i]);
+      return ans;
+    } else {
+      MaxTask left = new MaxTask(arr, lo, (hi + lo) / 2);
+      MaxTask right = new MaxTask(arr, (hi + lo) / 2, hi);
+      left.fork();
+      int rightAns = right.compute();
+      int leftAns = left.join();
+      return Math.max(rightAns, leftAns);
+    }
+  }
+}</pre>
+    <div class="steps">
+      <ol>
+        <li data-ask="What changed?">Two things: the base case's loop keeps the larger value instead of adding, and the combine is <code>Math.max</code> instead of <code>+</code>. The split, fork, compute and join are SumTask's, line for line.</li>
+        <li data-ask="Why start at Integer.MIN_VALUE, not 0?">The start must never win: \(\max(\text{MIN\_VALUE}, x) = x\) for every int. Starting at 0 breaks an all-negative array: the max of [−5, −2, −9] would come out 0.</li>
+        <li data-ask="Does any operation work?">No. The tree combines halves in a different grouping than the loop does, so the answer only matches when grouping doesn't matter.</li>
+      </ol>
+    </div>
+  </div>
+
+  <h2>Associative or not: a near miss</h2>
+  <div class="pair">
+    <div><h3>Sum of [8, 3, 2, 1]</h3><p>Loop: \(((8 + 3) + 2) + 1 = 14\).</p><p>Tree: \((8 + 3) + (2 + 1) = 11 + 3 = 14\).</p><p class="verdict yes">Same: + is associative.</p></div>
+    <div><h3>Subtract along [8, 3, 2, 1]</h3><p>Loop: \(((8 - 3) - 2) - 1 = 2\).</p><p>Tree: \((8 - 3) - (2 - 1) = 5 - 1 = 4\).</p><p class="verdict no">Different: − is not.</p></div>
+  </div>
+  <div class="rule">
+    <p><strong>The rule.</strong> A reduction (also called a fold) turns an array into one result: sum, max, min, a count, parity, or something bigger like a histogram. It works in parallel <em>if the combine is associative</em>: \((x \oplus y) \oplus z = x \oplus (y \oplus z)\). The base case starts at a value that changes nothing: 0 for a sum, 1 for a product, MIN_VALUE for a max.</p>
+    <p>The same shape answers: is 17 in the array? How many items are divisible by 5? Is it sorted? What is the leftmost item divisible by 20?</p>
+  </div>
+
+  <div class="check" data-id="cse332-w8-l19-qc-list">
+    <p>Quick check: can ForkJoin sum a linked list of \(n\) items in less than \(\Theta(n)\) time, given enough processors?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-l19-qc-list"> No: just reaching the middle node to split takes \(n/2\) steps<span class="why" hidden>Right: an array splits by index at once, and a balanced tree by its two children. A list must be walked.</span></label>
+      <label><input type="radio" name="cse332-w8-l19-qc-list"> Yes, the same as an array<span class="why" hidden>An array finds its middle by index in one step. To find a list's middle you follow next pointers n/2 times.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w8-l19-qc-min" data-grader="text" data-answer="Integer.MAX_VALUE|MAX_VALUE|max_value|integer.max_value">
+    <p>Quick check: turn MaxTask into a MinTask. What should the base case's <code>ans</code> start at?</p>
+    <div class="row"><span class="gap"><code>int ans =</code><input type="text" aria-label="Your answer" placeholder="?"></span><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L19: MAP -->
+<section class="page" id="l19-map" data-title="Map: one answer per item">
+  <p class="where">Lecture 19 · <span class="today-chip" data-date="2026-11-18">Wed Nov 18</span></p>
+  <a class="code-tab" href="#l19-code" target="_blank" rel="noopener">Open the Lecture 19 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Map: one answer per item</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: adding two vectors</p>
+    <p class="example-q">sum[i] = a[i] + b[i] for every i. There's no single answer to return, so what does each task hand back?</p>
+    <pre class="code">class AddTask extends RecursiveAction {
+  int lo, hi; int[] a, b, sum;
+  AddTask(int[] a, int[] b, int[] sum, int l, int h) { /* store all five */ }
+  protected void compute() {
+    if (hi - lo &lt; SEQUENTIAL_CUTOFF) {
+      for (int i = lo; i &lt; hi; i++) sum[i] = a[i] + b[i];
+    } else {
+      AddTask left = new AddTask(a, b, sum, lo, (hi + lo) / 2);
+      AddTask right = new AddTask(a, b, sum, (hi + lo) / 2, hi);
+      left.fork();
+      right.compute();
+      left.join();
+    }
+  }
+}</pre>
+    <div class="steps">
+      <ol>
+        <li data-ask="What does compute return?">Nothing: it's a <code>RecursiveAction</code>. Each task writes its own slots of the shared <code>sum</code> array, which lives on the heap where every thread sees it.</li>
+        <li data-ask="Then why join at all?">So the caller knows the left half's slots are written before it returns. Without the join, <code>sum</code> could be read half-filled.</li>
+        <li data-ask="Can two tasks write the same slot?">No: the ranges never overlap, so no two threads touch one index. That's why a map is safe.</li>
+      </ol>
+    </div>
+  </div>
+
+  <h2>Map, then reduce</h2>
+  <div class="example">
+    <p class="example-head">Worked example: the lecture's odd-length product</p>
+    <p class="example-q">Multiply together the lengths of the odd-length strings in ["map", "fork", "prefix", "sum", "array", "tree"].</p>
+    <div class="steps board"><ol>
+      <li><span class="lab">map</span><span class="mth">lengths: [3, 4, 6, 3, 5, 4]</span><span class="note">one per item</span></li>
+      <li><span class="lab">map</span><span class="mth">odd stays, even → 1: [3, 1, 1, 3, 5, 1]</span><span class="note">1 changes no product</span></li>
+      <li><span class="lab">reduce</span><span class="mth">\(3 \cdot 1 \cdot 1 \cdot 3 \cdot 5 \cdot 1 = 45\)</span><span class="note">× is associative</span></li>
+    </ol></div>
+  </div>
+  <div class="rule"><p><strong>The rule.</strong> A map makes an output the same size as its input, each slot from its own item: <code>out[i] = f(arr[i])</code>, or from several arrays at the same index. One task could do all three steps above at once; splitting them into map and reduce matters because some languages for parallel work build them in. Pack is the third of the trio (<a href="#l19-pack">Pack: keep only some</a>).</p></div>
+
+  <div class="check" data-id="cse332-w8-l19-qc-zero" data-grader="exact" data-answer="0" data-miscon='{"45":"zero-kills"}'>
+    <p>Quick check: someone maps even lengths to 0 instead of 1. What does the product come out as?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w8-l19-qc-shape">
+    <p>Quick check: "replace every negative item with 0" is which?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-l19-qc-shape"> A map<span class="why" hidden>Right: one output per item, same size, each from its own item.</span></label>
+      <label><input type="radio" name="cse332-w8-l19-qc-shape"> A reduce<span class="why" hidden>A reduce ends with one value. This ends with a whole array.</span></label>
+      <label><input type="radio" name="cse332-w8-l19-qc-shape"> A pack<span class="why" hidden>A pack drops items. Here every item stays; some just become 0.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L19: PREFIX -->
+<section class="page" id="l19-prefix" data-title="Prefix sum in two passes">
+  <p class="where">Lecture 19 · <span class="today-chip" data-date="2026-11-18">Wed Nov 18</span></p>
+  <a class="code-tab" href="#l19-code" target="_blank" rel="noopener">Open the Lecture 19 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Prefix sum in two passes</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: the lecture's array</p>
+    <p class="example-q">Given input = [10, 16, 4, 18, 8, 2, 14, 9], fill output[i] = input[0] + … + input[i] without the one-after-another loop. Each node of the tree is a task for one range [lo, hi); it stores <code>sum</code>, the total of its range, and <code>fromLeft</code>, the total of everything in [0, lo).</p>
+    <div class="pp-step" data-arr="10 16 4 18 8 2 14 9"></div>
+  </div>
+  <div class="rule">
+    <p><strong>The rule.</strong></p>
+    <ul>
+      <li>Pass 1, up: a leaf's sum is its item; a parent's sum = left.sum + right.sum.</li>
+      <li>Pass 2, down: the root's fromLeft is 0. A left child takes its parent's fromLeft. A right child takes parent's fromLeft + its left sibling's sum.</li>
+      <li>Output: output[i] = leaf.fromLeft + input[i]. With a cutoff, a leaf covers several items: its first is fromLeft + input[lo], then a plain loop.</li>
+      <li>Each pass is a fork-join over the tree, so its levels run in parallel: about \(\log n\) levels instead of \(n\) steps.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse332-w8-l19-qc-change" data-grader="exact" data-answer="6" data-miscon='{"1":"inclusive-out","5":"inclusive-out"}'>
+    <p>Quick check: input[2] changes from 4 to 5. How many of the 8 outputs change?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w8-l19-qc-leaf">
+    <p>Quick check: in the finished tree, leaf [5, 6) has fromLeft 56. Which output is also 56?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-l19-qc-leaf"> output[4]<span class="why" hidden>Right: everything left of index 5 is input[0..4], which is exactly output[4].</span></label>
+      <label><input type="radio" name="cse332-w8-l19-qc-leaf"> output[5]<span class="why" hidden>output[5] adds input[5] = 2 on top: 58. fromLeft stops just before the range.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L19: PACK -->
+<section class="page" id="l19-pack" data-title="Pack: keep only some">
+  <p class="where">Lecture 19 · <span class="today-chip" data-date="2026-11-18">Wed Nov 18</span></p>
+  <a class="code-tab" href="#l19-code" target="_blank" rel="noopener">Open the Lecture 19 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Pack: keep only some</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: keep the items over 9</p>
+    <p class="example-q">From [10, 16, 4, 18, 8, 2, 14, 9], make a new array of the items with x &gt; 9, in their order. In parallel, each kept item has to know its slot in the output without counting one by one. How?</p>
+    <div class="pk-step" data-arr="10 16 4 18 8 2 14 9" data-test="&gt; 9"></div>
+  </div>
+  <div class="rule">
+    <p><strong>The rule.</strong> Pack (also called filter) is three parallel steps:</p>
+    <ol>
+      <li>Map: <code>bits[i] = 1</code> if input[i] passes the test, else 0.</li>
+      <li>Prefix sum of bits: <code>bitsum[i]</code> counts the kept items in input[0..i], including i. The output's length is the last one.</li>
+      <li>Map: if <code>bits[i] == 1</code>, <code>output[bitsum[i] - 1] = input[i]</code>.</li>
+    </ol>
+  </div>
+  <pre class="code">public int[] parallelPack(int[] arr) {
+  int[] map = new int[arr.length];
+  POOL.invoke(new MapTask(arr, map, 0, arr.length));       // 1. bits
+  int[] prefix = parallelPrefixSum(map);                    // 2. bitsum
+  int[] pack = new int[prefix[prefix.length - 1]];
+  POOL.invoke(new PopulateTask(arr, map, prefix, pack, 0, arr.length)); // 3.
+  return pack;
+}</pre>
+
+  <div class="check" data-id="cse332-w8-l19-qc-18" data-grader="exact" data-answer="2" data-miscon='{"3":"no-minus-one","1":"bits-not-sum"}'>
+    <p>Quick check: at which index of the output does 18 land?</p>
+    <div class="row"><span class="gap"><code>output[</code><input type="text" aria-label="Your answer" placeholder="?"><code>]</code></span><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w8-l19-qc-len">
+    <p>Quick check: why can't step 3 begin before step 2 has finished?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-l19-qc-len"> The output's length and every slot come from bitsum<span class="why" hidden>Right: the array can't be made until the last bitsum is known, and each item's slot is its bitsum − 1.</span></label>
+      <label><input type="radio" name="cse332-w8-l19-qc-len"> Two kept items might want the same slot<span class="why" hidden>Once bitsum is done, kept items have different bitsums, so different slots. The wait is for bitsum itself.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L19: PRACTICE -->
+<section class="page" id="l19-practice" data-title="Lecture 19 practice">
+  <p class="where">Lecture 19 · <span class="today-chip" data-date="2026-11-18">Wed Nov 18</span></p>
+  <a class="code-tab" href="#l19-code" target="_blank" rel="noopener">Open the Lecture 19 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Lecture 19 practice</h1>
+  <div class="prose"><p>Made-up arrays through the lecture's patterns, then traps. Each part checks on its own.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Reduce and map</h2>
+  <p class="note">Lessons: <a href="#l19-reduce">Reduce</a> · <a href="#l19-map">Map</a></p>
+  <article class="task" data-id="cse332-w8-l19-assoc" data-part-checks>
+    <h2>1. Can it be a parallel reduction?</h2>
+    <p class="prompt">A fork-join reduction combines the two halves' results with the operation. Does it get the same answer as the plain loop, for every array?</p>
+    <div class="answer-spec" data-part="max" data-grader="yesno" data-answer="yes" data-label="\(\max(x, y)\)"></div>
+    <div class="answer-spec" data-part="prod" data-grader="yesno" data-answer="yes" data-label="\(x \cdot y\)"></div>
+    <div class="answer-spec" data-part="sub" data-grader="yesno" data-answer="no" data-miscon='{"yes":"not-assoc"}' data-label="\(x - y\)"></div>
+    <div class="answer-spec" data-part="avg" data-grader="yesno" data-answer="no" data-miscon='{"yes":"not-assoc"}' data-label="\(\frac{x + y}{2}\), the average of the two"></div>
+    <ol class="hints"><li>Try [8, 3, 2, 1] both ways: \(((a \oplus b) \oplus c) \oplus d\) against \((a \oplus b) \oplus (c \oplus d)\).</li></ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">max</span><span class="mth">\(\max\) of maxes is the max</span><span class="note">associative</span></li>
+      <li><span class="lab">×</span><span class="mth">\(((8 \cdot 3) \cdot 2) \cdot 1 = 48 = (8 \cdot 3) \cdot (2 \cdot 1)\)</span><span class="note">associative</span></li>
+      <li><span class="lab">−</span><span class="mth">\(2\) against \(4\)</span><span class="note">not associative</span></li>
+      <li><span class="lab">avg</span><span class="mth">loop on [8, 0, 0]: \(\frac{\frac{8 + 0}{2} + 0}{2} = 2\); split: \(\frac{8 + \frac{0 + 0}{2}}{2} = 4\)</span><span class="note">not associative</span></li>
+      <li class="wide answer">yes, yes, no, no. (An average works as a reduction if each half returns its sum and its count.)</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w8-l19-odd" data-part-checks>
+    <h2>2. Map, map, reduce</h2>
+    <p class="prompt">Multiply together the lengths of the odd-length strings in ["heap", "sort", "graph", "fork", "map"], the lecture's way: map to lengths, map even lengths to 1, then reduce with ×.</p>
+    <div class="answer-spec" data-part="even" data-grader="exact" data-answer="1" data-miscon='{"0":"zero-kills"}' data-label="what each even length maps to"></div>
+    <div class="answer-spec" data-part="prod" data-grader="exact" data-answer="15" data-miscon='{"0":"zero-kills"}' data-label="the product"></div>
+    <ol class="hints"><li>Lengths: 4, 4, 5, 4, 3.</li></ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">map</span><span class="mth">[4, 4, 5, 4, 3]</span><span class="note">lengths</span></li>
+      <li><span class="lab">map</span><span class="mth">[1, 1, 5, 1, 3]</span><span class="note">even → 1</span></li>
+      <li><span class="lab">reduce</span><span class="mth">\(1 \cdot 1 \cdot 5 \cdot 1 \cdot 3 = 15\)</span><span class="note"></span></li>
+      <li class="wide answer">1; 15.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Prefix sum</h2>
+  <p class="note">Lesson: <a href="#l19-prefix">Prefix sum in two passes</a></p>
+  <article class="task" data-id="cse332-w8-l19-prefix" data-part-checks>
+    <h2>3. Fill in the tree</h2>
+    <p class="prompt">Run the two-pass prefix sum on input = [3, 1, 4, 1, 5, 9, 2, 6], halving down to single items.</p>
+    <div class="pp-pic" data-arr="3 1 4 1 5 9 2 6" data-op="sum" data-dir="left" data-at="0"></div>
+    <div class="answer-spec" data-part="root" data-grader="exact" data-answer="31" data-label="the root's sum"></div>
+    <div class="answer-spec" data-part="r48" data-grader="exact" data-answer="9" data-miscon='{"0":"parent-only","31":"with-self"}' data-label="fromLeft of [4, 8)"></div>
+    <div class="answer-spec" data-part="r68" data-grader="exact" data-answer="23" data-miscon='{"9":"parent-only","31":"with-self"}' data-label="fromLeft of [6, 8)"></div>
+    <div class="answer-spec" data-part="o6" data-grader="exact" data-answer="25" data-miscon='{"23":"inclusive-out"}' data-label="output[6]"></div>
+    <ol class="hints">
+      <li>Pass 1 first: [0, 4) sums to 9 and [4, 6) to 14.</li>
+      <li>[6, 8) is a right child: its parent [4, 8) gives its fromLeft, plus the sum of its left sibling [4, 6).</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="pp-pic" data-arr="3 1 4 1 5 9 2 6" data-op="sum" data-dir="left" data-at="4" data-say></div></li>
+      <li><div class="pp-pic" data-arr="3 1 4 1 5 9 2 6" data-op="sum" data-dir="left" data-at="6" data-say></div></li>
+      <li><div class="pp-pic" data-arr="3 1 4 1 5 9 2 6" data-op="sum" data-dir="left" data-say></div></li>
+      <li class="answer">31; 9; \(9 + 14 = 23\); \(23 + 2 = 25\).</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Pack</h2>
+  <p class="note">Lesson: <a href="#l19-pack">Pack: keep only some</a></p>
+  <article class="task" data-id="cse332-w8-l19-pack" data-part-checks>
+    <h2>4. Keep the items over 10</h2>
+    <p class="prompt">Pack input = [7, 12, 3, 15, 9, 20, 1, 11] with the test x &gt; 10.</p>
+    <div class="answer-spec" data-part="len" data-grader="exact" data-answer="4" data-label="the output's length"></div>
+    <div class="answer-spec" data-part="b5" data-grader="exact" data-answer="3" data-miscon='{"1":"bits-not-sum"}' data-label="bitsum[5]"></div>
+    <div class="answer-spec" data-part="at20" data-grader="exact" data-answer="2" data-miscon='{"3":"no-minus-one"}' data-before="20 lands at output[" data-after="]" data-label="where 20 lands"></div>
+    <ol class="hints"><li>bits = [0, 1, 0, 1, 0, 1, 0, 1].</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="pk-pic" data-arr="7 12 3 15 9 20 1 11" data-test="&gt; 10" data-say></div></li>
+      <li class="answer">4; 3; output[3 − 1] = output[2].</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements. Each one hides a condition.</p>
+  <article class="task" data-id="cse332-w8-l19-trap-same" data-part-checks data-compact>
+    <h2>A fork-join reduction returns the same answer as the plain loop.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: when the combine is associative (sum, max). Subtraction on [8, 3, 2, 1] gives 2 by loop and 4 by tree.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w8-l19-trap-right" data-part-checks data-compact>
+    <h2>A right child's fromLeft equals its parent's fromLeft.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: only when its left sibling sums to 0, as in [0, 0, 5, 7]. Otherwise it adds the sibling's sum: [4, 8) in the lecture's tree gets \(0 + 48\).</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w8-l19-trap-len" data-part-checks data-compact>
+    <h2>Pack's output length is the last entry of bitsum.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: the last bitsum counts every kept item. If nothing passes, it is 0 and the output is empty.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w8-l19-trap-list" data-part-checks data-compact>
+    <h2>Fork-join sums a linked list in less than \(\Theta(n)\) time, given enough processors.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="never" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never (for \(n &gt; 1\)): splitting needs the middle node, and reaching it walks \(n/2\) links. Arrays and balanced trees split at once.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S8: GOALS -->
+<section class="page" id="s8-goals" data-title="What Section 8 is for">
+  <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-19">Thu Nov 19</span> · Writing parallel programs</p>
+  <h1>What this section is for</h1>
+  <p class="lede">You've seen ForkJoin sum an array. Can you write a new one from a blank file, and bend the prefix tree to new jobs? And how much faster can more processors make it?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>The recipe.</strong> Base case, split at mid, fork left, compute right, join left, combine; invoke from a pool.</li>
+    <li><strong>The combine is the design.</strong> Sometimes a task must return more than the answer (Parity's evenness, SecondSmallest's two values).</li>
+    <li><strong>Prefix variants.</strong> Suffix flips which child adds its sibling; min swaps + for min and 0 for ∞.</li>
+    <li><strong>Work and span.</strong> Work: time on 1 processor, all the tasks added up. Span: time with unlimited processors, the heaviest chain.</li>
+    <li><strong>Amdahl's law.</strong> If a fraction \(S\) must run sequentially, the speedup on \(P\) processors is at most \(\frac{1}{S + (1 - S)/P}\), never more than \(1/S\).</li>
+  </ul>
+
+  <div class="check" data-id="cse332-w8-s8-qc-guess">
+    <p>Guess first (<a href="#s8-work">Work, span and Amdahl's law</a> answers it): a program does 20% of its work sequentially. With as many processors as you like, how much faster can it get?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-s8-qc-guess"> At most 5 times<span class="why" hidden>Right: even if the other 80% takes no time, the 20% remains: 1 / 0.2 = 5.</span></label>
+      <label><input type="radio" name="cse332-w8-s8-qc-guess"> As fast as you like, with enough processors<span class="why" hidden>The sequential 20% can't be split, however many processors there are.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#s8-recipe">The ForkJoin recipe</a></li>
+    <li><a href="#s8-combine">When combining is the hard part</a></li>
+    <li><a href="#s8-scan">Suffix and min: same tree, new rules</a></li>
+    <li><a href="#s8-work">Work, span and Amdahl's law</a></li>
+  </ol>
+  <p class="line">Then <a href="#s8-practice">Section 8 practice</a>. ForkJoin is <a href="#l18-forkjoin">Lecture 18</a>; the prefix tree is <a href="#l19-prefix">Lecture 19</a>.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S8: RECIPE -->
+<section class="page" id="s8-recipe" data-title="The ForkJoin recipe">
+  <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-19">Thu Nov 19</span></p>
+  <h1>The ForkJoin recipe</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: LessThan7, the section's first exercise</p>
+    <p class="example-q">Count the items under 7 in arr = [21, 7, 6, 8, 17, 1] (the answer is 2), with \(O(n)\) work and \(O(\log n)\) span. Here is the section's solution's <code>compute</code>, run with <code>CUTOFF = 2</code>:</p>
+    <div class="fj-step" data-arr="21 7 6 8 17 1" data-cutoff="2" data-base="le" data-spawn="one" data-kind="lt7"></div>
+  </div>
+  <div class="rule">
+    <p><strong>The recipe.</strong> Every exercise in the section's starter code fills in the same three places:</p>
+    <ol>
+      <li><strong>Base case</strong>: <code>hi - lo &lt;= CUTOFF</code>, a plain loop over <code>[lo, hi)</code> (here: count items under 7).</li>
+      <li><strong>Recursive case</strong>: <code>mid = lo + (hi - lo) / 2</code>; two tasks for <code>[lo, mid)</code> and <code>[mid, hi)</code>; <code>left.fork()</code>, <code>right.compute()</code>, <code>left.join()</code>, in that order.</li>
+      <li><strong>Combine</strong>: here <code>leftResult + rightResult</code>. Then the top method sets the cutoff and calls <code>POOL.invoke(new LessThan7Task(arr, 0, arr.length))</code>.</li>
+    </ol>
+  </div>
+  <p class="note">The base case's range can be uneven: 6 items split 3 and 3, and 3 splits 1 and 2.</p>
+
+  <div class="check" data-id="cse332-w8-s8-qc-mid">
+    <p>Quick check: the section writes <code>mid = lo + (hi - lo) / 2</code>. For lo = 3, hi = 6, what is mid, and is it the same as <code>(lo + hi) / 2</code>?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-s8-qc-mid"> 4, the same<span class="why" hidden>Right: 3 + 3/2 = 3 + 1 = 4, and 9/2 = 4. The first form just can't overflow when lo + hi is huge.</span></label>
+      <label><input type="radio" name="cse332-w8-s8-qc-mid"> 4.5<span class="why" hidden>These are ints: 3/2 is 1, so mid = 4.</span></label>
+      <label><input type="radio" name="cse332-w8-s8-qc-mid"> 5, unlike (lo + hi) / 2<span class="why" hidden>(hi − lo) / 2 = 3/2 = 1 in int division, so mid = 3 + 1 = 4, same as 9/2.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w8-s8-qc-lt7cut1" data-grader="exact" data-answer="6">
+    <p>Quick check: the section's tests set <code>cutoff = 1</code> ("fully parallel"). How many threads does LessThan7 use on these 6 items then?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S8: COMBINE -->
+<section class="page" id="s8-combine" data-title="When combining is the hard part">
+  <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-19">Thu Nov 19</span></p>
+  <h1>When combining is the hard part</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: Parity</p>
+    <p class="example-q">parity(arr) is true when arr has an even number of even numbers: [1, 7, 4, 3, 6] → true (two evens). Each half reports true or false for itself. How do you combine two of those into the answer for the whole range?</p>
+    <div class="steps">
+      <ol>
+        <li data-ask="What does each half's boolean mean?">true: that half has an even count of evens. false: an odd count.</li>
+        <li data-ask="When is the total count even?">even + even and odd + odd are even; even + odd is odd. So the whole is true exactly when the halves agree.</li>
+        <li data-ask="So what's the combine?"><code>return (leftResult &amp;&amp; rightResult) || (!leftResult &amp;&amp; !rightResult);</code> which is <code>leftResult == rightResult</code>.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="pair">
+    <div><h3>Combine with <code>&amp;&amp;</code></h3><p>[2, 1, 4, 3]: [2, 1] has one even (false), [4, 3] has one even (false).</p><p><code>false &amp;&amp; false</code> = false.</p><p class="verdict no">Wrong: 2 and 4 are two evens.</p></div>
+    <div><h3>Combine with <code>==</code></h3><p>Same halves: false and false.</p><p><code>false == false</code> = true.</p><p class="verdict yes">Right: odd + odd is even.</p></div>
+  </div>
+
+  <h2>Returning more than the answer</h2>
+  <div class="example">
+    <p class="example-head">Worked example: SecondSmallest</p>
+    <p class="example-q">Find the second smallest of distinct ints. If each half only returned its own second smallest, could you combine them? Left [5, 1, 7] gives 5; right [3, 2, 9] gives 3.</p>
+    <div class="steps">
+      <ol>
+        <li data-ask="Is the answer 3 or 5?">Neither: the whole array's two smallest are 1 and 2, so the answer is 2, a value neither half reported.</li>
+        <li data-ask="What should each half return instead?">Its two smallest, in a small object: <code>class TwoSmallest { int smallest, secondSmallest; }</code>. Left gives (1, 5), right gives (2, 3).</li>
+        <li data-ask="And the combine?">The two smallest of the four values 1, 2, 5, 3: (1, 2). The section's solution runs its sequential loop on those four. <code>parallelSecondSmallest</code> returns <code>result.secondSmallest</code>: 2.</li>
+      </ol>
+    </div>
+  </div>
+  <div class="rule"><p><strong>The rule.</strong> A task returns whatever the combine needs, which may be more than the final answer: a boolean for evenness, a pair for second smallest. Fill the base case's pair with <code>Integer.MAX_VALUE</code> so a range of one item still works. A task that writes results into an array instead (PowMod replaces each <code>arr[i]</code> with \(arr[i]^p \bmod m\)) is a <code>RecursiveAction</code> with nothing to combine.</p></div>
+
+  <div class="check" data-id="cse332-w8-s8-qc-parity">
+    <p>Quick check: the left half's parity is true and the right half's is false. The whole range is?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-s8-qc-parity"> false<span class="why" hidden>Right: even + odd is odd, so the halves disagree and the whole is false.</span></label>
+      <label><input type="radio" name="cse332-w8-s8-qc-parity"> true<span class="why" hidden>true means an even count. An even count plus an odd count is odd.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w8-s8-qc-two" data-grader="exact" data-answer="3" data-miscon='{"6":"second-from-one-side","4":"second-from-one-side"}'>
+    <p>Quick check: left returns (smallest 1, second 6), right returns (3, 4). What is the whole range's second smallest?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S8: SCAN -->
+<section class="page" id="s8-scan" data-title="Suffix and min: same tree, new rules">
+  <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-19">Thu Nov 19</span></p>
+  <h1>Suffix and min: same tree, new rules</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: worksheet problems 0a, 0b and 1</p>
+    <p class="example-q">On input = [8, 9, 6, 3, 2, 5, 7, 4] with no sequential cutoff: the prefix sum, the suffix sum output[i] = input[i] + … + input[n − 1], and the prefix min output[i] = min(input[0], …, input[i]). What changes in the tree each time? Pick one and step through.</p>
+    <div class="pp-step" data-arr="8 9 6 3 2 5 7 4" data-variants="sum left|sum right|min left"></div>
+  </div>
+  <div class="table-wrap"><table class="vals ops">
+    <thead><tr><th></th><th>prefix sum</th><th>suffix sum</th><th>prefix min</th></tr></thead>
+    <tr><th>leaf</th><td>sum = input[i]</td><td>sum = input[i]</td><td>min = input[i]</td></tr>
+    <tr><th>parent</th><td>left.sum + right.sum</td><td>left.sum + right.sum</td><td>min(left.min, right.min)</td></tr>
+    <tr><th>root</th><td>fromLeft = 0</td><td>fromRight = 0</td><td>fromLeft = ∞ (nothing yet)</td></tr>
+    <tr><th>left child</th><td>p.fromLeft</td><td>p.fromRight + p.right.sum</td><td>p.fromLeft</td></tr>
+    <tr><th>right child</th><td>p.fromLeft + p.left.sum</td><td>p.fromRight</td><td>min(p.fromLeft, p.left.min)</td></tr>
+    <tr><th>output[i]</th><td>fromLeft + input[i]</td><td>fromRight + input[i]</td><td>min(fromLeft, input[i])</td></tr>
+  </table></div>
+  <div class="rule"><p><strong>The rule.</strong> Suffix mirrors prefix: now the <em>left</em> child is the one that adds its sibling, because the sibling's items lie to its right. Min swaps + for min, and the start 0 for something no item beats, ∞ (the official answers write the root's as blank). Any associative operation works the same way.</p></div>
+
+  <div class="check" data-id="cse332-w8-s8-qc-suffroot" data-grader="exact" data-answer="18" data-miscon='{"0":"parent-only","26":"with-self"}'>
+    <p>Quick check: in the suffix tree, what is fromRight of [0, 4)? (Its sibling [4, 8) holds 2, 5, 7, 4.)</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w8-s8-qc-max">
+    <p>Quick check: for a prefix <em>max</em>, what should the root's fromLeft be?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-s8-qc-max"> −∞ (or Integer.MIN_VALUE)<span class="why" hidden>Right: it must lose to every item, the way ∞ does for min.</span></label>
+      <label><input type="radio" name="cse332-w8-s8-qc-max"> 0<span class="why" hidden>0 would beat every negative item: the prefix max of [−3, −5] would come out 0.</span></label>
+      <label><input type="radio" name="cse332-w8-s8-qc-max"> ∞<span class="why" hidden>∞ would win every max, so every output would be ∞.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S8: WORK -->
+<section class="page" id="s8-work" data-title="Work, span and Amdahl's law">
+  <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-19">Thu Nov 19</span> · Lecture 20 (Fri Nov 20) covers this; its materials are not posted yet.</p>
+  <h1>Work, span and Amdahl's law</h1>
+
+  <div class="words">
+    <div class="word">
+      <h3>Work</h3>
+      <p>The running time on one processor: add up the work of every task.</p>
+    </div>
+    <div class="word">
+      <h3>Span</h3>
+      <p>The running time with unlimited processors: the heaviest chain of tasks that must run one after another.</p>
+    </div>
+  </div>
+
+  <div class="example">
+    <p class="example-head">Worked example: worksheet problem 3d</p>
+    <p class="example-q">Each box is a task and how long it takes; an arrow means the first must finish before the second starts. What are the work and the span?</p>
+    <div class="dag" data-dag="s8"></div>
+    <div class="steps">
+      <ol>
+        <li data-ask="Work?">Every task, one processor: \(1 + 2 + 2 + 2 + 4 + 1 + 1 = 13\).</li>
+        <li data-ask="Span?">Try each chain from T1 to a bottom task: T1 → T2 → T5 is \(1 + 2 + 4 = 7\) (so is T1 → T3 → T5); T1 → T3 → T6 is \(1 + 2 + 1 = 4\); T1 → T4 → T7 is \(1 + 2 + 1 = 4\). The heaviest is 7.<div class="dag" data-dag="s8" data-hl></div></li>
+        <li data-ask="Do more processors change them?">Neither. Work is fixed at one processor and span at unlimited ones; the real time on \(P\) processors lies between \(\text{span}\) and \(\text{work}\).</li>
+      </ol>
+    </div>
+  </div>
+
+  <h2>Amdahl's law</h2>
+  <div class="example">
+    <p class="example-head">Worked example: worksheet problem 3e</p>
+    <p class="example-q">20% of a program's work must run sequentially; the rest splits perfectly. What's the best speedup with 4 processors? With 8?</p>
+    <div class="steps board"><ol>
+      <li><span class="lab">law</span><span class="mth">\(\dfrac{T_1}{T_P} \le \dfrac{1}{S + \frac{1 - S}{P}}\)</span><span class="note">\(S\) = sequential fraction</span></li>
+      <li><span class="lab">P = 4</span><span class="mth">\(\dfrac{1}{0.2 + \frac{0.8}{4}} = \dfrac{1}{0.4} = 2.5\)</span><span class="note"></span></li>
+      <li><span class="lab">P = 8</span><span class="mth">\(\dfrac{1}{0.2 + \frac{0.8}{8}} = \dfrac{1}{0.3} = 3.33\ldots\)</span><span class="note"></span></li>
+      <li><span class="lab">compare</span><span class="mth">4 more processors add only \(0.83\)</span><span class="note">diminishing returns</span></li>
+    </ol></div>
+  </div>
+  <div class="rule"><p><strong>The rule.</strong> Speedup on \(P\) processors is \(T_1 / T_P\). With sequential fraction \(S\) it is at most \(\frac{1}{S + (1 - S)/P}\), and never more than \(\frac{1}{S}\) however large \(P\) grows. <em>If</em> \(S = 0\), \(P\) processors could give \(P\) times.</p></div>
+
+  <div class="check" data-id="cse332-w8-s8-qc-inf" data-grader="exact" data-answer="5" data-miscon='{"2.5":"amdahl-limit"}'>
+    <p>Quick check: same program, unlimited processors. What's the best speedup?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w8-s8-qc-t6">
+    <p>Quick check: in the task graph above, T6's work grows from 1 to 4. Does the span change?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-s8-qc-t6"> No: T1 → T3 → T6 becomes 1 + 2 + 4 = 7, a tie<span class="why" hidden>Right: the heaviest chain is still 7.</span></label>
+      <label><input type="radio" name="cse332-w8-s8-qc-t6"> Yes: it grows by 3<span class="why" hidden>T6 isn't on the heaviest chain. Its chain grows from 4 to 7, which only ties.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S8: PRACTICE -->
+<section class="page" id="s8-practice" data-title="Section 8 practice">
+  <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-19">Thu Nov 19</span></p>
+  <h1>Section 8 practice</h1>
+  <div class="prose"><p>The section's own exercises with their official answers (the starter code's CountStrs, Parity and SecondSmallest, and worksheet problems 0 to 3), one made-up task graph, then traps.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Writing ForkJoin</h2>
+  <p class="note">Lessons: <a href="#s8-recipe">The ForkJoin recipe</a> · <a href="#s8-combine">When combining is the hard part</a></p>
+  <article class="task" data-id="cse332-w8-s8-countstrs" data-part-checks>
+    <h2>1. CountStrs</h2>
+    <p class="prompt">CountStrs counts the items equal to a target string, built exactly like LessThan7 (base case <code>hi - lo &lt;= CUTOFF</code>, fork left, compute right). Run it on arr = ["h", "ee", "llll", "llll", "oo", "llll"] with target "llll" and <code>CUTOFF = 2</code>.</p>
+    <div class="answer-spec" data-part="threads" data-grader="exact" data-answer="4" data-label="how many threads, counting the first"></div>
+    <div class="answer-spec" data-part="right" data-grader="exact" data-answer="2" data-miscon='{"3":"count-target"}' data-label="what the task for [3, 6) returns"></div>
+    <div class="answer-spec" data-part="eq" data-grader="choice" data-answer="equals" data-options="equals:arr[i].equals(targetStr)|eqeq:arr[i] == targetStr" data-label="the base case's test"></div>
+    <ol class="hints"><li>Same tree as LessThan7 on 6 items: [0, 3) and [3, 6), each split 1 and 2.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>[3, 6) holds "llll", "oo", "llll": 2 matches. The whole array has 3. The tree has 4 base cases, so 4 threads.</li>
+      <li><code>==</code> compares references: two equal strings made separately can be different objects. The solution uses <code>.equals</code>.</li>
+      <li class="answer">4; 2; <code>arr[i].equals(targetStr)</code>.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w8-s8-parity" data-part-checks>
+    <h2>2. Parity on [2, 1, 4, 3]</h2>
+    <p class="prompt">Parity returns true when the array has an even number of even numbers. With <code>CUTOFF = 2</code>, [2, 1, 4, 3] splits once into [2, 1] and [4, 3].</p>
+    <div class="answer-spec" data-part="left" data-grader="choice" data-answer="false" data-options="true:true|false:false" data-label="the left half's result"></div>
+    <div class="answer-spec" data-part="right" data-grader="choice" data-answer="false" data-options="true:true|false:false" data-label="the right half's result"></div>
+    <div class="answer-spec" data-part="whole" data-grader="choice" data-answer="true" data-options="true:true|false:false" data-label="the combined result"></div>
+    <ol class="hints"><li>Count evens in each half: one each.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Each half has one even, an odd count: false and false. The halves agree, so the whole is true: 2 and 4 are two evens.</li>
+      <li class="answer">false; false; true.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w8-s8-second" data-part-checks>
+    <h2>3. SecondSmallest's combine</h2>
+    <p class="prompt">The left half [4, 9, 6] returns TwoSmallest (4, 6); the right half [8, 5, 7] returns (5, 7).</p>
+    <div class="answer-spec" data-part="s1" data-grader="exact" data-answer="4" data-label="the combined smallest"></div>
+    <div class="answer-spec" data-part="s2" data-grader="exact" data-answer="5" data-miscon='{"6":"second-from-one-side"}' data-label="the combined second smallest"></div>
+    <ol class="hints"><li>Put all four values together: 4, 6, 5, 7.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>The two smallest of 4, 5, 6, 7 are 4 and 5. The left half's second smallest, 6, loses to the right half's smallest.</li>
+      <li class="answer">4; 5.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">The prefix tree</h2>
+  <p class="note">Lesson: <a href="#s8-scan">Suffix and min: same tree, new rules</a></p>
+  <article class="task" data-id="cse332-w8-s8-prefix" data-part-checks>
+    <h2>4. Prefix sum (worksheet 0a)</h2>
+    <p class="prompt">input = [8, 9, 6, 3, 2, 5, 7, 4], no sequential cutoff.</p>
+    <div class="answer-spec" data-part="r48" data-grader="exact" data-answer="26" data-miscon='{"0":"parent-only"}' data-label="fromLeft of [4, 8)"></div>
+    <div class="answer-spec" data-part="o5" data-grader="exact" data-answer="33" data-miscon='{"28":"inclusive-out"}' data-label="output[5]"></div>
+    <ol class="hints"><li>[4, 8) is the root's right child: 0 + the sum of [0, 4).</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="pp-pic" data-arr="8 9 6 3 2 5 7 4" data-op="sum" data-dir="left" data-say></div></li>
+      <li class="answer">\(8 + 9 + 6 + 3 = 26\); 33.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w8-s8-suffix" data-part-checks>
+    <h2>5. Suffix sum (worksheet 0b)</h2>
+    <p class="prompt">Same input, output[i] = input[i] + … + input[7]. Each node keeps <code>fromRight</code>, the sum of everything right of its range.</p>
+    <div class="answer-spec" data-part="leftrule" data-grader="choice" data-answer="add" data-options="same:p.fromRight|add:p.fromRight + p.right.sum|addl:p.fromRight + p.left.sum" data-label="a left child's fromRight"></div>
+    <div class="answer-spec" data-part="rightrule" data-grader="choice" data-answer="same" data-options="same:p.fromRight|add:p.fromRight + p.right.sum|addl:p.fromRight + p.left.sum" data-label="a right child's fromRight"></div>
+    <div class="answer-spec" data-part="o2" data-grader="exact" data-answer="27" data-miscon='{"21":"inclusive-out"}' data-label="output[2]"></div>
+    <ol class="hints"><li>For a left child, its sibling's items lie to its right.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="pp-pic" data-arr="8 9 6 3 2 5 7 4" data-op="sum" data-dir="right" data-say></div></li>
+      <li class="answer">p.fromRight + p.right.sum; p.fromRight; \(6 + 3 + 2 + 5 + 7 + 4 = 27\).</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w8-s8-min" data-part-checks>
+    <h2>6. Prefix min (worksheet 1)</h2>
+    <p class="prompt">Same input, output[i] = min(input[0], …, input[i]).</p>
+    <div class="answer-spec" data-part="r48" data-grader="exact" data-answer="3" data-miscon='{"0":"parent-only"}' data-label="fromLeft of [4, 8)"></div>
+    <div class="answer-spec" data-part="o5" data-grader="exact" data-answer="2" data-label="output[5]"></div>
+    <ol class="hints"><li>[4, 8)'s fromLeft = min(root's fromLeft, [0, 4)'s min) = min(∞, 3).</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="pp-pic" data-arr="8 9 6 3 2 5 7 4" data-op="min" data-dir="left" data-say></div></li>
+      <li class="answer">3; 2.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w8-s8-pack" data-part-checks>
+    <h2>7. Pack (worksheet 2)</h2>
+    <p class="prompt">Pack input = [12, 5, −8, 34, 6, 10, 2, 7], keeping the items less than 10.</p>
+    <div class="answer-spec" data-part="len" data-grader="exact" data-answer="5" data-label="the output's length"></div>
+    <div class="answer-spec" data-part="b4" data-grader="exact" data-answer="3" data-miscon='{"1":"bits-not-sum"}' data-label="bitsum[4]"></div>
+    <div class="answer-spec" data-part="o2" data-grader="exact" data-answer="6" data-miscon='{"-8":"no-minus-one"}' data-label="output[2]"></div>
+    <ol class="hints"><li>bits = [0, 1, 1, 0, 1, 0, 1, 1]. 10 is not less than 10.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><div class="pk-pic" data-arr="12 5 -8 34 6 10 2 7" data-test="&lt; 10" data-say></div></li>
+      <li class="answer">5; 3; 6 (output is [5, −8, 6, 2, 7]).</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Work, span, Amdahl</h2>
+  <p class="note">Lesson: <a href="#s8-work">Work, span and Amdahl's law</a></p>
+  <article class="task" data-id="cse332-w8-s8-dag" data-part-checks>
+    <h2>8. A new task graph</h2>
+    <p class="prompt">Each box shows its work; an arrow means the first finishes before the second starts.</p>
+    <div class="dag" data-dag="p8"></div>
+    <div class="answer-spec" data-part="work" data-grader="exact" data-answer="15" data-miscon='{"11":"work-is-span"}' data-label="the work"></div>
+    <div class="answer-spec" data-part="span" data-grader="exact" data-answer="11" data-miscon='{"15":"span-is-work","8":"span-wrong-chain","9":"span-wrong-chain"}' data-label="the span"></div>
+    <ol class="hints"><li>E has the most work and two ways in. Which of B or C reaches it on the heavier chain?</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Work: \(2 + 3 + 1 + 1 + 5 + 2 + 1 = 15\). Chains: A → B → E → G is \(2 + 3 + 5 + 1 = 11\); A → C → E → G is 9; A → B → D → G is 7; A → C → F → G is 6.<div class="dag" data-dag="p8" data-hl></div></li>
+      <li class="answer">15; 11.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w8-s8-amdahl" data-part-checks>
+    <h2>9. Amdahl (worksheet 3e)</h2>
+    <p class="prompt">20% of a program must run sequentially. \(\text{speedup} \le \frac{1}{S + (1 - S)/P}\).</p>
+    <div class="answer-spec" data-part="p4" data-grader="exact" data-answer="2.5" data-miscon='{"4":"amdahl-p","5":"amdahl-limit"}' data-label="best speedup, 4 processors"></div>
+    <div class="answer-spec" data-part="p8" data-grader="choice" data-answer="b" data-options="a:5|b:about 3.33|c:8" data-label="best speedup, 8 processors"></div>
+    <div class="answer-spec" data-part="pinf" data-grader="exact" data-answer="5" data-miscon='{"2.5":"amdahl-limit"}' data-label="best speedup, unlimited processors"></div>
+    <ol class="hints"><li>\(S = 0.2\), so \(1 - S = 0.8\). Divide only the 0.8 by \(P\).</li></ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">P = 4</span><span class="mth">\(1 / (0.2 + 0.2) = 2.5\)</span><span class="note"></span></li>
+      <li><span class="lab">P = 8</span><span class="mth">\(1 / (0.2 + 0.1) = 10/3\)</span><span class="note">about 3.33</span></li>
+      <li><span class="lab">P → ∞</span><span class="mth">\(1 / 0.2 = 5\)</span><span class="note">the limit</span></li>
+      <li class="wide answer">2.5; about 3.33; 5.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements.</p>
+  <article class="task" data-id="cse332-w8-s8-trap-span" data-part-checks data-compact>
+    <h2>Adding processors lowers the span.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="never" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never: span is defined with unlimited processors already. More processors can lower the real running time, down to the span, not the span itself.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w8-s8-trap-double" data-part-checks data-compact>
+    <h2>Doubling the processors doubles the best speedup.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: only if nothing is sequential (\(S = 0\)). With \(S = 0.2\), 4 to 8 processors goes from 2.5 to 3.33.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w8-s8-trap-six" data-part-checks data-compact>
+    <h2>With 20% of the work sequential, enough processors give a speedup of 6.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="never" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never: the limit is \(1 / 0.2 = 5\), reached only as \(P\) grows without end.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w8-s8-trap-le" data-part-checks data-compact>
+    <h2>The span is at most the work.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: the span adds up some of the tasks, the work adds up all of them. They are equal when the tasks form one chain.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ READINGS -->
+<section class="page" id="readings" data-title="Readings">
+  <h1>Readings</h1>
+  <div class="prose"><p>The reading for the parallelism weeks is Dan Grossman's notes, <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/sophomoricParallelismAndConcurrency.pdf" target="_blank" rel="noopener">A Sophomoric Introduction to Shared-Memory Parallelism and Concurrency</a>. The calendar assigns these sections:</p></div>
+  <div class="table-wrap">
+  <table class="plain">
+    <tr><th>Mon Nov 16 · ForkJoin</th><td>Grossman 2.1–3.4. <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/slides/cse332-26au-lec18-ForkJoin.pdf" target="_blank" rel="noopener">Slides (pdf)</a></td></tr>
+    <tr><th>Wed Nov 18 · Parallel Prefix</th><td>Grossman 3.5–3.6, 5.1–5.2. <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/slides/cse332-26au-lec19-ParallelPrefix.pdf" target="_blank" rel="noopener">Slides (pdf)</a></td></tr>
+    <tr><th>Thu Nov 19 · Section 8</th><td><a href="https://courses.cs.washington.edu/courses/cse332/26au/files/section/Section08-ForkJoin.pdf" target="_blank" rel="noopener">ForkJoin slides</a> · <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/section/ForkJoin_StarterCode.zip" target="_blank" rel="noopener">starter code</a> · <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/section/solution_code.zip" target="_blank" rel="noopener">solution code</a> · <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/section/Section08-ParallelPrefix.pdf" target="_blank" rel="noopener">Parallel Prefix slides</a> · <a href="https://docs.google.com/document/d/1e7xwzlcCY6t_c_8-MuEOikAL5X3sx01W/edit" target="_blank" rel="noopener">worksheet</a> · <a href="https://docs.google.com/document/d/1boMFg2CuGRW33dc9m3w7fCZm0kvJaduW/edit" target="_blank" rel="noopener">solutions</a></td></tr>
+    <tr><th>Fri Nov 20 · Analysis and Amdahl's Law</th><td>Grossman 4. Slides not posted yet.</td></tr>
+  </table>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ CHEATSHEET -->
+<section class="page" id="cheatsheet" data-title="Cheat sheet">
+  <h1>Week 8 cheat sheet</h1>
+  <p class="where">Print with <kbd>Ctrl</kbd>+<kbd>P</kbd>; only this page prints.</p>
+  <div class="cheat">
+    <section>
+      <h3>Threads</h3>
+      <p>Own program counter, stack, locals; one shared heap. <code>start()</code>: new thread runs <code>run()</code>. <code>run()</code> called directly: this thread, no parallelism. <code>join()</code>: wait; read results only after it.</p>
+    </section>
+    <section>
+      <h3>Divide and conquer</h3>
+      <p>Under the cutoff: loop. Else split at mid, start/fork left, run/compute right, join left, combine. Never join before the other half is going. One thread per base case.</p>
+    </section>
+    <section>
+      <h3>ForkJoin</h3>
+      <p><code>RecursiveTask&lt;V&gt;</code> (returns V) or <code>RecursiveAction</code>; <code>compute</code>; <code>fork</code>; <code>join</code> returns the answer; <code>POOL.invoke(task)</code> at the top.</p>
+    </section>
+    <section>
+      <h3>Reduce, map, pack</h3>
+      <p>Reduce: one result, combine must be associative, start at a value that changes nothing. Map: <code>out[i] = f(arr[i])</code>. Pack: bits (map), bitsum (prefix), <code>out[bitsum[i] - 1] = arr[i]</code>; length = last bitsum.</p>
+    </section>
+    <section>
+      <h3>Prefix sum</h3>
+      <p>Up: sum = left.sum + right.sum. Down: root 0; left child = parent's fromLeft; right child = parent's fromLeft + left sibling's sum. output[i] = fromLeft + input[i]. Suffix: mirror. Min: min, start ∞.</p>
+    </section>
+    <section>
+      <h3>Work, span, Amdahl</h3>
+      <p>Work: 1 processor, add every task. Span: unlimited processors, heaviest chain. Speedup \(\le \frac{1}{S + (1 - S)/P} &lt; \frac{1}{S}\).</p>
+    </section>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L18: CODE -->
+<section class="page" id="l18-code" data-title="Lecture 18 code">
+  <p class="where">Lecture 18 · reference</p>
+  <h1>Lecture 18 code</h1>
+  <div class="prose"><p>The lecture's code, step by step: <a href="#l18c-first">four threads</a> · <a href="#l18c-dc">divide and conquer</a> · <a href="#l18c-opt">one new thread per split</a> · <a href="#l18c-fj">ForkJoin</a>. (Small typos fixed: the field list uses <code>;</code>, and <code>–</code> is <code>-</code>.)</p></div>
+  <h2 id="l18c-first">First attempt: four threads</h2>
+  <pre class="code listing" data-file="SumThread">class SumThread extends java.lang.Thread {
+  int lo; int hi; int[] arr; int ans = 0;
+  SumThread(int[] a, int l, int h) { lo = l; hi = h; arr = a; }
+  public void run() { // override: no arguments, no return; fields hold input and output
+    for (int i = lo; i &lt; hi; i++)
+      ans += arr[i];
+  }
+}
+
+static int parallelSum(int[] arr) {
+  int len = arr.length;
+  int ans = 0;
+  SumThread[] threads = new SumThread[4];
+  for (int i = 0; i &lt; 4; i++) { // do parallel computations
+    threads[i] = new SumThread(arr, i*len/4, (i+1)*len/4);
+    threads[i].start(); // start, not run
+  }
+  for (int i = 0; i &lt; 4; i++) { // combine results
+    threads[i].join(); // wait for thread to finish!
+    ans += threads[i].ans;
+  }
+  return ans;
+}</pre>
+  <h2 id="l18c-dc">Divide and conquer with Thread</h2>
+  <pre class="code listing" data-file="SumThread-dc">public void run() { // override
+  if (hi - lo &lt; SEQUENTIAL_CUTOFF) // "base case"
+    for (int i = lo; i &lt; hi; i++) ans += arr[i];
+  else {
+    SumThread left = new SumThread(arr, lo, (hi + lo) / 2); // divide
+    SumThread right = new SumThread(arr, (hi + lo) / 2, hi); // divide
+    left.start(); // conquer
+    right.start();
+    left.join(); // wait
+    right.join();
+    ans = left.ans + right.ans; // combine
+  }
+}
+int sum(int[] arr) { // just make one thread!
+  SumThread t = new SumThread(arr, 0, arr.length);
+  t.run();
+  return t.ans;
+}</pre>
+  <h2 id="l18c-opt">One new thread per split</h2>
+  <pre class="code listing" data-file="SumThread-opt">    left.start(); // conquer in parallel in a new thread
+    right.run();  // conquer in this thread
+    left.join();  // don't move this up a line: why?
+    ans = left.ans + right.ans; // combine</pre>
+  <h2 id="l18c-fj">ForkJoin</h2>
+  <pre class="code listing" data-file="SumTask">class SumTask extends RecursiveTask&lt;Integer&gt; {
+  int lo; int hi; int[] arr; // fields to know what to do
+  SumTask(int[] a, int l, int h) { lo = l; hi = h; arr = a; }
+  protected Integer compute() { // return answer
+    if (hi - lo &lt; SEQUENTIAL_CUTOFF) { // base case
+      int ans = 0; // local var, not a field
+      for (int i = lo; i &lt; hi; i++) ans += arr[i];
+      return ans;
+    } else {
+      SumTask left = new SumTask(arr, lo, (hi + lo) / 2); // divide
+      SumTask right = new SumTask(arr, (hi + lo) / 2, hi); // divide
+      left.fork(); // conquer in parallel
+      int rightAns = right.compute(); // conquer in this thread
+      int leftAns = left.join(); // wait
+      return leftAns + rightAns; // combine
+    }
+  }
+}
+static final ForkJoinPool POOL = new ForkJoinPool();
+static int parallelSum(int[] arr) {
+  SumTask task = new SumTask(arr, 0, arr.length);
+  return POOL.invoke(task); // invoke returns the value compute returns
+}</pre>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L19: CODE -->
+<section class="page" id="l19-code" data-title="Lecture 19 code">
+  <p class="where">Lecture 19 · reference</p>
+  <h1>Lecture 19 code</h1>
+  <div class="prose"><p>The lecture's tasks: <a href="#l19c-max">MaxTask</a> · <a href="#l19c-map">AddTask and MapTask</a> · <a href="#l19c-build">BuildTreeTask</a> · <a href="#l19c-complete">CompleteTree</a> · <a href="#l19c-pack">PopulateTask and parallelPack</a>. Constructors that only store their arguments are written <code>{ … }</code>, as in the lecture; small slide typos are fixed (a missing brace, <code>–</code> for <code>-</code>, MaxTask's constructor named SumTask, BuildTreeTask's arguments in its constructor's order), and CompleteTree uses BuildTreeTask's field names <code>left</code> and <code>right</code> for a node's children.</p></div>
+  <h2 id="l19c-max">MaxTask (reduce)</h2>
+  <pre class="code listing" data-file="MaxTask">class MaxTask extends RecursiveTask&lt;Integer&gt; {
+  int lo; int hi; int[] arr;
+  MaxTask(int[] a, int l, int h) { … }
+  protected Integer compute() {
+    if (hi - lo &lt; SEQUENTIAL_CUTOFF) {
+      int ans = Integer.MIN_VALUE;
+      for (int i = lo; i &lt; hi; i++) ans = Math.max(ans, arr[i]);
+      return ans;
+    } else {
+      MaxTask left = new MaxTask(arr, lo, (hi + lo) / 2);
+      MaxTask right = new MaxTask(arr, (hi + lo) / 2, hi);
+      left.fork();
+      int rightAns = right.compute();
+      int leftAns = left.join();
+      return Math.max(rightAns, leftAns);
+    }
+  }
+}</pre>
+  <h2 id="l19c-map">AddTask and MapTask (map)</h2>
+  <pre class="code listing" data-file="AddTask">class AddTask extends RecursiveAction {
+  int lo; int hi; int[] a; int[] b; int[] sum;
+  AddTask(int[] a, int[] b, int[] sum, int l, int h) { … }
+  protected void compute() {
+    if (hi - lo &lt; SEQUENTIAL_CUTOFF) {
+      for (int i = lo; i &lt; hi; i++) sum[i] = a[i] + b[i];
+    } else {
+      AddTask left = new AddTask(a, b, sum, lo, (hi + lo) / 2);
+      AddTask right = new AddTask(a, b, sum, (hi + lo) / 2, hi);
+      left.fork();
+      right.compute();
+      left.join();
+    }
+  }
+}
+
+public String mapFunction(int x) { … }
+class MapTask extends RecursiveAction {
+  int lo; int hi; int[] arr; String[] out;
+  MapTask(int[] arr, String[] out, int l, int h) { … }
+  protected void compute() {
+    if (hi - lo &lt; SEQUENTIAL_CUTOFF) {
+      for (int i = lo; i &lt; hi; i++) out[i] = mapFunction(arr[i]);
+    } else {
+      MapTask left = new MapTask(arr, out, lo, (hi + lo) / 2);
+      MapTask right = new MapTask(arr, out, (hi + lo) / 2, hi);
+      left.fork();
+      right.compute();
+      left.join();
+    }
+  }
+}</pre>
+  <h2 id="l19c-build">BuildTreeTask (prefix sum, pass 1)</h2>
+  <pre class="code listing" data-file="BuildTreeTask">class BuildTreeTask extends RecursiveTask&lt;PrefixSumNode&gt; {
+  int lo; int hi; int[] arr;
+  public BuildTreeTask(int lo, int hi, int[] arr) { … }
+  protected PrefixSumNode compute() {
+    if (hi - lo &lt; SEQUENTIAL_CUTOFF) { // base case
+      int ans = 0;
+      for (int i = lo; i &lt; hi; i++) ans += arr[i];
+      return new PrefixSumNode(lo, hi, ans);
+    } else {
+      BuildTreeTask left = new BuildTreeTask(lo, (hi + lo) / 2, arr);
+      BuildTreeTask right = new BuildTreeTask((hi + lo) / 2, hi, arr);
+      left.fork();
+      PrefixSumNode rightChild = right.compute();
+      PrefixSumNode leftChild = left.join();
+      int ans = rightChild.sum + leftChild.sum;
+      PrefixSumNode parent = new PrefixSumNode(lo, hi, ans);
+      parent.left = leftChild;
+      parent.right = rightChild;
+      return parent;
+    }
+  }
+}</pre>
+  <h2 id="l19c-complete">CompleteTree (prefix sum, pass 2)</h2>
+  <pre class="code listing" data-file="CompleteTree">class CompleteTree extends RecursiveAction {
+  public CompleteTree(PrefixSumNode curr, PrefixSumNode parent, PrefixSumNode sibling,
+                      boolean isLeftChild, int[] output, int[] input) { … }
+  protected void compute() {
+    if (parent == null) { curr.sumLeft = 0; }                            // the root
+    else if (isLeftChild) { curr.sumLeft = parent.sumLeft; }            // a left child
+    else { curr.sumLeft = parent.sumLeft + sibling.sum; }               // a right child
+    if (curr.left != null &amp;&amp; curr.right != null) { // not a leaf
+      CompleteTree left = new CompleteTree(curr.left, curr, curr.right, true, output, input);
+      left.fork();
+      CompleteTree right = new CompleteTree(curr.right, curr, curr.left, false, output, input);
+      right.compute();
+      left.join();
+    } else { // a leaf
+      output[curr.lo] = curr.sumLeft + input[curr.lo];
+      for (int i = curr.lo + 1; i &lt; curr.hi; i++)
+        output[i] = output[i - 1] + input[i];
+    }
+  }
+}</pre>
+  <h2 id="l19c-pack">PopulateTask and parallelPack (pack)</h2>
+  <pre class="code listing" data-file="PopulateTask">class PopulateTask extends RecursiveAction {
+  int lo; int hi; int[] arr; int[] map; int[] prefix; int[] out;
+  PopulateTask(int[] arr, int[] map, int[] prefix, int[] out, int l, int h) { … }
+  protected void compute() {
+    if (hi - lo &lt; SEQUENTIAL_CUTOFF) {
+      for (int i = lo; i &lt; hi; i++)
+        if (map[i] == 1) out[prefix[i] - 1] = arr[i];
+    } else {
+      PopulateTask left = new PopulateTask(arr, map, prefix, out, lo, (hi + lo) / 2);
+      PopulateTask right = new PopulateTask(arr, map, prefix, out, (hi + lo) / 2, hi);
+      left.fork();
+      right.compute();
+      left.join();
+    }
+  }
+}
+
+static final ForkJoinPool POOL = new ForkJoinPool();
+public int[] parallelPrefixSum(int[] arr) {
+  int[] out = new int[arr.length];
+  PrefixSumNode root = POOL.invoke(new BuildTreeTask(0, arr.length, arr));
+  POOL.invoke(new CompleteTree(root, null, null, false, out, arr));
+  return out;
+}
+public int[] parallelPack(int[] arr) {
+  int[] map = new int[arr.length];
+  POOL.invoke(new MapTask(arr, map, 0, arr.length)); // map: 1 if kept, else 0
+  int[] prefix = parallelPrefixSum(map);
+  int[] pack = new int[prefix[prefix.length - 1]];
+  POOL.invoke(new PopulateTask(arr, map, prefix, pack, 0, arr.length));
+  return pack;
+}</pre>
+  <nav class="pager"></nav>
+</section>
+
+</main>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="../../core/katex/katex.min.js"></script>
+<script src="../../core/katex/contrib/auto-render.min.js"></script>
+<script src="../../courses.ts"></script>
+<script src="../../core/grader.ts"></script>
+<script src="../../core/store.ts"></script>
+<script src="sim.ts"></script>
+<script src="week.ts"></script>
+<script src="../../core/app.ts"></script>
+</body>
+</html>

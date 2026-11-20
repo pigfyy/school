@@ -1,0 +1,814 @@
+Parallel Prefix
+CSE 332 – Section 8
+
+Slides by James Richie Sulaeman
+Parallel Prefix/Suffix
+  Parallel Pre/suffix
+
+Parallel prefix is a type of programming problem where:
+ ● A given array of elements needs to be processed in parallel
+ ● Each element is combined with its predecessors        through some operation
+       ○ i.e. in parallel prefix sum, each element is summed with its predecessors
+Allows for efficient computation of certain operations on large datasets since it enables
+multiple threads to work simultaneously on different portions of the data.
+
+Parallel Suffix is just the reversed version of prefix:
+ ● Also: elements need to be processed in parallel
+ ● This time each element is combined with its successors
+Problem 0
+Parallel Prefix Sum
+                                                                                           1.   Divide problem into parallel pieces
+
+
+    Problem 0a
+                                                                                                cutoff = 1
+
+
+
+
+ Given an array input, output an array s uch that
+ output[i] =
+                                                                        range: 0,8
+ sum(input[0],...,input[i])                                             sum:
+                                                                        fromLeft:
+
+
+                                      range: 0,4                                                          range: 4,8
+                                      sum:                                                                sum:
+                                      fromLeft:                                                           fromLeft:
+
+
+                     range: 0,2                        range: 2,4                        range: 4,6                        range: 6,8
+                     sum:                              sum:                              sum:                              sum:
+                     fromLeft:                         fromLeft:                         fromLeft:                         fromLeft:
+
+
+            range: 0,1      range: 1,2       range: 2,3       range: 3,4       range: 4,5       range: 5,6       range: 6,7       range: 7,8
+            sum:            sum:             sum:             sum:             sum:             sum:             sum:             sum:
+            fromLeft:       fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:
+
+
+
+ input =         8                9                6                3                2                5                7                4
+
+
+output =
+                                                                                           1.   Divide problem into parallel pieces
+                                                                                                cutoff = 1
+    Problem 0a - Fill in sum                                                               2.   Find sum at cutoff
+                                                                                                leaves[i].sum = input[i]
+
+
+
+
+ Given an array input, output an array s uch that
+ output[i] =
+                                                                        range: 0,8
+ sum(input[0],...,input[i])                                             sum:
+                                                                        fromLeft:
+
+
+                                      range: 0,4                                                          range: 4,8
+                                      sum:                                                                sum:
+                                      fromLeft:                                                           fromLeft:
+
+
+                     range: 0,2                        range: 2,4                        range: 4,6                        range: 6,8
+                     sum:                              sum:                              sum:                              sum:
+                     fromLeft:                         fromLeft:                         fromLeft:                         fromLeft:
+
+
+            range: 0,1      range: 1,2       range: 2,3       range: 3,4       range: 4,5       range: 5,6       range: 6,7       range: 7,8
+            sum: 8          sum: 9           sum: 6           sum: 3           sum: 2           sum: 5           sum: 7           sum: 4
+            fromLeft:       fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:
+
+
+
+ input =         8                9                6                3                2                5                7                4
+
+
+output =
+                                                                                           1.   Divide problem into parallel pieces
+                                                                                                cutoff = 1
+    Problem 0a - Fill in sum (cont.)                                                       2.   Find sum at cutoff
+                                                                                                leaves[i].sum = input[i]
+                                                                                           3.   Propagate sum up
+                                                                                                parent.sum = left.sum + right.sum
+
+ Given an array input, output an array s uch that
+ output[i] =
+                                                                        range: 0,8
+ sum(input[0],...,input[i])                                             sum: 44
+                                                                        fromLeft:
+
+
+                                      range: 0,4                                                          range: 4,8
+                                      sum: 26                                                             sum: 18
+                                      fromLeft:                                                           fromLeft:
+
+
+                     range: 0,2                        range: 2,4                        range: 4,6                        range: 6,8
+                     sum: 17                           sum: 9                            sum: 7                            sum: 11
+                     fromLeft:                         fromLeft:                         fromLeft:                         fromLeft:
+
+
+            range: 0,1      range: 1,2       range: 2,3       range: 3,4       range: 4,5       range: 5,6       range: 6,7       range: 7,8
+            sum: 8          sum: 9           sum: 6           sum: 3           sum: 2           sum: 5           sum: 7           sum: 4
+            fromLeft:       fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:
+
+
+
+ input =         8                9                6                3                2                5                7                4
+
+
+output =
+                                                                                              1.   Divide problem into parallel pieces
+
+
+    Problem 0a
+                                                                                                   cutoff = 1
+                                                                                              2.   Find sum at cutoff
+                                                                                                   leaves[i].sum = input[i]
+                                                                                              3.   Propagate sum up
+                                                                                                   parent.sum = left.sum + right.sum
+                                                                                              4.   Propagate fromLeft down
+ Given an array input, output an array s uch that                                                  left.fromLeft = parent.fromLeft
+ output[i] =                                                                                       right.fromLeft = parent.fromLeft + left.sum
+                                                                          range:
+                                                                          range: 0,8
+                                                                                  0,8
+ sum(input[0],...,input[i])                                               sum:
+                                                                          sum: 44
+                                                                               44
+                                                                          fromLeft:
+                                                                          fromLeft: 0
+
+
+                                       range: 0,4                                                            range: 4,8
+                                       sum: 26                                                               sum: 18
+                                       fromLeft: 0                                                           fromLeft:
+                                                                                                             26
+
+                     range: 0,2                          range: 2,4                         range: 4,6                        range: 6,8
+                     sum: 17                             sum: 9                             sum: 7                            sum: 11
+                     fromLeft: 0                         fromLeft:                          fromLeft:                         fromLeft:
+                                                         17                                 26                                33
+
+            range: 0,1      range: 1,2        range: 2,3        range: 3,4       range: 4,5        range: 5,6       range: 6,7       range: 7,8
+            sum: 8          sum: 9            sum: 6            sum: 3           sum: 2            sum: 5           sum: 7           sum: 4
+            fromLeft: 0     fromLeft: 8       fromLeft:         fromLeft:        fromLeft:         fromLeft:        fromLeft:        fromLeft:
+                                              17                23               26                28               33               40
+
+
+ input =         8                 9                 6                3                 2                5                7                4
+
+
+output =
+                                                                                                  1.   Divide problem into parallel pieces
+
+
+    Problem 0a
+                                                                                                       cutoff = 1
+                                                                                                  2.   Find sum at cutoff
+                                                                                                       leaves[i].sum = input[i]
+                                                                                                  3.   Propagate sum up
+                                                                                                       parent.sum = left.sum + right.sum
+                                                                                                  4.   Propagate fromLeft down
+ Given an array input, output an array s uch that                                                      left.fromLeft = parent.fromLeft
+ output[i] =                                                                                           right.fromLeft = parent.fromLeft + left.sum
+                                                                             range: 0,8
+ sum(input[0],...,input[i])                                                  sum: 44              5.   output[i] = leaves[i].fromLeft + input[i]
+                                                                             fromLeft: 0
+
+
+                                        range: 0,4                                                                range: 4,8
+                                        sum: 26                                                                   sum: 18
+                                        fromLeft: 0                                                               fromLeft:
+                                                                                                                  26
+
+                     range: 0,2                            range: 2,4                           range: 4,6                          range: 6,8
+                     sum: 17                               sum: 9                               sum: 7                              sum: 11
+                     fromLeft: 0                           fromLeft:                            fromLeft:                           fromLeft:
+                                                           17                                   26                                  33
+
+            range: 0,1      range: 1,2         range: 2,3         range: 3,4        range: 4,5         range: 5,6        range: 6,7        range: 7,8
+            sum: 8          sum: 9             sum: 6             sum: 3            sum: 2             sum: 5            sum: 7            sum: 4
+            fromLeft: 0     fromLeft: 8        fromLeft:          fromLeft:         fromLeft:          fromLeft:         fromLeft:         fromLeft:
+                                               17                 23                26                 28                33                40
+
+
+ input =         8                 9                  6                 3                  2                 5                 7                 4
+
+
+output =         8                 17                 23                26                 28                33                40                44
+                                                                                            Same steps to calculate sum
+                                                                                                     1. Divide problem into parallel pieces
+
+
+   Problem 0b
+                                                                                                            cutoff = 1
+                                                                                                     2. Find sum at cutoff
+                                                                                                           leaves[i].sum = input[i]
+                                                                                                     3. Propagate sum up
+                                                                                                           parent.sum = left.sum + right.sum
+
+ Given an array input, output an array s uch that
+ output[i] = sum(input[i],...,input[input.length-1])
+
+                                                                       range: 0,8
+                                                                       sum: 44
+                                                                       fromLeft:
+                                                                       fromRight:
+
+
+                                     range: 0,4                                                            range: 4,8
+                                     sum: 26                                                               sum: 18
+                                     fromLeft:
+                                     fromRight:                                                            fromLeft:
+                                                                                                           fromRight:
+
+
+                    range: 0,2                        range: 2,4                        range: 4,6                            range: 6,8
+                    sum: 17                           sum: 9                            sum: 7                                sum: 11
+                    fromLeft:
+                    fromRight:                        fromLeft:
+                                                      fromRight:                        fromLeft:
+                                                                                        fromRight:                            fromLeft:
+                                                                                                                              fromRight:
+
+
+           range: 0,1      range: 1,2       range: 2,3       range: 3,4       range: 4,5       range: 5,6           range: 6,7         range: 7,8
+           sum: 8          sum: 9           sum: 6           sum: 3           sum: 2           sum: 5               sum: 7             sum: 4
+           fromRight:      fromRight:       fromRight:       fromRight:       fromRight:       fromRight:           fromRight:         fromRight:
+
+
+
+ input =        8                9                6                3                2                  5                  7                   4
+
+
+output =
+                                                                                             Same steps to calculate sum
+                                                                                                      1. Divide problem into parallel pieces
+
+
+   Problem 0b
+                                                                                                             cutoff = 1
+                                                                                                      2. Find sum at cutoff
+                                                                                                            leaves[i].sum = input[i]
+                                                                                                      3. Propagate sum up
+                                                                                                            parent.sum = left.sum + right.sum
+
+ Given an array input, output an array s uch that                                            4.     Propagate fromRight down
+                                                                                                    right.fromRight = parent.fromRight
+ output[i] = sum(input[i],...,input[input.length-1])
+                                                                                                    left.fromRight = parent.fromRight + right.sum
+                                                                       range:
+                                                                       range: 0,8
+                                                                               0,8
+                                                                       sum:
+                                                                       sum: 44
+                                                                            44
+                                                                       fromRight:
+                                                                       fromRight:
+                                                                       0
+
+                                     range: 0,4                                                             range: 4,8
+                                     sum: 26                                                                sum: 18
+                                     fromRight:                                                             fromRight:
+                                     18                                                                     0
+
+                    range: 0,2                        range: 2,4                         range: 4,6                            range: 6,8
+                    sum: 17                           sum: 9                             sum: 7                                sum: 11
+                    fromRight:                        fromRight:                         fromRight:                            fromRight:
+                    27                                18                                 11                                    0
+
+           range: 0,1
+           range:  0,1     range: 1,2
+                           range:  1,2       range: 2,3
+                                            range:   2,3      range: 3,4
+                                                             range:   3,4      range: 4,5
+                                                                              range:   4,5        range: 5,6
+                                                                                                  range:  5,6        range: 6,7         range: 7,8
+           sum: 88
+           sum:            sum: 99
+                           sum:              sum: 66
+                                            sum:              sum: 33
+                                                             sum:              sum: 22
+                                                                              sum:                sum: 55
+                                                                                                  sum:               sum: 7             sum: 4
+           fromRight:
+           fromRight:      fromRight:
+                           fromRight:        fromRight:
+                                            fromRight:        fromRight:
+                                                             fromRight:        fromRight:
+                                                                              fromRight:          fromRight:
+                                                                                                  fromRight:         fromRight:         fromRight:
+           36              27               21               18               16                  11                 4                  0
+
+
+ input =        8                9                6                3                 2                  5                  7                   4
+
+
+output =
+                                                                                                 Same steps to calculate sum
+                                                                                                          1. Divide problem into parallel pieces
+
+
+   Problem 0b
+                                                                                                                 cutoff = 1
+                                                                                                          2. Find sum at cutoff
+                                                                                                                leaves[i].sum = input[i]
+                                                                                                          3. Propagate sum up
+                                                                                                                parent.sum = left.sum + right.sum
+
+ Given an array input, output an array s uch that                                                4.     Propagate fromRight down
+                                                                                                        right.fromRight = parent.fromRight
+ output[i] = sum(input[i],...,input[input.length-1])
+                                                                                                        left.fromRight = parent.fromRight + right.sum
+                                                                           range: 0,8            5. output[i] = leaves[i].fromRight + input[i]
+                                                                           sum: 44
+                                                                           fromRight:
+                                                                           0
+
+                                       range: 0,4                                                               range: 4,8
+                                       sum: 26                                                                  sum: 18
+                                       fromRight:                                                               fromRight:
+                                       18                                                                       0
+
+                     range: 0,2                          range: 2,4                          range: 4,6                            range: 6,8
+                     sum: 17                             sum: 9                              sum: 7                                sum: 11
+                     fromRight:                          fromRight:                          fromRight:                            fromRight:
+                     27                                  18                                  11                                    0
+
+           range: 0,1
+           range:  0,1      range: 1,2
+                            range:  1,2        range: 2,3
+                                              range:   2,3       range: 3,4
+                                                                range:   3,4       range: 4,5
+                                                                                  range:   4,5        range: 5,6
+                                                                                                      range:  5,6        range: 6,7         range: 7,8
+           sum: 88
+           sum:             sum: 99
+                            sum:               sum: 66
+                                              sum:               sum: 33
+                                                                sum:               sum: 22
+                                                                                  sum:                sum: 55
+                                                                                                      sum:               sum: 7             sum: 4
+           fromRight:
+           fromRight:       fromRight:
+                            fromRight:         fromRight:
+                                              fromRight:         fromRight:
+                                                                fromRight:         fromRight:
+                                                                                  fromRight:          fromRight:
+                                                                                                      fromRight:         fromRight:         fromRight:
+           36               27                21                18                16                  11                 4                  0
+
+
+ input =        8                 9                 6                 3                 2                   5                  7                   4
+
+
+output =        44                36                27                21                18                 16                 11                   4
+ Problem 1
+Parallel Prefix FindMin
+                                                                                          1.    Divide problem into parallel pieces
+
+
+    Problem 1
+                                                                                                cutoff = 1
+
+
+
+
+ Given an array input, output an array s uch that
+ output[i] =
+                                                                        range: 0,8
+ min(input[0],...,input[i])                                             min:
+                                                                        fromLeft:
+
+
+                                      range: 0,4                                                          range: 4,8
+                                      min:                                                                min:
+                                      fromLeft:                                                           fromLeft:
+
+
+                     range: 0,2                        range: 2,4                        range: 4,6                        range: 6,8
+                     min:                              min:                              min:                              min:
+                     fromLeft:                         fromLeft:                         fromLeft:                         fromLeft:
+
+
+            range: 0,1      range: 1,2       range: 2,3       range: 3,4       range: 4,5       range: 5,6       range: 6,7       range: 7,8
+            min:            min:             min:             min:             min:             min:             min:             min:
+            fromLeft:       fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:
+
+
+
+ input =         8                9                6                3                2                5                7                4
+
+
+output =
+                                                                                          1.    Divide problem into parallel pieces
+
+
+    Problem 1
+                                                                                                cutoff = 1
+                                                                                          2.    Find min at cutoff
+                                                                                                leaves[i].min = input[i]
+
+
+
+
+ Given an array input, output an array s uch that
+ output[i] =
+                                                                        range: 0,8
+ min(input[0],...,input[i])                                             min:
+                                                                        fromLeft:
+
+
+                                      range: 0,4                                                          range: 4,8
+                                      min:                                                                min:
+                                      fromLeft:                                                           fromLeft:
+
+
+                     range: 0,2                        range: 2,4                        range: 4,6                        range: 6,8
+                     min:                              min:                              min:                              min:
+                     fromLeft:                         fromLeft:                         fromLeft:                         fromLeft:
+
+
+            range: 0,1      range: 1,2       range: 2,3       range: 3,4       range: 4,5       range: 5,6       range: 6,7       range: 7,8
+            min: 8          min: 9           min: 6           min: 3           min: 2           min: 5           min: 7           min: 4
+            fromLeft:       fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:
+
+
+
+ input =         8                9                6                3                2                5                7                4
+
+
+output =
+                                                                                          1.    Divide problem into parallel pieces
+
+
+    Problem 1
+                                                                                                cutoff = 1
+                                                                                          2.    Find min at cutoff
+                                                                                                leaves[i].min = input[i]
+                                                                                          3.    Propagate min up
+                                                                                                parent.min = min(left.min, right.min)
+
+ Given an array input, output an array s uch that
+ output[i] =
+                                                                        range: 0,8
+ min(input[0],...,input[i])                                             min: 2
+                                                                        fromLeft:
+
+
+                                      range: 0,4                                                          range: 4,8
+                                      min: 3                                                              min: 2
+                                      fromLeft:                                                           fromLeft:
+
+
+                     range: 0,2                        range: 2,4                        range: 4,6                        range: 6,8
+                     min: 8                            min: 3                            min: 2                            min: 4
+                     fromLeft:                         fromLeft:                         fromLeft:                         fromLeft:
+
+
+            range: 0,1      range: 1,2       range: 2,3       range: 3,4       range: 4,5       range: 5,6       range: 6,7       range: 7,8
+            min: 8          min: 9           min: 6           min: 3           min: 2           min: 5           min: 7           min: 4
+            fromLeft:       fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:
+
+
+
+ input =         8                9                6                3                2                5                7                4
+
+
+output =
+                                                                                              1.    Divide problem into parallel pieces
+
+
+    Problem 1
+                                                                                                    cutoff = 1
+                                                                                              2.    Find min at cutoff
+                                                                                                    leaves[i].min = input[i]
+                                                                                              3.    Propagate min up
+                                                                                                    parent.min = min(left.min, right.min)
+                                                                                              4.    Propagate fromLeft down
+ Given an array input, output an array s uch that                                                   left.fromLeft = parent.fromLeft
+ output[i] =                                                                                        right.fromLeft = min(parent.fromLeft, left.min)
+                                                                           range: 0,8
+ min(input[0],...,input[i])                                                min: 2
+                                                                           fromLeft: ∞
+
+
+                                       range: 0,4                                                              range: 4,8
+                                       min: 3                                                                  min: 2
+                                       fromLeft: ∞                                                             fromLeft: 3
+
+
+                     range: 0,2                          range: 2,4                          range: 4,6                          range: 6,8
+                     min: 8                              min: 3                              min: 2                              min: 4
+                     fromLeft: ∞                         fromLeft: 8                         fromLeft: 3                         fromLeft: 2
+
+
+            range: 0,1       range: 1,2        range: 2,3       range: 3,4         range: 4,5       range: 5,6        range: 6,7        range: 7,8
+            min: 8           min: 9            min: 6           min: 3             min: 2           min: 5            min: 7            min: 4
+            fromLeft: ∞      fromLeft: 8       fromLeft: 8      fromLeft: 6        fromLeft: 3      fromLeft: 2       fromLeft: 2       fromLeft: 2
+
+
+
+ input =         8                 9                 6                 3                 2                 5                 7                 4
+
+
+output =
+                                                                                              1.    Divide problem into parallel pieces
+
+
+    Problem 1
+                                                                                                    cutoff = 1
+                                                                                              2.    Find min at cutoff
+                                                                                                    leaves[i].min = input[i]
+                                                                                              3.    Propagate min up
+                                                                                                    parent.min = min(left.min, right.min)
+                                                                                              4.    Propagate fromLeft down
+ Given an array input, output an array s uch that                                                   left.fromLeft = parent.fromLeft
+ output[i] =                                                                                        right.fromLeft = min(parent.fromLeft, left.min)
+                                                                           range: 0,8
+ min(input[0],...,input[i])                                                min: 2             5.    output[i] = min(leaves[i].fromLeft, input[i])
+                                                                           fromLeft: ∞
+
+
+                                       range: 0,4                                                              range: 4,8
+                                       min: 3                                                                  min: 2
+                                       fromLeft: ∞                                                             fromLeft: 3
+
+
+                     range: 0,2                          range: 2,4                          range: 4,6                          range: 6,8
+                     min: 8                              min: 3                              min: 2                              min: 4
+                     fromLeft: ∞                         fromLeft: 8                         fromLeft: 3                         fromLeft: 2
+
+
+            range: 0,1       range: 1,2        range: 2,3       range: 3,4         range: 4,5       range: 5,6        range: 6,7        range: 7,8
+            min: 8           min: 9            min: 6           min: 3             min: 2           min: 5            min: 7            min: 4
+            fromLeft: ∞      fromLeft: 8       fromLeft: 8      fromLeft: 6        fromLeft: 3      fromLeft: 2       fromLeft: 2       fromLeft: 2
+
+
+
+ input =         8                 9                 6                 3                 2                 5                 7                 4
+
+
+output =         8                 8                 6                 3                 2                 2                 2                 2
+Problem 2
+ Parallel Pack
+  Problem 2 Overview
+
+Given an array input, output an array that contains only the elements that are les s than 10
+1. Parallel map to compute bits array where bits[i] = (input[i] < 10)
+     input =    12      5      -8     34      6      10      2      7
+
+
+      bits =    0       1      1      0       1      0       1      1
+
+2. Parallel prefix sum on bits array to compute bitsum array
+    bitsum =    0       1      2      2       3      3       4      5
+
+3. Parallel populate to produce output array where output.length = bitsum[n-1]
+   and output[bitsum[i]-1] =input[i] if bits[i] == 1
+    output =    5      -8      6      2       7
+  Problem 2
+
+1. Parallel map to compute bits array where
+   bits[i] = (input[i] < 10)
+                                                                  lo: 0
+                                                                  hi: 8
+
+
+
+                                  lo: 0                                                           lo: 4
+                                  hi: 4                                                           hi: 8
+
+
+
+                  lo: 0                           lo: 2                           lo: 4                           lo: 6
+                  hi: 2                           hi: 4                           hi: 6                           hi: 8
+
+
+
+          lo: 0           lo: 1           lo: 2           lo: 3           lo: 4           lo: 5           lo: 6           lo: 7
+          hi: 1           hi: 2           hi: 3           hi: 4           hi: 5           hi: 6           hi: 7           hi: 8
+
+
+
+input =      12               5              -8              34               6              10               2               7
+
+
+bits =        0               1               1               0               1               0               1               1
+                                                                                         1.    Divide problem into parallel pieces
+
+
+   Problem 2
+                                                                                               cutoff = 1
+
+
+
+
+ 2. Parallel prefix sum on bits array
+    to compute bitsum array
+                                                                       range: 0,8
+                                                                       sum:
+                                                                       fromLeft:
+
+
+                                     range: 0,4                                                          range: 4,8
+                                     sum:                                                                sum:
+                                     fromLeft:                                                           fromLeft:
+
+
+                    range: 0,2                        range: 2,4                        range: 4,6                        range: 6,8
+                    sum:                              sum:                              sum:                              sum:
+                    fromLeft:                         fromLeft:                         fromLeft:                         fromLeft:
+
+
+           range: 0,1      range: 1,2       range: 2,3       range: 3,4       range: 4,5       range: 5,6       range: 6,7       range: 7,8
+           sum:            sum:             sum:             sum:             sum:             sum:             sum:             sum:
+           fromLeft:       fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:
+
+
+
+  bits =        0                1                1                0                1                0                1                1
+
+
+bitsum =
+                                                                                         1.    Divide problem into parallel pieces
+
+
+   Problem 2
+                                                                                               cutoff = 1
+                                                                                         2.    Find sum at cutoff
+                                                                                               leaves[i].sum = bits[i]
+
+
+
+
+ 2. Parallel prefix sum on bits array
+    to compute bitsum array
+                                                                       range: 0,8
+                                                                       sum:
+                                                                       fromLeft:
+
+
+                                     range: 0,4                                                          range: 4,8
+                                     sum:                                                                sum:
+                                     fromLeft:                                                           fromLeft:
+
+
+                    range: 0,2                        range: 2,4                        range: 4,6                        range: 6,8
+                    sum:                              sum:                              sum:                              sum:
+                    fromLeft:                         fromLeft:                         fromLeft:                         fromLeft:
+
+
+           range: 0,1      range: 1,2       range: 2,3       range: 3,4       range: 4,5       range: 5,6       range: 6,7       range: 7,8
+           sum: 0          sum: 1           sum: 1           sum: 0           sum: 1           sum: 0           sum: 1           sum: 1
+           fromLeft:       fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:
+
+
+
+  bits =        0                1                1                0                1                0                1                1
+
+
+bitsum =
+                                                                                         1.    Divide problem into parallel pieces
+
+
+   Problem 2
+                                                                                               cutoff = 1
+                                                                                         2.    Find sum at cutoff
+                                                                                               leaves[i].sum = bits[i]
+                                                                                         3.    Propagate sum up
+                                                                                               parent.sum = left.sum + right.sum
+
+ 2. Parallel prefix sum on bits array
+    to compute bitsum array
+                                                                       range: 0,8
+                                                                       sum: 5
+                                                                       fromLeft:
+
+
+                                     range: 0,4                                                          range: 4,8
+                                     sum: 2                                                              sum: 3
+                                     fromLeft:                                                           fromLeft:
+
+
+                    range: 0,2                        range: 2,4                        range: 4,6                        range: 6,8
+                    sum: 1                            sum: 1                            sum: 1                            sum: 2
+                    fromLeft:                         fromLeft:                         fromLeft:                         fromLeft:
+
+
+           range: 0,1      range: 1,2       range: 2,3       range: 3,4       range: 4,5       range: 5,6       range: 6,7       range: 7,8
+           sum: 0          sum: 1           sum: 1           sum: 0           sum: 1           sum: 0           sum: 1           sum: 1
+           fromLeft:       fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:        fromLeft:
+
+
+
+  bits =        0                1                1                0                1                0                1                1
+
+
+bitsum =
+                                                                                             1.    Divide problem into parallel pieces
+
+
+   Problem 2
+                                                                                                   cutoff = 1
+                                                                                             2.    Find sum at cutoff
+                                                                                                   leaves[i].sum = bits[i]
+                                                                                             3.    Propagate sum up
+                                                                                                   parent.sum = left.sum + right.sum
+                                                                                             4.    Propagate fromLeft down
+ 2. Parallel prefix sum on bits array                                                              left.fromLeft = parent.fromLeft
+    to compute bitsum array                                                                        right.fromLeft = parent.fromLeft + left.sum
+                                                                          range: 0,8
+                                                                          sum: 5
+                                                                          fromLeft: 0
+
+
+                                      range: 0,4                                                              range: 4,8
+                                      sum: 2                                                                  sum: 3
+                                      fromLeft: 0                                                             fromLeft: 2
+
+
+                    range: 0,2                          range: 2,4                          range: 4,6                          range: 6,8
+                    sum: 1                              sum: 1                              sum: 1                              sum: 2
+                    fromLeft: 0                         fromLeft: 1                         fromLeft: 2                         fromLeft: 3
+
+
+           range: 0,1      range: 1,2        range: 2,3        range: 3,4        range: 4,5        range: 5,6        range: 6,7        range: 7,8
+           sum: 0          sum: 1            sum: 1            sum: 0            sum: 1            sum: 0            sum: 1            sum: 1
+           fromLeft: 0     fromLeft: 0       fromLeft: 1       fromLeft: 2       fromLeft: 2       fromLeft: 3       fromLeft: 3       fromLeft: 4
+
+
+
+  bits =        0                 1                 1                 0                 1                 0                 1                 1
+
+
+bitsum =
+                                                                                             1.    Divide problem into parallel pieces
+
+
+   Problem 2
+                                                                                                   cutoff = 1
+                                                                                             2.    Find sum at cutoff
+                                                                                                   leaves[i].sum = bits[i]
+                                                                                             3.    Propagate sum up
+                                                                                                   parent.sum = left.sum + right.sum
+                                                                                             4.    Propagate fromLeft down
+ 2. Parallel prefix sum on bits array                                                              left.fromLeft = parent.fromLeft
+    to compute bitsum array                                                                        right.fromLeft = parent.fromLeft + left.sum
+                                                                          range: 0,8
+                                                                          sum: 5             5.    bitsum[i] = leaves[i].fromLeft + bits[i]
+                                                                          fromLeft: 0
+
+
+                                      range: 0,4                                                              range: 4,8
+                                      sum: 2                                                                  sum: 3
+                                      fromLeft: 0                                                             fromLeft: 2
+
+
+                    range: 0,2                          range: 2,4                          range: 4,6                          range: 6,8
+                    sum: 1                              sum: 1                              sum: 1                              sum: 2
+                    fromLeft: 0                         fromLeft: 1                         fromLeft: 2                         fromLeft: 3
+
+
+           range: 0,1      range: 1,2        range: 2,3        range: 3,4        range: 4,5        range: 5,6        range: 6,7        range: 7,8
+           sum: 0          sum: 1            sum: 1            sum: 0            sum: 1            sum: 0            sum: 1            sum: 1
+           fromLeft: 0     fromLeft: 0       fromLeft: 1       fromLeft: 2       fromLeft: 2       fromLeft: 3       fromLeft: 3       fromLeft: 4
+
+
+
+  bits =        0                 1                 1                 0                 1                 0                 1                 1
+
+
+bitsum =        0                 1                 2                 2                 3                 3                 4                 5
+   Problem 2
+ 3. Parallel populate to produce output array where output.length = bitsum[n-1]
+    and output[bitsum[i]-1] =input[i] if bits[i] == 1
+                                                                   lo: 0
+                                                                   hi: 8
+
+
+                                   lo: 0                                                           lo: 4
+                                   hi: 4                                                           hi: 8
+
+                   lo: 0                           lo: 2                           lo: 4                           lo: 6
+                   hi: 2                           hi: 4                           hi: 6                           hi: 8
+
+           lo: 0           lo: 1           lo: 2           lo: 3           lo: 4           lo: 5           lo: 6           lo: 7
+           hi: 1           hi: 2           hi: 3           hi: 4           hi: 5           hi: 6           hi: 7           hi: 8
+
+
+ input =    12               5               -8             34               6              10               2               7
+
+  bits =     0               1               1               0               1               0               1               1
+
+bitsum =     0               1               2               2               3               3               4               5
+
+
+output =     5               -8              6               2               7
+Thank You!
+
