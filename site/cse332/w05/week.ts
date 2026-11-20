@@ -114,26 +114,55 @@ week.widgets = function ({ $$, el, REDRAW }) {
     box.setAttribute("aria-label", st.blocks!.map((b) => `a[${b.lo}..${b.hi}] ${b.state === "split" ? "not merged yet" : b.state === "now" ? "just merged" : "sorted"}: ${b.items.join(" ")}`).join("; "));
   }
 
-  // buckets as columns, the items of each stacked in arrival order; then the array they are read out into
-  function drawBuckets(box: HTMLElement, st: SortStep, prev?: SortStep | null) {
-    const k = st.buckets!.length;
-    const grid = el("div", { class: `bk-grid${k > 5 ? " many" : ""}`, style: `--k: ${k}` }, ...st.buckets!.map((b, j) => el("div", { class: "bk-col" },
+  // buckets as columns, the items of each stacked in arrival order; then the array they are read out into.
+  // A walk step (st.bk) always draws all three rows, so the picture keeps its size from step to step.
+  function digitTok(tok: string, place: number, width: number) {
+    const s = String(Sim.val(tok)).padStart(width, "0"), at = width - String(place).length;
+    return [...s].map((ch, i) => el("span", { class: i === at ? "dg" : i < width - String(Sim.val(tok)).length ? "dz" : null, text: ch }));
+  }
+  function drawBuckets(box: HTMLElement, st: SortStep) {
+    const k = st.buckets!.length, bk = st.bk, walk = Boolean(bk);
+    const show = (tok: string) => (walk && st.place && bk!.width ? digitTok(tok, st.place, bk!.width) : item(tok));
+    const grid = el("div", { class: `bk-grid${k > 5 ? " many" : ""}`, style: `--k: ${k}` }, ...st.buckets!.map((b, j) => el("div", { class: `bk-col${bk?.to === j ? " to" : ""}` },
       el("span", { class: "bk-no", text: String(j) }),
-      ...b.map((tok) => el("b", { class: "bk-item" }, ...item(tok))))));
+      ...b.map((tok, i) => el("b", { class: `bk-item${bk?.placed && bk.placed[0] === j && bk.placed[1] === i ? " moved" : ""}` }, ...show(tok))))));
     const label = (t: string) => el("p", { class: "bk-label", text: t });
-    const cells = (xs: string[]) => el("div", { class: "sx-cells", style: `--n: ${xs.length}` }, ...xs.map((tok, i) => el("div", { class: "sx-cell" }, el("b", {}, ...item(tok)), el("span", { class: "sx-idx", text: String(i) }))));
-    const input = st.from || (st.out!.length ? null : st.a);
-    box.replaceChildren(...[input && label(st.place ? `Before this pass` : "The array"), input && cells(input),
-      label(st.place ? `Buckets by the ${({ 1: "1's", 10: "10's", 100: "100's", 1000: "1000's" } as Record<number, string>)[st.place]} digit` : "Buckets"), grid,
-      st.out!.length ? label("Read out in bucket order") : null, st.out!.length ? cells(st.out!) : null].filter(Boolean) as HTMLElement[]);
+    const cells = (xs: (string | null)[], role: (i: number) => string = () => "") => el("div", { class: "sx-cells", style: `--n: ${xs.length}` }, ...xs.map((tok, i) => el("div", { class: `sx-cell ${tok == null ? "slot" : role(i)}`.trim() }, el("b", {}, ...(tok == null ? [] : show(tok))), el("span", { class: "sx-idx", text: String(i) }))));
+    const placeName = st.place ? `${({ 1: "1's", 10: "10's", 100: "100's", 1000: "1000's" } as Record<number, string>)[st.place]} digit` : "";
+    if (walk) {
+      const n = st.from!.length, inRole = (i: number) => (bk!.inAt === i ? "cmp" : !st.place && bk!.used !== undefined && i < bk!.used ? "gone" : "");
+      const out = Array.from({ length: n }, (_, i) => st.out![i] ?? null);
+      box.replaceChildren(label(st.place ? "Before this pass" : "The array"), cells(st.from!, inRole), label(placeName ? `Buckets by the ${placeName}` : "Buckets"), grid,
+        label("Read out in bucket order"), cells(out, (i) => (bk!.outFrom !== undefined && i >= bk!.outFrom && i <= bk!.outTo! ? "moved" : "")));
+    } else {
+      const input = st.from || (st.out!.length ? null : st.a);
+      box.replaceChildren(...[input && label(st.place ? `Before this pass` : "The array"), input && cells(input),
+        label(placeName ? `Buckets by the ${placeName}` : "Buckets"), grid,
+        st.out!.length ? label("Read out in bucket order") : null, st.out!.length ? cells(st.out!) : null].filter(Boolean) as HTMLElement[]);
+    }
     box.setAttribute("aria-label", `Buckets: ${st.buckets!.map((b, j) => `${j}: ${b.length ? b.join(", ") : "empty"}`).join("; ")}.${st.out!.length ? ` Read out: ${st.out!.join(" ")}.` : ""}`);
-    void prev;
+  }
+
+  // a merge in progress: the left and right halves (taken items struck, fronts outlined on a look) and the merged row
+  function drawMerge(panel: HTMLElement, st: SortStep) {
+    const m = st.merge, n = st.a.length;
+    const row = (lab: string, toks: (string | null)[], role: (i: number) => string) => el("div", { class: "mp-row" }, el("span", { class: "mp-lab", text: lab }),
+      el("div", { class: "sx-cells", style: `--n: ${n}` }, ...toks.map((t, i) => el("div", { class: `sx-cell ${t == null ? "slot" : role(i)}`.trim() }, el("b", {}, ...(t == null ? [] : item(t)))))));
+    if (!m) { panel.replaceChildren(row("left", [], () => ""), row("right", [], () => ""), row("merged", [], () => "")); return; }
+    const side = (xs: string[], at: number) => (i: number) => (i < at ? "gone" : i === at && m.look ? "cmp" : "");
+    const fresh = (i: number) => (!m.look && m.took !== undefined && i >= m.took && i <= m.took + (m.copied || 0) ? "moved" : "");
+    panel.replaceChildren(row("left", m.L, side(m.L, m.l)), row("right", m.R, side(m.R, m.r)), row("merged", Array.from({ length: m.L.length + m.R.length }, (_, i) => m.out[i] ?? null), fresh));
   }
 
   // one picture of step `st` (and the step before, for marking what changed)
-  function makePic(sort?: string): SortPic {
-    if (sort === "merge") { const box = el("div", { class: "ms-levels", role: "img" }); return { node: box, draw: (st) => drawLevels(box, st) }; }
-    if (sort === "bucket" || sort === "radix") { const box = el("div", { class: "bk", role: "img" }); return { node: box, draw: (st, prev) => drawBuckets(box, st, prev) }; }
+  function makePic(sort?: string, walk = false): SortPic {
+    if (sort === "merge") {
+      const box = el("div", { class: "ms-levels", role: "img" });
+      if (!walk) return { node: box, draw: (st) => drawLevels(box, st) };
+      const panel = el("div", { class: "ms-panel" });
+      return { node: el("div", {}, box, panel), draw: (st) => { drawLevels(box, st); drawMerge(panel, st); } };
+    }
+    if (sort === "bucket" || sort === "radix") { const box = el("div", { class: "bk", role: "img" }); return { node: box, draw: (st) => drawBuckets(box, st) }; }
     const cells = el("div", { class: "sx-cells", role: "img" });
     if (sort !== "heap") return { node: cells, draw: (st, prev) => drawCells(cells, st, prev) };
     const svg = svgEl("svg", { class: "hp-tree", role: "img" }) as SVGSVGElement;
@@ -156,11 +185,15 @@ week.widgets = function ({ $$, el, REDRAW }) {
 
   function setupSortStepper(box: HTMLElement) {
     const sort = box.dataset.sort!, lines = Sim.CODE[sort as keyof typeof Sim.CODE];
-    // partition steps through each comparison twice: look (nothing moves), then act (the move)
-    const steps = sort === "partition" ? Sim.partitionWalk(box.dataset.arr!) : stepsOf(box);
+    // Lecture 13's steppers go through each decision twice: look (nothing moves), then act (the move)
+    const WALKS: Record<string, () => SortStep[]> = {
+      partition: () => Sim.partitionWalk(box.dataset.arr!), merge: () => Sim.mergeWalk(box.dataset.arr!), quick: () => Sim.quickWalk(box.dataset.arr!),
+      bucket: () => Sim.bucketWalk(box.dataset.arr!, Number(box.dataset.k)), radix: () => Sim.radixWalk(box.dataset.arr!),
+    };
+    const steps = WALKS[sort] ? WALKS[sort]() : stepsOf(box);
     const badge = el("p", { class: "sx-cmp", "aria-live": "polite" });
     const code = el("pre", { class: `code${lines.length > 6 ? " long" : ""}` });
-    const pic = makePic(sort);
+    const pic = makePic(sort, Boolean(WALKS[sort]));
     const say = el("p", { class: "step-say", role: "status" });
     const back = el("button", { class: "btn", type: "button", text: "← Back" });
     const next = el("button", { class: "btn primary", type: "button", text: "Next step →" });
@@ -176,16 +209,35 @@ week.widgets = function ({ $$, el, REDRAW }) {
       say.textContent = st.say;
       badge.className = `sx-cmp ${st.badge?.tone || ""}`.trim();
       badge.textContent = st.badge?.text || "";
-      const upcoming = steps[k + 1]?.phase;
-      next.textContent = upcoming === "act" ? "Do it →" : upcoming === "look" ? "Next comparison →" : "Next step →";
+      const up = steps[k + 1];
+      next.textContent = up?.btn ?? (up?.phase === "act" ? "Do it →" : up?.phase === "look" ? "Next comparison →" : "Next step →");
       back.disabled = k === 0;
       next.disabled = k === steps.length - 1;
       count.textContent = k === 0 ? "Press Next step." : k === steps.length - 1 ? "Done." : `Step ${k} of ${steps.length - 1}.`;
     }
     back.addEventListener("click", () => { if (k > 0) { k--; paint(false); } });
     next.addEventListener("click", () => { if (k < steps.length - 1) { k++; paint(true); } });
-    REDRAW.add((pid) => { if (box.closest(".page")!.id === pid) { fitHighlight(code); if (sort === "heap") pic.draw(steps[k], null); } });
+    // Hold every part at its tallest step, so pressing Next never moves anything: draw each step once, measure, then
+    // fix the bucket columns, the picture and the narration at those heights. Needs the page shown, so it runs on REDRAW.
+    let lockedAt = 0;
+    function lockSizes() {
+      if (!box.offsetWidth || lockedAt === innerWidth) return;
+      lockedAt = innerWidth;
+      const keep = k, cols = () => [...pic.node.querySelectorAll<HTMLElement>(".bk-col")];
+      pic.node.style.minHeight = say.style.minHeight = "";
+      pic.node.style.removeProperty("--bk-col-h");
+      let col = 0, ph = 0, sh = 0;
+      for (k = 0; k < steps.length; k++) { paint(false); cols().forEach((c) => { col = Math.max(col, c.offsetHeight); }); }
+      if (col) pic.node.style.setProperty("--bk-col-h", `${col}px`);
+      for (k = 0; k < steps.length; k++) { paint(false); ph = Math.max(ph, pic.node.offsetHeight); sh = Math.max(sh, say.offsetHeight); }
+      pic.node.style.minHeight = `${ph}px`;
+      say.style.minHeight = `${sh}px`;
+      k = keep;
+      paint(false);
+    }
+    REDRAW.add((pid) => { if (box.closest(".page")!.id === pid) { if (sort === "heap") pic.draw(steps[k], null); lockSizes(); fitHighlight(code); } });
     paint(false);
+    requestAnimationFrame(lockSizes);
   }
   $$(".sort-step[data-sort]").forEach(setupSortStepper);
 

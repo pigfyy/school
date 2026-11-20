@@ -102,6 +102,13 @@ export interface SortStep {
   pivot?: string; depth?: number; done?: number[]; min?: number; buckets?: string[][]; out?: string[]; place?: number; from?: string[];
   /** Two-phase steppers: "look" shows a comparison with nothing moved, "act" does the move it decided. */
   phase?: "start" | "look" | "act"; badge?: { text: string; tone: "yes" | "no" | "act" | "info" };
+  /** The label of the button that leads to this step ("Do it →"); the stepper picks one from phase otherwise. */
+  btn?: string;
+  /** A merge in progress: the two halves, how far each has been taken, the merged list so far, and what is lit. */
+  merge?: { L: string[]; R: string[]; l: number; r: number; out: string[]; look: boolean; took?: number; copied?: number };
+  /** Bucket walks: the input row's item being placed (inAt) and how many are placed (used), the bucket it goes to,
+      the item just placed ([bucket, position]), the read-out cells just written (outFrom..outTo), and digit width. */
+  bk?: { inAt?: number; used?: number; to?: number; placed?: [number, number]; outFrom?: number; outTo?: number; width?: number };
 }
 export type MergeBlock = { lo: number; hi: number; depth: number; items: string[]; state: "now" | "sorted" | "split" };
 type InsertionData = Pick<SortStep, "i" | "x" | "at" | "swaps" | "comparisons">;
@@ -355,6 +362,116 @@ function radixSteps(arr: string | string[]) {
   return steps;
 }
 
+
+/* WALKS ---------------------------------------------------------------- Lecture 13's steppers, two-phase
+   Each decision gets a "look" step that moves nothing (what is compared or chosen is outlined, and a badge says the
+   comparison and its outcome), then an "act" step that does the move. The states match the coarse step lists above. */
+function mergeWalk(arr: string | string[]) {
+  const a = parseArr(arr).slice(), blocks: Block[] = [], merges: { b: Block; mid: number }[] = [];
+  const plan = (lo: number, hi: number, depth: number) => {
+    const b = { lo, hi, depth, id: blocks.length };
+    blocks.push(b);
+    if (lo < hi) { const mid = Math.floor((lo + hi) / 2); plan(lo, mid, depth + 1); plan(mid + 1, hi, depth + 1); merges.push({ b, mid }); }
+  };
+  if (a.length) plan(0, a.length - 1, 0);
+  const sorted = new Map<number, string[]>(blocks.filter((b) => b.lo === b.hi).map((b) => [b.id, [a[b.lo]]]));
+  const view = (now: number): MergeBlock[] => blocks.map((b) => ({ lo: b.lo, hi: b.hi, depth: b.depth, items: sorted.get(b.id) || a.slice(b.lo, b.hi + 1), state: b.id === now ? "now" : sorted.has(b.id) ? "sorted" : "split" }));
+  const steps: SortStep[] = [{ a: a.slice(), blocks: view(-1), line: [1], phase: "start", badge: { text: `${a.length} blocks of one item: each already sorted`, tone: "info" },
+    say: `Split until every block has one item. ${a.length === 1 ? "One item" : `Each of the ${a.length} items`} is a base case (low >= high), already sorted. Now merge back up, two sorted blocks at a time.` }];
+  let total = 0;
+  for (const { b, mid } of merges) {
+    const L = a.slice(b.lo, mid + 1), R = a.slice(mid + 1, b.hi + 1), out: string[] = [];
+    let l = 0, r = 0, first = true;
+    while (l < L.length && r < R.length) {
+      const le = val(L[l]) <= val(R[r]), x = le ? L[l] : R[r];
+      const tie = val(L[l]) === val(R[r]) ? " On a tie the left one goes first: that keeps merge sort stable." : "";
+      steps.push({ a: a.slice(), blocks: view(b.id), line: [5], phase: "look", lo: b.lo, mid, hi: b.hi, merge: { L, R, l, r, out: out.slice(), look: true },
+        badge: { text: `${val(L[l])} ≤ ${val(R[r])} → ${tf(le)}`, tone: le ? "yes" : "no" }, btn: first ? "Next merge →" : "Next comparison →",
+        say: `${first ? `Merge ${words(L)} (left) and ${words(R)} (right) into a[${b.lo}..${b.hi}]. ` : ""}Compare the two fronts: ${val(L[l])} ≤ ${val(R[r])} is ${tf(le)}, so ${x} ${le ? "(left)" : "(right)"} is the smaller one and goes next.${tie}` });
+      first = false;
+      out.push(le ? L[l++] : R[r++]);
+      total++;
+      const took = out.length - 1;
+      if (l < L.length && r < R.length) {
+        steps.push({ a: a.slice(), blocks: view(b.id), line: [5], phase: "act", lo: b.lo, mid, hi: b.hi, merge: { L, R, l, r, out: out.slice(), look: false, took },
+          badge: { text: `take ${x}`, tone: "act" }, say: `${x} moves to the merged row. The ${le ? "left" : "right"} side's next item is now its front.` });
+        continue;
+      }
+      const rest = [...L.slice(l), ...R.slice(r)], side = l < L.length ? "left" : "right", empty = l < L.length ? "right" : "left";
+      out.push(...rest);
+      out.forEach((y, k) => { a[b.lo + k] = y; });
+      sorted.set(b.id, out.slice());
+      steps.push({ a: a.slice(), blocks: view(b.id), line: [5], phase: "act", lo: b.lo, mid, hi: b.hi, total, merge: { L, R, l: L.length, r: R.length, out: out.slice(), look: false, took, copied: rest.length },
+        badge: { text: `take ${x}, copy ${words(rest)}`, tone: "act" },
+        say: `${x} moves to the merged row. The ${empty} side is empty, so the rest of the ${side} side, ${words(rest)}, is copied without comparing. a[${b.lo}..${b.hi}] = ${words(out)}: sorted.${b.depth === 0 ? ` That was the last merge: ${total} comparisons in all.` : ""}` });
+    }
+  }
+  return steps;
+}
+
+function quickWalk(arr: string | string[]) {
+  const coarse = quickSteps(arr), n = coarse[0].a.length;
+  const steps: SortStep[] = [{ ...coarse[0], phase: "start", badge: { text: `quicksort(a, 0, ${n - 1})`, tone: "info" },
+    say: `quicksort(a, 0, ${n - 1}). Each call takes two presses: first its range and pivot, with nothing moved; then the partition, which puts the pivot in its final place. The pivot is always the first item of its range. (Partition's own comparisons are on the Partition page.)` }];
+  coarse.slice(1).forEach((st, k) => {
+    const prev = coarse[k], lo = st.lo!, hi = st.hi!, p = st.pivot!;
+    const marks = markAll(prev.done || [], "sorted", markAll(range(lo, hi), "range"));
+    marks[lo] = "cmp";
+    steps.push({ a: prev.a.slice(), marks, ptrs: { [lo]: "pivot", ...(hi > lo ? { [hi]: "hi" } : {}) }, line: [1, 2], phase: "look", lo, hi, pivot: p, done: prev.done,
+      badge: { text: `quicksort(a, ${lo}, ${hi}): pivot ${p}`, tone: "info" }, btn: "Next call →",
+      say: `quicksort(a, ${lo}, ${hi}) sorts a[${lo}..${hi}], ${plural(hi - lo + 1, "item")}. Its first item, ${p}, is the pivot. Partition will compare it with the other ${hi - lo} and put ${p} in its final place.` });
+    steps.push({ ...st, phase: "act", badge: { text: `${p} lands at index ${st.at}, ${plural(st.comparisons!, "comparison")}`, tone: "act" } });
+  });
+  const last = steps.at(-1)!;
+  last.say += ` Every item is in its final place: sorted, ${coarse.total} comparisons in all.`;
+  return steps;
+}
+
+function bucketWalk(arr: string | string[], k: number) {
+  const input = parseArr(arr), n = input.length, bs: string[][] = Array.from({ length: k }, () => []), out: string[] = [];
+  const steps: SortStep[] = [];
+  const snap = (s: Omit<SortStep, "a" | "buckets" | "out" | "from">) => steps.push({ a: out.length === n ? out.slice() : input.slice(), from: input.slice(), buckets: bs.map((b) => b.slice()), out: out.slice(), ...s });
+  snap({ line: [0], phase: "start", bk: { used: 0 }, badge: { text: `${k} empty buckets, 0 to ${k - 1}`, tone: "info" }, say: `${k} empty buckets, numbered 0 to ${k - 1}: one for each possible value. Each item goes in the bucket with its own number.` });
+  input.forEach((x, i) => {
+    const v = val(x), ahead = bs[v].length ? ` Bucket ${v} already holds ${words(bs[v])}; ${x} goes behind, since it arrived later.` : "";
+    snap({ line: [1], phase: "look", bk: { inAt: i, used: i, to: v }, badge: { text: `${x} → bucket ${v}`, tone: "info" }, btn: "Next item →",
+      say: `Next input item: a[${i}] = ${x}. Its value is ${v}, so it goes in bucket ${v}.${ahead}` });
+    bs[v].push(x);
+    snap({ line: [1], phase: "act", bk: { used: i + 1, placed: [v, bs[v].length - 1] }, badge: { text: `bucket ${v}: ${words(bs[v])}`, tone: "act" }, say: `${x} is now at the back of bucket ${v}.${i === n - 1 ? " Every item is in a bucket." : ""}` });
+  });
+  let skipped: number[] = [];
+  bs.forEach((b, j) => {
+    if (!b.length) { skipped.push(j); return; }
+    const from = out.length;
+    out.push(...b);
+    const skip = skipped.length ? `Bucket${skipped.length > 1 ? "s" : ""} ${listAnd(skipped)} ${skipped.length > 1 ? "are" : "is"} empty: nothing to copy. ` : "";
+    skipped = [];
+    const lastFull = bs.slice(j + 1).every((x) => !x.length);
+    snap({ line: [2, 3, 4], phase: "act", bk: { used: n, outFrom: from, outTo: out.length - 1 }, badge: { text: `bucket ${j} → ${words(b)}`, tone: "act" }, btn: "Read next bucket →",
+      say: `${skip}Copy bucket ${j}, front to back: ${words(b)} goes to a[${from}..${out.length - 1}].${lastFull ? ` ${bs.length - 1 > j ? `The rest are empty. ` : ""}Sorted: ${words(out)}. Each item was handled twice and each bucket looked at once: Θ(n + k).` : ""}` });
+  });
+  return steps;
+}
+
+function radixWalk(arr: string | string[]) {
+  let a = parseArr(arr).slice();
+  const max = Math.max(0, ...a.map(val)), width = String(max).length, steps: SortStep[] = [];
+  const empty = () => Array.from({ length: 10 }, (): string[] => []);
+  steps.push({ a: a.slice(), from: a.slice(), buckets: empty(), out: [], line: [], place: 0, phase: "start", bk: { width }, badge: { text: `largest ${max}: ${plural(width, "pass")}`, tone: "info" },
+    say: `The largest value is ${max}, ${plural(width, "digit")}, so ${plural(width, "pass")} of bucket sort with 10 buckets, one per digit value. Shorter numbers count as having leading zeros (9 is 0${width > 2 ? "0" : ""}9). Start with the 1's digit.` });
+  for (let place = 1; place <= Math.max(1, max); place *= 10) {
+    const ds = a.map((x) => digitAt(x, place)), bs = bucketsBy(a, 10, (x) => digitAt(x, place)), out = bs.flat(), last = place * 10 > max;
+    steps.push({ a: a.slice(), from: a.slice(), buckets: empty(), out: [], line: [0], place, phase: "look", bk: { width }, badge: { text: `${PLACE[place]} digits: ${ds.join(" ")}`, tone: "info" }, btn: "Next digit →",
+      say: `Pass ${String(place).length}: look only at the ${PLACE[place]} digit, highlighted. Each item goes in the bucket for that digit, in the order the items stand now.` });
+    steps.push({ a: a.slice(), from: a.slice(), buckets: bs, out: [], line: [1, 2], place, phase: "act", bk: { width }, badge: { text: `into buckets by the ${PLACE[place]} digit`, tone: "act" },
+      say: `${a.map((x, i) => `${x} → ${ds[i]}`).join(", ")}. Items with the same digit keep their order inside a bucket.` });
+    steps.push({ a: out.slice(), from: a.slice(), buckets: bs, out, line: [1, 2], place, phase: "act", bk: { width, outFrom: 0, outTo: out.length - 1 }, badge: { text: `read out: ${words(out)}`, tone: "act" }, btn: "Read out →",
+      say: `Read the buckets out from 0 to 9: ${words(out)}. Now the items are sorted by their last ${plural(String(place).length, "digit")}.${last ? " That was the last digit: sorted." : ""}` });
+    a = out;
+  }
+  return steps;
+}
+
 // Section 5: the decision tree that sorts three items a, b, c with comparisons
 /** A comparison sort's decision tree: a question with a subtree for each answer, or a leaf naming the order found. */
 export type Order = `${string}<${string}<${string}`;
@@ -450,7 +567,7 @@ function hashRun({ size, mode, R = 0, ops }: HashScenario) {
 }
 
 export const Cse332W5Sim = {
-  val, parseArr, CODE, SORTS, insertionSteps, percolate, isMaxHeap, buildHeap, heapSteps, mergeSteps, partitionRun, partitionSteps, partitionWalk, quickSteps,
+  val, parseArr, CODE, SORTS, insertionSteps, percolate, isMaxHeap, buildHeap, heapSteps, mergeSteps, partitionRun, partitionSteps, partitionWalk, mergeWalk, quickWalk, bucketWalk, radixWalk, quickSteps,
   selectionSteps, bucketSteps, radixSteps, digitAt, DECISION3,
   TOMB, parseOps, hashRun,
 };

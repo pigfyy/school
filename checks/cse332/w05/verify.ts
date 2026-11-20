@@ -215,10 +215,53 @@ for (const t of sortTags) {
     ok(+at >= 0 && +at < n, `${t}: step ${at} exists`);
   }
 }
+// Lecture 13's two-phase steppers: a look never changes anything; the act after it does what the look decided; the
+// walk ends where the independent sort does.
+function checkWalks(arr: string, k = 0) {
+  const a = toks(arr), tag = `walks ${arr}`;
+  const looksStill = (w: { a: string[]; phase?: string; merge?: { out: string[] }; buckets?: string[][] }[], name: string) => w.forEach((s, i) => {
+    if (s.phase === "look") ok(i > 0 && sp(s.a) === sp(w[i - 1].a) && (!s.merge?.out.length || sp(s.merge.out) === sp(w[i - 1].merge!.out)) && (!s.buckets || (w[i - 1].buckets ?? []).every((b, j) => sp(b) === sp(s.buckets![j]) || s.buckets![j].length === 0)), `${tag} ${name} step ${i}: nothing moves on a look`);
+  });
+  if (a.length > 1) {
+    const mw = Sim.mergeWalk(arr), mt = mergeTrace(a);
+    ok(sp(mw.at(-1)!.a) === sp(mt.at(-1)!.a), `${tag} merge: ends sorted like merge sort`);
+    ok(mw.filter((s) => s.phase === "look").length === mt.reduce((n, x) => n + x.cmps, 0), `${tag} merge: one look per comparison`);
+    looksStill(mw, "merge");
+    mw.forEach((s, i) => {
+      if (s.phase !== "look") return;
+      const m = s.merge!, nx = mw[i + 1].merge!, x = V(m.L[m.l]), y = V(m.R[m.r]), took = nx.out[m.out.length];
+      ok(s.badge!.text === `${x} ≤ ${y} → ${x <= y}`, `${tag} merge step ${i}: ${s.badge!.text}`);
+      ok(took === (x <= y ? m.L[m.l] : m.R[m.r]) && nx.took === m.out.length, `${tag} merge step ${i}: the act takes the smaller front, the left on a tie`);
+    });
+    const qw = Sim.quickWalk(arr), qs = Sim.quickSteps(arr);
+    ok(qw.length === 2 * qs.length - 1 && qw.every((s, i) => i === 0 || (i % 2 ? s.phase === "look" && sp(s.a) === sp(qs[(i - 1) / 2].a) && s.marks![s.lo!] === "cmp" && s.a[s.lo!] === s.pivot : s.phase === "act" && sp(s.a) === sp(qs[i / 2].a))), `${tag} quick: a look (range, pivot) before each partition`);
+    looksStill(qw, "quick");
+  }
+  const rw = Sim.radixWalk(arr), rt = radixTrace(a);
+  ok(sp(rw.at(-1)!.a) === sp(rt.at(-1)!.a) && rw.length === 1 + 3 * rt.length, `${tag} radix: one look and two acts per pass, ends sorted`);
+  rt.forEach((pass, j) => {
+    const look = rw[1 + 3 * j], into = rw[2 + 3 * j], out = rw[3 + 3 * j];
+    ok(look.badge!.text.endsWith(look.a.map((x) => digitAt(x, pass.place)).join(" ")) && into.buckets!.every((b, d) => sp(b) === sp(pass.b[d])) && sp(out.a) === sp(pass.a), `${tag} radix pass ${pass.place}: digits, buckets, read-out`);
+  });
+  looksStill(rw, "radix");
+  if (k) {
+    const bw = Sim.bucketWalk(arr, k), bt = bucketOut(a, k);
+    ok(sp(bw.at(-1)!.a) === sp(bt.out), `${tag} bucket: ends ${sp(bt.out)}`);
+    bw.forEach((s, i) => {
+      if (s.phase !== "look") return;
+      const x = a[s.bk!.inAt!], nx = bw[i + 1];
+      ok(s.bk!.to === V(x) && nx.buckets![V(x)].at(-1) === x && nx.bk!.placed![0] === V(x), `${tag} bucket step ${i}: ${x} goes to the back of bucket ${V(x)}`);
+    });
+    looksStill(bw, "bucket");
+  }
+}
+const digitAt = (x: string, place: number) => Math.floor(V(x) / place) % 10;
+for (const t of sortTags) if (/sort-step/.test(t)) checkWalks(attr(t, "data-arr")!, Number(attr(t, "data-k") || 0));
 // random arrays: every model against the independent sorts
 for (let t = 0; t < 150; t++) {
   const n = 1 + rnd(11), a = randArr(n, t % 3 ? 20 : 4).join(" ");
   for (const s of ["insertion", "heap", "merge", "partition", "quick", "selection", "radix"]) if (s !== "partition" || n > 1) checkScenario(s, a);
+  checkWalks(a, t % 3 ? 0 : 5);
   checkScenario("bucket", a, { k: 20 });
 }
 // stability of the models, by input position
