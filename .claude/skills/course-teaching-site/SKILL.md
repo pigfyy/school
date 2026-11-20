@@ -137,6 +137,12 @@ with a name no other week uses.
   `setupStepper` / `setupHeapStepper`). Keep the step logic pure in `sim.ts`, narrate arithmetic and comparisons in a
   fixed form ("10/2 = 5", "1.5 < 7 is true"), and have `verify.ts` recheck every narrated claim and end state against
   the real code.
+- **One stepper per example, stepped one way.** When an example has a step-through, it is the example: the code shows
+  once, inside it (the pre[data-run] and its terminal sit inside the .code-step as its source), and the explanation is
+  its step notes, written as the questions a student would ask, answered at the step they come up. Don't add reveal
+  questions (.steps li[data-ask]) or a second copy of the code beside a stepper. When the story spans several runs,
+  one stepper follows them all, with a step for each run's end (CSE 331 w07's #l18-forgets: memory gone, the file
+  left as it was).
 - **A run of code is a trace, not a list of rows.** When an example follows a program as it runs (calls, returns,
   throws, awaits, printed output), use core's debugger view, `api.trace(box, { pre, steps, intro, cmd })` (see
   `core/app.ts`; CSE 331 w05's `.code-step[data-trace]` wires one). It shows one state per step: the listing with the

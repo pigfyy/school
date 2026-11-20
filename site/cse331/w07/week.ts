@@ -49,9 +49,14 @@ week.widgets = function ({ $, $$, el, trace }) {
     const pre = el("pre", { class: "code excerpt" }, ...rows);
     splitIndent(pre);
     const cmds = $(`pre.wp-term[data-out="${name}"]`, page)!.textContent.split("\n").filter((l) => l.startsWith("$ "));
+    // a session prints each command in the console as its run starts
+    const session = P.steps.some((s) => s.cmd !== undefined);
     trace(box, {
-      pre, intro: P.start, cmd: cmds[P.run ?? 0], valuesTitle: P.files ? "Variables and files" : undefined,
-      steps: P.steps.map((s) => ({ lines: W.lineList(s.line), state: s.state, note: s.note, out: s.out, frames: s.stack?.map(frame) })),
+      pre, intro: P.start, cmd: session ? undefined : cmds[P.run ?? 0], valuesTitle: P.files ? "Variables and files" : undefined,
+      steps: P.steps.map((s, i) => {
+        const starts = session && !s.ended && s.cmd !== P.steps[i - 1]?.cmd;
+        return { lines: s.line ? W.lineList(s.line) : [], state: s.state, note: s.note, out: starts ? [cmds[s.cmd!], ...(s.out || [])] : s.out, frames: s.stack?.map(frame) };
+      }),
     });
     if (P.files) box.classList.add("has-files");
   });

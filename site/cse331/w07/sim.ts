@@ -3,7 +3,8 @@
      PROGRAMS  a page's program stepped through: the pre[data-run] of that name with the pre[data-java] its data-with
                names, numbered by week.ts (each class, a blank row, then main's body). run is which command of its
                terminal (pre.wp-term[data-out]) the steps follow, counting from 0; the commands before it ran first, in
-               the same directory. files names the files shown beside the variables. A step lists the rows it runs and
+               the same directory. A session's steps say their own command (cmd), so one step-through can follow
+               several runs, with an ended step between them. files names the files shown beside the variables. A step lists the rows it runs and
                what holds after it: stack (top first, "save at 26"), state [[name, value]] (a variable, "book.messages",
                or a file's lines, "(empty)" or "(no file)"), out (a line printed). verify.ts traces that command under
                the debugger (checks/cse331/w07/java/Tracer.java), reading the files at every step, and matches each step.
@@ -11,7 +12,10 @@
      HASHES    Section 6's five hashCodes for ColoredRectangle, with each of four rectangles' hash codes. */
 
 /** One step: the rows it runs, the call stack and values after it, the lines it prints, and a note. */
-export type ProgramStep = { line: string; stack?: string[]; state?: [name: string, value: string][]; out?: string[]; note: string };
+/** One step: the rows it runs, the call stack and values after it, the lines it prints, and a note. In a session (a
+    trace whose steps follow more than one command), cmd is the command the step runs in, and a step with ended and no
+    line is the moment that command's run ends: its variables read "(gone)", and its files are what the run left. */
+export type ProgramStep = { line: string; cmd?: number; ended?: true; stack?: string[]; state?: [name: string, value: string][]; out?: string[]; note: string };
 export type ProgramTrace = { run?: number; files?: string[]; start: string; steps: ProgramStep[] };
 
 const lineList = (s: string | number) => String(s).split(",").flatMap((r) => { const [a, b = a] = r.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
@@ -19,12 +23,15 @@ const lineList = (s: string | number) => String(s).split(",").flatMap((r) => { c
 const SAVE = ["save at 26", "add at 14"];
 const PROGRAMS: Record<string, ProgramTrace> = {
   forget: {
-    run: 1, start: "Step through the second run, java Main bob. The first run printed [ada] and ended.",
+    files: ["book.txt"], start: "",
     steps: [
-      { line: "13,1-2", stack: ["new Book at 2", "main at 13"], state: [["book.messages", "[]"]], note: "new Book() runs Book's field line: messages starts as a new, empty list." },
-      { line: "14", stack: ["main at 14"], note: "args holds bob, so args.length > 0 is true." },
-      { line: "15,5", stack: ["add at 5", "main at 15"], state: [["book.messages", "[bob]"]], note: "add puts bob in the list. Nothing of ada is here: her run ended, and its memory went with it." },
-      { line: "17,9", stack: ["messages at 9", "main at 17"], out: ["[bob]"], note: "messages() returns a copy of the list, and main prints it. Then the run ends, and the operating system takes its memory back, the list with it." },
+      { line: "1-2,13", cmd: 0, state: [["book.messages", "[]"], ["book.txt", "(no file)"]], note: "java Main ada starts the program, and the operating system gives it new, empty memory. args holds the words after java Main: here, ada. new Book() makes an empty list." },
+      { line: "5,14-15", cmd: 0, state: [["book.messages", "[ada]"]], note: "args has a word, so main adds it to the book." },
+      { line: "9,17", cmd: 0, out: ["[ada]"], note: "main prints the book." },
+      { line: "", cmd: 0, ended: true, state: [["book.messages", "(gone)"], ["book.txt", "(no file)"]], note: "The run ends. The operating system takes its memory back, and the book goes with it. Nothing was written to a file." },
+      { line: "1-2,13", cmd: 1, state: [["book.messages", "[]"]], note: "java Main bob is a new run, with new, empty memory. new Book() makes a new, empty list. Ada isn't in it: she was only ever in the first run's memory." },
+      { line: "5,14-15", cmd: 1, state: [["book.messages", "[bob]"]], note: "main adds bob." },
+      { line: "9,17", cmd: 1, out: ["[bob]"], note: "It prints [bob]. Not a bug: variables and objects last only as long as the run. For the book to outlast it, the program has to write it to a file, which the disk keeps after the program ends. That's the next page." },
     ],
   },
   saved: {

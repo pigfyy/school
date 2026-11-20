@@ -393,7 +393,7 @@ function trace(box: HTMLElement, { pre, steps, intro, cmd, valuesTitle = "Values
     if (con) {
       const lines = steps.slice(0, k).flatMap((t, i) => [...(t.out || []).map((x) => [x, "", i] as const), ...(t.err || []).map((x) => [x, "err", i] as const)]);
       con.replaceChildren(...(cmd ? [el("span", { class: "tr-cmd", text: cmd })] : []),
-        ...lines.map(([x, cls, i]) => el("span", { class: `${cls}${i === k - 1 ? " new" : ""}`, text: x || " " })),
+        ...lines.map(([x, cls, i]) => el("span", { class: `${x.startsWith("$ ") ? "tr-cmd" : cls}${i === k - 1 ? " new" : ""}`, text: x || " " })),
         ...(lines.length ? [] : [el("span", { class: "tr-empty", text: "nothing printed yet" })]));
     }
     dots.forEach((d, i) => { d.classList.toggle("done", i < k); d.setAttribute("aria-current", String(i === k - 1)); });

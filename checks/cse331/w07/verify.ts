@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { W7Sim as W } from "../../../site/cse331/w07/sim.ts";
-import type { ProgramStep } from "../../../site/cse331/w07/sim.ts";
+import type { ProgramStep, ProgramTrace } from "../../../site/cse331/w07/sim.ts";
 import { Grader as G } from "../../../site/core/grader.ts";
 import { keys } from "../../../site/cse331/w07/keys.ts";
 import type { JavaObject, JavaValue, TraceRow, TraceState } from "../../tracer.ts";
@@ -219,10 +219,9 @@ const render = (v: JavaValue | undefined): string => (v === undefined ? "(not vi
 const renderFile = (t: string | null | undefined) => (t === undefined ? "(not watched)" : t === null ? "(no file)" : t === "" ? "(empty)" : t.replace(/\n$/, ""));
 const tracerDir = (() => { const d = fresh(); copyFileSync(join(here, "java/Tracer.java"), join(d, "Tracer.java")); const f = ["-nowarn", "-d", d, join(d, "Tracer.java")]; const r = hasJavac ? spawnSync("javac", f, { encoding: "utf8" }) : spawnSync("java", ["-m", "jdk.compiler/com.sun.tools.javac.Main", ...f], { encoding: "utf8" }); ok("narration", r.status === 0, `Tracer: ${r.stderr}`); return d; })();
 type Ev = TraceState & { row: number; frames: string[] };
-function traceOf(name: string) {
+function traceOf(name: string, k = W.PROGRAMS[name].run ?? 0) {
   const { P, cmds } = PROGS[name];
   const T = W.PROGRAMS[name];
-  const k = T.run ?? 0;
   const { cwd } = replay(P, cmds, k);
   const c = cmds[k];
   const r = spawnSync("java", ["-cp", tracerDir, "Tracer", "Main", "main", "-cp", P.b.dir, "Main", ...c.args], { cwd, env: { ...process.env, ...c.env, ...(T.files ? { TRACE_FILES: T.files.join(",") } : {}) }, encoding: "utf8", maxBuffer: 1 << 26, timeout: 120000 });
@@ -248,45 +247,65 @@ if (DUMP) {
   process.exit(0);
 }
 let facts = 0;
+/** Fits steps to the trace of command k: each step consumes the next run of events whose rows it names, and its values
+    must hold right after. */
+function fitRun(name: string, T: ProgramTrace, list: ProgramStep[], k: number) {
+  const { E, cmd } = traceOf(name, k);
+  ok("narration", JSON.stringify(list.flatMap((s) => s.out || [])) === JSON.stringify(cmd.out), `${name}: the steps print what ${cmd.text} prints: ${JSON.stringify(cmd.out)}`);
+  const N = E.length;
+  const steps = list.map((s) => ({ s, lines: new Set(W.lineList(s.line)) }));
+  const stateOk = (s: ProgramStep, after: Ev, evs: Ev[]) => {
+    const bad: string[] = [];
+    for (const [lab, value] of s.state || []) {
+      const got = (T.files || []).includes(lab) ? renderFile(after.files?.[lab]) : render(resolve(after, lab));
+      if (value !== got) bad.push(`${lab} = ${JSON.stringify(value)} (Java: ${JSON.stringify(got)})`);
+    }
+    const frames = evs.at(-1)!.frames;
+    if (s.stack && JSON.stringify(s.stack) !== JSON.stringify(frames)) bad.push(`stack ${JSON.stringify(s.stack)} (Java: ${JSON.stringify(frames)})`);
+    return bad;
+  };
+  const memo = new Map<string, boolean>();
+  let reached = 0, why = "";
+  const fit = (i: number, e: number): boolean => {
+    const key = `${i},${e}`;
+    if (memo.has(key)) return memo.get(key)!;
+    reached = Math.max(reached, i);
+    let res = false;
+    if (i === steps.length) res = e === N;
+    else for (let j = e; j < N && steps[i].lines.has(E[j].row); j++) {
+      const bad = stateOk(steps[i].s, E[Math.min(j + 1, N - 1)], E.slice(e, j + 1));
+      if (!bad.length && fit(i + 1, j + 1)) { res = true; break; }
+      if (bad.length && i >= reached - 1) why = bad.join("; ");
+    }
+    memo.set(key, res);
+    return res;
+  };
+  ok("narration", fit(0, 0), `${name}, ${cmd.text}, doesn't match the run from step ${reached + 1} (${JSON.stringify(list[Math.min(reached, list.length - 1)].line)}): ${why}`);
+  list.forEach((s) => { facts += (s.state || []).length + (s.stack ? 1 : 0) + (s.out !== undefined ? 1 : 0); });
+}
 {
-  const placed = [...html.matchAll(/<div class="code-step" data-program="(\w+)"><\/div>/g)].map((m) => m[1]);
+  const placed = [...html.matchAll(/<div class="code-step" data-program="(\w+)">/g)].map((m) => m[1]);
   ok("narration", JSON.stringify([...placed].sort()) === JSON.stringify(Object.keys(W.PROGRAMS).sort()), `every step-through is on a page once: ${placed}`);
   for (const name of placed) {
     const T = W.PROGRAMS[name];
     ok("narration", name in PROGS && PROGS[name].P.b.ok, `${name}: a program on its page`);
-    const { E, cmd } = traceOf(name);
-    for (const s of T.steps) for (const l of W.lineList(s.line)) ok("narration", (PROGS[name].P.display[l - 1] ?? "").trim() !== "", `${name}: step "${s.line}" names a blank row ${l}`);
-    ok("narration", JSON.stringify(T.steps.flatMap((s) => s.out || [])) === JSON.stringify(cmd.out), `${name}: the steps print what ${cmd.text} prints: ${JSON.stringify(cmd.out)}`);
-    const N = E.length;
-    const steps = T.steps.map((s) => ({ s, lines: new Set(W.lineList(s.line)) }));
-    const stateOk = (s: ProgramStep, after: Ev, evs: Ev[]) => {
-      const bad: string[] = [];
-      for (const [lab, value] of s.state || []) {
-        const got = (T.files || []).includes(lab) ? renderFile(after.files?.[lab]) : render(resolve(after, lab));
-        if (value !== got) bad.push(`${lab} = ${JSON.stringify(value)} (Java: ${JSON.stringify(got)})`);
+    for (const s of T.steps) for (const l of s.line ? W.lineList(s.line) : []) ok("narration", (PROGS[name].P.display[l - 1] ?? "").trim() !== "", `${name}: step "${s.line}" names a blank row ${l}`);
+    // a session follows each command in turn: steps say their command, and an ended step (no rows) closes one
+    const session = T.steps.some((s) => s.cmd !== undefined);
+    ok("narration", !session || T.steps.every((s, i) => s.cmd !== undefined && (s.ended ? !s.line && T.steps[i + 1]?.cmd !== s.cmd : (i === 0 || s.cmd >= T.steps[i - 1].cmd!))), `${name}: a session's steps go command by command, each ended step closing one`);
+    const groups = session ? [...new Set(T.steps.map((s) => s.cmd!))] : [T.run ?? 0];
+    for (const k of groups) {
+      const mine = T.steps.filter((s) => (session ? s.cmd === k : true) && !s.ended);
+      fitRun(name, T, mine, k);
+      for (const s of T.steps.filter((x) => x.ended && x.cmd === k)) {
+        const { cwd } = replay(PROGS[name].P, PROGS[name].cmds, k + 1);
+        for (const [lab, value] of s.state || []) {
+          const got = (T.files || []).includes(lab) ? renderFile(existsSync(join(cwd, lab)) ? readFileSync(join(cwd, lab), "utf8") : null) : "(gone)";
+          ok("narration", value === got, `${name}: after ${PROGS[name].cmds[k].text} ends, ${lab} = ${JSON.stringify(value)}; the run left ${JSON.stringify(got)}`);
+          facts++;
+        }
       }
-      const frames = evs.at(-1)!.frames;
-      if (s.stack && JSON.stringify(s.stack) !== JSON.stringify(frames)) bad.push(`stack ${JSON.stringify(s.stack)} (Java: ${JSON.stringify(frames)})`);
-      return bad;
-    };
-    const memo = new Map<string, boolean>();
-    let reached = 0, why = "";
-    const fit = (k: number, e: number): boolean => {
-      const key = `${k},${e}`;
-      if (memo.has(key)) return memo.get(key)!;
-      reached = Math.max(reached, k);
-      let res = false;
-      if (k === steps.length) res = e === N;
-      else for (let j = e; j < N && steps[k].lines.has(E[j].row); j++) {
-        const bad = stateOk(steps[k].s, E[Math.min(j + 1, N - 1)], E.slice(e, j + 1));
-        if (!bad.length && fit(k + 1, j + 1)) { res = true; break; }
-        if (bad.length && k >= reached - 1) why = bad.join("; ");
-      }
-      memo.set(key, res);
-      return res;
-    };
-    ok("narration", fit(0, 0), `${name} doesn't match the run from step ${reached + 1} (${JSON.stringify(T.steps[Math.min(reached, T.steps.length - 1)].line)}): ${why}`);
-    T.steps.forEach((s) => { facts += (s.state || []).length + (s.stack ? 1 : 0) + (s.out !== undefined ? 1 : 0); });
+    }
   }
   console.log(`narration: ${placed.length} step-throughs, ${facts} stated values, files and frames matched to real runs`);
 }
