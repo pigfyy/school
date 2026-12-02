@@ -92,52 +92,69 @@ export const keys: Keys = {
   "cse331-w8-l19-trap-rep.p": trap("never", { always: "Does a client see the representation, if every method still meets its specification?", sometimes: "Which client could notice, if every method still meets its specification?" }),
   "cse331-w8-l19-trap-page.p": trap("never", { always: "Can a request reach the server without the page?", sometimes: "As a guarantee: is there any user it stops for sure?" }),
   /* ================================================================ Section 7 */
-  "cse331-w8-s7-qc-guess": choice("js", [m("java", "blame-server", "The server answered, and it has /api/add. Which side wrote /api/addNumber?")]),
+  "cse331-w8-s7-qc-guess-remove": choice("server", [m("page", "redraw", "What does the response's set say? Where did the page get the [7] it shows?")]),
+  "cse331-w8-s7-qc-getquery": choice("query", [
+    m("header", "method", "The method is only GET, POST, and so on."),
+    m("body", "get-body", "What does fetch do with a GET that has a body?"),
+  ]),
+  "cse331-w8-s7-qc-log": choice("never", [
+    m("fetch", "log-ran", "If save had run, what would its first line have printed?"),
+    m("server", "no-row-server", "With no row in Network, did a request leave the page?"),
+  ]),
+  "cse331-w8-s7-qc-fetch400": choice("answered", [
+    m("threw", "fetch-throws", "fetch throws only when no answer comes back, or it refuses to send. Did the server answer?"),
+    m("ok", "status-200", "The server refused the request. Which status did it send?"),
+  ]),
   "cse331-w8-s7-qc-5xx": choice("server", [
     m("html", "5xx-page", "A 5XX means the request reached the server and the server failed on it."),
     m("listener", "5xx-page", "The request was sent, so the listener ran. Who failed after that?"),
   ]),
-  "cse331-w8-s7-qc-norow": yesno("no", yes("With no row, did any request reach the server for this click?")),
-  "cse331-w8-s7-qc-payload": choice("required", [
-    m("added", "path-only", "The path is fixed, but which field does the server read?"),
-    m("reach", "json-again", "The 400's body is JSON, so resp.json() works this time. What does it say?"),
+  "cse331-w8-s7-qc-why400": choice("report", [
+    m("throws", "remove-throws", "MutableIntSet's remove returns false for a number that isn't there. Does it throw?"),
+    m("noset", "status-means", "A 200 says the server answered without an error. Does it promise a change?"),
   ]),
-  "cse331-w8-s7-qc-shorthand": { type: "text", answer: "count", misconceptions: [m("3", "value-name", "That's the value, after the =. What name does the shorthand give the field?"), m("number", "manual-name", "The shorthand takes the variable's name, whatever the server wants.")] },
-  "cse331-w8-s7-qc-remove8": choice("400", [
-    m("200", "remove-ok", "With the fix, remove returns false for a number not in the set. What does the handler send then?"),
-    m("404", "remove-404", "The path /api/remove exists. Which status does the fixed handler use for a missing number?"),
-  ]),
-  "cse331-w8-s7-qc-getquery": choice("query", [
-    m("header", "method", "The method is only GET, POST, and so on."),
-    m("body", "get-body", "That was the bug: fetch refuses a GET with a body."),
-  ]),
-  "cse331-w8-s7-p-status.path": choice("404", [m("405", "path-method", "Is /api/adds a path the server has?")]),
-  "cse331-w8-s7-p-status.field": choice("400", [m("200", "field-ok", "Which field does the server read?")]),
-  "cse331-w8-s7-p-status.method": choice("405", [m("404", "method-path", "The path is right. What's wrong with the request?")]),
-  "cse331-w8-s7-p-status.value": choice("400", [m("200", "value-ok", "Can \"seven\" be parsed as an int?")]),
-  "cse331-w8-s7-p-status.ok": choice("200", [m("400", "absent-error", "Contains on an empty set has an answer: not contained.")]),
-  "cse331-w8-s7-p-payload.body": choice("tq", [
-    m("tc", "manual-name", "The shorthand doesn't know what the manual wants. Whose name does qty's field get?"),
-    m("vals", "no-names", "Each field is name=value."),
-  ]),
-  "cse331-w8-s7-p-payload.count": choice("null", [m("two", "count-sent", "Is there a field named count in the body?")]),
-  "cse331-w8-s7-p-payload.fix": choice("count", [m("qty", "backwards", "In {name: value}, the name comes first. Is there a variable named count?")]),
   "cse331-w8-s7-p-wiring.found": choice("null", [m("button", "near-id", "Compare save-btn and savebtn.")]),
   "cse331-w8-s7-p-wiring.console": choice("null", [
     m("none", "silent", "saveBtn is null. What happens when you call a method on null?"),
     m("fail", "resource", "No request was sent. The error is in the script itself."),
   ]),
   "cse331-w8-s7-p-wiring.row": yesno("no", yes("Did the listener ever get added?")),
+  "cse331-w8-s7-p-wiring.server": yesno("no", yes("Does any request reach the server when you click?")),
   "cse331-w8-s7-p-getbody.name": choice("TypeError", [
     m("SyntaxError", "json", "Nothing came back to parse. Does fetch send it at all?"),
     m("none", "sent", "A GET can't carry a body. Does fetch let it through?"),
   ]),
-  "cse331-w8-s7-p-getbody.row": yesno("no", yes("fetch threw before sending anything.")),
-  "cse331-w8-s7-p-getbody.fix": choice("query", [m("post", "post-ok", "The manual lists a GET, with the id as a query.")]),
-  "cse331-w8-s7-trap-200.p": trap("sometimes", { always: "Remove 7, before its fix: what did the response's set hold?", never: "All fixed, Contains 7 got 200 and the right answer." }),
-  "cse331-w8-s7-trap-norow.p": trap("always", { sometimes: "With no request sent, how could the server have caused it?", never: "A missing listener sends no request. Where is that bug?" }),
-  "cse331-w8-s7-trap-red.p": trap("sometimes", { always: "In the first bug, after the red 404 line, did the page still write its message?", never: "The null TypeError on load: did the line after it run?" }),
-  "cse331-w8-s7-trap-json.p": trap("sometimes", { always: "What was the body of the first bug's 404?", never: "What was the body of the second bug's 400?" }),
+  "cse331-w8-s7-p-getbody.row": yesno("no", yes("If fetch throws before sending, what reaches the Network tab?")),
+  "cse331-w8-s7-p-getbody.fix": choice("query", [m("post", "post-ok", "Which method does the manual list?")]),
+  "cse331-w8-s7-p-rows.path": choice("path", [m("method", "row-method", "POST is the method the manual lists. Compare the path, letter by letter.")]),
+  "cse331-w8-s7-p-rows.method": choice("method", [m("path", "row-path", "/api/add is in the manual. What else does a manual line name?")]),
+  "cse331-w8-s7-p-rows.name": choice("name", [m("value", "row-value", "7 is an integer. Is the field called what the manual calls it?")]),
+  "cse331-w8-s7-p-rows.value": choice("value", [m("name", "row-name", "The field is called number, as the manual says. What's in it?")]),
+  "cse331-w8-s7-p-rows.none": choice("none", [
+    m("path", "row-refused", "/api/remove is in the manual. Read the manual's whole line for it."),
+    m("value", "row-refused", "8 is an integer. What does the manual say about a number that isn't in the set?"),
+  ]),
+  "cse331-w8-s7-p-who.v1": choice("page", [m("server", "who-server", "The manual names the field number. Which side sends something else?")]),
+  "cse331-w8-s7-p-who.v2": choice("server", [m("page", "who-page", "This page sends number=7, as the manual says. Which side reads a different name?")]),
+  "cse331-w8-s7-p-who.why": choice("manual", [
+    m("status", "who-status", "Both versions get the same 400 and the same response. Can those tell them apart?"),
+    m("easier", "who-easier", "Other pages and tests are written against the manual too. Which side broke it?"),
+  ]),
+  "cse331-w8-s7-p-payload.body": choice("tq", [
+    m("tc", "manual-name", "The shorthand doesn't know what the manual wants. Whose name does qty's field get?"),
+    m("vals", "no-names", "Each field is name=value."),
+  ]),
+  "cse331-w8-s7-p-payload.fix": choice("count", [m("qty", "backwards", "In {name: value}, the name comes first. Is there a variable named count?")]),
+  "cse331-w8-s7-p-field.did": yesno("yes", no("Read the response: what is its contained field?")),
+  "cse331-w8-s7-p-field.side": choice("page", [m("server", "field-server", "The response holds the answer. Who failed to show it?")]),
+  "cse331-w8-s7-p-field.fix": choice("contained", [
+    m("status", "field-status", "What is data.status when 7 is in the set, and when it isn't?"),
+    m("fallback", "field-fallback", "What would that show when 7 isn't in the set?"),
+  ]),
+  "cse331-w8-s7-trap-200.p": trap("sometimes", { always: "A remove handler that answers SUCCESS without calling remove: what status does it send, and what's left in the set?", never: "A working handler answers 200 too." }),
+  "cse331-w8-s7-trap-norow.p": trap("always", { sometimes: "With no request sent, how could the server have caused it?", never: "A button with no listener sends no request. Where is that bug?" }),
+  "cse331-w8-s7-trap-red.p": trap("sometimes", { always: "Chrome prints a red line for a 404 response. Does fetch throw on a 404?", never: "Calling a method on null throws. Does the script go on past it?" }),
+  "cse331-w8-s7-trap-reach.p": trap("sometimes", { always: "resp.json() is in the catch's try too. When does it throw?", never: "What does fetch do when the server is down?" }),
 
   /* ================================================================ Lecture 20 */
   "cse331-w8-l20-qc-guess": choice("open", [

@@ -1,7 +1,8 @@
-// Section 7's My Favorite Numbers app, run for real: the course's scaffold with its first k bugs fixed (each fix the
-// solution's own change, in bugs.txt's order), the Java server started on a free port, and the page driven in Chrome.
-// What a stage records is what the browser's tabs show: each request (method, path, form data, status, response),
-// each console error and uncaught exception, and the page's message line. verify.ts compares sim.ts HUNT against it.
+// Section 7's My Favorite Numbers app, run for real. The server is the course's Java (the scaffold with its first k
+// bugs fixed, each fix the solution's own change, in bugs.txt's order), compiled and started on a free port. The page
+// is the course's own, or one of the site's small pages served in its place, driven in Chrome. What a visit records is
+// what the browser's tabs show: each request the page sends (method, path, form data, status, response), each red
+// Console line in DevTools' own words, and the page's message line. verify.ts compares the pages against it.
 import { spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -44,64 +45,83 @@ export function matchesSolution() {
 }
 
 const freePort = () => new Promise<number>((res) => { const s = createServer(); s.listen(0, () => { const p = (s.address() as { port: number }).port; s.close(() => res(p)); }); });
-export type Seen = { net: { method: string; path: string; payload: string; status: number; response: string }[]; console: string[]; message: string; list: string };
-/** Stage k's server, compiled and started on a free port in a directory of its own. */
-export async function serve(k: number) {
+export type NetRow = { method: string; path: string; payload: string; status: number; response: string };
+export type Seen = { net: NetRow[]; console: string[]; message: string };
+/** Stage k's server, its Java changed by java if given, and html served at / in place of the course's page. */
+export async function serve(k = FIXES.length, opts: { java?: (src: string) => string; html?: string } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "s7-"));
   cpSync(SCAFFOLD, dir, { recursive: true });
   const { files } = stage(k);
   const port = await freePort();
-  for (const [f, t] of Object.entries(files)) writeFileSync(join(dir, f), f.endsWith(".java") ? t.replace("new InetSocketAddress(7070)", `new InetSocketAddress(${port})`) : t);
+  const java = (opts.java ?? ((t: string) => t))(files["numbers/FavoriteNumbersApp.java"]);
+  files["numbers/FavoriteNumbersApp.java"] = java.replace("new InetSocketAddress(7070)", `new InetSocketAddress(${port})`);
+  if (opts.html !== undefined) files["static/index.html"] = opts.html;
+  for (const [f, t] of Object.entries(files)) writeFileSync(join(dir, f), t);
   const javac = spawnSync("java", ["-m", "jdk.compiler/com.sun.tools.javac.Main", "-nowarn", "-d", ".", "mutableintset/MutableIntSet.java", "mutableintset/MutableIntSetImpl.java", "numbers/FavoriteNumbersApp.java"], { cwd: dir, encoding: "utf8" });
   if (javac.status !== 0) throw new Error(javac.stderr);
   const server = spawn("java", ["numbers.FavoriteNumbersApp"], { cwd: dir, stdio: ["ignore", "pipe", "inherit"] });
   await new Promise<void>((res) => server.stdout!.on("data", (d) => { if (String(d).includes("running")) res(); }));
-  const stop = async () => { server.kill(); await new Promise((res) => server.on("exit", res)); rmSync(dir, { recursive: true, force: true }); };
+  let stopped = false;
+  const stop = async () => { if (stopped) return; stopped = true; server.kill(); await new Promise((res) => server.on("exit", res)); rmSync(dir, { recursive: true, force: true }); };
   return { port, stop };
 }
-/** Runs stage k's app and performs acts ("load", "add 7", "remove 7", "contains 7"); returns what each act showed.
-    then, if given, runs on the same page before it closes. */
-export async function run(browser: Browser, k: number, acts: string[], then?: (page: Page) => Promise<void>): Promise<Seen[]> {
-  const { port, stop } = await serve(k);
+/** A request of the check's own (not the page's), sent straight to the server: its status and body. */
+export async function send(port: number, method: string, path: string, body?: string) {
+  const r = await fetch(`http://localhost:${port}${path}`, { method, ...(body !== undefined ? { body, headers: { "Content-Type": "application/x-www-form-urlencoded" } } : {}) });
+  return { status: r.status, response: (await r.text()).trim() };
+}
+/** Opens the server's page and performs acts, in order: "load", "click <id>", "fill <id> <value>", "post <path> <body>"
+    (sent by the check, e.g. to put 7 in the set first), "stop" (the server goes down). Returns what the page sent, the
+    Console's red lines and the message line, over all the acts. then, if given, runs on the page before it closes. */
+export async function visit(browser: Browser, server: { port: number; stop: () => Promise<void> }, acts: string[], then?: (page: Page) => Promise<void>): Promise<Seen> {
   const page = await browser.newPage();
-  let cur: Seen = { net: [], console: [], message: "", list: "" };
+  const seen: Seen = { net: [], console: [], message: "" };
+  const pending: Promise<void>[] = [];
   // Chrome asks every site for /favicon.ico, and this one has none: that 404 is not the app's
-  page.on("console", (m) => { if (m.type() === "error" && !m.location().url.endsWith("/favicon.ico")) cur.console.push(m.text()); });
-  page.on("pageerror", (e) => cur.console.push(`Uncaught ${e.name}: ${e.message}`));
-  page.on("requestfinished", async (req) => {
+  page.on("console", (m) => { if (m.type() === "error" && !m.location().url.endsWith("/favicon.ico")) seen.console.push(m.text()); });
+  // an uncaught exception, as DevTools prints it: "Uncaught" or "Uncaught (in promise)", then the error's first line
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Runtime.enable");
+  cdp.on("Runtime.exceptionThrown", ({ exceptionDetails: d }) => seen.console.push(`${d.text} ${(d.exception?.description ?? "").split("\n")[0]}`));
+  const record = async (req: import("playwright-core").Request, failed: boolean) => {
     const u = new URL(req.url());
     if (!u.pathname.startsWith("/api/")) return;
-    const r = await req.response();
-    cur.net.push({ method: req.method(), path: u.pathname, payload: req.postData() ?? "", status: r!.status(), response: (await r!.text()).trim() });
-  });
-  const seen: Seen[] = [];
+    const r = failed ? null : await req.response();
+    seen.net.push({ method: req.method(), path: u.pathname + u.search, payload: req.postData() ?? "", status: r ? r.status() : 0, response: r ? (await r.text()).trim() : `(failed) ${req.failure()?.errorText}` });
+  };
+  page.on("requestfinished", (req) => { pending.push(record(req, false)); });
+  page.on("requestfailed", (req) => { pending.push(record(req, true)); });
   for (const act of acts) {
-    cur = { net: [], console: [], message: "", list: "" };
-    const [what, value] = act.split(" ");
-    if (what === "load") await page.goto(`http://localhost:${port}/`, { waitUntil: "load" });
-    else {
-      await page.fill("#number-input", value);
-      await page.click(`#${what}-btn`);
-    }
-    await page.waitForTimeout(400);
-    cur.message = (await page.textContent("#message")) ?? "";
-    cur.list = ((await page.textContent("#number-set")) ?? "").trim();
-    seen.push(cur);
+    const [what, a, ...rest] = act.split(" ");
+    if (what === "load") await page.goto(`http://localhost:${server.port}/`, { waitUntil: "load" });
+    else if (what === "click") await page.click(`#${a}`);
+    else if (what === "fill") await page.fill(`#${a}`, rest.join(" "));
+    else if (what === "post") await send(server.port, "POST", a, rest.join(" "));
+    else if (what === "stop") await server.stop();
+    else throw new Error(`unknown act ${act}`);
+    await page.waitForTimeout(what === "load" || what === "click" ? 400 : 0);
   }
+  await Promise.all(pending);
+  seen.message = (await page.textContent("#message").catch(() => null)) ?? "";
   if (then) await then(page);
   await page.close();
-  await stop();
   return seen;
+}
+/** Stage k's server (changed as opts says), one visit, then the server stops. */
+export async function run(browser: Browser, k: number, acts: string[], opts: { java?: (src: string) => string; html?: string; then?: (page: Page) => Promise<void> } = {}) {
+  const server = await serve(k, opts);
+  try { return await visit(browser, server, acts, opts.then); } finally { await server.stop(); }
 }
 export async function launch() {
   const exe = [`${process.env.HOME}/.cache/ms-playwright/chromium-1208/chrome-linux64/chrome`, process.env.CHROMIUM_PATH].find((p) => p && existsSync(p));
   return chromium.launch(exe ? { executablePath: exe } : {});
 }
 
+// bun checks/cse331/w08/app.ts <page.html> [k] <act>...   one visit, printed: to see what a small page does
 if (import.meta.main) {
+  const [file, ...rest] = process.argv.slice(2);
+  const k = /^\d$/.test(rest[0] ?? "") ? Number(rest.shift()) : FIXES.length;
   const browser = await launch();
-  console.log("all six fixes give the solution:", matchesSolution(), stage(6).problems);
-  const plans: [number, string[]][] = [[0, ["load", "add 7"]], [1, ["load", "add 7"]], [2, ["load", "add 7"]], [2, ["load", "add 7", "remove 7"]], [3, ["load", "add 7", "remove 7"]], [3, ["load", "add 7", "contains 7"]], [4, ["load", "add 7", "contains 7"]], [5, ["load", "add 7", "contains 7"]], [6, ["load", "add 7", "contains 7"]], [6, ["load", "remove 8"]]];
-  for (const [k, acts] of plans) console.log(k, JSON.stringify(acts), JSON.stringify(await run(browser, k, acts), null, 1));
+  console.log(JSON.stringify(await run(browser, k, rest.length ? rest : ["load"], { html: file ? readFileSync(file, "utf8") : undefined }), null, 1));
   await browser.close();
 }

@@ -9,8 +9,8 @@
                 verify.ts traces each Java run under the debugger (checks/cse331/w07/java/Tracer.java) and matches each
                 step; --dump <name> prints the traced run.
      EXCHANGES  Lecture 19's finished guestbook answering requests, in order, from a fresh start: the lecture's own runs.
-     HUNT       Section 7's bug hunt: the app with the first k bugs fixed, one button clicked, and what the browser's
-                Network and Console tabs and the page show. verify.ts runs each stage in Chrome against the real server. */
+     HUNT       Section 7's bug hunts: a small page run against the course's server, again after each fix, and what the
+                browser's Network and Console tabs and the page show. verify.ts runs each step in Chrome on the real server. */
 
 /** One step: the rows it runs, the call stack and values after it, the lines it prints, and a note. */
 export type ProgramStep = { line: string; stack?: string[]; state?: [name: string, value: string][]; out?: string[]; err?: string[]; threw?: string; note: string };
@@ -19,17 +19,16 @@ export type ProgramTrace = { run?: number; javac?: boolean; lang?: "js"; cmd?: s
 const lineList = (s: string | number) => String(s).split(",").flatMap((r) => { const [a, b = a] = r.split("-").map(Number); return Array.from({ length: b - a + 1 }, (_, i) => a + i); });
 
 const PROGRAMS: Record<string, ProgramTrace> = {
-  /* ---------------------------------------------------------- Section 7: the page's script, run in Chrome */
+  /* ---------------------------------------------------------- Section 7: a page's script, run in Chrome */
   doadd: {
     lang: "js", values: "Values and the page",
-    start: "The first bug, as the app ships. You typed 7 into the box; click to run doAdd. Line numbers are index.js's.",
+    start: "You click Add 7, and doAdd runs. The numbers count the script's lines.",
     steps: [
-      { line: "31-32", stack: ["doAdd at 32"], state: [["num", "\"7\""]], note: "The click runs doAdd. num is what you typed, as a string." },
-      { line: "33", stack: ["doAdd at 33"], note: "num isn't empty, so the early return is skipped." },
-      { line: "38-43", stack: ["doAdd at 40"], state: [["the request", "POST /api/addNumber, num=7"], ["its status", "404 Not Found"], ["its response", "Not Found"]], err: ["Failed to load resource: the server responded with a status of 404 (Not Found)"], note: "fetch sends the request, and the Network tab shows its row: the server has no /api/addNumber and answers 404, with the plain text Not Found. Chrome logs the failed load in red. fetch itself doesn't throw on a 404: it hands back the response." },
-      { line: "44", stack: ["doAdd at 44"], threw: "SyntaxError: Unexpected token 'N', \"Not Found\" is not valid JSON", note: "resp.json() tries to read the body as JSON. \"Not Found\" isn't JSON, so it throws." },
-      { line: "45-46,13", stack: ["showMessage at 13", "doAdd at 46"], state: [["the page's message", "Could not reach server: SyntaxError: Unexpected token 'N', \"Not Found\" is not valid JSON"]], note: "The catch shows its message. \"Could not reach server\" is the page's own guess, and here it's wrong: the server answered. The Network row is what tells you so." },
-      { line: "47", stack: ["doAdd at 47"], note: "doAdd returns, and 7 was never added. The bug is the path on line 40: the manual lists POST /api/add." },
+      { line: "3-5", stack: ["doAdd at 5"], state: [["num", "\"7\""], ["body", "num=7"]], note: "The click runs doAdd. Line 5 builds the request's body from {num}, so the field takes the variable's name: num=7." },
+      { line: "6-7", stack: ["doAdd at 7"], state: [["the request", "POST /api/addNumber, num=7"], ["its status", "404 Not Found"], ["its response", "Not Found"]], err: ["Failed to load resource: the server responded with a status of 404 (Not Found)"], note: "fetch sends the request, and the Network tab shows its row. The server has nothing at /api/addNumber, so it answers 404 with the plain text Not Found, and Chrome logs the failed load in red. fetch doesn't throw on a 404: it hands back the response." },
+      { line: "8", stack: ["doAdd at 8"], threw: "SyntaxError: Unexpected token 'N', \"Not Found\" is not valid JSON", note: "resp.json() reads the body as JSON. Not Found isn't JSON, so it throws, and line 9 never runs." },
+      { line: "10-11", stack: ["doAdd at 11"], state: [["the page's message", "Could not reach server: SyntaxError: Unexpected token 'N', \"Not Found\" is not valid JSON"]], note: "The catch writes its message. \"Could not reach server\" is the page's own guess, and here it's wrong: the server answered. The Network row is what says so." },
+      { line: "13", stack: ["doAdd at 13"], note: "doAdd ends, and 7 was never added. Hold the row up to the manual: it lists POST /api/add, and line 7 sends /api/addNumber. The bug is the page's path." },
     ],
   },
   /* ---------------------------------------------------------- Lecture 19 */
@@ -254,47 +253,43 @@ const EXCHANGES: Record<string, ExchangeSession> = {
   },
 };
 
-/* ------------------------------------------------------------ Section 7: the bug hunt */
+/* ------------------------------------------------------------ Section 7: the bug hunts */
 export type NetRow = { method: string; path: string; payload: string; status: number; response: string };
-/** A stage: the app with its first `fixes` bugs fixed; acts are what you do ("load", "add 7"); net, console and message are
-    what the last act shows. look and fix are HTML. */
-export type HuntStage = { id: string; label: string; fixes: number; acts: string[]; click: string; net: NetRow | null; console: string[]; message: string; look: string; fix: string };
-const HUNT: HuntStage[] = [
-  { id: "path", label: "1. Add 7", fixes: 0, acts: ["load", "add 7"], click: "type 7, click Add.",
-    net: { method: "POST", path: "/api/addNumber", payload: "num=7", status: 404, response: "Not Found" },
-    console: ["Failed to load resource: the server responded with a status of 404 (Not Found)"],
-    message: "Could not reach server: SyntaxError: Unexpected token 'N', \"Not Found\" is not valid JSON",
-    look: "A row, so the click reached the server. 404: the server has nothing at <code>/api/addNumber</code>. Its manual lists <code>/api/add</code>.",
-    fix: "<code>index.js</code> line 40: <code>fetch('/api/add', …)</code>." },
-  { id: "field", label: "2. Add 7 again", fixes: 1, acts: ["load", "add 7"], click: "type 7, click Add.",
-    net: { method: "POST", path: "/api/add", payload: "num=7", status: 400, response: "{\"status\":\"ERROR\",\"message\":\"number is required.\"}" },
-    console: ["Failed to load resource: the server responded with a status of 400 (Bad Request)"],
-    message: "number is required.",
-    look: "The path is right now. 400, and the response says why: the server wants a field named <code>number</code>, and the payload's field is <code>num</code>.",
-    fix: "<code>index.js</code> lines 32, 33, 42 and 55: name the variable <code>number</code>, so <code>{number}</code> sends <code>number=7</code>." },
-  { id: "remove", label: "3. Remove 7", fixes: 2, acts: ["load", "add 7", "remove 7"], click: "add 7, then type 7 and click Remove.",
-    net: { method: "POST", path: "/api/remove", payload: "number=7", status: 200, response: "{\"status\":\"SUCCESS\",\"set\":\"[7]\"}" },
-    console: [], message: "Removed \"7\".",
-    look: "200 and SUCCESS, and the page says it removed 7, yet 7 is still listed. The response's <code>set</code> still holds 7, and the page drew exactly what it was sent. So the page is fine: the server never removed.",
-    fix: "<code>FavoriteNumbersApp.java</code>, <code>handleRemove</code>: call <code>myFavoriteNumbers.remove(num)</code>, and answer 400, \"Number not in the set!\", when it returns false." },
-  { id: "listener", label: "4. Contains 7", fixes: 3, acts: ["load", "add 7", "contains 7"], click: "add 7, then type 7 and click Contains.",
-    net: null, console: [], message: "Added \"7\".",
-    look: "No row and no error: the click ran nothing. At the bottom of <code>index.js</code>, Add and Remove get listeners; Contains doesn't. The message is still Add's, from before.",
-    fix: "<code>index.js</code>, at the end: <code>containsBtn.addEventListener('click', doContains);</code>." },
-  { id: "id", label: "5. Load the page", fixes: 4, acts: ["load"], click: "reload the page.",
-    net: null, console: ["Uncaught TypeError: Cannot read properties of null (reading 'addEventListener')"], message: "",
-    look: "The new line fails as the page loads: <code>containsBtn</code> is <code>null</code>. Line 5 asks for <code>contain-btn</code>; the HTML's button is <code>contains-btn</code>.",
-    fix: "<code>index.js</code> line 5: <code>getElementById('contains-btn')</code>." },
-  { id: "get", label: "6. Contains 7 again", fixes: 5, acts: ["load", "add 7", "contains 7"], click: "add 7, then type 7 and click Contains.",
-    net: null, console: [], message: "Could not reach server: TypeError: Failed to execute 'fetch' on 'Window': Request with GET/HEAD method cannot have body.",
-    look: "Still no row, but the page's message has the reason: the browser's <code>fetch</code> refused to send a GET with a body. The manual says <code>POST /api/contains</code>.",
-    fix: "<code>index.js</code> line 99: <code>method: 'POST'</code>." },
-  { id: "done", label: "All fixed: Contains 7", fixes: 6, acts: ["load", "add 7", "contains 7"], click: "add 7, then type 7 and click Contains.",
-    net: { method: "POST", path: "/api/contains", payload: "number=7", status: 200, response: "{\"status\":\"SUCCESS\",\"contained\":\"Contained!\"}" },
-    console: [], message: "Contained!",
-    look: "A row, 200, and the answer in the response.",
-    fix: "Nothing left. These six fixes are exactly the course's solution." },
-];
+/** What one run shows: what you do (acts are verify.ts's script of it), the page's request in the Network tab (or null),
+    the Console's red lines, and the page's message line. */
+export type HuntRun = { do: string; acts: string[]; net: NetRow | null; console: string[]; page: string };
+/** A step: the fixes in the listing (by data-fix name), its rows to light, a run (none: another look at the last run),
+    and the note, in HTML: the question a student would ask here, and its answer. */
+export type HuntStage = { fixed: string[]; lines?: number[]; run?: HuntRun; note: string };
+/** A hunt: which code its listing is (the page's script, or the server's handler), and its steps. */
+export type Hunt = { changes: "page" | "server"; start: string; steps: HuntStage[] };
+const containsAgain = ["load", "click contains-btn"];
+const removeAgain = ["post /api/add number=7", "load", "click remove-btn"];
+const HUNT: Record<string, Hunt> = {
+  contains: {
+    changes: "page", start: "The script as written. Press Start to load the page and click Contains 7.",
+    steps: [
+      { fixed: [], run: { do: "Load the page and click Contains 7.", acts: containsAgain, net: null, console: [], page: "" },
+        note: "<strong>Did a request go out?</strong> No: the Network tab is empty, so the server never heard of this click, and the bug is in the page. <strong>Did the script fail?</strong> Nothing is red either. Nothing ran at all: a click runs code only through a listener, and this script adds none." },
+      { fixed: ["listen"], lines: [1, 10], run: { do: "Add the listener, line 10. Reload the page and click Contains 7.", acts: containsAgain, net: null, console: ["Uncaught TypeError: Cannot read properties of null (reading 'addEventListener')"], page: "" },
+        note: "<strong>Red, as soon as the page loads.</strong> Line 10 calls <code>addEventListener</code> on <code>null</code>. <code>containsBtn</code> is null because line 1 asks for <code>contain-btn</code>, and the button's id is <code>contains-btn</code>. The error stops the script, so the click still runs nothing." },
+      { fixed: ["listen", "id"], lines: [6], run: { do: "Fix the id on line 1. Reload and click Contains 7.", acts: containsAgain, net: null, console: ["Uncaught (in promise) TypeError: Failed to execute 'fetch' on 'Window': Request with GET/HEAD method cannot have body."], page: "" },
+        note: "<strong>Still no row, and a new red line.</strong> The click runs doContains now, and <code>fetch</code> on line 6 refuses to send: a GET can't carry a body. It throws before anything leaves the page. The manual says POST." },
+      { fixed: ["listen", "id", "post"], run: { do: "Make line 6 a POST. Reload and click Contains 7.", acts: containsAgain, net: { method: "POST", path: "/api/contains", payload: "number=7", status: 200, response: "{\"status\":\"SUCCESS\",\"contained\":\"Not contained!\"}" }, console: [], page: "Not contained!" },
+        note: "<strong>A row at last</strong>, status 200, with the answer: the set is empty, so 7 isn't in it. All three bugs were in the page, and none of them let a request out." },
+    ],
+  },
+  remove: {
+    changes: "server", start: "The server's set holds 7. Press Start to click Remove 7.",
+    steps: [
+      { fixed: [], run: { do: "Click Remove 7.", acts: removeAgain, net: { method: "POST", path: "/api/remove", payload: "number=7", status: 200, response: "{\"status\":\"SUCCESS\",\"set\":\"[7]\"}" }, console: [], page: "SUCCESS, the set is [7]" },
+        note: "<strong>Did it work?</strong> The row's status is 200: the server answered without an error, and that's all a 200 says. <strong>Is the page drawing it wrong?</strong> Read the response: its <code>set</code> is <code>[7]</code>, and the page's script writes exactly that. The server itself says 7 is still there, so the bug is on the server." },
+      { fixed: [], lines: [7], note: "<strong>Where on the server?</strong> The handler reads the number (line 2), then answers SUCCESS with the set (line 7). It never calls <code>remove</code>." },
+      { fixed: ["remove"], run: { do: "Fix the handler and restart the server. Put 7 back, then click Remove 7.", acts: removeAgain, net: { method: "POST", path: "/api/remove", payload: "number=7", status: 200, response: "{\"status\":\"SUCCESS\",\"set\":\"[]\"}" }, console: [], page: "SUCCESS, the set is []" },
+        note: "<strong>The fix:</strong> call <code>remove</code>, and answer 400, \"Number not in the set!\", when it returns false. Now the response's set is empty, and so is the page's." },
+    ],
+  },
+};
 
 export const W8Sim = { PROGRAMS, lineList, EXCHANGES, HUNT };
 type W8SimApi = typeof W8Sim;
