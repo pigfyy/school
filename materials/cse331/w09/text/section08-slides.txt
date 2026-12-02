@@ -1,0 +1,315 @@
+--- slide 1 ---
+CSE 331Software Design &amp; Implementation
+
+Autumn 2026
+Section 8 - Generics &amp; Project Proposal Workshop
+
+--- slide 2 ---
+Project Proposal due TONIGHT (11/24)
+HW4 due Friday, Dec 4 @ 11:59pm
+Administrivia
+
+--- slide 3 ---
+Generics
+
+--- slide 4 ---
+Type Bounds
+Upper Bound: extends
+Type argument passed in must be the same type or a subclass
+Lower Bound: super
+Type argument passed in must be the same type or a superclass
+Object
+Number
+Integer
+
+Upper Bound
+? extends Number
+Object
+Number
+Integer
+
+Lower Bound
+? super Number
+
+--- slide 5 ---
+Ex:
+	List&lt;? extends Unicorn&gt; unicorns = new ArrayList&lt;Unicorn&gt;();
+	
+	unicorns = new ArrayList&lt;Rarity&gt;(); 	       		// okay!
+	unicorns = new ArrayList&lt;RainbowDash&gt;();		// error!
+Type Constraints: Extends
+
+Pony
+
+RainbowDash
+
+Unicorn
+
+Rarity
+
+--- slide 6 ---
+Ex:
+	List&lt;? super Unicorn&gt; ponies = new Arraylist&lt;Pony&gt;();
+	
+	ponies = new ArrayList&lt;Rarity&gt;(); 		// error!
+	ponies = new ArrayList&lt;Pony&gt;();			// ok!
+Type Constraints: Super
+
+Pony
+
+RainbowDash
+
+Unicorn
+
+Rarity
+
+--- slide 7 ---
+Code can only use methods from type bounds
+Can only call methods guaranteed to be there
+
+Ex:
+class PinkyPie&lt;E extends Pony&gt;{
+public String magic(E arg) {
+return arg.magic(); 	// error! (Pony not guaranteed to magic())
+}
+}
+
+class Twilight&lt;E extends Unicorn&gt;{
+public String magic(E arg) {
+	return arg.magic(); 	// okay! (Unicorn is guaranteed to magic())
+}
+}
+Type Constraints on Methods
+
+Pony
+
+RainbowDash
+
+Unicorn
+
+Rarity
+
+--- slide 8 ---
+Wildcards: ?
+A wildcard (?) represents an unknown reference type.
+
+? extends E			E or a subtype of E
+? super E				E or a supertype of E
+?							any reference type
+
+Each wildcard is independent of the others.
+
+? vs Object
+	OK:	List&lt;Integer&gt; as List&lt;?&gt;
+	NO:	List&lt;Integer&gt; as List&lt;Object&gt;
+
+--- slide 9 ---
+cardGames.add(obj);
+videoGames.add(obj);
+goFishGames.add(obj);
+goFishGames.add(goFish);
+cardGames.add(cardGame);
+goFishGames.add(null);
+cardGame = cardGames.get(0);
+videoGame = videoGames.get(0);
+goFish = goFishGames.get(0);
+obj = goFishGames.get(0);
+goFish = cardGames.get(0);
+class Game {..}
+class CardGame extends Game {..}
+class VideoGame extends Game {..}
+class GoFish extends CardGame {..}
+For each line of code below, state whether the call is legal or illegal. If it is illegal, briefly explain why.
+Task 1 - We Game To Please
+Object obj;
+Game game;                 
+List&lt;Game&gt; games;
+CardGame cardGame;         
+List&lt;? extends CardGame&gt; cardGames;
+VideoGame videoGame;       List&lt;VideoGame&gt; videoGames;
+GoFish goFish;             
+List&lt;? super GoFish&gt; goFishGames;
+
+--- slide 10 ---
+Generics
+class MySet&lt;T&gt; {                          // generic class
+private List&lt;T&gt; list;
+private T lastAccessed;
+…
+}
+// generic method
+static &lt;T extends Number&gt; double sum(List&lt;T&gt; list) {
+double result = 0;
+for (T n : list) {
+	result += n.doubleValue();   	// Legal since T extends Number
+}
+return result;
+}
+
+--- slide 11 ---
+Generics: T vs ?
+Use T when a method needs to name or relate types.
+Use ? when a type is unknown and need not be named again.
+
+A return type can contain ?, but cannot be ? by itself:
+	Valid: 		public List&lt;?&gt; getItems()
+	Invalid: 	public ? getItems()
+
+These functions are equivalent:
+&lt;T1, T2&gt; void foo(List&lt;T1&gt; a, List&lt;T2&gt; b)
+void foo(List&lt;?&gt; a, List&lt;?&gt; b)
+
+To require the same element type, reuse T:
+	&lt;T&gt; void foo(List&lt;T&gt; a, List&lt;T&gt; b)
+
+--- slide 12 ---
+Generics Control Strength
+When comparing declarations, ask:
+Which accepts more possible argument types?
+Which enforces weaker type relationships?
+Does one strictly accept more valid calls than the other?
+If yes, it is stronger. (weaker precondition)
+Guidelines:
+extends → widens acceptable inputs → weaker precondition → stronger method
+super→ widens acceptable inputs → weaker precondition → stronger method
+&lt;T&gt; → ties types together → stronger type relationship
+? → each ? is independent → weaker type relationship
+If neither allows strictly more calls or has stronger guarantees → incomparable
+
+--- slide 13 ---
+Task 2 - A Compare To Remember
+Answer each of the following questions about generic method declarations.
+a)	Consider the following alternative method declarations:
+A: int find(Collection&lt;?&gt; sub, Collection&lt;?&gt; list)
+B: int find(Collection&lt;Object&gt; sub, Collection&lt;Object&gt; list)
+C: &lt;T&gt; int find(Collection&lt;T&gt; sub, Collection&lt;T&gt; list)
+D: &lt;T&gt; int find(Collection&lt;? extends T&gt; sub, Collection&lt;? super T&gt; list)
+a) Is A stronger, weaker, or incomparable to B? Briefly explain your answer:
+b) Is A stronger, weaker, or incomparable to C? Briefly explain your answer:
+c) Is B stronger, weaker, or incomparable to C? Briefly explain your answer:
+d) Is C stronger, weaker, or incomparable to D? Briefly explain your answer:
+
+--- slide 14 ---
+Task 2 - A Compare To Remember
+b) The following type declaration is legal, but probably does not make sense. Why not? Collection&lt;? extends Comparable&lt;?&gt;&gt;
+
+--- slide 15 ---
+Task 3 - Nothing Is Certain But Death and Maxes
+Revisit the specification of MutableIntSet. We are adding a max operation to the ADT that finds the largest element in the set.
+/**
+   * Returns the largest value in the set, which must be non-empty.
+   * @requires len(this) != 0
+   * @return the largest integer in the set
+   */
+  public int max();
+In this problem, we will change the interface to store data other than integers by introducing a type parameter T for the type of data stored in the set.
+
+Find all the places where &quot;int&quot; (or &quot;Integer&quot;) appears in your interface. Which of these should be replaced by T's?
+
+--- slide 16 ---
+Task 3 - Nothing Is Certain But Death and Maxes
+Revisit the specification of MutableIntSet. We are adding a max operation to the ADT that finds the largest element in the set.
+/**
+   * Returns the largest value in the set, which must be non-empty.
+   * @requires len(this) != 0
+   * @return the largest integer in the set
+   */
+  public int max();
+
+b)	What bounds should we put on T?
+
+--- slide 17 ---
+Task 3 - Nothing Is Certain But Death and Maxes
+Revisit the specification of MutableIntSet. We are adding a max operation to the ADT that finds the largest element in the set.
+c) Next, we will make the change. Make MutableIntSet into a generic interface MutableSet that can store other types of data.
+
+--- slide 18 ---
+Task 3 - Nothing Is Certain But Death and Maxes
+Revisit the specification of MutableIntSet. We are adding a max operation to the ADT that finds the largest element in the set.
+d) Do the documentation/specifications still make sense? If not, what do we need to fix?
+
+--- slide 19 ---
+Project Proposal
+
+--- slide 20 ---
+Project Proposal
+DUE TONIGHT!!!
+The spec has been uploaded on the course website
+
+--- slide 21 ---
+The App
+Web app:
+Keeps track of some data
+Lets users look at the data and change it
+
+Project size:
+Start small and meet the requirements before aiming big
+You can always iterate after!!
+Make sure you can explain every part to your mentor
+
+--- slide 22 ---
+Requirements
+We require that you meet all of the following:
+One or more abstract data types to store the data.
+Three or more things users can do to the data.
+There should be a backend (Java) and frontend (1995-style HTML or 2005-style JS).
+
+--- slide 23 ---
+Requirements
+We require that you meet all of the following:
+Java code should be tested according to 331 coverage requirements:
+Clear-box testing
+Black-box testing 
+Statement Coverage
+Branch Coverage
+Loop Coverage
+
+--- slide 24 ---
+Requirements
+We require that you meet all of the following:
+Java code should follow the course code quality guidelines, including but not limited to:
+All public methods should have specifications.
+ADTs should have client-facing documentation that describes the abstract state.
+ADT implementations should have implementor-facing documentation that describes the AF and RI.
+Avoid Representation Exposure
+Defensive Programming Practices
+
+--- slide 25 ---
+Project Proposal Checklist
+
+One-page PDF to Gradescope · Nov 24 by 11:59 pm
+What does the app do for users? (one paragraph)
+Describe the app and list 3 or more user operations
+Sketch the frontend's main page
+What does the backend store? (one paragraph)
+Describe ADT(s), its abstract state, and its methods
+Describe the interface between front and backend
+Each request: GET/POST, path, parameters, response
+
+--- slide 26 ---
+AI Policy
+
+Proposal
+AI use only allowed for grammar, spelling, and trimming
+Final project
+AI allowed for design and implementation
+In README.md, say which tools you used and how
+You’re responsible for everything you submit
+Be prepared to explain any part of your app to your mentor
+We may reach out to you if we have any questions
+Opportunity to demo coolest projects on final day of class!!
+
+--- slide 27 ---
+Task 4: Peer Project Feedback
+Groups of 2–3 (5 min per person)
+Take turns pitching your proposal or rough app idea
+Say who it helps, what it tracks, and 3 things users can do
+Give each other at least one concrete suggestion
+Practice giving constructive feedback
+Those who are unkind get sent to visit JARED!!! 🫣
+
+--- slide 28 ---
+End
+Please turn in your
+half-sheets!
+

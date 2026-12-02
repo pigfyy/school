@@ -1,0 +1,1168 @@
+<!doctype html>
+<!--
+  CSE 331 (26au) · Week 9 (Mon Nov 23 – Fri Nov 27). Built with the course-teaching-site skill, in the shape of CSE 331
+  weeks 7 and 8.
+  Sources (materials/cse331/w09/, URLs in sources.json): Lecture 22 notes and slides (Reading 4 discussion; upgrading
+  apps), the Section 8 worksheet and slides (generics; no solution was posted, so the answers here are javac's and the
+  runs'), the calendar. Section 8's second half, the project proposal workshop, is graded work and left out.
+  Nov 25 to 27: no class (Thanksgiving).
+  Each session: a goals page, one page per idea, one practice page. Programs: pre[data-java] classes, pre[data-run]
+  main's body, pre.wp-term[data-out] the terminal, all inside .code-step[data-program], stepped (sim.ts PROGRAMS) in core's
+  debugger view. Section 8's Task 1 is stepped one line at a time, each line compiled on its own.
+  Ground truth: checks/cse331/w09/verify.ts compiles and runs every program, traces every step-through under the
+  debugger, checks Lecture 22's exchanges against the notes' runs and its code page against the notes, compiles Section
+  8's table of accepted calls cell by cell, and recomputes every key.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSE 331 week 9</title>
+<link rel="stylesheet" href="../../core/fonts.css">
+<link rel="stylesheet" href="../../core/base.css">
+<link rel="stylesheet" href="week.css">
+<link rel="icon" href="../../favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="../../favicon.png" sizes="512x512">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png" sizes="180x180">
+</head>
+<body data-course="cse331" data-week="w09">
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+
+<nav class="rail" aria-label="Week 9 modules">
+  <div class="rail-top">
+    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · week 9</span>Upgrading apps; generics<small>Old and new at once · stronger specifications · expand and contract · migration · versions · wildcards</small></a>
+    <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
+  </div>
+  <div class="rail-body" id="rail-body">
+    <div>
+      <h2>Lecture 22: Reading 4 and upgrading apps <span class="today" data-date="2026-11-23">Mon Nov 23</span></h2>
+      <ol class="modules">
+        <li><a href="#l22-code" target="_blank" rel="noopener">Lecture 22 code ↗</a></li>
+        <li><a href="#l22-goals">What this lecture is for</a></li>
+        <li><a href="#l22-reading">Reading 4: besides the code</a></li>
+        <li><a href="#l22-twoat">Two versions at once</a></li>
+        <li><a href="#l22-stronger">A stronger specification</a></li>
+        <li><a href="#l22-order">Expand, move, contract</a></li>
+        <li><a href="#l22-data">Stored data is a client</a></li>
+        <li><a href="#l22-versions">Version numbers</a></li>
+        <li><a href="#l22-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Section 8: Generics <span class="today" data-date="2026-11-24">Tue Nov 24</span></h2>
+      <ol class="modules">
+        <li><a href="#s8-goals">What this section is for</a></li>
+        <li><a href="#s8-bounds">What fits in a wildcard list</a></li>
+        <li><a href="#s8-compare">Which declaration is stronger?</a></li>
+        <li><a href="#s8-max">A generic set with a max</a></li>
+        <li><a href="#s8-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Due</h2>
+      <ul class="later-list">
+        <li><span>Tue Nov 24, 11:59 pm · Project proposal</span><em>graded</em></li>
+        <li><span>Fri Dec 4, 11:59 pm · Homework 4</span><em>week 10</em></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Reference</h2>
+      <ul class="plain-links">
+        <li><a href="#home">Week overview</a></li>
+        <li><a href="#cheatsheet">Cheat sheet</a></li>
+      </ul>
+    </div>
+    <p class="rail-foot"><kbd>←</kbd> <kbd>→</kbd> modules · <kbd>N</kbd> next step · <kbd>H</kbd> next hint</p>
+  </div>
+</nav>
+
+<main id="main">
+
+<!-- ================================================================ HOME -->
+<section class="page" id="home" data-title="Week overview">
+  <div class="hero">
+    <p class="kicker">Week 9 · <span data-date="2026-11-23" data-plain>Mon Nov 23</span> to <span data-date="2026-11-27" data-plain>Fri Nov 27</span></p>
+    <h1>The server was upgraded. <em>Ada's old tab is still open.</em></h1>
+    <p class="lede question">Ada loaded the old guestbook's page before the upgrade, and never reloaded it. The new version, the finished program, is now running beside the old version's <code>book.txt</code>. She clicks Post on the old page. Step through what the server answers.</p>
+    <div class="exchange" data-session="expand"></div>
+  </div>
+  <details class="more">
+    <summary>The answer</summary>
+    <div class="prose">
+      <p>It works: the finished program keeps the old version's two requests, word for word, and answers them from <code>book.txt</code>, ahead of its login check. The lecture's first try at the new version didn't, and her post got a 404 the page never showed. <a href="#l22-twoat">Two versions at once</a> and <a href="#l22-stronger">A stronger specification breaks no client</a> take it step by step. Every answer above is from the lecture's own runs.</p>
+    </div>
+  </details>
+
+  <h2>This week</h2>
+  <div class="week">
+    <a href="#l22-goals" class="day"><strong>Mon, Nov 23</strong><span class="tag-today" data-date="2026-11-23">Today</span><span>Lecture 22: Reading 4 and upgrading apps</span><span>The Reading 4 discussion, then installing a new version while the old one's pages and data are still around.</span></a>
+    <a href="#s8-goals" class="day"><strong>Tue, Nov 24</strong><span class="tag-today" data-date="2026-11-24">Today</span><span>Section 8: Generics</span><span>Wildcards with extends and super, which declaration is stronger, and a generic set with a max. (Then a project proposal workshop.)</span></a>
+    <div class="day later"><strong>Wed, Nov 25 to Fri, Nov 27</strong><span class="tag-today" data-date="2026-11-25">Today</span><span>No class</span><span>Thanksgiving.</span></div>
+  </div>
+
+  <h2>Due</h2>
+  <div class="table-wrap">
+  <table class="plain due">
+    <tr><th>Tue Nov 24</th><td>Project proposal, 11:59 pm.</td></tr>
+    <tr><th>Fri Dec 4</th><td>Homework 4, 11:59 pm (week 10).</td></tr>
+  </table>
+  </div>
+  <p class="note">Graded work is listed here by date only; this site doesn't answer it.</p>
+
+  <h2>How to use this site</h2>
+  <div class="prose">
+    <ul>
+      <li>Each lecture and the section start with <strong>What this … is for</strong>: the one question it answers, what to come out knowing, and its pages.</li>
+      <li>Each page teaches one idea with one small program, shown once, inside its step-through, or with the lecture's own requests and the server's answers.</li>
+      <li>Lecture 22 has a <strong>code page</strong> with its listings and line numbers. Nothing on the lessons depends on it.</li>
+      <li>Each session ends with one <strong>Practice</strong> page, with traps at the end. Every answer matches a real run or javac.</li>
+    </ul>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: GOALS -->
+<section class="page" id="l22-goals" data-title="What Lecture 22 is for">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span> · Reading 4 and upgrading apps</p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>What this lecture is for</h1>
+  <p class="lede">The guestbook is running, with visitors using it and messages on the disk. How do you put a new version in its place without breaking the pages already open, and without losing a message it promised to keep?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>Old and new run at the same time.</strong> A tab opened before the upgrade still runs the old page, and the old version's files are still on the disk.</li>
+    <li><strong>A stronger specification breaks no client</strong> that relies only on the old one. A client that relies on more, like the order of a list nobody promised, can still break (Hyrum's Law).</li>
+    <li><strong>Expand, move the clients, contract.</strong> To remove a promise, first keep it beside the new ones, wait, then remove it once no client's requirement includes it.</li>
+    <li><strong>Stored data is a client from the past.</strong> The new version must read every file the old one could have left. Converting it is migration, and its order matters.</li>
+    <li><strong>Put a version on every request and every file, from the first release,</strong> and code on every page that shows the server's error.</li>
+  </ul>
+
+  <div class="check" data-id="cse331-w9-l22-qc-guess">
+    <p>Guess first: v1's manual promises GET /api/messages answers "the messages posted so far, as JSON". A new version sends them newest first instead of oldest first, and its manual keeps that same line. Is the new version's specification, for that request, stronger than or the same as v1's? <a href="#l22-stronger">A stronger specification breaks no client</a> answers it.</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#l22-reading">Reading 4: what you need besides the code</a></li>
+    <li><a href="#l22-twoat">Two versions at once</a></li>
+    <li><a href="#l22-stronger">A stronger specification breaks no client</a></li>
+    <li><a href="#l22-order">Expand, move the clients, contract</a></li>
+    <li><a href="#l22-data">Stored data is a client from the past</a></li>
+    <li><a href="#l22-versions">Version numbers</a></li>
+  </ol>
+  <p class="line">Then <a href="#l22-practice">Lecture 22 practice</a>.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: READING -->
+<section class="page" id="l22-reading" data-title="Reading 4: what you need besides the code">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <h1>Reading 4: what you need besides the code</h1>
+  <div class="prose">
+    <p>The lecture opened with a small-group discussion of Reading 4's question: sooner or later you will change a program you did not write, whether a person wrote it or a machine did. What do you need besides the code, and can you get it? Each article answers differently.</p>
+  </div>
+  <div class="words">
+    <div class="word">
+      <h3>Naur 1985: the theory</h3>
+      <p>You need the program's theory, the understanding its authors hold, and no document can hand it to you. When the team that has it dissolves, the program is dead, even while it still runs.</p>
+    </div>
+    <div class="word">
+      <h3>Winters 2020: change, safely</h3>
+      <p>You need the ability to change the code safely, built over time by tests, policies and practice. "Stagnation is an option, but often not a wise one."</p>
+    </div>
+    <div class="word">
+      <h3>Carlini and Regehr 2026: the tests</h3>
+      <p>Agents wrote a C compiler against tests that had to be "nearly perfect". Fuzzing found 34 bugs; a model fixed them, and Regehr says there's "no chance" the result is correct.</p>
+    </div>
+    <div class="word">
+      <h3>This course</h3>
+      <p>Specifications, tests, and arguments from the code. The lecture asked: are they the theory?</p>
+    </div>
+  </div>
+  <div class="rule">
+    <p><strong>The cases the groups argued.</strong> Tests pass and nobody understands it: ship it? (Who reads GCC?) The team is gone and there are two weeks to ship: rewrite, or read and patch? A class project might become a real app: build for that now? The rest of the lecture is a case of the question: changing a program that is already running.</p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: TWO AT ONCE -->
+<section class="page" id="l22-twoat" data-title="Two versions at once">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Two versions at once</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: an upgrade from v1 to new/</p>
+    <p class="example-q">v1 is the guestbook with one book for every visitor, saved in <code>book.txt</code>. new/ is the first try at v2: a book for each user, saved in <code>books/LOGIN.txt</code>. Stop v1, start new/ in the same directory, while visitors keep using the site. Ada opened v1's page in a tab before the upgrade. What happens to her?</p>
+    <p class="note">The lecture's own runs, with curl sending what each page would send (and the login header, in Tailscale's place).</p>
+    <div class="exchange" data-session="upgrade"></div>
+  </div>
+
+  <div class="pair">
+    <div><h3>Ada's new tab: new/'s page</h3><p>Sends new/'s requests, with her login, and her book works.</p><p class="verdict yes">200 <code>["ada@example.com: hello"]</code></p></div>
+    <div><h3>Ada's old tab: v1's page</h3><p>The browser fetched v1's <code>app.js</code> once, when the tab loaded. It still sends v1's post, to a server that no longer answers it.</p><p class="verdict no">404, and the page shows nothing</p></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>During an upgrade, old code and new code run at the same time.</strong> The old version lives on in two places:</p>
+    <ul>
+      <li>the page in a tab opened before the upgrade, until it's reloaded or closed (the server can't change it);</li>
+      <li>the data the old version wrote, such as <code>book.txt</code>, still on the disk.</li>
+    </ul>
+    <p>And between Ctrl+C and the new server's start, no server listens at all. A site that must never go down runs old and new servers side by side on one store of data; that's Lecture 23.</p>
+  </div>
+
+  <div class="check" data-id="cse331-w9-l22-qc-json">
+    <p>Quick check: v1's page reads every answer with <code>await response.json()</code>. new/ answered its post with the body <code>not found</code>. What does the old page do?</p>
+    <div class="opts">
+      <label data-option="throws"><input type="radio" name="cse331-w9-l22-qc-json"> <code>response.json()</code> throws, nothing catches it, and the page shows no error</label>
+      <label data-option="shows"><input type="radio" name="cse331-w9-l22-qc-json"> It shows "not found" above the list</label>
+      <label data-option="reloads"><input type="radio" name="cse331-w9-l22-qc-json"> It reloads itself with new/'s page</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w9-l22-qc-gap">
+    <p>Quick check: bob clicks Post on v1's page after Ctrl+C and before new/ starts. No server answers. Does that break Lecture 18's promise, "when the server responds to a post request, that message will be saved forever"?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: STRONGER -->
+<section class="page" id="l22-stronger" data-title="A stronger specification breaks no client">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>A stronger specification breaks no client</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: the book, newest first</p>
+    <p class="example-q">The finished program keeps v1's two requests, word for word, so the old page works. A variant, reorder/, changes one line: it sends the old book newest first. Its manual still says "the messages posted so far". Both meet that. Is reorder/ safe for the old page?</p>
+    <p class="note">A miniature in Java: Book is the manual's promise, two classes meet it, and <code>Page.show</code> is the old page, which lists the messages in the order they arrive.</p>
+    <div class="code-step" data-program="order">
+      <pre class="code" data-not-lecture data-java="OrderBooks">interface Book {
+    /** @return the messages posted so far */
+    List&lt;String&gt; messages();
+}
+
+class OldestFirst implements Book {
+    public List&lt;String&gt; messages() {
+        return List.of("ada: hello", "bob: hi ada");
+    }
+}
+
+class NewestFirst implements Book {
+    public List&lt;String&gt; messages() {
+        return List.of("bob: hi ada", "ada: hello");
+    }
+}
+
+class Page {
+    static void show(Book book) {
+        for (String m : book.messages()) {
+            System.out.println("  " + m);
+        }
+    }
+}</pre>
+      <pre class="code" data-not-lecture data-run="order" data-with="OrderBooks">System.out.println("v1:");
+Page.show(new OldestFirst());
+System.out.println("reorder:");
+Page.show(new NewestFirst());</pre>
+      <pre class="wp-term" data-out="order">$ java Main
+v1:
+  ada: hello
+  bob: hi ada
+reorder:
+  bob: hi ada
+  ada: hello</pre>
+    </div>
+  </div>
+
+  <div class="pair">
+    <div><h3>The manual says "the messages posted so far"</h3><p>Newest first meets it as well as oldest first does: the same specification, so stronger or the same. Comparing manuals passes reorder/, and the old page's list flips.</p><p class="verdict no">The comparison misses it</p></div>
+    <div><h3>The manual says "… oldest first"</h3><p>Now newest first breaks a promise: reorder/ isn't stronger than v1, and comparing the manuals finds the change before a visitor does.</p><p class="verdict yes">The comparison catches it</p></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>A safe upgrade.</strong> An upgrade to a stronger specification is guaranteed not to break any client that relies only on the old specification. Stronger is Lecture 2's, request by request: the new version asks no more of a request than the old one did, and on every request the old one allowed, promises at least as much.</p>
+    <ul>
+      <li>A client's <strong>requirement</strong> is the part of the specification it relies on. An upgrade is safe for a client if the new specification is stronger than that client's requirement. (The finished program isn't stronger than v1 at <code>GET /</code>, which now redirects, but the old page never sends <code>GET /</code> again.)</li>
+      <li><strong>Hyrum's Law:</strong> with enough users, every observable behavior is depended on by somebody. The rule protects only clients that rely only on the specification, so write specifications that promise what clients rely on.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse331-w9-l22-qc-count">
+    <p>Quick check: the finished program adds a new request, <code>GET /api/messages/count</code>, and changes nothing else. On v1's two requests, is its specification stronger than or the same as v1's?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w9-l22-qc-empty">
+    <p>Quick check: instead, a POST with an empty message now gets <code>400 empty message</code>; v1 accepted it. Is that stronger than v1's specification?</p>
+    <div class="opts">
+      <label data-option="no"><input type="radio" name="cse331-w9-l22-qc-empty"> No: it asks more of a request (a stronger precondition)</label>
+      <label data-option="yes"><input type="radio" name="cse331-w9-l22-qc-empty"> Yes: it promises more (an error message)</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: ORDER -->
+<section class="page" id="l22-order" data-title="Expand, move the clients, contract">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Expand, move the clients, contract</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: remove v1's requests without breaking a page</p>
+    <p class="example-q">Some day the server should stop answering v1's <code>/api/messages</code>. Removing a promise is never stronger, so the rule can't approve it outright. Some old tab may still rely on it. In what order do we remove it?</p>
+    <div class="walk" data-start="Three steps. Each shows what each page's requirement needs, and what the server promises. Press Start.">
+      <div class="walk-pic steps-pic">
+        <div class="tier" data-k="e m"><p class="pic-head">The old page's requirement</p>
+          <p class="tier-say"><code>GET</code>, <code>POST /api/messages</code></p>
+          <p class="tier-say" data-when="c">only if an old tab is still open</p></div>
+        <div class="tier" data-k="e m c"><p class="pic-head">The new page's requirement</p>
+          <p class="tier-say"><code>/api/v2/…</code> requests</p></div>
+        <div class="tier" data-k="e c"><p class="pic-head">The server promises</p>
+          <p class="tier-say" data-when="start">v1's requests only</p>
+          <p class="tier-say" data-when="e m">v1's requests and <code>/api/v2/…</code></p>
+          <p class="tier-say" data-when="c"><code>/api/v2/…</code> only; anything else under <code>/api/</code> gets 410</p></div>
+      </div>
+      <ol class="walk-steps">
+        <li data-on="e"><strong>Expand.</strong> Add the new promises and keep the old ones some client still needs. The finished program answers its own page's <code>/api/v2/</code> requests and v1's two, word for word, before its login check (v1 asked for no login). It's stronger than both pages' requirements, so it's safe for both.</li>
+        <li data-on="m"><strong>Move the clients.</strong> Change nothing on the server, and wait. Every page loaded from now on is the new one. An old tab needs <code>/api/messages</code> until it's reloaded or closed, and the server can't make it reload.</li>
+        <li data-on="c"><strong>Contract.</strong> Remove the old promises: contract/ answers any <code>/api/</code> path without <code>v2</code> with 410, Gone. Not stronger than the finished program, so it's safe only once no remaining client's requirement includes <code>/api/messages</code>.</li>
+      </ol>
+    </div>
+    <p>Here is contract/ answering, in the lecture's runs: the old page's post, a request from a tab still open on new/'s page, and the finished program's own page.</p>
+    <div class="exchange" data-session="contract"></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>When to contract?</strong> None of the three ways to know settles it.</p>
+    <ul>
+      <li>Tools: within one program, javac finds every caller. No compiler sees the old page and the new server together.</li>
+      <li>Reasoning: search the pages we own. That says nothing about a tab opened before the upgrade, or someone's curl script.</li>
+      <li>Testing: the server logs each request. One <code>POST /api/messages</code> line refutes "nobody uses it". A log without one confirms nothing: a tab left open over a weekend can post on Monday.</li>
+    </ul>
+    <p>So a site <strong>deprecates</strong> the request: it announces a date, and contracts then. The date decides which clients we are willing to break; it adds no knowledge.</p>
+  </div>
+
+  <div class="check" data-id="cse331-w9-l22-qc-loginfirst">
+    <p>Quick check: in the finished program, suppose the login check ran before v1's <code>/api/messages</code> lines. The old page sends no login. Would the expand step still be safe for it?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w9-l22-qc-newtab">
+    <p>Quick check: a tab still holds new/'s page, which asks for <code>/api/books/ada@example.com/messages</code>. Under contract/, what status does it get?</p>
+    <div class="opts">
+      <label data-option="410"><input type="radio" name="cse331-w9-l22-qc-newtab"> 410</label>
+      <label data-option="200"><input type="radio" name="cse331-w9-l22-qc-newtab"> 200</label>
+      <label data-option="401"><input type="radio" name="cse331-w9-l22-qc-newtab"> 401</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: DATA -->
+<section class="page" id="l22-data" data-title="Stored data is a client from the past">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Stored data is a client from the past</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: a migration while v1 still serves</p>
+    <p class="example-q">v2 reads only its own form of the data, so v1's <code>book.txt</code> has to be converted first: a migration. To keep the gap short, an operator runs it while v1 is still serving, then stops v1 and starts v2. Cy posts in between, and v1 answers. Is cy's message saved?</p>
+    <p class="note">A miniature of the lecture's fourth exercise: each line stands for one event, in the order they happen, and <code>v2.txt</code> stands for v2's form.</p>
+    <div class="code-step" data-program="migrate">
+      <pre class="code" data-not-lecture data-run="migrate">Files.writeString(Path.of("book.txt"), "ada: hello\n");
+List&lt;String&gt; copied = Files.readAllLines(Path.of("book.txt"));
+Files.writeString(Path.of("book.txt"), "ada: hello\ncy: hi\n");
+Files.write(Path.of("v2.txt"), copied);
+System.out.println("v1's file: " + Files.readAllLines(Path.of("book.txt")));
+System.out.println("v2 reads:  " + Files.readAllLines(Path.of("v2.txt")));</pre>
+      <pre class="wp-term" data-out="migrate">$ java Main
+v1's file: [ada: hello, cy: hi]
+v2 reads:  [ada: hello]</pre>
+    </div>
+  </div>
+
+  <div class="pair">
+    <div><h3>Migrate while v1 serves</h3><p>v1 writes <code>book.txt</code> after the migration read it. The copy lacks cy's message, and v2 never reads <code>book.txt</code>.</p><p class="verdict no">An answered post is lost</p></div>
+    <div><h3>Stop v1, migrate, start v2</h3><p>Nothing writes <code>book.txt</code> after the migration reads it. The gap with no server is longer.</p><p class="verdict yes">Nothing answered is lost</p></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>The old version's files are a client from the past.</strong> The new version's reader must accept every file the old save could have left (a precondition no stronger), and give back its messages (a postcondition no weaker). new/ never read <code>book.txt</code>, so it lost ada's and bob's messages while the file sat on the disk.</p>
+    <ul>
+      <li><strong>Migration</strong> converts stored data from the old version's form to the new one's. Here it isn't mechanical: "ada: hello" was signed with a typed name, and no program can turn a name into a login. Whose book gets v1's messages is a decision the people running it make, and v2's specification has to say which.</li>
+      <li>A <strong>rollback</strong> (old for new) is a substitution too. v1 brought back <code>book.txt</code> whole only because the finished program kept it in v1's form. Keep the old form readable until nobody wants a rollback.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse331-w9-l22-qc-swap">
+    <p>Quick check: in the program above, swap the second and third lines, so v1's save of cy comes before the migration reads. What does v2 read?</p>
+    <div class="opts">
+      <label data-option="both"><input type="radio" name="cse331-w9-l22-qc-swap"> <code>[ada: hello, cy: hi]</code></label>
+      <label data-option="ada"><input type="radio" name="cse331-w9-l22-qc-swap"> <code>[ada: hello]</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w9-l22-qc-rollback">
+    <p>Quick check: under the finished program, ada posted "still here?" from her old tab (into <code>book.txt</code>) and hello from her new tab (into <code>books/</code>). Then a rollback starts v1 again. Does v1 show her hello?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: VERSIONS -->
+<section class="page" id="l22-versions" data-title="Version numbers">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Version numbers</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: a file from the future</p>
+    <p class="example-q">Suppose a later version rewrites <code>book.txt</code> with a first line, <code>version 2</code>. Then a rollback starts v1, which reads every line as a message. How can a reader say "I don't understand this file" instead of showing it wrong?</p>
+    <div class="code-step" data-program="fileversion">
+      <pre class="code" data-not-lecture data-java="Readers">class ReaderV1 {
+    static List&lt;String&gt; read(List&lt;String&gt; lines) {
+        return lines;
+    }
+}
+
+class Checked {
+    static List&lt;String&gt; read(List&lt;String&gt; lines) {
+        if (lines.isEmpty() || !lines.get(0).equals("version 1")) {
+            throw new IllegalStateException("unknown file version");
+        }
+        return lines.subList(1, lines.size());
+    }
+}</pre>
+      <pre class="code" data-not-lecture data-run="fileversion" data-with="Readers">List&lt;String&gt; file = List.of("version 2", "ada@example.com: hello");
+System.out.println(ReaderV1.read(file));
+try {
+    Checked.read(file);
+} catch (IllegalStateException e) {
+    System.out.println("refused: " + e.getMessage());
+}</pre>
+      <pre class="wp-term" data-out="fileversion">$ java Main
+[version 2, ada@example.com: hello]
+refused: unknown file version</pre>
+    </div>
+  </div>
+
+  <div class="pair">
+    <div><h3>v1's page, under contract/</h3><p>Its post gets 410 and "this page is out of date; reload it". It calls <code>response.json()</code> on that, which throws, and shows nothing.</p><p class="verdict no">Nobody reads the server's words</p></div>
+    <div><h3>The finished program's page</h3><p>Every request starts <code>/api/v2/</code>, and its <code>receive</code> checks <code>response.ok</code>; on any other status it puts the server's text at the top of the page.</p><p class="verdict yes">A later 410 is shown to the visitor</p></div>
+  </div>
+
+  <h2>Semantic versioning: MAJOR.MINOR.PATCH</h2>
+  <div class="words">
+    <div class="word">
+      <h3>MAJOR (1.4.2 → 2.0.0)</h3>
+      <p>An incompatible change: the new specification is not stronger, so some client may break.</p>
+      <pre class="code" data-not-lecture>GET /api/messages now answers
+only the 50 newest</pre>
+    </div>
+    <div class="word">
+      <h3>MINOR (1.4.2 → 1.5.0)</h3>
+      <p>Added, backward compatible: the new specification is stronger.</p>
+      <pre class="code" data-not-lecture>GET /api/messages/count   (new)</pre>
+    </div>
+    <div class="word">
+      <h3>PATCH (1.4.2 → 1.4.3)</h3>
+      <p>The same specification; only the implementation is fixed. A client that relied on the bug can still break (Hyrum's Law).</p>
+      <pre class="code" data-not-lecture>a message with a line break comes back
+as one message, not two</pre>
+    </div>
+  </div>
+
+  <div class="rule">
+    <p><strong>Make a mismatch say what it is.</strong> Put a version on every request and every file, and code that shows the server's error on every page, all from the first release: v1 had neither, so no later server can make it explain anything. A version number records a person's comparison of two specifications; no tool checks it.</p>
+  </div>
+
+  <div class="check" data-id="cse331-w9-l22-qc-checkedv1">
+    <p>Quick check: with Checked above, a file whose first line is <code>version 1</code>, then <code>ada: hello</code>. What does <code>Checked.read</code> return?</p>
+    <div class="opts">
+      <label data-option="msg"><input type="radio" name="cse331-w9-l22-qc-checkedv1"> <code>[ada: hello]</code></label>
+      <label data-option="all"><input type="radio" name="cse331-w9-l22-qc-checkedv1"> <code>[version 1, ada: hello]</code></label>
+      <label data-option="throws"><input type="radio" name="cse331-w9-l22-qc-checkedv1"> It throws</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w9-l22-qc-410">
+    <p>Quick check: why does contract/ answer the old requests with 410, Gone, and not 404?</p>
+    <div class="opts">
+      <label data-option="gone"><input type="radio" name="cse331-w9-l22-qc-410"> 410 says the resource was there and is gone for good, on purpose</label>
+      <label data-option="auth"><input type="radio" name="cse331-w9-l22-qc-410"> 410 says the request needs a login</label>
+      <label data-option="json"><input type="radio" name="cse331-w9-l22-qc-410"> Pages parse a 410's body as JSON</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: PRACTICE -->
+<section class="page" id="l22-practice" data-title="Lecture 22 practice">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Lecture 22 practice</h1>
+  <div class="prose"><p>A made-up to-do server's manual, and small programs, one idea each. Every answer a run can decide was checked by running the code.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Stronger, or not</h2>
+  <p class="note">Lesson: <a href="#l22-stronger">A stronger specification breaks no client</a></p>
+  <article class="task side" data-id="cse331-w9-l22-p-stronger" data-part-checks>
+    <h2>1. A to-do server's next version</h2>
+    <p class="prompt">Version 1 of a to-do server has the manual below; it needs no login. Each change is made alone to version 1. Is the new specification stronger than (or the same as) version 1's, so that every client relying only on version 1's manual keeps working?</p>
+    <pre class="code" data-not-lecture> *   GET /api/tasks    the tasks added so far, as JSON
+ *   POST /api/tasks   adds the task the field title sends, then the
+ *                     tasks added so far, as JSON</pre>
+    <div class="answer-spec" data-part="count" data-label="A new request, <code>GET /api/tasks/count</code>, answers how many tasks there are."></div>
+    <div class="answer-spec" data-part="login" data-label="Every request now needs a login."></div>
+    <div class="answer-spec" data-part="open" data-label="<code>GET /api/tasks</code> now answers only the tasks not yet done."></div>
+    <div class="answer-spec" data-part="empty" data-label="A POST with an empty title now gets <code>400 empty title</code>; version 1 added it."></div>
+    <ol class="hints">
+      <li>Stronger means: asks no more of any request version 1 allowed, and promises at least what version 1 promised on it.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>A new request: version 1 promised nothing for that path, and keeps every old promise. Stronger.</li>
+      <li>A login asks more of every request: a stronger precondition, so not stronger. An old client with no login gets 401.</li>
+      <li>"Only the tasks not yet done" promises less than "the tasks added so far". Not stronger.</li>
+      <li>Version 1 allowed an empty title; now it's refused. A stronger precondition: not stronger.</li>
+      <li class="answer">Yes; no; no; no.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task side" data-id="cse331-w9-l22-p-hyrum" data-part-checks>
+    <h2>2. A client that relies on more</h2>
+    <p class="prompt">A client takes the last message of the list as the newest. Both lists below are "the messages posted so far".</p>
+    <pre class="code" data-not-lecture data-java="Latest">class Client {
+    static String latest(List&lt;String&gt; messages) {
+        return messages.get(messages.size() - 1);
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-java-main="Latest">List&lt;String&gt; v1 = List.of("ada: hello", "bob: hi ada");
+List&lt;String&gt; reorder = List.of("bob: hi ada", "ada: hello");</pre>
+    <div class="answer-spec" data-part="v1" data-options="bob:&lt;code&gt;bob: hi ada&lt;/code&gt;|ada:&lt;code&gt;ada: hello&lt;/code&gt;" data-label="<code>Client.latest(v1)</code>"></div>
+    <div class="answer-spec" data-part="re" data-options="bob:&lt;code&gt;bob: hi ada&lt;/code&gt;|ada:&lt;code&gt;ada: hello&lt;/code&gt;" data-label="<code>Client.latest(reorder)</code>"></div>
+    <div class="answer-spec" data-part="broke" data-label="Did reorder break a promise of the manual's &quot;the messages posted so far&quot;?"></div>
+    <ol class="hints">
+      <li>What does the client rely on that the manual's words don't say?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>v1's last element is bob's: <code>bob: hi ada</code>, the newest.</li>
+      <li>reorder's last is ada's: the oldest, reported as newest.</li>
+      <li>Both lists are the messages posted so far, so no promise broke. The client relied on the order, which nobody promised: Hyrum's Law. The manual should say "oldest first".</li>
+      <li class="answer"><code>bob: hi ada</code>; <code>ada: hello</code>; no.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Data and order</h2>
+  <p class="note">Lesson: <a href="#l22-data">Stored data is a client from the past</a></p>
+  <article class="task side" data-id="cse331-w9-l22-p-migrate" data-part-checks>
+    <h2>3. Who posted during the migration?</h2>
+    <p class="prompt">Each line stands for one event, in order: v1 saving <code>book.txt</code> after answering a post, a migration reading it, and the migration writing v2's form, <code>v2.txt</code>. v2 reads only <code>v2.txt</code>.</p>
+    <pre class="code" data-not-lecture data-java-main="Migrate">Files.writeString(Path.of("book.txt"), "ada: hello\n");
+Files.writeString(Path.of("book.txt"), "ada: hello\nbob: hi\n");
+List&lt;String&gt; copied = Files.readAllLines(Path.of("book.txt"));
+Files.writeString(Path.of("book.txt"), "ada: hello\nbob: hi\ncy: hey\n");
+Files.write(Path.of("v2.txt"), copied);</pre>
+    <div class="answer-spec" data-part="v2" data-options="ab:ada and bob|abc:ada, bob and cy|a:only ada" data-label="<code>v2.txt</code> holds the messages of"></div>
+    <div class="answer-spec" data-part="lost" data-options="cy:cy's|bob:bob's|none:nobody's" data-label="Whose answered post does v2 lose?"></div>
+    <div class="answer-spec" data-part="fix" data-options="stop:Stop v1, then migrate, then start v2|again:Migrate twice while v1 serves" data-label="Which order loses nothing that got an answer?"></div>
+    <ol class="hints">
+      <li>The migration copies what the file held when it read it, line 3.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>At line 3 the file holds ada and bob, so that's what's copied.</li>
+      <li>v1 saved cy after the read (line 4). v2 never reads <code>book.txt</code>, so cy's answered post is lost: Lecture 18's promise breaks.</li>
+      <li>A second migration still leaves a window after its read. Only stopping every writer first closes it.</li>
+      <li class="answer">ada and bob; cy's; stop v1, migrate, start v2.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Version numbers</h2>
+  <p class="note">Lesson: <a href="#l22-versions">Version numbers</a></p>
+  <article class="task side" data-id="cse331-w9-l22-p-semver" data-part-checks>
+    <h2>4. Which number goes up?</h2>
+    <p class="prompt">Release 1.4.2 of the to-do server promises <code>GET /api/tasks</code>, "the tasks added so far, oldest first, as JSON", and <code>POST /api/tasks</code>. Each change is made alone to 1.4.2. By semantic versioning, read with the rule, which number should it increment?</p>
+    <pre class="code" data-not-lecture>MAJOR  the new specification is not stronger
+MINOR  the new specification is stronger
+PATCH  the same specification; the code is fixed</pre>
+    <div class="answer-spec" data-part="add" data-options="major:MAJOR|minor:MINOR|patch:PATCH" data-label="Adds <code>DELETE /api/tasks/I</code>."></div>
+    <div class="answer-spec" data-part="remove" data-options="major:MAJOR|minor:MINOR|patch:PATCH" data-label="Removes <code>POST /api/tasks</code>."></div>
+    <div class="answer-spec" data-part="fix" data-options="major:MAJOR|minor:MINOR|patch:PATCH" data-label="Tasks came back newest first, against the manual; now oldest first."></div>
+    <div class="answer-spec" data-part="newest" data-options="major:MAJOR|minor:MINOR|patch:PATCH" data-label="<code>GET /api/tasks</code> now answers newest first, and the manual says so."></div>
+    <ol class="hints">
+      <li>Compare each new specification with 1.4.2's: more promises, fewer, or the same?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>A new request keeps every old promise: stronger, MINOR (1.5.0).</li>
+      <li>A removed request breaks a promise: not stronger, MAJOR (2.0.0).</li>
+      <li>The specification didn't change; the code now meets it: PATCH (1.4.3). A client that relied on the bug can still break.</li>
+      <li>"Newest first" contradicts "oldest first": not stronger, MAJOR.</li>
+      <li class="answer">MINOR; MAJOR; PATCH; MAJOR.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements. Each one hides a condition; the solution names the smallest case that decides it.</p>
+  <article class="task" data-id="cse331-w9-l22-trap-stronger" data-part-checks data-compact>
+    <h2>An upgrade to a stronger specification breaks no client.</h2>
+    <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. It breaks no client that relies only on the old specification. reorder/ met v1's manual, and the old page, which relied on the order, broke anyway.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse331-w9-l22-trap-log" data-part-checks data-compact>
+    <h2>A week of server logs with no <code>/api/messages</code> request shows that no client still needs it.</h2>
+    <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never: a log can refute the claim, never confirm it. A tab left open longer can still post afterward. That's why a site deprecates with a date.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse331-w9-l22-trap-pages" data-part-checks data-compact>
+    <h2>Once no page the server now serves sends a request, removing that request breaks nobody.</h2>
+    <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. A tab loaded before the change still sends it, and so does a client we didn't write, like a curl script. With neither, it breaks nobody.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse331-w9-l22-trap-patch" data-part-checks data-compact>
+    <h2>A PATCH release, which keeps the specification the same, breaks no client.</h2>
+    <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: a client that relied on the bug breaks when it's fixed (Hyrum's Law). One that relied only on the specification doesn't.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S8: GOALS -->
+<section class="page" id="s8-goals" data-title="What Section 8 is for">
+  <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-24">Tue Nov 24</span> · Generics</p>
+  <h1>What this section is for</h1>
+  <p class="lede">A <code>List&lt;? extends CardGame&gt;</code> and a <code>List&lt;? super GoFish&gt;</code> each hold games of some type you don't know. What may you put in each, what do you get out, and how do wildcards and type parameters make one method declaration stronger than another?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong><code>? extends X</code>: read X out, put nothing in</strong> (but <code>null</code>). The list holds some subtype of X, and javac doesn't know which.</li>
+    <li><strong><code>? super X</code>: put X in, read only Object out.</strong> The list holds some supertype of X.</li>
+    <li><strong>Each <code>?</code> is its own unknown type; a <code>T</code> ties types together.</strong> Reuse T only when two places must agree.</li>
+    <li><strong>A declaration that accepts more calls is stronger</strong> (a weaker precondition). Wildcards widen what's accepted; a shared T narrows it.</li>
+    <li><strong>A bound lets the body call methods.</strong> A max needs <code>T extends Comparable&lt;T&gt;</code>, or <code>compareTo</code> doesn't compile.</li>
+  </ul>
+
+  <div class="check" data-id="cse331-w9-s8-qc-guess">
+    <p>Guess first: <code>List&lt;? super GoFish&gt; goFishGames</code>. Does <code>GoFish g = goFishGames.get(0);</code> compile? <a href="#s8-bounds">What fits in a wildcard list</a> answers it.</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#s8-bounds">What fits in a wildcard list</a></li>
+    <li><a href="#s8-compare">Which declaration is stronger?</a></li>
+    <li><a href="#s8-max">A generic set with a max</a></li>
+  </ol>
+  <p class="line">Then <a href="#s8-practice">Section 8 practice</a>. The section's three tasks are the worked examples. Its second half, the project proposal workshop, was about graded work, so this site leaves it out.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S8: BOUNDS -->
+<section class="page" id="s8-bounds" data-title="What fits in a wildcard list">
+  <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-24">Tue Nov 24</span></p>
+  <h1>What fits in a wildcard list</h1>
+
+  <div class="words">
+    <div class="word">
+      <h3>Upper bound: <code>? extends X</code></h3>
+      <p>Some type that is X or a subtype of X.</p>
+      <pre class="code" data-not-lecture>List&lt;? extends Number&gt; ns = new ArrayList&lt;Integer&gt;();  // ok
+Number n = ns.get(0);                                    // ok</pre>
+    </div>
+    <div class="word">
+      <h3>Lower bound: <code>? super X</code></h3>
+      <p>Some type that is X or a supertype of X.</p>
+      <pre class="code" data-not-lecture>List&lt;? super Integer&gt; xs = new ArrayList&lt;Number&gt;();  // ok
+xs.add(5);                                            // ok</pre>
+    </div>
+    <div class="word">
+      <h3><code>?</code> is not <code>Object</code></h3>
+      <p>A <code>?</code> stands for any one reference type; <code>Object</code> is exactly Object.</p>
+      <pre class="code" data-not-lecture>List&lt;?&gt; a = new ArrayList&lt;Integer&gt;();       // ok
+List&lt;Object&gt; b = new ArrayList&lt;Integer&gt;();  // error</pre>
+    </div>
+  </div>
+
+  <div class="example">
+    <p class="example-head">Worked example: Task 1, We Game To Please</p>
+    <p class="example-q">Four kinds of game, nine variables, and eleven lines. For each line, will javac accept it? Each line is compiled on its own, after the declarations (every variable starts as <code>null</code>, so only the types matter).</p>
+    <div class="code-step" data-program="games">
+      <pre class="code" data-not-lecture data-java="Games">class Game { }
+class CardGame extends Game { }
+class VideoGame extends Game { }
+class GoFish extends CardGame { }</pre>
+      <pre class="code" data-not-lecture data-run="games" data-with="Games">Object obj = null;
+Game game = null;
+CardGame cardGame = null;
+VideoGame videoGame = null;
+GoFish goFish = null;
+List&lt;Game&gt; games = null;
+List&lt;? extends CardGame&gt; cardGames = null;
+List&lt;VideoGame&gt; videoGames = null;
+List&lt;? super GoFish&gt; goFishGames = null;
+
+cardGames.add(obj);
+videoGames.add(obj);
+goFishGames.add(obj);
+goFishGames.add(goFish);
+cardGames.add(cardGame);
+goFishGames.add(null);
+cardGame = cardGames.get(0);
+videoGame = videoGames.get(0);
+goFish = goFishGames.get(0);
+obj = goFishGames.get(0);
+goFish = cardGames.get(0);</pre>
+    </div>
+  </div>
+
+  <div class="pair">
+    <div><h3><code>cardGames.add(cardGame)</code></h3><p><code>cardGames</code> may be a <code>List&lt;GoFish&gt;</code>, and a CardGame isn't a GoFish.</p><p class="verdict no">Refused</p></div>
+    <div><h3><code>goFishGames.add(goFish)</code></h3><p><code>goFishGames</code> holds GoFish or something above it. A GoFish fits in every one of those.</p><p class="verdict yes">Accepted</p></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>Reading and writing through a wildcard.</strong></p>
+    <ul>
+      <li><code>List&lt;? extends X&gt;</code>: <code>get</code> gives an X. <code>add</code> takes only <code>null</code>, since the list's real type may be any subtype of X.</li>
+      <li><code>List&lt;? super X&gt;</code>: <code>add</code> takes an X (or a subtype). <code>get</code> gives only an Object, since the list may be a <code>List&lt;Object&gt;</code>.</li>
+      <li>A list with no wildcard, <code>List&lt;VideoGame&gt;</code>, takes and gives exactly a VideoGame.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse331-w9-s8-qc-games">
+    <p>Quick check: with the declarations above, does <code>games.add(goFish);</code> compile?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w9-s8-qc-assign">
+    <p>Quick check: which list may <code>cardGames</code> be assigned?</p>
+    <div class="opts">
+      <label data-option="gofish"><input type="radio" name="cse331-w9-s8-qc-assign"> <code>new ArrayList&lt;GoFish&gt;()</code></label>
+      <label data-option="game"><input type="radio" name="cse331-w9-s8-qc-assign"> <code>new ArrayList&lt;Game&gt;()</code></label>
+      <label data-option="video"><input type="radio" name="cse331-w9-s8-qc-assign"> <code>new ArrayList&lt;VideoGame&gt;()</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S8: COMPARE -->
+<section class="page" id="s8-compare" data-title="Which declaration is stronger?">
+  <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-24">Tue Nov 24</span></p>
+  <h1>Which declaration is stronger?</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: Task 2, A Compare To Remember</p>
+    <p class="example-q">Four declarations of one method. Each returns an int, so they differ only in which calls they accept. One that accepts more calls has a weaker precondition, so it's stronger. Rank them.</p>
+    <pre class="code" data-not-lecture data-java="Finds">class Finds {
+    static int a(Collection&lt;?&gt; sub, Collection&lt;?&gt; list) { return 0; }
+    static int b(Collection&lt;Object&gt; sub, Collection&lt;Object&gt; list) { return 0; }
+    static &lt;T&gt; int c(Collection&lt;T&gt; sub, Collection&lt;T&gt; list) { return 0; }
+    static &lt;T&gt; int d(Collection&lt;? extends T&gt; sub, Collection&lt;? super T&gt; list) { return 0; }
+}</pre>
+    <p class="note">The section's A, B, C and D, as methods <code>a</code> to <code>d</code>. Each row below is a call with those two arguments; each cell says whether javac accepts it.</p>
+    <div class="table-wrap"><table class="plain mini accept" data-accept>
+      <tr><th><code>sub</code>, <code>list</code></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr data-args="Object Object"><td><code>Collection&lt;Object&gt;</code>, <code>Collection&lt;Object&gt;</code></td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td></tr>
+      <tr data-args="String String"><td><code>Collection&lt;String&gt;</code>, <code>Collection&lt;String&gt;</code></td><td class="y">yes</td><td class="n">no</td><td class="y">yes</td><td class="y">yes</td></tr>
+      <tr data-args="String Object"><td><code>Collection&lt;String&gt;</code>, <code>Collection&lt;Object&gt;</code></td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="y">yes</td></tr>
+      <tr data-args="Integer Number"><td><code>Collection&lt;Integer&gt;</code>, <code>Collection&lt;Number&gt;</code></td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="y">yes</td></tr>
+      <tr data-args="Object String"><td><code>Collection&lt;Object&gt;</code>, <code>Collection&lt;String&gt;</code></td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="n">no</td></tr>
+      <tr data-args="String Integer"><td><code>Collection&lt;String&gt;</code>, <code>Collection&lt;Integer&gt;</code></td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="n">no</td></tr>
+    </table></div>
+    <div class="steps"><ol>
+      <li data-ask="A or B?">A accepts every call B does, and more (two Strings). A is stronger than B.</li>
+      <li data-ask="B or C?">C accepts B's one call (with T = Object), and two Strings too. B is weaker than C.</li>
+      <li data-ask="C or D?">D accepts every call C does (take the same T), and also a String collection into an Object one. C is weaker than D.</li>
+      <li data-ask="A or D?">A accepts everything; D refuses an Object collection into a String one. A is stronger than D. So the order, strongest first: A, D, C, B. No pair is incomparable.</li>
+    </ol></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>Generics control strength.</strong> Which declaration accepts more valid calls? <code>extends</code> and <code>super</code> widen what's accepted (stronger); a T shared by two parameters ties them together (fewer calls, weaker); each <code>?</code> is independent. If neither accepts strictly more, they're incomparable. This compares only the types: what <code>find</code> promises to return is the same here.</p>
+  </div>
+
+  <h2>Task 2b: a type that makes no sense</h2>
+  <div class="example">
+    <p class="example-q"><code>Collection&lt;? extends Comparable&lt;?&gt;&gt;</code> is legal. Why is it probably useless? Try to compare two of its elements.</p>
+    <div class="code-step" data-program="capture">
+      <pre class="code" data-not-lecture data-run="capture">Collection&lt;? extends Comparable&lt;?&gt;&gt; c = List.of("a", "b");
+for (Comparable&lt;?&gt; x : c) {
+    for (Comparable&lt;?&gt; y : c) {
+        System.out.println(x.compareTo(y));
+    }
+}</pre>
+      <pre class="wp-term" data-out="capture">$ javac Main.java
+error at: System.out.println(x.compareTo(y));
+incompatible types: Comparable&lt;CAP#1&gt; cannot be converted to CAP#2</pre>
+    </div>
+  </div>
+
+  <div class="check" data-id="cse331-w9-s8-qc-tt">
+    <p>Quick check: are <code>&lt;T1, T2&gt; void foo(List&lt;T1&gt; a, List&lt;T2&gt; b)</code> and <code>void foo(List&lt;?&gt; a, List&lt;?&gt; b)</code> the same in which calls they accept?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w9-s8-qc-ret">
+    <p>Quick check: which return type compiles?</p>
+    <div class="opts">
+      <label data-option="listq"><input type="radio" name="cse331-w9-s8-qc-ret"> <code>public List&lt;?&gt; getItems()</code></label>
+      <label data-option="q"><input type="radio" name="cse331-w9-s8-qc-ret"> <code>public ? getItems()</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S8: MAX -->
+<section class="page" id="s8-max" data-title="A generic set with a max">
+  <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-24">Tue Nov 24</span></p>
+  <h1>A generic set with a max</h1>
+
+  <div class="example">
+    <p class="example-head">Worked example: Task 3, Nothing Is Certain But Death and Maxes</p>
+    <p class="example-q">MutableIntSet holds ints and gains <code>max()</code>, "the largest value in the set, which must be non-empty". Make it hold any type T. Which <code>int</code>s become T, what bound does T need, and does the spec still make sense?</p>
+    <pre class="code" data-not-lecture>public boolean contains(int n);   // n: an element    → T
+public void add(int n);           // n: an element    → T
+public boolean remove(int n);     // n: an element    → T
+public int size();                // a count          → stays int
+public int max();                 // an element       → T</pre>
+    <p>A miniature of the generic set, with only <code>add</code> and <code>max</code>:</p>
+    <div class="code-step" data-program="maxset">
+      <pre class="code" data-not-lecture data-java="ListSet">class ListSet&lt;T extends Comparable&lt;T&gt;&gt; {
+    private List&lt;T&gt; elems = new ArrayList&lt;T&gt;();
+
+    void add(T x) {
+        if (!elems.contains(x)) {
+            elems.add(x);
+        }
+    }
+
+    /** @requires this set is not empty
+     *  @return the largest element, by compareTo */
+    T max() {
+        T best = elems.get(0);
+        for (T x : elems) {
+            if (x.compareTo(best) &gt; 0) {
+                best = x;
+            }
+        }
+        return best;
+    }
+}</pre>
+      <pre class="code" data-not-lecture data-run="maxset" data-with="ListSet">ListSet&lt;String&gt; words = new ListSet&lt;String&gt;();
+words.add("pear");
+words.add("apple");
+words.add("pear");
+System.out.println(words.max());</pre>
+      <pre class="wp-term" data-out="maxset">$ java Main
+pear</pre>
+    </div>
+  </div>
+
+  <div class="pair">
+    <div><h3><code>class ListSet&lt;T&gt;</code></h3><p>All javac knows of a T is that it's an Object, which has no <code>compareTo</code>: "cannot find symbol".</p><p class="verdict no">max doesn't compile</p></div>
+    <div><h3><code>class ListSet&lt;T extends Comparable&lt;T&gt;&gt;</code></h3><p>Every T can be compared with another T, so <code>x.compareTo(best)</code> compiles, and a <code>ListSet&lt;Object&gt;</code> doesn't.</p><p class="verdict yes">max compiles</p></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>Making an ADT generic.</strong></p>
+    <ul>
+      <li>Replace the types that are elements with T; leave counts (<code>size</code>) and answers (<code>contains</code>'s boolean) alone.</li>
+      <li>Bound T by what the body needs: <code>max</code> compares, so <code>T extends Comparable&lt;T&gt;</code>. Code can only call methods its bound guarantees.</li>
+      <li>Fix the words: "integer" becomes "element", and "largest" has to say by what order (<code>compareTo</code>'s). <code>contains</code> and <code>remove</code> now depend on what <code>equals</code> means for T.</li>
+    </ul>
+  </div>
+
+  <div class="check" data-id="cse331-w9-s8-qc-ints">
+    <p>Quick check: with the ListSet above, <code>ListSet&lt;Integer&gt; nums</code> gets 3, 10 and 7. What does <code>nums.max()</code> return?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w9-s8-qc-object">
+    <p>Quick check: with the ListSet above, does <code>ListSet&lt;Object&gt; things = new ListSet&lt;Object&gt;();</code> compile?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S8: PRACTICE -->
+<section class="page" id="s8-practice" data-title="Section 8 practice">
+  <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-24">Tue Nov 24</span></p>
+  <h1>Section 8 practice</h1>
+  <div class="prose"><p>New small classes, one idea each. Every "does it compile?" was checked with javac, each line on its own, and every output by running it.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Wildcards</h2>
+  <p class="note">Lesson: <a href="#s8-bounds">What fits in a wildcard list</a></p>
+  <article class="task side" data-id="cse331-w9-s8-p-zoo" data-part-checks>
+    <h2>1. Dogs and puppies</h2>
+    <p class="prompt">Each part is one line, compiled on its own after these declarations. Does it compile?</p>
+    <pre class="code" data-not-lecture data-java="Zoo">class Animal { }
+class Dog extends Animal { }
+class Puppy extends Dog { }</pre>
+    <pre class="code" data-not-lecture data-java-main="Zoo">Animal animal = null;
+Dog dog = null;
+Puppy puppy = null;
+List&lt;? extends Dog&gt; dogs = null;
+List&lt;? super Dog&gt; homes = null;</pre>
+    <div class="answer-spec" data-part="a" data-label="<code>dog = dogs.get(0);</code>"></div>
+    <div class="answer-spec" data-part="b" data-label="<code>dogs.add(puppy);</code>"></div>
+    <div class="answer-spec" data-part="c" data-label="<code>homes.add(puppy);</code>"></div>
+    <div class="answer-spec" data-part="d" data-label="<code>dog = homes.get(0);</code>"></div>
+    <div class="answer-spec" data-part="e" data-label="<code>homes = new ArrayList&lt;Animal&gt;();</code>"></div>
+    <ol class="hints">
+      <li>For each list, ask what its real type could be, and whether the line works for every one of them.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><code>dogs</code> holds some subtype of Dog, so <code>get</code> gives a Dog: compiles.</li>
+      <li><code>dogs</code> might be a list of some other subtype of Dog: javac allows only <code>null</code> in. Refused.</li>
+      <li><code>homes</code> holds Dog or something above it, and a Puppy is a Dog: compiles.</li>
+      <li><code>homes</code> might be a <code>List&lt;Object&gt;</code>, so <code>get</code> gives only an Object: refused.</li>
+      <li>Animal is a supertype of Dog: compiles.</li>
+      <li class="answer">Yes; no; yes; no; yes.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Strength of declarations</h2>
+  <p class="note">Lesson: <a href="#s8-compare">Which declaration is stronger?</a></p>
+  <article class="task side" data-id="cse331-w9-s8-p-sum" data-part-checks>
+    <h2>2. Two ways to sum</h2>
+    <p class="prompt">Two declarations of a sum. Both return the total of the numbers as a double.</p>
+    <pre class="code" data-not-lecture data-java="Sums">class Sums {
+    static double exact(List&lt;Number&gt; xs) {
+        double total = 0;
+        for (Number x : xs) {
+            total += x.doubleValue();
+        }
+        return total;
+    }
+
+    static double wide(List&lt;? extends Number&gt; xs) {
+        double total = 0;
+        for (Number x : xs) {
+            total += x.doubleValue();
+        }
+        return total;
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-java-main="Sums">List&lt;Integer&gt; ints = List.of(1, 2, 3);</pre>
+    <div class="answer-spec" data-part="exact" data-label="Does <code>Sums.exact(ints)</code> compile?"></div>
+    <div class="answer-spec" data-part="wide" data-label="Does <code>Sums.wide(ints)</code> compile?"></div>
+    <div class="answer-spec" data-part="which" data-options="wide:&lt;code&gt;wide&lt;/code&gt; is stronger|exact:&lt;code&gt;exact&lt;/code&gt; is stronger|neither:They're incomparable" data-label="Which declaration is stronger?"></div>
+    <ol class="hints">
+      <li>Is a <code>List&lt;Integer&gt;</code> a <code>List&lt;Number&gt;</code>?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>A <code>List&lt;Integer&gt;</code> isn't a <code>List&lt;Number&gt;</code> (someone could add a Double to the latter): refused.</li>
+      <li><code>? extends Number</code> accepts it: compiles.</li>
+      <li><code>wide</code> accepts every call <code>exact</code> does, and more, with the same result: a weaker precondition, so stronger.</li>
+      <li class="answer">No; yes; <code>wide</code> is stronger.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Bounds</h2>
+  <p class="note">Lesson: <a href="#s8-max">A generic set with a max</a></p>
+  <article class="task side" data-id="cse331-w9-s8-p-bigger" data-part-checks>
+    <h2>3. The bigger of two</h2>
+    <p class="prompt">A generic method with a bound. Each part is one call, written in <code>main</code>.</p>
+    <pre class="code" data-not-lecture data-java="Bigger">class Pick {
+    static &lt;T extends Comparable&lt;T&gt;&gt; T bigger(T a, T b) {
+        return a.compareTo(b) &gt;= 0 ? a : b;
+    }
+}</pre>
+    <div class="answer-spec" data-part="words" data-options="pear:&lt;code&gt;&quot;pear&quot;&lt;/code&gt;|apple:&lt;code&gt;&quot;apple&quot;&lt;/code&gt;" data-label="<code>Pick.bigger(&quot;apple&quot;, &quot;pear&quot;)</code> returns"></div>
+    <div class="answer-spec" data-part="nums" data-options="9:9|12:12" data-label="<code>Pick.bigger(12, 9)</code> returns"></div>
+    <div class="answer-spec" data-part="mixed" data-label="Does <code>Pick.bigger(12, &quot;pear&quot;)</code> compile?"></div>
+    <ol class="hints">
+      <li>There's one T. What T would make both an Integer and a String acceptable, and is it Comparable to itself?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Strings compare alphabetically: "pear" is after "apple".</li>
+      <li>Integers compare by value: 12.</li>
+      <li>One T must cover both arguments, and no type that covers Integer and String is Comparable to itself: refused.</li>
+      <li class="answer"><code>"pear"</code>; 12; no.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task side" data-id="cse331-w9-s8-p-stack" data-part-checks>
+    <h2>4. Making a stack generic</h2>
+    <p class="prompt">An IntStack is to become a <code>Stack&lt;T&gt;</code>. For each <code>int</code> below, does it become T?</p>
+    <pre class="code" data-not-lecture>interface IntStack {
+    void push(int x);         // adds x on top
+    int pop();                // removes and returns the top
+    int size();               // how many are on the stack
+    int peekAt(int depth);    // the element depth below the top
+}</pre>
+    <div class="answer-spec" data-part="push" data-label="<code>push</code>'s parameter <code>x</code>"></div>
+    <div class="answer-spec" data-part="pop" data-label="<code>pop</code>'s return type"></div>
+    <div class="answer-spec" data-part="size" data-label="<code>size</code>'s return type"></div>
+    <div class="answer-spec" data-part="depth" data-label="<code>peekAt</code>'s parameter <code>depth</code>"></div>
+    <ol class="hints">
+      <li>An element becomes T. A count or a position stays an int.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><code>x</code> is an element: T.</li>
+      <li><code>pop</code> returns an element: T.</li>
+      <li><code>size</code> is a count: int.</li>
+      <li><code>depth</code> is a position: int. (<code>peekAt</code>'s return type, an element, becomes T.)</li>
+      <li class="answer">Yes; yes; no; no.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements. Each one hides a condition; the solution names the smallest case that decides it.</p>
+  <article class="task" data-id="cse331-w9-s8-trap-add" data-part-checks data-compact>
+    <h2>You can add an Integer to a <code>List&lt;? extends Number&gt;</code>.</h2>
+    <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never, as far as javac is concerned: the list might be a <code>List&lt;Double&gt;</code>, so it accepts only <code>null</code>, even when the list really is a <code>List&lt;Integer&gt;</code>.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse331-w9-s8-trap-get" data-part-checks data-compact>
+    <h2><code>get</code> on a <code>List&lt;? super Integer&gt;</code> gives an Integer.</h2>
+    <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never, as a declared type: the list might be a <code>List&lt;Object&gt;</code>, so <code>get</code> gives an Object. (<code>Integer i = xs.get(0);</code> doesn't compile.)</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse331-w9-s8-trap-t" data-part-checks data-compact>
+    <h2>Rewriting a declaration's <code>?</code>s as one type parameter T makes it accept fewer calls.</h2>
+    <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. With two <code>?</code>s, one T ties them together: A accepted two different element types, C doesn't. With a single <code>?</code>, <code>List&lt;?&gt;</code> and <code>&lt;T&gt; List&lt;T&gt;</code> accept the same calls.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse331-w9-s8-trap-bound" data-part-checks data-compact>
+    <h2>A bound <code>T extends B</code> lets the generic code call B's methods on a T.</h2>
+    <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: every T is a B, so B's methods are there. Without the bound, only Object's methods are.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ CHEAT SHEET -->
+<section class="page" id="cheatsheet" data-title="Cheat sheet">
+  <p class="where">Print with <kbd>Ctrl</kbd>+<kbd>P</kbd>; only this page prints.</p>
+  <h1>Week 9 cheat sheet</h1>
+  <div class="cheat">
+    <section>
+      <h3>Upgrades</h3>
+      <p>During an upgrade, old and new run at once: open tabs run the old page; the old files stay on disk. Rule: an upgrade to a stronger specification breaks no client that relies only on the old one (stronger: asks no more, promises at least as much, request by request). Requirement: the part a client relies on; safe if the new spec is stronger than it. Hyrum's Law: every observable behavior is depended on by somebody, so promise what clients rely on ("oldest first").</p>
+    </section>
+    <section>
+      <h3>Removing a promise</h3>
+      <p>Expand (keep old promises beside the new), move the clients (wait), contract (remove; answer 410 Gone with "this page is out of date; reload it"). Logs refute "nobody uses it", never confirm it: deprecate with a date. Keep the old requests ahead of a new login check.</p>
+    </section>
+    <section>
+      <h3>Data</h3>
+      <p>Stored data is a client from the past: the new reader must accept every old file and give back its messages. Migration converts it; run it when nothing can still write the old form (stop v1, migrate, start v2). Rollback is a substitution too: keep the old form readable. Not every migration is mechanical (a typed name isn't a login).</p>
+    </section>
+    <section>
+      <h3>Versions</h3>
+      <p>Put a version on every request (<code>/api/v2/…</code>) and file, and code that shows the server's error (<code>response.ok</code>), from the first release. Semver MAJOR.MINOR.PATCH: not stronger / stronger / same spec, fixed code. No tool checks it.</p>
+    </section>
+    <section>
+      <h3>Generics</h3>
+      <p><code>? extends X</code>: get gives X; add only null. <code>? super X</code>: add X; get gives Object. <code>List&lt;?&gt;</code> takes any list, <code>List&lt;Object&gt;</code> only a <code>List&lt;Object&gt;</code>. Each <code>?</code> is independent; a shared T ties types. A declaration accepting more calls is stronger. Bound T by what the body calls (<code>T extends Comparable&lt;T&gt;</code>); elements become T, counts and positions stay int.</p>
+    </section>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: THE CODE -->
+<section class="page" id="l22-code" data-title="Lecture 22 code">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span> · reference</p>
+  <h1>Lecture 22 code</h1>
+  <p class="note">The listings the notes print, from v1 (Lecture 18's guestbook), the finished program (<code>Guestbook.java</code> at the lecture's root, with its page), reorder/ and contract/, with their line numbers.</p>
+  <nav class="code-index" aria-label="Jump to">
+    <p><span>v1</span><a href="#l22-code" data-to="l22-code-v1">The manual and the post</a></p>
+    <p><span>Finished</span><a href="#l22-code" data-to="l22-code-kept">v1's requests, kept</a><a href="#l22-code" data-to="l22-code-main"><code>main</code></a><a href="#l22-code" data-to="l22-code-receive"><code>receive</code></a></p>
+    <p><span>Variants</span><a href="#l22-code" data-to="l22-code-reorder">reorder/</a><a href="#l22-code" data-to="l22-code-contract">contract/</a></p>
+  </nav>
+  <h2 id="l22-code-v1">v1: its manual, and its page's post (<code>app.js</code>)</h2>
+<pre class="code listing" data-file="l22-v1manual"><div class="ln"><span class="no">17</span><span class="src"> * Four kinds of request reach the program:</span></div>
+<div class="ln"><span class="no">18</span><span class="src"> *   GET /               the page, index.html, as it is on disk</span></div>
+<div class="ln"><span class="no">19</span><span class="src"> *   GET /app.js         the page's program, app.js, as it is on disk</span></div>
+<div class="ln"><span class="no">20</span><span class="src"> *   GET /api/messages   the messages posted so far, as JSON</span></div>
+<div class="ln"><span class="no">21</span><span class="src"> *   POST /api/messages  adds the message the fields send, then the</span></div>
+<div class="ln"><span class="no">22</span><span class="src"> *                       messages posted so far, as JSON</span></div></pre>
+<pre class="code listing" data-file="l22-v1post"><div class="ln"><span class="no">30</span><span class="src">  const response = await fetch("/api/messages", {</span></div>
+<div class="ln"><span class="no">31</span><span class="src">    method: "POST",</span></div>
+<div class="ln"><span class="no">32</span><span class="src">    body: fields,</span></div>
+<div class="ln"><span class="no">33</span><span class="src">  });</span></div>
+<div class="ln"><span class="no">34</span><span class="src">  const messages = await response.json();</span></div>
+<div class="ln"><span class="no">35</span><span class="src">  show(messages);</span></div>
+<div class="ln"><span class="no">36</span><span class="src">  document.getElementById("message").value = "";</span></div></pre>
+  <h2 id="l22-code-kept">The finished program keeps v1's requests: its manual, and <code>handle</code></h2>
+<pre class="code listing" data-file="l22-keptmanual"><div class="ln"><span class="no">43</span><span class="src"> * Two more kinds of request are kept for pages loaded from the old</span></div>
+<div class="ln"><span class="no">44</span><span class="src"> * version, Lecture 18's guestbook, which had one book that every</span></div>
+<div class="ln"><span class="no">45</span><span class="src"> * visitor shared, kept in book.txt. They are answered as the old</span></div>
+<div class="ln"><span class="no">46</span><span class="src"> * version answered them, from that book, with no login needed:</span></div>
+<div class="ln"><span class="no">47</span><span class="src"> *   GET /api/messages   the messages posted so far, as JSON</span></div>
+<div class="ln"><span class="no">48</span><span class="src"> *   POST /api/messages  adds the message the fields send, then the</span></div>
+<div class="ln"><span class="no">49</span><span class="src"> *                       messages posted so far, as JSON</span></div></pre>
+<pre class="code listing" data-file="l22-kept"><div class="ln"><span class="no">83</span><span class="src">        // Kept for pages loaded from the old version, which sent no</span></div>
+<div class="ln"><span class="no">84</span><span class="src">        // login.</span></div>
+<div class="ln"><span class="no">85</span><span class="src">        if (path.equals("/api/messages")) {</span></div>
+<div class="ln"><span class="no">86</span><span class="src">            if (method.equals("POST")) {</span></div>
+<div class="ln"><span class="no">87</span><span class="src">                postShared(exchange);</span></div>
+<div class="ln"><span class="no">88</span><span class="src">            }</span></div>
+<div class="ln"><span class="no">89</span><span class="src">            send(exchange, 200, "application/json",</span></div>
+<div class="ln"><span class="no">90</span><span class="src">                json(shared.messages()).getBytes(UTF_8));</span></div>
+<div class="ln"><span class="no">91</span><span class="src">            return;</span></div>
+<div class="ln"><span class="no">92</span><span class="src">        }</span></div></pre>
+  <h2 id="l22-code-main"><code>main</code> reads both forms</h2>
+<pre class="code listing" data-file="l22-main"><div class="ln"><span class="no">59</span><span class="src">    public static void main(String[] args) throws IOException {</span></div>
+<div class="ln"><span class="no">60</span><span class="src">        books = new Books(Path.of("books"));</span></div>
+<div class="ln"><span class="no">61</span><span class="src">        shared = new SharedBook(Path.of("book.txt"));</span></div></pre>
+  <h2 id="l22-code-receive">The finished page's <code>receive</code> shows the server's error</h2>
+<pre class="code listing" data-file="l22-receive"><div class="ln"><span class="no">60</span><span class="src">async function receive(response) {</span></div>
+<div class="ln"><span class="no">61</span><span class="src">  if (response.ok) {</span></div>
+<div class="ln"><span class="no">62</span><span class="src">    document.getElementById("status").textContent = "";</span></div>
+<div class="ln"><span class="no">63</span><span class="src">    update(await response.json());</span></div>
+<div class="ln"><span class="no">64</span><span class="src">  } else {</span></div>
+<div class="ln"><span class="no">65</span><span class="src">    document.getElementById("status").textContent = await response.text();</span></div>
+<div class="ln"><span class="no">66</span><span class="src">  }</span></div>
+<div class="ln"><span class="no">67</span><span class="src">}</span></div></pre>
+  <h2 id="l22-code-reorder">reorder/: one line changed</h2>
+<pre class="code listing" data-file="l22-reorder"><div class="ln"><span class="no">89</span><span class="src">            send(exchange, 200, "application/json",</span></div>
+<div class="ln"><span class="no">90</span><span class="src">                json(shared.messages().reversed()).getBytes(UTF_8));</span></div></pre>
+  <h2 id="l22-code-contract">contract/: an old request gets 410</h2>
+<pre class="code listing" data-file="l22-contract"><div class="ln"><span class="no">78</span><span class="src">        // A request with no version, from a page loaded from an older</span></div>
+<div class="ln"><span class="no">79</span><span class="src">        // version of the program.</span></div>
+<div class="ln"><span class="no">80</span><span class="src">        if (path.startsWith("/api/") &amp;&amp; !path.startsWith("/api/v2/")) {</span></div>
+<div class="ln"><span class="no">81</span><span class="src">            send(exchange, 410, "text/plain",</span></div>
+<div class="ln"><span class="no">82</span><span class="src">                "this page is out of date; reload it".getBytes(UTF_8));</span></div>
+<div class="ln"><span class="no">83</span><span class="src">            return;</span></div>
+<div class="ln"><span class="no">84</span><span class="src">        }</span></div></pre>
+  <nav class="pager"></nav>
+</section>
+
+</main>
+</div>
+<div class="toasts" id="toasts" aria-live="polite" aria-atomic="false"></div>
+
+<script src="../../courses.ts"></script>
+<script src="../../core/grader.ts"></script>
+<script src="../../core/store.ts"></script>
+<script src="sim.ts"></script>
+<script src="keys.ts"></script>
+<script src="week.ts"></script>
+<script src="../../core/app.ts"></script>
+</body>
+</html>
