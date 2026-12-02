@@ -1,10 +1,7 @@
-// What a course says right now: its live course-site pages and its recent Ed posts.
-//   bun tools/live.ts <course> [--days N]        e.g. bun tools/live.ts cse331        (default: the last 14 days of Ed)
-// Run this for any question about dates, deadlines, exams, meetings, grading or what's covered. materials/ holds
-// snapshots fetched when a week was built, and Ed is where staff announce changes, so neither replaces this.
-// Course site: one request per page in site/courses.ts (pages), 2 s apart. Ed: read through the user's signed-in
-// browser (agent-browser-win, see the authenticated-browser skill), using Ed's own API with the page's login token.
-// Writes .scratch/live/<course>/ (each file starts with its URL and fetch time) and prints the Ed digest.
+// Recent posts on a course's Ed board, read through the user's signed-in browser (agent-browser-win; see the
+// authenticated-browser skill) with Ed's own API and the page's login token.
+//   bun tools/ed.ts <course> [--days N]        e.g. bun tools/ed.ts cse331          (default: the last 14 days, plus pinned)
+// Prints the posts, staff announcements first, and saves them to .scratch/ed/<course>.md.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { COURSES } from "../site/courses.ts";
@@ -13,44 +10,18 @@ const [courseId, ...rest] = process.argv.slice(2);
 const days = rest[0] === "--days" ? Number(rest[1]) : 14;
 const course = COURSES.courses.find((c) => c.id === courseId);
 if (!course || !(days > 0)) {
-  console.error(`usage: bun tools/live.ts <${COURSES.courses.map((c) => c.id).join("|")}> [--days N]`);
+  console.error(`usage: bun tools/ed.ts <${COURSES.courses.map((c) => c.id).join("|")}> [--days N]`);
   process.exit(2);
 }
 
 const root = join(import.meta.dir, "..");
-const out = join(root, ".scratch", "live", course.id);
+const out = join(root, ".scratch", "ed");
 mkdirSync(out, { recursive: true });
 const now = new Date();
 const stamp = (url: string) => `Fetched ${now.toISOString()} from ${url}\n\n`;
 
-function htmlToText(html: string): string {
-  const entities: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", nbsp: " " };
-  return html
-    .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
-    .replace(/<br\s*\/?>|<\/(p|div|li|tr|h\d|td|th|dt|dd|summary|details)>/gi, "\n")
-    .replace(/<[^>]+>/g, " ")
-    .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, e: string) => entities[e] ?? "")
-    .split("\n").map((l) => l.replace(/[ \t]+/g, " ").trim()).filter(Boolean).join("\n");
-}
-
-// Course site: gently (CLAUDE.md, "Fetching from course servers").
-const written: string[] = [];
-for (const [i, page] of course.pages.entries()) {
-  if (i > 0) await Bun.sleep(2000);
-  const url = new URL(page, course.home).href;
-  const res = await fetch(url).catch((e: Error) => e);
-  if (res instanceof Error || !res.ok) {
-    const why = res instanceof Error ? res.message : `HTTP ${res.status}`;
-    console.log(`! ${url}: ${why}. Stop fetching from this server (CLAUDE.md, "Fetching from course servers").`);
-    break;
-  }
-  const file = join(out, page.replace(/\/$/, "/index").replace(/[/.]+/g, "-").replace(/-html$/, "") + ".txt");
-  writeFileSync(file, stamp(url) + htmlToText(await res.text()) + "\n");
-  written.push(file);
-}
-
-// Ed, through the signed-in browser.
-const ns = `auth-live-${course.id}-${Math.random().toString(36).slice(2, 6)}`;
+// The signed-in browser, in a tab of its own.
+const ns = `auth-ed-${course.id}-${Math.random().toString(36).slice(2, 6)}`;
 const browser = (...args: string[]) => {
   const r = Bun.spawnSync(["agent-browser-win", "--namespace", ns, ...args], { stdout: "pipe", stderr: "pipe" });
   return r.stdout.toString();
@@ -117,11 +88,8 @@ if ("error" in threads) {
   }).join("\n\n") + "\n";
   digest = `${threads.length} Ed threads from the last ${days} days (plus pinned), staff posts first:\n\n` + digest;
 }
-const edFile = join(out, "ed.md");
+const edFile = join(out, `${course.id}.md`);
 writeFileSync(edFile, stamp(ed) + digest);
 
-console.log(`${course.name}, live as of ${now.toString().slice(0, 21)}\n`);
-console.log(`Course site (read these for dates; they replace any copy in materials/):`);
-for (const f of written) console.log(`  ${f}`);
-console.log(`\n${digest}`);
+console.log(`${course.name} on Ed, as of ${now.toString().slice(0, 21)}\n\n${digest}`);
 console.log(`(Also saved to ${edFile})`);

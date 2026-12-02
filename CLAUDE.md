@@ -7,13 +7,11 @@ not set up yet). Don't hide or encrypt them.
 
 ## Questions about the course right now
 
-For any question about dates, deadlines, meetings, exams, grading or what an exam covers, start with
-`bun tools/live.ts <course>`. It fetches the course site's calendar, task and exam pages (in `site/courses.ts`, gently)
-and reads the last two weeks of Ed through the signed-in browser (`--days N` for more), then prints them. Run it
-yourself before you answer; don't answer from `materials/` and don't offer to check. `materials/` holds snapshots
-saved when a week was built, and staff post changes on Ed first (on Dec 1 a 12-day-old calendar put the CSE 331
-project meeting on the wrong day; Ed had the real booking window). For grades or due times, also check Gradescope or
-Canvas with the `authenticated-browser` skill. If the tool can't reach Ed or the site, say so in your answer.
+`materials/` holds copies saved when each week was built (`sources.json` says when). They're fine for lecture
+content, but dates, deadlines, meetings and exam details change, and staff announce changes on Ed. For those,
+check the one live page the question needs on the course site, and Ed: `bun tools/ed.ts <course>` prints the last two
+weeks of posts (`--days N` for more). Check them yourself rather than offering to. If you answer from a saved copy, say
+how old it is.
 
 ## Layout
 
@@ -39,8 +37,7 @@ server/app.ts               the API: sign-in, sign-out, saved answers (merge + c
 server/db.ts, schema.sql    the database: Neon in production, PGlite on this machine
 api/index.ts, vercel.json   Vercel's entry for /api/* and its routing
 tools/build.ts              builds dist/, the deployed site: site/ with each .ts compiled to .js (`bun run build`)
-tools/live.ts               a course's current facts: its live site pages and recent Ed posts (see above)
-tools/hooks/course-facts.ts reminds agents that read logistics in materials/ to run tools/live.ts (.claude/settings.json)
+tools/ed.ts                 recent Ed posts for a course, through the signed-in browser (see above)
 tools/serve.ts              the site on this machine, saving included (`bun dev`); compiles each .ts on request
 tools/db.ts                 users and the schema: setup, add-user, list-users, import
 tests/check.ts              one browser check for the whole site (builds and typechecks first)
@@ -122,11 +119,3 @@ build (`bun tools/build.ts`, from `vercel.json`), serves `dist/` and sends `/api
 `server/schema.sql`, run `bun tools/db.ts setup` before the deploy.
 
 Live site: https://cse-study-pigfy.vercel.app (Vercel project `cse-study`, Neon database `cse-study` through the Vercel integration)
-
-## Rules and what enforces them
-
-| Rule | Enforced by |
-|---|---|
-| Course facts (dates, deadlines, meetings, exams, scope) come from the live site and Ed, not `materials/` | `tools/live.ts` is the one way to get them; the `tools/hooks/course-facts.ts` hook says so when a tool call reads logistics in `materials/`; `tests/course-facts.test.ts` replays the Dec 1 lookups |
-| A course's site pages and Ed id live in `site/courses.ts` | `Course` type requires `pages` and `ed`; `bun run typecheck` |
-| Fetch course servers one request at a time, 2 s apart | `tools/live.ts` does; elsewhere only "Fetching from course servers" (judgment) |

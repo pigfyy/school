@@ -2,11 +2,8 @@
    To add a week: add { id: "wNN", title, dates, posted: true } to its course and create site/<course>/wNN/.
    An id that isn't wNN (cse332's "midterm") is an extra page: the landing page lists it by title, not as a week. */
 export type Week = { id: string; title?: string; dates: string; posted?: boolean };
-/* home, pages and ed are where the course's current facts live; tools/live.ts reads them. pages: the course-site
-   pages with dates and logistics (calendar, tasks, exams). ed: the course's Ed Discussion id (edstem.org/us/courses/<ed>). */
-export type Course = {
-  id: string; short: string; name: string; title: string; home: string; pages: string[]; ed: number; weeks: Week[];
-};
+/* ed: the course's Ed Discussion id (edstem.org/us/courses/<ed>), which tools/ed.ts reads. */
+export type Course = { id: string; short: string; name: string; title: string; home: string; ed: number; weeks: Week[] };
 export type Catalog = { term: string; courses: Course[] };
 
 export const COURSES: Catalog = {
@@ -15,7 +12,6 @@ export const COURSES: Catalog = {
     {
       id: "cse331", short: "331", name: "CSE 331", title: "Software Design and Implementation",
       home: "https://courses.cs.washington.edu/courses/cse331/26au/",
-      pages: ["calendar/calendar.html", "exams/"],
       ed: 107127,
       weeks: [
         { id: "w01", title: "Assertions and specifications", dates: "Sep 30 – Oct 2", posted: true },
@@ -34,7 +30,6 @@ export const COURSES: Catalog = {
     {
       id: "cse332", short: "332", name: "CSE 332", title: "Data Structures and Parallelism",
       home: "https://courses.cs.washington.edu/courses/cse332/26au/",
-      pages: ["calendar.html", "tasks.html", "exams.html"],
       ed: 107515,
       weeks: [
         { id: "w01", title: "ADTs, queues & stacks · algorithm analysis", dates: "Sep 30 – Oct 2", posted: true },
