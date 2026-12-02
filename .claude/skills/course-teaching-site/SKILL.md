@@ -106,6 +106,18 @@ with a name no other week uses.
     code each method runs, a square drawn as it is widened, the page's tree, hash buckets). Week 5's `.walk` lights
     parts of any picture per step. Don't force every example into one template; `api.trace` is for runs with a call
     stack.
+  - **Set up the running example before using it.** When a lecture works on one app (the guestbook, a server),
+    the goals page says in a short box what the app is before and after the lecture's change, with the lecture's
+    rules or requirements as a numbered list. No page may assume the student remembers an app from earlier weeks.
+  - **Explain every library call on first use.** A page that uses `Optional`, `Map.of`, `Collections`, `fetch` or any
+    API the course hasn't taught gives it a vocabulary card first (what it is, that it's Java's or the browser's own,
+    each method the page calls). "Is `isEmpty` built in or made up?" must never come up.
+  - **Questions test the lecture's decisions, not tracing.** Most checks and practice parts ask what the lecture is
+    about: why a change escapes an ADT, what can be trusted, where a check must live, what a new requirement changes.
+    Start from the lecture's own half-sheet questions and end-of-notes exercises. "What does this println print" is
+    for steppers and the odd near miss, not the bulk of a page.
+  - **Cut background the student already has.** A side topic (how password sign-in works) goes in one
+    `details.more`, not a page of cards and a walkthrough.
   - **Say it once, plainly.** "Does it compile?", not "Does javac accept it?". No sentence that repeats the one
     before it. When the course has a template (a proof shape, pseudocode), fill it in on the example itself.
   - Optional depth goes in `details.more`. Pages must still work for someone who never saw the lecture: define
