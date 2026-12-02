@@ -15,13 +15,42 @@ const trap = (answer: string, others: Record<string, string>) => choice(answer, 
 
 export const keys: Keys = {
   /* ================================================================ Lecture 19 */
-  "cse331-w8-l19-qc-guess": yesno("yes", no("The page only decides which buttons to draw. Does anything stop a DELETE that doesn't come from a button?")),
-  "cse331-w8-l19-qc-rep": choice("none", [
-    m("field", "rep-reaches", "The field holds one Book either way. Does anything outside Book see how Book keeps its list?"),
-    m("all", "rep-reaches", "That's a change behind Book's line. Do Book's specifications mention which list it uses?"),
+  "cse331-w8-l19-qc-guess": choice("yes", [m("no", "page-guards", "The page only decides which buttons to draw. Does anything stop a DELETE that doesn't come from a button?")]),
+  "cse331-w8-l19-qc-order": choice("none", [
+    m("page", "rep-reaches", "messages() still returns them oldest first. What does the page receive, compared with before?"),
+    m("all", "rep-reaches", "Only how Book stores its list changed. Does any method return something different?"),
   ]),
-  "cse331-w8-l19-qc-state": choice("abstract", [m("rep", "rep-vs-state", "The manual is the server's specification. Does a specification talk about fields?")]),
-  "cse331-w8-l19-qc-reopen": choice("kept", [m("empty", "reopen", "open puts a new Book only if the login isn't in the map yet. Is ada's?")]),
+  "cse331-w8-l19-qc-newest": choice("yes", [m("no", "spec-hidden", "The page shows the list in the order it gets it, trusting \"oldest first\". Is that still the promise?")]),
+  "cse331-w8-l19-qc-why-optional": choice("forced", [
+    m("speed", "optional-speed", "The lookup is the same map lookup either way. What does the return type make a caller do?"),
+    m("map", "optional-map", "map.get returns a Book, or null when the key is missing. What's wrong with handing back null?"),
+  ]),
+  "cse331-w8-l19-qc-query": choice("yes", [m("no", "client-sets", "The page adds it, but who controls the URL a browser or curl sends?")]),
+  "cse331-w8-l19-qc-console": choice("refused", [
+    m("deleted", "button-decides", "The button only sends a DELETE. Where is the DELETE decided in the finished program?"),
+    m("nobutton", "show-draws", "show() draws buttons from me, and bob just set me to ada. What happens when he clicks one?"),
+  ]),
+  "cse331-w8-l19-qc-where": choice("later", [
+    m("none", "check-place", "It does run on the server today. Which code would you have to read to know every delete is checked, now and next year?"),
+    m("slow", "check-place", "The same comparison runs either way. What changes is which code you'd have to read to be sure."),
+  ]),
+  "cse331-w8-l19-qc-copy": choice("yes", [m("no", "copy", "With the list itself, the caller holds Book's own field. Does remove on it go through delete?")]),
+  "cse331-w8-l19-qc-ownerowner": choice("no", [m("yes", "owner-owner", "Which login does the handler pass to Book's delete, cy's or the owner's?")]),
+  "cse331-w8-l19-qc-noequals": choice("yes", [m("no", "same-login", "Without its own equals, User has Object's, which asks whether they are one object. Are they?")]),
+  "cse331-w8-l19-p-owners.field": yesno("yes", no("It holds exactly one User. Can it hold ada and bob?")),
+  "cse331-w8-l19-p-owners.delete": yesno("yes", no("It compares the asker with one owner. Would bob, a second owner, pass?")),
+  "cse331-w8-l19-p-owners.manual": yesno("yes", no("Read its last words: for OWNER alone. Is that still true?")),
+  "cse331-w8-l19-p-owners.from": yesno("no", yes("from works out who sent the request. Does that depend on how many owners a book has?")),
+  "cse331-w8-l19-p-owners.nologin": yesno("no", yes("The 401 comes before any book is looked at. Does it know about owners?")),
+  "cse331-w8-l19-p-owners.raise": choice("who", [
+    m("empty", "old-none", "A book could already be empty with one owner. What's new?"),
+    m("login", "old-none", "Requests could already lack a login with one owner. What's new?"),
+  ]),
+  "cse331-w8-l19-p-trust.field": yesno("no", yes("Could bob type ada into the box, or send name=ada with curl?")),
+  "cse331-w8-l19-p-trust.query": yesno("no", yes("Could bob type a URL with ?user=ada himself?")),
+  "cse331-w8-l19-p-trust.script": yesno("no", yes("The script runs in bob's browser. Could he change what it sets, or send the header with curl?")),
+  "cse331-w8-l19-p-trust.serve": yesno("yes", no("Serve drops any copy the client sent and adds the login Tailscale signed in. Can bob make it say ada?")),
+  "cse331-w8-l19-p-trust.cookie": yesno("yes", no("Bob can send any cookie, but does he know ada's long random number?")),
   "cse331-w8-l19-qc-cyget": choice("throws", [
     m("empty", "get-empty", "cy has no book at all, not an empty one. What does get() do on an empty Optional?"),
     m("null", "get-null", "Optional.ofNullable turned the null into an empty Optional. What does get() do on one?"),
@@ -30,11 +59,6 @@ export const keys: Keys = {
     m("ada", "spoof", "Serve removes that header from what a client sends, before it adds its own."),
     m("none", "spoof-none", "zach is on the tailnet. After removing his copy, what does Serve add?"),
   ]),
-  "cse331-w8-l19-qc-blank": yesno("yes", no("Line 10 tests two things. Is \"\" empty?")),
-  "cse331-w8-l19-qc-console": yesno("no", yes("The page draws the button, but where is the DELETE decided in the finished program?")),
-  "cse331-w8-l19-qc-copy": yesno("yes", no("With the list itself, a handler holds Book's field. Does remove on it go through delete?")),
-  "cse331-w8-l19-qc-ownerowner": yesno("no", yes("Which login does the handler pass to Book's delete, cy's or the owner's?")),
-  "cse331-w8-l19-qc-noequals": yesno("yes", no("Without its own equals, User has Object's, which asks whether they are one object. Are they?")),
   "cse331-w8-l19-qc-readcy": choice("404", [
     m("200", "empty-vs-none", "Bob's book is empty; cy has no book at all. Which one opens on a request?"),
     m("403", "403-read", "Reading is allowed for anyone signed in. What's missing here?"),
@@ -47,18 +71,6 @@ export const keys: Keys = {
   "cse331-w8-l19-p-cart.field": yesno("yes", no("Read its comment. How many carts can it hold?")),
   "cse331-w8-l19-p-cart.path": yesno("yes", no("The path says nothing about whose cart. How would a request name one?")),
   "cse331-w8-l19-p-cart.add": yesno("no", yes("add puts an item in one cart. Does a second cart change what that means?")),
-  "cse331-w8-l19-p-lists.ada": choice("milk", [m("empty", "reopen", "The second open finds ada's login in the map. Does it replace her list?")]),
-  "cse331-w8-l19-p-lists.bob": choice("false", [m("true", "no-list", "bob never called open. What does the map hold for bob?")]),
-  "cse331-w8-l19-p-lists.bobget": choice("throws", [
-    m("empty", "get-empty", "bob has no list at all, not an empty one. What does get() do on an empty Optional?"),
-    m("null", "get-null", "ofNullable turned the null into an empty Optional. What does get() do on one?"),
-  ]),
-  "cse331-w8-l19-p-sign.field": choice("ada", [m("zach", "field-login", "byField reads the fields, which the client typed.")]),
-  "cse331-w8-l19-p-sign.login": choice("zach", [m("ada", "login-field", "byLogin reads the header, which Serve set.")]),
-  "cse331-w8-l19-p-sign.who": choice("field", [
-    m("login", "login-chosen", "Serve replaces any copy of the header a client sends."),
-    m("both", "login-chosen", "Can zach choose what Serve puts in the header?"),
-  ]),
   "cse331-w8-l19-p-notebook.tear": choice("2", [m("1", "throw-after", "tear throws before remove runs.")]),
   "cse331-w8-l19-p-notebook.clear": choice("0", [m("2", "clear-checks", "Does clear compare anyone with the owner?")]),
   "cse331-w8-l19-p-notebook.which": choice("clear", [
@@ -78,10 +90,7 @@ export const keys: Keys = {
   ]),
   "cse331-w8-l19-trap-oneuser.p": trap("never", { always: "Which books can ada's requests reach, and who owns them?", sometimes: "Find a request from ada that the two versions answer differently." }),
   "cse331-w8-l19-trap-rep.p": trap("never", { always: "Does a client see the representation, if every method still meets its specification?", sometimes: "Which client could notice, if every method still meets its specification?" }),
-  "cse331-w8-l19-trap-header.p": trap("sometimes", { always: "What does User.from do with an empty login?", never: "A non-empty login is a user." }),
   "cse331-w8-l19-trap-page.p": trap("never", { always: "Can a request reach the server without the page?", sometimes: "As a guarantee: is there any user it stops for sure?" }),
-  "cse331-w8-l19-trap-exposure.p": trap("never", { always: "Books' RI is about owners' logins. Can a client change one?", sometimes: "Which field would a client have to change, and is it final?" }),
-
   /* ================================================================ Section 7 */
   "cse331-w8-s7-qc-guess": choice("js", [m("java", "blame-server", "The server answered, and it has /api/add. Which side wrote /api/addNumber?")]),
   "cse331-w8-s7-qc-5xx": choice("server", [

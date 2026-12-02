@@ -375,25 +375,30 @@ const S7: Record<string, Seen> = {};
 /* ---------------------------------------------------------------- 5. answer keys */
 {
   // Lecture 19. Reasoning items, from the notes: the page's check only draws buttons (bob deleted with curl against
-  // nocheck); a representation change stays inside Book; the manual's phrase is the abstract state; Serve strips a
-  // client's header and adds the sender's login; the finished program refuses bob's console delete with a 403.
+  // nocheck); a representation change stays inside Book, a spec change reaches its clients; Serve strips a client's
+  // header and adds the sender's login; the finished program refuses bob's console delete with a 403; the notes'
+  // first exercise (several owners); anything the client sets can be faked.
   const runs = (name: string, edit: (body: string) => string) => {
     const m = new RegExp(`data-run="${name}"(?: data-with="([\\w ]+)")?>([\\s\\S]*?)</pre>`).exec(html)!;
     return made((m[1] ? m[1].split(" ") : []).map(classes).join("\n\n"), edit(ent(m[2])));
   };
   keyIs("cse331-w8-l19-qc-guess", "yes");
-  keyIs("cse331-w8-l19-qc-rep", "none");
-  keyIs("cse331-w8-l19-qc-state", "abstract");
+  keyIs("cse331-w8-l19-qc-newest", "yes");
+  keyIs("cse331-w8-l19-qc-why-optional", "forced");
+  keyIs("cse331-w8-l19-qc-query", "yes");
+  keyIs("cse331-w8-l19-qc-where", "later");
   {
     const notes = mat("text/lecture19-notes.txt");
     ok("keys", notes.includes("Serve removes the header from the request before\npassing the request on") && notes.includes("But his click on the first one\ngets a 403"), "the notes: Serve strips a client's copy of the header; bob's console delete gets a 403 from the finished program");
-    const reopen = runs("books", (b) => b.replace("System.out.println(adas.messages());", 'books.open("ada");\nSystem.out.println(adas.messages());'));
-    keyIs("cse331-w8-l19-qc-reopen", reopen.out[0] === "[ada: hello, bob: hi ada]" ? "kept" : reopen.out[0] === "[]" ? "empty" : JSON.stringify(reopen));
+    // qc-order: storing newest first and reversing in messages() hands callers the same list as before
+    const stored = (cls: string) => made(cls, 'Book b = new Book("ada");\nb.add("ada", "one");\nb.add("bob", "two");\nb.add("cy", "three");\nSystem.out.println(b.messages());').out[0];
+    const newestFirst = classes("Book").replace("messages.add(signer + \": \" + message);", "messages.add(0, signer + \": \" + message);").replace("return new ArrayList<String>(messages);", "List<String> copy = new ArrayList<String>(messages);\n        Collections.reverse(copy);\n        return copy;");
+    ok("keys", newestFirst !== classes("Book"), "qc-order: the newest-first Book differs from the page's");
+    keyIs("cse331-w8-l19-qc-order", stored(classes("Book")) === stored(newestFirst) ? "none" : "page");
     const cy = runs("books", (b) => b.replace('System.out.println(books.bookOf("cy").isEmpty());', 'System.out.println(books.bookOf("cy").get().messages());'));
     keyIs("cse331-w8-l19-qc-cyget", cy.threw === "NoSuchElementException" ? "throws" : JSON.stringify(cy.out));
     keyIs("cse331-w8-l19-qc-spoof", "zach");
-    keyIs("cse331-w8-l19-qc-blank", yn(made(classes("User"), 'System.out.println(User.from(Map.of("Tailscale-User-Login", "")).isEmpty());').out[0] === "true"));
-    keyIs("cse331-w8-l19-qc-console", "no");
+    keyIs("cse331-w8-l19-qc-console", "refused");
     const leak = made(`${classes("NotOwnerException")}\n${classes("OwnedBook").replace("return new ArrayList<String>(messages);", "return messages;")}`, 'Book book = new Book("ada");\nbook.add("ada", "hello");\nbook.messages().remove(0);\nSystem.out.println(book.messages());');
     ok("keys", classes("OwnedBook").includes("return new ArrayList<String>(messages);"), "Book's messages() returns a copy");
     keyIs("cse331-w8-l19-qc-copy", yn(leak.out[0] === "[]"));
@@ -406,14 +411,9 @@ const S7: Record<string, Seen> = {};
     keyIs("cse331-w8-l19-qc-readcy", "404");
     keyIs("cse331-w8-l19-qc-readada", "200");
     for (const [p, v] of [["items", "no"], ["field", "yes"], ["path", "yes"], ["add", "no"]]) keyIs(`cse331-w8-l19-p-cart.${p}`, v);
-    const L = made(classes("Lists"), `${mainOf("Lists")}\nSystem.out.println(lists.listOf("ada").get());\nSystem.out.println(lists.listOf("bob").isPresent());\nSystem.out.println(lists.listOf("bob").get());`);
-    keyIs("cse331-w8-l19-p-lists.ada", L.out[0] === "[milk]" ? "milk" : L.out[0]);
-    keyIs("cse331-w8-l19-p-lists.bob", L.out[1]);
-    keyIs("cse331-w8-l19-p-lists.bobget", L.threw === "NoSuchElementException" && L.out.length === 2 ? "throws" : JSON.stringify(L));
-    const S = made(classes("Sign"), `${mainOf("Sign")}\nSystem.out.println(Sign.byField(fields));\nSystem.out.println(Sign.byLogin(headers, fields));`);
-    keyIs("cse331-w8-l19-p-sign.field", S.out[0].split(":")[0]);
-    keyIs("cse331-w8-l19-p-sign.login", S.out[1].split(":")[0]);
-    keyIs("cse331-w8-l19-p-sign.who", "field");
+    ok("keys", notes.includes("Any of a book's owners may delete a message from it."), "the notes' first exercise: several owners");
+    for (const [p, v] of [["field", "yes"], ["delete", "yes"], ["manual", "yes"], ["from", "no"], ["nologin", "no"], ["raise", "who"]]) keyIs(`cse331-w8-l19-p-owners.${p}`, v);
+    for (const [p, v] of [["field", "no"], ["query", "no"], ["script", "no"], ["serve", "yes"], ["cookie", "yes"]]) keyIs(`cse331-w8-l19-p-trust.${p}`, v);
     const nb = (stmt: string) => made(classes("Notebook"), `${mainOf("Notebook")}\n${stmt}\nSystem.out.println(nb.size());`).out.at(-1);
     keyIs("cse331-w8-l19-p-notebook.tear", nb('try {\n    nb.tear("bob", 0);\n} catch (IllegalArgumentException e) {\n}'));
     keyIs("cse331-w8-l19-p-notebook.clear", nb("nb.clear();"));
@@ -426,8 +426,7 @@ const S7: Record<string, Seen> = {};
     for (const [p, v] of [["read", "200"], ["nologin", "401"], ["cy", "404"], ["bob", "403"], ["index", "404"]]) keyIs(`cse331-w8-l19-p-status.${p}`, v);
     ok("keys", notes.includes("A path that names a\nuser with no book gets 404.") || notes.includes("A path that names a user with no book gets 404."), "the manual: a path that names a user with no book gets 404");
     ok("keys", notes.includes("Without it,\n  both programs answer 404, before either calls delete."), "the notes: a DELETE of a message the book doesn't hold gets 404, before delete");
-    for (const [t, v] of [["oneuser", "never"], ["rep", "never"], ["header", "sometimes"], ["page", "never"], ["exposure", "never"]]) keyIs(`cse331-w8-l19-trap-${t}.p`, v);
-    ok("keys", made(classes("User"), 'System.out.println(User.from(Map.of("Tailscale-User-Login", "")).isEmpty() + " " + User.from(Map.of("Tailscale-User-Login", "x")).isPresent());').out[0] === "true true", "an empty login is no user; any other is one (the header trap)");
+    for (const [t, v] of [["oneuser", "never"], ["rep", "never"], ["page", "never"]]) keyIs(`cse331-w8-l19-trap-${t}.p`, v);
   }
 
   // Section 7: the hunt's runs, requests to the fixed server, and page code in Chrome

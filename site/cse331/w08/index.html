@@ -43,12 +43,12 @@
       <ol class="modules">
         <li><a href="#l19-code" target="_blank" rel="noopener">Lecture 19 code ↗</a></li>
         <li><a href="#l19-goals">What this lecture is for</a></li>
-        <li><a href="#l19-one">Where the program says one</a></li>
+        <li><a href="#l19-one">Why Book can't hide this</a></li>
         <li><a href="#l19-books">A book for each user</a></li>
         <li><a href="#l19-who">Who sent it?</a></li>
         <li><a href="#l19-delete">Who may delete?</a></li>
-        <li><a href="#l19-types">A mistake that does not compile</a></li>
-        <li><a href="#l19-none">No login, no book</a></li>
+        <li><a href="#l19-types">A mix-up that won't compile</a></li>
+        <li><a href="#l19-none">No login, no book: 401, 403, 404</a></li>
         <li><a href="#l19-practice">Practice</a></li>
       </ol>
     </div>
@@ -159,104 +159,130 @@
   <p class="where">Lecture 19 · <span class="today-chip" data-date="2026-11-16">Mon Nov 16</span> · Apps with users</p>
   <a class="code-tab" href="#l19-code" target="_blank" rel="noopener">Open the Lecture 19 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>What this lecture is for</h1>
-  <p class="lede">The guestbook keeps one book that every visitor shares. Now each user wants a book of their own, and only a book's owner may delete from it. What has to change, and how do we know that only owners delete?</p>
+  <p class="lede">Each user gets a guestbook of their own, and only a book's owner may delete from it. What has to change in the program, and where does the "only the owner" check have to go so nobody can get around it?</p>
+
+  <div class="setup">
+    <p class="pic-head">The app this lecture changes</p>
+    <p><strong>Before:</strong> the guestbook from weeks 4 and 5. A Java server keeps one list of messages, the <em>book</em>, and a web page shows it. Everyone shares that one book. The page reads it with <code>GET /api/messages</code> and posts with the fields <code>name</code> and <code>message</code>. Whatever is typed in the name field becomes the signature.</p>
+    <p><strong>After:</strong> the lecture's three new rules.</p>
+    <ol>
+      <li>Each user has a book of their own, at their own address: <code>/ada@example.com</code>.</li>
+      <li>Anyone who has signed in may read and sign any book. The signature is their login, not a name they type.</li>
+      <li>Only a book's owner may delete a message from it.</li>
+    </ol>
+    <p>Every page of this lecture is one step of that change.</p>
+  </div>
 
   <h2>What to come out knowing</h2>
   <ul class="takeaways">
-    <li><strong>One becoming many reaches the clients.</strong> "One book" was never hidden in Book. It was in a field, a path, the page and the tests, so the change goes to all four.</li>
-    <li><strong>Authentication: who sent the request.</strong> The server learns it from something the client can't choose, never from a field the client types.</li>
-    <li><strong>Authorization: what that user may do.</strong> The server decides, inside the class that holds the data. A check in the page only decides which buttons to draw.</li>
-    <li><strong>A type of its own for the asker.</strong> When the asker is a <code>User</code> and not a <code>String</code>, passing the wrong login doesn't compile.</li>
-    <li><strong>Many brings none.</strong> No login gets a 401, a book that isn't there a 404, a refused delete a 403. Tests need two users and the cases of none.</li>
+    <li><strong>Why the ADT can't hide this change.</strong> An ADT hides <em>how</em> it stores its data. "There is one book" is part of <em>what</em> the server promises, so every piece of code that relies on that promise has to change.</li>
+    <li><strong>Authentication: who sent the request.</strong> Take it from something the sender can't fake, like a header a trusted proxy adds. Never from a field the client types.</li>
+    <li><strong>Authorization: what that user may do.</strong> Decide it on the server, inside the class that holds the data. A check in the page can be skipped.</li>
+    <li><strong>A type for each role.</strong> When "who is asking" is a <code>User</code> and "whose book" is a <code>String</code>, mixing them up doesn't compile.</li>
+    <li><strong>Many brings "none".</strong> No login gets a 401, no such book a 404, a refused delete a 403. Testing it takes two users.</li>
   </ul>
 
   <div class="check" data-id="cse331-w8-l19-qc-guess">
     <p>Guess first: ada's book is open in bob's browser. The page draws a Delete button only when the user looking owns the book, so bob sees none. The server deletes for whoever sends a DELETE. Can bob delete one of ada's messages? <a href="#l19-delete">Who may delete?</a> answers it.</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <div class="opts">
+      <label data-option="yes"><input type="radio" name="cse331-w8-l19-qc-guess"> Yes</label>
+      <label data-option="no"><input type="radio" name="cse331-w8-l19-qc-guess"> No</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
 
   <h2>Pages</h2>
   <ol class="goals">
-    <li><a href="#l19-one">Where the program says one</a></li>
+    <li><a href="#l19-one">Why Book can't hide this</a></li>
     <li><a href="#l19-books">A book for each user</a></li>
     <li><a href="#l19-who">Who sent it?</a></li>
     <li><a href="#l19-delete">Who may delete?</a></li>
-    <li><a href="#l19-types">A mistake that does not compile</a></li>
-    <li><a href="#l19-none">No login, no book</a></li>
+    <li><a href="#l19-types">A mix-up that won't compile</a></li>
+    <li><a href="#l19-none">No login, no book: 401, 403, 404</a></li>
   </ol>
   <p class="line">Then <a href="#l19-practice">Lecture 19 practice</a>.</p>
   <nav class="pager"></nav>
 </section>
 
 <!-- ================================================================ L19: ONE -->
-<section class="page" id="l19-one" data-title="Where the program says one">
+<section class="page" id="l19-one" data-title="Why Book can't hide this">
   <p class="where">Lecture 19 · <span class="today-chip" data-date="2026-11-16">Mon Nov 16</span></p>
   <a class="code-tab" href="#l19-code" target="_blank" rel="noopener">Open the Lecture 19 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Where the program says one</h1>
+  <h1>Why Book can't hide this</h1>
+
+  <div class="words">
+    <div class="word"><h3>Representation</h3><p>How an ADT stores its data, in its private fields. Clients can't see it, so it can change freely.</p>
+<pre class="code" data-not-lecture>private List&lt;String&gt; messages;   // could be a LinkedList tomorrow</pre></div>
+    <div class="word"><h3>Abstract state</h3><p>What the data <em>means</em>, as the specification describes it. Clients are supposed to rely on this.</p>
+<pre class="code" data-not-lecture>/** The messages posted so far, oldest first. */</pre></div>
+  </div>
 
   <div class="example">
-    <p class="example-head">Worked example: find every "one book"</p>
-    <p class="example-q">The guestbook from weeks 4 and 5 keeps one book, and every visitor reads and signs it. Its users now want a book each. Before changing anything, find every place that assumes there is one book, and say which side of Book's line each is on.</p>
-    <div class="walk" data-start="Book is an ADT. Its line separates its representation (its fields) from its clients (all the code that uses it). Press Start to visit the four places the lecture found.">
+    <p class="example-head">Worked example: the lecture's first half-sheet question</p>
+    <p class="example-q">Book is an ADT, and an ADT is supposed to keep changes inside it. So why does going from one shared book to a book for each user force changes outside Book?</p>
+    <div class="walk" data-start="Below is the old guestbook: Book on the left, and on the right the four places in the rest of the app that use it. Press Start to look for &quot;one book&quot; in each.">
       <div class="walk-pic line-pic">
-        <div class="zone inside" data-k="rep"><p class="pic-head">Behind Book's line: its representation</p>
+        <div class="zone inside" data-k="rep"><p class="pic-head">Inside Book (private)</p>
           <pre class="code" data-not-lecture>/** The messages posted so far, oldest first. */
 class Book {
     private List&lt;String&gt; messages = new ArrayList&lt;String&gt;();</pre>
-          <p class="tier-say" data-when="rep">A list of messages says nothing about how many books there are. Nothing on the list is here.</p>
+          <p class="tier-say" data-when="rep">One list of messages. Nothing here says how many books exist: you could already make two Books.</p>
         </div>
-        <div class="zone outside"><p class="pic-head">Book's clients</p>
-          <div class="spot" data-k="field"><p class="spot-name">1. The field, in Guestbook</p>
+        <div class="zone outside"><p class="pic-head">Code that uses Book (its clients)</p>
+          <div class="spot" data-k="field"><p class="spot-name">1. The server's field</p>
             <pre class="code" data-not-lecture>// The one book, shared by every request the server handles.
 private static Book book = new Book();</pre></div>
-          <div class="spot" data-k="path"><p class="spot-name">2. The path, in the server's manual</p>
+          <div class="spot" data-k="path"><p class="spot-name">2. The server's manual (its spec)</p>
             <pre class="code" data-not-lecture> *   GET /api/messages   the messages posted so far, as JSON</pre></div>
-          <div class="spot" data-k="page"><p class="spot-name">3. The page's one list</p>
+          <div class="spot" data-k="page"><p class="spot-name">3. The page's HTML: one list</p>
             <pre class="code" data-not-lecture>&lt;h1&gt;Guestbook&lt;/h1&gt;
 &lt;ul id="messages"&gt;
 &lt;/ul&gt;</pre></div>
-          <div class="spot" data-k="tests"><p class="spot-name">4. The tests</p>
+          <div class="spot" data-k="tests"><p class="spot-name">4. A test</p>
             <pre class="code" data-not-lecture>$ curl -d 'name=ada&amp;message=hello' http://localhost:9331/api/messages
 ["ada: hello"]</pre></div>
         </div>
       </div>
       <ol class="walk-steps">
-        <li data-on="field">The field <code>book</code> holds one Book, and its comment says "the one book". Guestbook made one Book; nothing in Book asked it to. This is Book's client.</li>
-        <li data-on="path">The path <code>/api/messages</code> names no book. The manual is the server's specification, and beside the path it promises "the messages posted so far": one sequence for the whole server. That's the server's <strong>abstract state</strong>, and the new guestbook changes it.</li>
-        <li data-on="page">The page relies on the manual: it asks <code>/api/messages</code> and shows one list, with nothing saying whose.</li>
-        <li data-on="tests">The tests rely on the manual too. The post names no book, and the read expects the one book back.</li>
-        <li data-on="rep">Book itself. Its representation is a list of messages, and its specification is about one list of messages. Neither says how many books exist. So the change isn't a change of Book's representation, the one kind of change Book keeps behind its line. It's a change to Book's client and to the server's abstract state.</li>
+        <li data-on="field">The server made exactly one Book, and its comment says "the one book". That's a choice the server made, not Book. With a book per user, this field has to hold many books.</li>
+        <li data-on="path">The manual promises that <code>/api/messages</code> gives "the messages posted so far": one list for the whole server. That's the server's abstract state. The path names no book, so it can't ask for ada's.</li>
+        <li data-on="page">The page trusts the manual: it asks for <code>/api/messages</code> and shows one list, with nothing saying whose.</li>
+        <li data-on="tests">The test trusts the manual too: it posts without naming a book and expects the one list back.</li>
+        <li data-on="rep">And inside Book? Nothing. Book's field and spec are about one book's messages, and that stays true. So the change isn't to Book's representation, the only thing Book hides. It's to the promise everything else relies on.</li>
       </ol>
     </div>
   </div>
 
   <div class="pair">
-    <div><h3>Book keeps its messages in an array</h3><p>The representation changes. Book's methods still meet their specifications, so the field, the path, the page and the tests stay as they are.</p><p class="verdict yes">Stays inside Book</p></div>
-    <div><h3>Each user gets a book</h3><p>The server's abstract state changes, from one sequence of messages to a book for each user. Every client of that state has to be read again.</p><p class="verdict no">Reaches all four places</p></div>
+    <div><h3>Book keeps its messages in a LinkedList</h3><p>Only the representation changes. Every method still does what its spec says, so no client can tell.</p><p class="verdict yes">Stays inside Book</p></div>
+    <div><h3>Each user gets a book</h3><p>The promise changes, from one list of messages to a book for each user. Everything that relied on "one list" is now wrong.</p><p class="verdict no">Reaches all four places</p></div>
   </div>
 
   <div class="rule">
-    <p><strong>Data abstraction hides the representation, not the abstract state.</strong> A client may not depend on an ADT's fields, but it is meant to depend on its abstract state. So a change to the abstract state reaches every client.</p>
-    <p>Parnas's advice (Reading 3) is to hide each decision likely to change in one module. Nobody listed "one book" as such a decision, so no module hides it. The redesign starts by writing the new abstract state.</p>
+    <p><strong>An ADT hides its representation, not its abstract state.</strong></p>
+    <ul>
+      <li>Change how the data is stored, keep every spec: clients don't change.</li>
+      <li>Change what the spec promises: every client that relied on it changes.</li>
+      <li>So the redesign starts by writing the new promise: a book for each user. The code follows from it.</li>
+    </ul>
   </div>
 
-  <div class="check" data-id="cse331-w8-l19-qc-rep">
-    <p>Quick check: Book keeps one book's messages, and its methods still meet their specifications after the change below. How many of the four places (field, path, page, tests) have to change?</p>
-    <p>The change: <code>private List&lt;String&gt; messages</code> becomes <code>private LinkedList&lt;String&gt; messages</code>.</p>
+  <div class="check" data-id="cse331-w8-l19-qc-order">
+    <p>Quick check: Book starts storing its messages newest first, and <code>messages()</code> reverses the list before returning it, so callers still get them oldest first. Does any of the four places have to change?</p>
     <div class="opts">
-      <label data-option="none"><input type="radio" name="cse331-w8-l19-qc-rep"> None of them</label>
-      <label data-option="field"><input type="radio" name="cse331-w8-l19-qc-rep"> Only the field</label>
-      <label data-option="all"><input type="radio" name="cse331-w8-l19-qc-rep"> All four</label>
+      <label data-option="none"><input type="radio" name="cse331-w8-l19-qc-order"> No: callers get the same list as before</label>
+      <label data-option="page"><input type="radio" name="cse331-w8-l19-qc-order"> Yes: the page, which shows the list</label>
+      <label data-option="all"><input type="radio" name="cse331-w8-l19-qc-order"> Yes: all four</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w8-l19-qc-state">
-    <p>Quick check: the manual says <code>GET /api/messages</code> answers with "the messages posted so far". Is that phrase about Book's representation, or about the server's abstract state?</p>
+  <div class="check" data-id="cse331-w8-l19-qc-newest">
+    <p>Quick check: now the change is to the spec instead. <code>messages()</code> is redocumented as "the messages posted so far, <em>newest</em> first" and returns them that way. Does the page have to be checked again?</p>
     <div class="opts">
-      <label data-option="abstract"><input type="radio" name="cse331-w8-l19-qc-state"> The server's abstract state</label>
-      <label data-option="rep"><input type="radio" name="cse331-w8-l19-qc-state"> Book's representation</label>
+      <label data-option="yes"><input type="radio" name="cse331-w8-l19-qc-newest"> Yes: what Book promises changed</label>
+      <label data-option="no"><input type="radio" name="cse331-w8-l19-qc-newest"> No: only Book's code changed</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -270,10 +296,22 @@ private static Book book = new Book();</pre></div>
   <a class="code-tab" href="#l19-code" target="_blank" rel="noopener">Open the Lecture 19 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>A book for each user</h1>
 
+  <p class="line">The lecture's new code returns an <code>Optional</code>, Java's own class for "maybe there's nothing". It shows up on every page from here on, so here's all of it you need:</p>
+  <div class="words">
+    <div class="word"><h3><code>Optional&lt;T&gt;</code></h3><p>A box that holds one T, or is empty. It's in <code>java.util</code>, not something the lecture made up. A method returns one when the answer might be "none".</p>
+<pre class="code" data-not-lecture>Optional&lt;Book&gt; found = books.bookOf("cy");</pre></div>
+    <div class="word"><h3><code>Optional.ofNullable(x)</code></h3><p>Makes the box: empty if x is <code>null</code>, holding x otherwise. <code>map.get(key)</code> gives <code>null</code> for a missing key, so this turns "missing" into "empty".</p>
+<pre class="code" data-not-lecture>Optional.ofNullable(null)    // empty
+Optional.ofNullable(book)    // holds book</pre></div>
+    <div class="word"><h3><code>.isEmpty()</code> and <code>.get()</code></h3><p><code>isEmpty()</code> asks whether the box is empty. <code>get()</code> takes the value out, and throws <code>NoSuchElementException</code> if there isn't one. So check first.</p>
+<pre class="code" data-not-lecture>if (found.isEmpty()) { /* answer 404 */ }
+Book book = found.get();</pre></div>
+  </div>
+
   <div class="example">
-    <p class="example-head">Worked example: Books and Book</p>
-    <p class="example-q">Keep a book for each user. Bob signs ada's book. His message must land in ada's book, not his own, and a lookup of cy, who has no book, must be able to say "none".</p>
-    <p class="note">A miniature of the lecture's two ADTs. Logins are shortened to <code>ada</code>, <code>bob</code> and <code>cy</code>; the lecture's are <code>ada@example.com</code> and so on.</p>
+    <p class="example-head">Worked example: two classes where there was one</p>
+    <p class="example-q">The server now needs a book for each user. When bob signs ada's book, his message must land in ada's book, not his own. And when someone asks for cy's book, and cy has none, the server must be able to say "there isn't one" instead of crashing.</p>
+    <p class="note">Book now knows its owner, and a new class, Books, keeps a map from each login to that user's Book. Logins are shortened to <code>ada</code>, <code>bob</code> and <code>cy</code> (the lecture's are <code>ada@example.com</code> and so on).</p>
     <div class="code-step" data-program="books">
       <pre class="code" data-not-lecture data-java="Book">class Book {
     private final String owner;
@@ -320,32 +358,32 @@ true</pre>
     </div>
   </div>
 
-  <div class="pair">
-    <div><h3>A test with one book</h3><p>Ada posts hello to her book and reads it: <code>[ada: hello]</code>. A program that kept one book for everyone answers the same.</p><p class="verdict no">Can't tell them apart</p></div>
-    <div><h3>A test with two books</h3><p>Bob signs ada's book, then reads his own: <code>[]</code>. A one-book program would show bob's message there.</p><p class="verdict yes">Shows the message landed in the right book</p></div>
-  </div>
-
   <div class="rule">
-    <p><strong>Two ADTs for the new abstract state.</strong></p>
+    <p><strong>Two classes for "a book for each user".</strong></p>
     <ul>
-      <li>Books: a book for each user who has signed in. Its RI: each login maps to the book whose owner has that login. <code>open</code> keeps it true.</li>
-      <li>Book: an owner and the messages posted so far. <code>owner</code> is <code>final</code>, assigned once.</li>
-      <li><code>bookOf</code> returns an <code>Optional&lt;Book&gt;</code>: one Book, or empty when that user has none. <code>Optional.ofNullable</code> turns the map's <code>null</code> into empty.</li>
+      <li><code>Book</code>: an owner and that owner's messages.</li>
+      <li><code>Books</code>: a map from each login to that user's Book. <code>open</code> gives a user an empty book the first time; the server calls it on every request with a login.</li>
+      <li><code>bookOf</code> returns <code>Optional&lt;Book&gt;</code>, not <code>Book</code>, because there may be no such book. The return type makes every caller deal with "none".</li>
     </ul>
-    <p>Handing out the Book itself, not a copy, is safe here only because Books' RI is about owners' logins, which nothing can change: a client changes a Book's messages through Book's own methods.</p>
   </div>
 
-  <div class="check" data-id="cse331-w8-l19-qc-reopen">
-    <p>Quick check: with the program above, add <code>books.open("ada");</code> just before the first <code>println</code>. What does that <code>println</code> print?</p>
+  <div class="pair">
+    <div><h3>Test: ada posts, then reads her book</h3><p>Gets <code>[ada: hello]</code>. The old one-book server gives the same answer.</p><p class="verdict no">Can't tell old from new</p></div>
+    <div><h3>Test: bob signs ada's book, then reads his own</h3><p>Gets <code>[]</code>. The old server would show bob's message, since there was only one book.</p><p class="verdict yes">Catches a server that still has one book</p></div>
+  </div>
+
+  <div class="check" data-id="cse331-w8-l19-qc-why-optional">
+    <p>Quick check: why does <code>bookOf</code> return <code>Optional&lt;Book&gt;</code> instead of just returning the Book (or <code>null</code> when there isn't one)?</p>
     <div class="opts">
-      <label data-option="kept"><input type="radio" name="cse331-w8-l19-qc-reopen"> <code>[ada: hello, bob: hi ada]</code></label>
-      <label data-option="empty"><input type="radio" name="cse331-w8-l19-qc-reopen"> <code>[]</code></label>
+      <label data-option="forced"><input type="radio" name="cse331-w8-l19-qc-why-optional"> So a caller can't forget the "no book" case: it has to open the box</label>
+      <label data-option="speed"><input type="radio" name="cse331-w8-l19-qc-why-optional"> Because an Optional is faster to look up than a Book</label>
+      <label data-option="map"><input type="radio" name="cse331-w8-l19-qc-why-optional"> Because a HashMap can't return a Book directly</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <div class="check" data-id="cse331-w8-l19-qc-cyget">
-    <p>Quick check: with the program above, the last line becomes <code>System.out.println(books.bookOf("cy").get().messages());</code>. What happens?</p>
+    <p>Quick check: in the program above, the last line becomes <code>System.out.println(books.bookOf("cy").get().messages());</code>. cy never called <code>open</code>. What happens?</p>
     <div class="opts">
       <label data-option="throws"><input type="radio" name="cse331-w8-l19-qc-cyget"> It throws <code>NoSuchElementException</code></label>
       <label data-option="empty"><input type="radio" name="cse331-w8-l19-qc-cyget"> It prints <code>[]</code></label>
@@ -365,8 +403,8 @@ true</pre>
 
   <div class="example">
     <p class="example-head">Worked example: a post signed zach</p>
-    <p class="example-q">The old guestbook signed each post with the <code>name</code> field the post sent. A post arrives with <code>name=zach</code>. Who sent it? Anyone can put zach in that field, from the page's Name box or from curl. Sign posts with something the client can't choose.</p>
-    <p class="note">Tailscale's Serve sits in front of the finished guestbook and adds a header to each request, <code>Tailscale-User-Login</code>, holding the login of the user who sent it. A request's headers and fields are both maps of names to values here.</p>
+    <p class="example-q">Rule 2 says a post is signed with the sender's login, not a typed name. A post arrives with the field <code>name=zach</code>. Did zach send it? The server can't tell: anyone can type zach into the page's Name box, or send it with curl. So where can the server get a login the sender can't fake?</p>
+    <p class="note">The lecture's answer: Tailscale's Serve sits between the browser and the guestbook. It knows who each user is (they signed in to Tailscale), and it adds a header to every request, <code>Tailscale-User-Login: bob@example.com</code>, after deleting any copy the client sent. Below, a request's headers and fields are plain <code>Map</code>s (<code>Map.of(k, v, …)</code> builds a fixed one; <code>Map.of()</code> is empty), and <code>User.from</code> reads the login out of the headers.</p>
     <div class="code-step" data-program="who">
       <pre class="code" data-not-lecture data-java="User">class User {
     private final String login;
@@ -398,69 +436,45 @@ bob: hello</pre>
     </div>
   </div>
 
-  <div class="pair">
-    <div><h3>Signed from the <code>name</code> field</h3><p><code>fields.get("name") + ": " + message</code> prints <code>zach: hello</code>, whoever sent it.</p><p class="verdict no">The client chose the signer</p></div>
-    <div><h3>Signed from the login header</h3><p><code>asker.get().login() + ": " + message</code> prints <code>bob: hello</code>. Serve removes any copy of the header a client sends, then adds its own.</p><p class="verdict yes">The signer is who sent it</p></div>
-  </div>
-
   <div class="rule">
-    <p><strong>Authentication</strong> is establishing who sent a request, from evidence the sender couldn't have made up.</p>
+    <p><strong>Authentication</strong> is working out who sent a request, from evidence the sender couldn't have made up.</p>
     <ul>
-      <li>One method does it, <code>User.from</code>, and the handlers use only its specification: a user, or none. Swapping the header for a cookie would change <code>from</code> alone.</li>
-      <li>Serve's header is evidence only for requests through Serve, from people on your tailnet. An app for the public hands the job to an identity provider.</li>
+      <li>Not trustworthy: anything the client types or sets itself (a form field, <code>?user=ada</code> in the URL).</li>
+      <li>Trustworthy: something a party the server trusts vouches for (Serve's header), or a secret only that user holds (a session cookie, below).</li>
+      <li>One method, <code>User.from</code>, does the work, and handlers only see its result: a User, or empty. Switching from the header to cookies would change that one method.</li>
     </ul>
   </div>
 
-  <h2>Without Tailscale: four words</h2>
-  <div class="words">
-    <div class="word">
-      <h3>Salted password hash</h3>
-      <p>The server keeps a slow one-way function of the password, mixed with a random salt, never the password.</p>
-      <pre class="code" data-not-lecture>salt = random();
+  <details class="more">
+    <summary>Without Tailscale: how a site that checks passwords itself does it</summary>
+    <div class="words">
+      <div class="word">
+        <h3>Salted password hash</h3>
+        <p>The server keeps a slow one-way function of the password, mixed with a random salt, never the password.</p>
+        <pre class="code" data-not-lecture>salt = random();
 stored = hash(salt + password);
 // sign-in: hash(salt + typed) == stored?</pre>
-    </div>
-    <div class="word">
-      <h3>Session</h3>
-      <p>A sequence of requests the server ties to one user, named by a long random number.</p>
-      <pre class="code" data-not-lecture>id = random128bits();
+      </div>
+      <div class="word">
+        <h3>Session</h3>
+        <p>After sign-in, the server makes a long random number and remembers which user it belongs to.</p>
+        <pre class="code" data-not-lecture>id = random128bits();
 sessions.put(id, "ada");</pre>
-    </div>
-    <div class="word">
-      <h3>Cookie</h3>
-      <p>A value the browser keeps for a site and sends back with every request to it.</p>
-      <pre class="code" data-not-lecture>Set-Cookie: session=8f3a91c2…    (server → browser, once)
+      </div>
+      <div class="word">
+        <h3>Cookie</h3>
+        <p>A value the browser keeps for a site and sends back with every request to it. Here it carries the session number, so later requests need no password.</p>
+        <pre class="code" data-not-lecture>Set-Cookie: session=8f3a91c2…    (server → browser, once)
 Cookie: session=8f3a91c2…        (browser → server, every time)</pre>
-    </div>
-    <div class="word">
-      <h3>Identity provider</h3>
-      <p>A service that checks who the user is and tells the app, as OpenID Connect does for Google sign-in.</p>
-      <pre class="code" data-not-lecture>// the app gets, from the provider:
+      </div>
+      <div class="word">
+        <h3>Identity provider</h3>
+        <p>A service that checks who the user is and tells the app, like "Sign in with Google". The lecture's advice: use one, or a framework's session code, rather than writing this yourself.</p>
+        <pre class="code" data-not-lecture>// the app gets, from the provider:
 login = "ada@example.com"</pre>
+      </div>
     </div>
-  </div>
-
-  <div class="walk" data-start="How a site that checks passwords itself would learn who is asking, request by request.">
-    <div class="walk-pic cookie-pic">
-      <div class="tier" data-k="b1 b4"><p class="pic-head">Ada's browser</p>
-        <p class="tier-say" data-when="start">nothing yet</p>
-        <p class="tier-say" data-when="b1 s2">sends <code>POST /login</code> with ada's password, over HTTPS</p>
-        <p class="tier-say" data-when="s3">keeps the cookie <code>session=8f3a…</code></p>
-        <p class="tier-say" data-when="b4 s5">sends <code>GET /api/me</code> with <code>Cookie: session=8f3a…</code></p></div>
-      <div class="tier" data-k="s2 s3 s5"><p class="pic-head">The server</p>
-        <p class="tier-say" data-when="start b1">keeps ada's salt and hash, never her password</p>
-        <p class="tier-say" data-when="s2">hashes what was typed with ada's salt: a match</p>
-        <p class="tier-say" data-when="s3 b4">remembers <code>8f3a… → ada</code>; answers with <code>Set-Cookie</code></p>
-        <p class="tier-say" data-when="s5">looks up <code>8f3a…</code>: ada. That lookup is <code>User.from</code>'s job</p></div>
-    </div>
-    <ol class="walk-steps">
-      <li data-on="b1">Ada types her password into a sign-in form. HTTPS encrypts the whole exchange, so nobody on the network reads it.</li>
-      <li data-on="s2">The server applies the slow one-way function to what she typed, with her salt, and compares with what it kept. A stolen file of hashes holds no passwords.</li>
-      <li data-on="s3">The password checks out, so the server starts a session: a long random number it remembers beside ada, handed to her browser in a cookie.</li>
-      <li data-on="b4">Every later request carries the cookie, with no password.</li>
-      <li data-on="s5">The server finds the user from the number. Signing out, sessions that expire, limits on guesses and a way back in are left, and each is a place to get it wrong, so the lecture says to use a framework's session code or an identity provider.</li>
-    </ol>
-  </div>
+  </details>
 
   <div class="check" data-id="cse331-w8-l19-qc-spoof">
     <p>Quick check: zach sends a request through Serve with his own header <code>Tailscale-User-Login: ada@example.com</code> in it. Whose login reaches the guestbook?</p>
@@ -472,9 +486,13 @@ login = "ada@example.com"</pre>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w8-l19-qc-blank">
-    <p>Quick check: with the User above, a request's headers are <code>Map.of("Tailscale-User-Login", "")</code>. Is <code>User.from</code> of them empty?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+  <div class="check" data-id="cse331-w8-l19-qc-query">
+    <p>Quick check: a different app skips Serve. Its page adds <code>?user=ada@example.com</code> to every request, and the server signs posts with that. Can bob sign a post as ada?</p>
+    <div class="opts">
+      <label data-option="yes"><input type="radio" name="cse331-w8-l19-qc-query"> Yes: he can type any <code>?user=</code> himself</label>
+      <label data-option="no"><input type="radio" name="cse331-w8-l19-qc-query"> No: the page only ever adds his own login</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -488,8 +506,12 @@ login = "ada@example.com"</pre>
 
   <div class="example">
     <p class="example-head">Worked example: bob deletes from ada's book</p>
-    <p class="example-q">Only a book's owner may delete from it. In the lecture's first try, the page decided: it drew Delete buttons only when <code>me === owner</code>, and the server's delete removed for anyone. Bob opened the console on ada's book, typed <code>me = "ada@example.com"</code> and <code>show()</code>, got the buttons, and deleted her message. With curl, he didn't need the page at all. Move the decision to the server.</p>
-    <p class="note">The comparison goes inside Book's <code>delete</code>, which now takes who is asking. Logins are short again, and the asker is a String for now (the next page is about that).</p>
+    <p class="example-q">The lecture's second half-sheet question. Rule 3 says only a book's owner may delete. The lecture's first try checked it in the page: the page's script drew a Delete button only when <code>me === owner</code> (<code>me</code> is the viewer's login, <code>owner</code> the book's). The server deleted for anyone who asked. Bob, looking at ada's book, sees no Delete button. How can he still delete her message?</p>
+    <ul>
+      <li><strong>From the console:</strong> <code>me</code> is just a variable in bob's browser. He types <code>me = "ada@example.com"</code> and <code>show()</code>, the buttons appear, and he clicks one: 200, the message is gone.</li>
+      <li><strong>Without the page at all:</strong> one <code>curl -X DELETE</code> with his own login. The page's check never runs.</li>
+    </ul>
+    <p class="note">The fix moves the check to the server, into Book's <code>delete</code>, which now takes who is asking. Below, logins are short, and the asker is a String for now (<a href="#l19-types">the next page</a> changes that).</p>
     <div class="code-step" data-program="delete">
       <pre class="code" data-not-lecture data-java="NotOwnerException">class NotOwnerException extends Exception {
     NotOwnerException(String message) {
@@ -540,36 +562,55 @@ System.out.println(book.messages());</pre>
   </div>
 
   <div class="rule">
-    <p><strong>Authorization</strong> is deciding what the user who sent a request may do. It comes after authentication and relies on it.</p>
+    <p><strong>Authorization</strong> is deciding what the user who sent a request may do. It comes after authentication: you need to know who's asking first.</p>
     <ul>
-      <li>Decide on the server. The page may keep its check, to draw only buttons that work, but only the server's check decides.</li>
-      <li>Decide inside the class that holds the data. Then the code to read, to know every delete is checked, is Book alone, <em>if</em> no other method of Book removes a message and <code>messages()</code> returns a copy. A handler written next year can't skip it.</li>
-      <li>A test of the rule needs two users, and a request the page never sends, like bob's DELETE.</li>
+      <li><strong>On the server.</strong> Anything in the page runs on the user's machine, where they can change it or skip it. The page may keep its check, to draw only buttons that work, but only the server's check counts.</li>
+      <li><strong>Inside the class that holds the data.</strong> With the check in <code>Book.delete</code>, reading Book alone tells you every delete is checked, as long as no other Book method removes messages and <code>messages()</code> hands out a copy. A handler written next year can't forget it.</li>
+      <li><strong>Testing it takes two users</strong>, and a request the page would never send, like bob's DELETE on ada's book.</li>
     </ul>
   </div>
 
   <div class="check" data-id="cse331-w8-l19-qc-console">
-    <p>Quick check: the finished program, with the check in <code>Book.delete</code>. Bob types <code>me = "ada@example.com"</code> and <code>show()</code> at the console on ada's book, and clicks a Delete button. Is ada's message deleted?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p>Quick check: the finished program, with the check in <code>Book.delete</code>. Bob types <code>me = "ada@example.com"</code> and <code>show()</code> at the console on ada's book, and clicks a Delete button. What happens?</p>
+    <div class="opts">
+      <label data-option="refused"><input type="radio" name="cse331-w8-l19-qc-console"> The server refuses: 403, and the message stays</label>
+      <label data-option="deleted"><input type="radio" name="cse331-w8-l19-qc-console"> The message is deleted: the button worked</label>
+      <label data-option="nobutton"><input type="radio" name="cse331-w8-l19-qc-console"> No buttons appear</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w8-l19-qc-where">
+    <p>Quick check: a teammate puts the owner check in the DELETE handler instead, and leaves <code>Book.delete</code> deleting for anyone. Every test passes. What's the risk?</p>
+    <div class="opts">
+      <label data-option="later"><input type="radio" name="cse331-w8-l19-qc-where"> A handler added later that calls <code>book.delete</code> can forget the check</label>
+      <label data-option="none"><input type="radio" name="cse331-w8-l19-qc-where"> None: the check runs on the server either way</label>
+      <label data-option="slow"><input type="radio" name="cse331-w8-l19-qc-where"> The server gets slower</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <div class="check" data-id="cse331-w8-l19-qc-copy">
-    <p>Quick check: suppose Book's <code>messages()</code> returned the list itself, <code>return messages;</code>, not a copy. Could a handler remove one of ada's messages for bob without going through the check?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p>Quick check: suppose Book's <code>messages()</code> returned its own list, <code>return messages;</code>, instead of a copy. Could code outside Book remove one of ada's messages for bob without going through the check?</p>
+    <div class="opts">
+      <label data-option="yes"><input type="radio" name="cse331-w8-l19-qc-copy"> Yes: <code>book.messages().remove(0)</code> changes the real list</label>
+      <label data-option="no"><input type="radio" name="cse331-w8-l19-qc-copy"> No: only <code>delete</code> removes messages</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
 </section>
 
 <!-- ================================================================ L19: TYPES -->
-<section class="page" id="l19-types" data-title="A mistake that does not compile">
+<section class="page" id="l19-types" data-title="A mix-up that won't compile">
   <p class="where">Lecture 19 · <span class="today-chip" data-date="2026-11-16">Mon Nov 16</span></p>
   <a class="code-tab" href="#l19-code" target="_blank" rel="noopener">Open the Lecture 19 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>A mistake that does not compile</h1>
+  <h1>A mix-up that won't compile</h1>
 
   <div class="example">
     <p class="example-head">Worked example: the owner passed as the asker</p>
-    <p class="example-q">A delete handler holds two logins. <code>asker</code> is who sent the request. <code>owner</code> names the book, taken from the path, which the client chooses. Both are Strings. A handler passes the wrong one to <code>delete</code>. What happens when bob deletes from ada's book?</p>
+    <p class="example-q">A DELETE handler has two logins in hand: <code>asker</code>, who sent the request, and <code>owner</code>, whose book the path names. Both are Strings. The handler passes <code>owner</code> where <code>asker</code> belongs. It compiles. What happens when bob deletes from ada's book?</p>
     <p class="note">Book and NotOwnerException are the ones from <a href="#l19-delete">the last page</a>, whole again here.</p>
     <div class="code-step" data-program="swap">
       <pre class="code" data-not-lecture data-java="NotOwnerException">class NotOwnerException extends Exception {
@@ -616,7 +657,7 @@ System.out.println(Handler.delete(book, "bob", "ada"));</pre>
       <pre class="wp-term" data-out="swap">$ java Main
 200 []</pre>
     </div>
-    <p>The fix: give the asker a type of its own. A <code>User</code> has a private constructor, so the only way to get one is <code>User.from</code> on a request (as on <a href="#l19-who">Who sent it?</a>). Book holds its owner as a User, and <code>delete</code> takes one. The handler's mistake is the same line:</p>
+    <p>So the check compares the owner with the owner, and bob deletes ada's message. The fix: give "who is asking" its own type. <code>User</code>'s constructor is private, so the only way to get one is <code>User.from</code> on a request (<a href="#l19-who">Who sent it?</a>). Book's <code>delete</code> now takes a User. Here is the same mistaken line again:</p>
     <div class="code-step" data-program="typed">
       <pre class="code" data-not-lecture data-java="TypedUser">class User {
     private final String login;
@@ -651,56 +692,70 @@ incompatible types: String cannot be converted to User</pre>
   </div>
 
   <div class="rule">
-    <p><strong>Turn a coding mistake into a compile-time error.</strong> Give each role its own type: a <code>User</code> is someone who sent a request, a <code>String</code> is whatever the client put in the path.</p>
+    <p><strong>Give each role its own type, and the mix-up won't compile.</strong> A <code>User</code> means "someone who sent a request"; a <code>String</code> is whatever the client put in the path.</p>
     <ul>
-      <li>javac then checks, at every compile, that <code>delete</code> is handed a User, never a login from a path.</li>
-      <li>It doesn't check which request the User came from, or what <code>delete</code> does with it. We know those by reading the handler and Book.</li>
-      <li>Two User objects can stand for one user, so <code>delete</code>'s comparison needs User's own <code>equals</code> (and a <code>hashCode</code> to match).</li>
+      <li>javac now checks, on every compile, that <code>delete</code> gets a User, never a login from the path.</li>
+      <li>It can't check <em>which</em> User: passing the wrong User would still compile. That you check by reading the handler.</li>
+      <li>Two User objects can stand for the same person (one made at ada's first request, one at this one), so the comparison needs User's own <code>equals</code>, with a matching <code>hashCode</code>.</li>
     </ul>
   </div>
 
   <div class="check" data-id="cse331-w8-l19-qc-ownerowner">
-    <p>Quick check: in the String version above, cy (who owns nothing) sends the DELETE for ada's book instead of bob. Is it refused?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p>Quick check: in the String version above, cy, who owns nothing, sends the DELETE for ada's book instead of bob. Is she refused?</p>
+    <div class="opts">
+      <label data-option="no"><input type="radio" name="cse331-w8-l19-qc-ownerowner"> No: the check compares ada with ada, so anyone's delete goes through</label>
+      <label data-option="yes"><input type="radio" name="cse331-w8-l19-qc-ownerowner"> Yes: cy isn't the owner</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <div class="check" data-id="cse331-w8-l19-qc-noequals">
-    <p>Quick check: in the finished program, the owner's User was made at ada's first request and the asker's User at this one: two objects, the same login. If User had no <code>equals</code> of its own, would ada's own delete be refused?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p>Quick check: in the finished program, the owner's User was made at ada's first request and the asker's User at this one: two objects with the same login. If User had no <code>equals</code> of its own, would ada's own delete be refused?</p>
+    <div class="opts">
+      <label data-option="yes"><input type="radio" name="cse331-w8-l19-qc-noequals"> Yes: Object's <code>equals</code> asks whether they're the same object, and they aren't</label>
+      <label data-option="no"><input type="radio" name="cse331-w8-l19-qc-noequals"> No: they have the same login</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
 </section>
 
 <!-- ================================================================ L19: NONE -->
-<section class="page" id="l19-none" data-title="No login, no book">
+<section class="page" id="l19-none" data-title="No login, no book: 401, 403, 404">
   <p class="where">Lecture 19 · <span class="today-chip" data-date="2026-11-16">Mon Nov 16</span></p>
   <a class="code-tab" href="#l19-code" target="_blank" rel="noopener">Open the Lecture 19 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>No login, no book</h1>
+  <h1>No login, no book: 401, 403, 404</h1>
 
   <div class="example">
     <p class="example-head">Worked example: seven requests to the finished guestbook</p>
-    <p class="example-q">With one book there was always a book and nobody to refuse. Now cy has never signed in, so she has no book; a request may carry no login; and bob may try a delete he isn't allowed. What does the server answer to each?</p>
-    <p class="note">These are the lecture's own runs of the finished program, started fresh, with curl adding the header in Serve's place. A book exists only for a user who has signed in: every request with a login opens that user's book first.</p>
+    <p class="example-q">With one shared book, every request had a book to use and nobody was refused. Now three new things can go wrong: a request with no login, a path that names someone with no book, and a delete by someone who isn't the owner. What does the finished server answer in each case?</p>
+    <p class="note">The lecture's own runs, from a fresh start (nobody has a book yet). curl adds the login header in Serve's place. Remember: a user's book is made, empty, on their first request with a login. So ada and bob have books once they've sent anything; cy never sends anything, so she has none.</p>
     <div class="exchange" data-session="l19"></div>
   </div>
 
   <div class="rule">
-    <p><strong>What many brings that one never raised.</strong></p>
+    <p><strong>Three ways to say no.</strong></p>
     <div class="table-wrap"><table class="plain mini">
       <tr><th>Status</th><th>Means</th><th>The guestbook sends it when</th></tr>
       <tr><td>401 Unauthorized</td><td>the request doesn't show who sent it</td><td>no <code>Tailscale-User-Login</code>, or an empty one</td></tr>
       <tr><td>403 Forbidden</td><td>understood, and refused</td><td>a DELETE from a user who isn't the book's owner</td></tr>
       <tr><td>404 Not Found</td><td>nothing at that address</td><td>the path names a user with no book, or no message at that index</td></tr>
     </table></div>
-    <p>The tests need the three cases of none: a book that doesn't exist, a user's first request, a book with no messages.</p>
+    <p>The server checks in that order: login first (401), then the book (404), then, for a DELETE, the message and the owner (404, then 403). Tests need each case: no book at all, an empty book, and a user's very first request.</p>
   </div>
   <div class="rule">
-    <p><strong>One becoming many: the lecture's method.</strong> Find every place that assumes the one. Sort them by the line between the ADT and its clients. Write the new abstract state first, and let the rest follow. Then ask which one and who says, who may do what, and what if there is none. Programs are full of ones nobody decided: one owner per book, one server. Write them down in the specifications.</p>
+    <p><strong>The lecture's method, for any "one becomes many" change.</strong></p>
+    <ol>
+      <li>Find every place that assumes there's one.</li>
+      <li>Sort them: inside the ADT (its representation), or code that relies on its promise.</li>
+      <li>Write the new promise (the abstract state) first; the code follows.</li>
+      <li>Then ask the questions "many" raises: which one, and who says? Who may do what? What if there's none?</li>
+    </ol>
   </div>
 
   <div class="check" data-id="cse331-w8-l19-qc-readcy">
-    <p>Quick check: right after these seven requests, bob sends <code>GET /api/books/cy@example.com/messages</code> with his login. What status does he get?</p>
+    <p>Quick check: right after these seven requests, bob reads cy's book: <code>GET /api/books/cy@example.com/messages</code> with his login. What status does he get?</p>
     <div class="opts">
       <label data-option="404"><input type="radio" name="cse331-w8-l19-qc-readcy"> 404</label>
       <label data-option="200"><input type="radio" name="cse331-w8-l19-qc-readcy"> 200, with <code>[]</code></label>
@@ -710,7 +765,7 @@ incompatible types: String cannot be converted to User</pre>
     <p class="feedback" role="status"></p>
   </div>
   <div class="check" data-id="cse331-w8-l19-qc-readada">
-    <p>Quick check: bob sends <code>GET /api/books/ada@example.com/messages</code> with his login. What status does he get?</p>
+    <p>Quick check: bob reads ada's book: <code>GET /api/books/ada@example.com/messages</code> with his login. What status does he get?</p>
     <div class="opts">
       <label data-option="200"><input type="radio" name="cse331-w8-l19-qc-readada"> 200</label>
       <label data-option="403"><input type="radio" name="cse331-w8-l19-qc-readada"> 403</label>
@@ -731,7 +786,7 @@ incompatible types: String cannot be converted to User</pre>
   <div data-progress-bar></div>
 
   <h2 class="practice-group">One becomes many</h2>
-  <p class="note">Lessons: <a href="#l19-one">Where the program says one</a>, <a href="#l19-books">A book for each user</a></p>
+  <p class="note">Lessons: <a href="#l19-one">Why Book can't hide this</a>, <a href="#l19-books">A book for each user</a></p>
   <article class="task side" data-id="cse331-w8-l19-p-cart" data-part-checks>
     <h2>1. One cart becomes many</h2>
     <p class="prompt">A shop's server keeps one cart that every visitor shares. Its manual lists <code>GET /api/cart</code>, "the items in the cart, as JSON". The shop now wants a cart for each user who signs in. For each place below, does it have to change?</p>
@@ -766,72 +821,62 @@ class Shop {
     </ol></div></div>
   </article>
 
-  <article class="task side" data-id="cse331-w8-l19-p-lists" data-part-checks>
-    <h2>2. A list for each user</h2>
-    <p class="prompt">A to-do server keeps a list for each user. These four lines run first, then each part asks about one more expression, evaluated right after them.</p>
-    <pre class="code" data-not-lecture data-java="Lists">class Lists {
-    private Map&lt;String, List&lt;String&gt;&gt; lists = new HashMap&lt;String, List&lt;String&gt;&gt;();
-
-    void open(String login) {
-        if (!lists.containsKey(login)) {
-            lists.put(login, new ArrayList&lt;String&gt;());
-        }
-    }
-
-    Optional&lt;List&lt;String&gt;&gt; listOf(String owner) {
-        return Optional.ofNullable(lists.get(owner));
-    }
-}</pre>
-    <pre class="code" data-not-lecture data-java-main="Lists">Lists lists = new Lists();
-lists.open("ada");
-lists.listOf("ada").get().add("milk");
-lists.open("ada");</pre>
-    <div class="answer-spec" data-part="ada" data-options="milk:&lt;code&gt;[milk]&lt;/code&gt;|empty:&lt;code&gt;[]&lt;/code&gt;" data-label="<code>lists.listOf(&quot;ada&quot;).get()</code> is"></div>
-    <div class="answer-spec" data-part="bob" data-options="true:&lt;code&gt;true&lt;/code&gt;|false:&lt;code&gt;false&lt;/code&gt;" data-label="<code>lists.listOf(&quot;bob&quot;).isPresent()</code> is"></div>
-    <div class="answer-spec" data-part="bobget" data-options="throws:It throws NoSuchElementException|empty:&lt;code&gt;[]&lt;/code&gt;|null:&lt;code&gt;null&lt;/code&gt;" data-label="<code>lists.listOf(&quot;bob&quot;).get()</code>"></div>
+  <article class="task" data-id="cse331-w8-l19-p-owners" data-part-checks>
+    <h2>2. A book with several owners</h2>
+    <p class="prompt">The lecture's first exercise. The finished guestbook gives each book one owner, and rule 3 says only that owner may delete. Now rule 3 changes to: <em>any of a book's owners may delete a message from it</em> (say ada shares her book with bob). Follow the lecture's method. For each place in the finished program, does it have to change?</p>
+    <div class="table-wrap"><table class="plain mini">
+      <tr><th>Place</th><th>What it says now</th></tr>
+      <tr><td>Book's field</td><td><code>private final User owner;</code></td></tr>
+      <tr><td>Book's <code>delete</code></td><td><code>if (!asker.equals(owner)) throw new NotOwnerException(…);</code></td></tr>
+      <tr><td>The manual's DELETE line</td><td><code>DELETE /api/books/OWNER/messages/I</code>: deletes OWNER's message I, <em>for OWNER alone</em></td></tr>
+      <tr><td><code>User.from</code></td><td>reads the login from the <code>Tailscale-User-Login</code> header</td></tr>
+      <tr><td>The 401 for a request with no login</td><td>sent before the path is read</td></tr>
+    </table></div>
+    <div class="answer-spec" data-part="field" data-label="Book's field <code>owner</code>"></div>
+    <div class="answer-spec" data-part="delete" data-label="The comparison in Book's <code>delete</code>"></div>
+    <div class="answer-spec" data-part="manual" data-label="The manual's DELETE line"></div>
+    <div class="answer-spec" data-part="from" data-label="<code>User.from</code>"></div>
+    <div class="answer-spec" data-part="nologin" data-label="The 401 for no login"></div>
+    <div class="answer-spec" data-part="raise" data-options="who:Who may add or remove an owner, and who says?|empty:What if a book has no messages?|login:What if a request has no login?" data-label="Which question do several owners raise that one owner never did?"></div>
     <ol class="hints">
-      <li>What does <code>open</code> do for a login that already has a list? What does <code>Map.get</code> return for a key the map doesn't hold?</li>
+      <li>For each place, ask: does it assume a book has exactly one owner? Who is asking, and whether they signed in, has nothing to do with how many owners a book has.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>The first <code>open</code> gives ada an empty list, and <code>add</code> puts milk in it. The second <code>open</code> finds ada's login in the map and does nothing, so her list is still <code>[milk]</code>.</li>
-      <li>bob never opened a list. <code>lists.get("bob")</code> is <code>null</code>, and <code>Optional.ofNullable(null)</code> is empty, so <code>isPresent()</code> is false.</li>
-      <li><code>get()</code> on an empty Optional throws <code>NoSuchElementException</code>. A server checks <code>isEmpty()</code> first and answers 404.</li>
-      <li class="answer"><code>[milk]</code>; <code>false</code>; it throws.</li>
+      <li>Book's field holds one User. With several owners it has to hold a set of them, like <code>Set&lt;User&gt; owners</code>: yes.</li>
+      <li><code>delete</code> compares the asker with the one owner. It has to ask whether the asker is <em>one of</em> the owners, <code>owners.contains(asker)</code>: yes.</li>
+      <li>The manual promises "for OWNER alone". That's the spec clients rely on, and it's no longer true: yes. Note the path can stay: OWNER still names whose book it is.</li>
+      <li><code>User.from</code> works out who sent a request. That's the same with one owner or ten: no.</li>
+      <li>The 401 is about a missing login, before any book is looked at: no.</li>
+      <li>With one owner, the owner was fixed when the book was made. With several, someone has to add and remove owners, so the program needs a new rule about who may. Empty books and missing logins were already there with one owner.</li>
+      <li class="answer">Yes; yes; yes; no; no; who may add or remove an owner.</li>
     </ol></div></div>
   </article>
 
   <h2 class="practice-group">Who sent it</h2>
   <p class="note">Lesson: <a href="#l19-who">Who sent it?</a></p>
-  <article class="task side" data-id="cse331-w8-l19-p-sign" data-part-checks>
-    <h2>3. Signed by whom?</h2>
-    <p class="prompt">Two ways to sign a post. <code>headers</code> are what reached the server (Serve put the login there); <code>fields</code> are what the client typed.</p>
-    <pre class="code" data-not-lecture data-java="Sign">class Sign {
-    static String byField(Map&lt;String, String&gt; fields) {
-        return fields.get("name") + ": " + fields.get("message");
-    }
-
-    static String byLogin(Map&lt;String, String&gt; headers, Map&lt;String, String&gt; fields) {
-        return headers.get("Tailscale-User-Login") + ": " + fields.get("message");
-    }
-}</pre>
-    <pre class="code" data-not-lecture data-java-main="Sign">Map&lt;String, String&gt; headers = Map.of("Tailscale-User-Login", "zach");
-Map&lt;String, String&gt; fields = Map.of("name", "ada", "message", "hi");</pre>
-    <div class="answer-spec" data-part="field" data-options="ada:&lt;code&gt;ada: hi&lt;/code&gt;|zach:&lt;code&gt;zach: hi&lt;/code&gt;" data-label="<code>Sign.byField(fields)</code> returns"></div>
-    <div class="answer-spec" data-part="login" data-options="ada:&lt;code&gt;ada: hi&lt;/code&gt;|zach:&lt;code&gt;zach: hi&lt;/code&gt;" data-label="<code>Sign.byLogin(headers, fields)</code> returns"></div>
-    <div class="answer-spec" data-part="who" data-options="field:Only byField|login:Only byLogin|both:Both" data-label="Through Serve, zach wants a post signed <code>ada</code>. Which way lets him?"></div>
+  <article class="task" data-id="cse331-w8-l19-p-trust" data-part-checks>
+    <h2>3. What can the server trust?</h2>
+    <p class="prompt">A server wants to know who sent each request, so it can sign posts with that user's login. For each thing that arrives with a request, can the server trust it to say who sent it? Assume the user controls their own browser, can open its console, and can send any request with curl.</p>
+    <div class="answer-spec" data-part="field" data-label="A form field <code>name=ada</code>, which the page fills in from its Name box"></div>
+    <div class="answer-spec" data-part="query" data-label="<code>?user=ada@example.com</code>, which the page's script adds to every URL"></div>
+    <div class="answer-spec" data-part="script" data-label="A header <code>X-User: ada@example.com</code>, which the page's script sets"></div>
+    <div class="answer-spec" data-part="serve" data-label="<code>Tailscale-User-Login</code>, on a request that came through Serve"></div>
+    <div class="answer-spec" data-part="cookie" data-label="A cookie <code>session=8f3a…</code>: a long random number the server gave ada's browser when she signed in with her password"></div>
     <ol class="hints">
-      <li>Who chooses each map? Serve removes any <code>Tailscale-User-Login</code> a client sends, then adds the sender's own.</li>
+      <li>For each one, ask: could bob make a request that carries ada's value, using the console or curl?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>byField</code> reads the <code>name</code> field, <code>ada</code>: <code>ada: hi</code>, though zach sent it.</li>
-      <li><code>byLogin</code> reads the header Serve added, <code>zach</code>: <code>zach: hi</code>.</li>
-      <li>zach chooses the fields, so he can type <code>name=ada</code>. He can't choose the header: Serve replaces it with his own login.</li>
-      <li class="answer"><code>ada: hi</code>; <code>zach: hi</code>; only <code>byField</code>.</li>
+      <li>The name field: bob types ada into the box, or sends it with curl. No.</li>
+      <li>The query: the page adds it, but bob can type any URL, or edit the script's variable. No.</li>
+      <li>A header the page's script sets: it's set in bob's browser, so bob can set it to anything, and curl can send any header. No.</li>
+      <li>Serve's header: Serve deletes any copy the client sent and adds the login of the user Tailscale signed in. Bob can't make Serve say ada. Yes.</li>
+      <li>The session cookie: bob can send any cookie, but he can't guess ada's long random number; the server only gave it to her browser. Yes (as long as it stays secret).</li>
+      <li class="answer">No; no; no; yes; yes.</li>
     </ol></div></div>
   </article>
 
   <h2 class="practice-group">Who may do what</h2>
-  <p class="note">Lessons: <a href="#l19-delete">Who may delete?</a>, <a href="#l19-types">A mistake that does not compile</a></p>
+  <p class="note">Lessons: <a href="#l19-delete">Who may delete?</a>, <a href="#l19-types">A mix-up that won't compile</a></p>
   <article class="task side" data-id="cse331-w8-l19-p-notebook" data-part-checks>
     <h2>4. Where the check lives</h2>
     <p class="prompt">The rule: only a notebook's owner may remove its pages. Each part starts again from these three lines.</p>
@@ -908,20 +953,33 @@ System.out.println(Bank.pay(payee, payer, 5));</pre>
   <p class="note">Lesson: <a href="#l19-none">No login, no book</a></p>
   <article class="task side" data-id="cse331-w8-l19-p-status" data-part-checks>
     <h2>6. Which status?</h2>
-    <p class="prompt">The finished guestbook, by its manual: a request with no login gets 401; a path that names a user with no book gets 404; a DELETE of an index the book doesn't hold gets 404; a DELETE by anyone but the owner gets 403. Ada and bob have signed in; ada's book holds one message; cy never signed in. What status does each request get?</p>
-    <pre class="code" data-not-lecture> *   GET /api/books/OWNER/messages
- *                       OWNER's messages, as JSON
- *   DELETE /api/books/OWNER/messages/I
- *                       deletes OWNER's message I, for OWNER alone,
- *                       then OWNER's messages, as JSON
- * A path that names a user with no book gets 404.</pre>
+    <div class="side-code side-state">
+      <p class="side-head">What the server holds right now</p>
+      <div class="table-wrap"><table class="plain mini">
+        <tr><th>User</th><th>Their book</th></tr>
+        <tr><td>ada@example.com</td><td>one message, at index 0: <code>"bob: hi ada"</code></td></tr>
+        <tr><td>bob@example.com</td><td>no messages</td></tr>
+        <tr><td>cy@example.com</td><td><strong>no book</strong>: cy has never sent a request</td></tr>
+      </table></div>
+      <p>A user's book is made, empty, the first time they send any request with their login. Ada and bob have; cy hasn't.</p>
+      <p class="side-head">What the server checks, in order</p>
+      <p>It stops at the first check that fails.</p>
+      <ol class="side-checks">
+        <li>Does the request carry a login? No: <strong>401</strong>.</li>
+        <li>Does the user named in the path (OWNER) have a book? No: <strong>404</strong>.</li>
+        <li>A GET: anyone signed in may read any book. <strong>200</strong>, with the messages.</li>
+        <li>A DELETE: is there a message at index I? No: <strong>404</strong>.</li>
+        <li>A DELETE: is the sender OWNER? No: <strong>403</strong>. Yes: <strong>200</strong>, and the message is gone.</li>
+      </ol>
+    </div>
+    <p class="prompt">This is Lecture 19's guestbook (lesson: <a href="#l19-books">A book for each user</a>). The server keeps one <em>book</em> of messages for each user. A request's path names whose book it is about: OWNER in <code>/api/books/OWNER/messages</code>, and I is a message's index in that book. The left column shows the books and the checks. What status does each request get? The name before each request is who sent it.</p>
     <div class="answer-spec" data-part="read" data-options="200:200|401:401|403:403|404:404" data-label="bob: <code>GET /api/books/ada@example.com/messages</code>"></div>
     <div class="answer-spec" data-part="nologin" data-options="200:200|401:401|403:403|404:404" data-label="no login: <code>GET /api/books/ada@example.com/messages</code>"></div>
     <div class="answer-spec" data-part="cy" data-options="200:200|401:401|403:403|404:404" data-label="ada: <code>DELETE /api/books/cy@example.com/messages/0</code>"></div>
     <div class="answer-spec" data-part="bob" data-options="200:200|401:401|403:403|404:404" data-label="bob: <code>DELETE /api/books/ada@example.com/messages/0</code>"></div>
     <div class="answer-spec" data-part="index" data-options="200:200|401:401|403:403|404:404" data-label="ada: <code>DELETE /api/books/ada@example.com/messages/5</code>"></div>
     <ol class="hints">
-      <li>The server checks the login first, then finds the book, then the message, and only then calls <code>delete</code>, which compares the owner.</li>
+      <li>For each request, go down the checks on the left and stop at the first one that fails. Look up OWNER in the table.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
       <li>Any user who has signed in may read any book: 200.</li>
@@ -945,20 +1003,10 @@ System.out.println(Bank.pay(payee, payer, 5));</pre>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
     <div class="solution"><div class="steps"><ol><li class="answer">Never, as long as each method still meets its specification: the specification doesn't mention the representation. Book's list becoming a LinkedList changes nothing outside Book. What does reach clients is a change to the abstract state, like one book becoming many.</li></ol></div></div>
   </article>
-  <article class="task" data-id="cse331-w8-l19-trap-header" data-part-checks data-compact>
-    <h2>A request that carries a <code>Tailscale-User-Login</code> header gets past the guestbook's 401.</h2>
-    <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. An empty header counts as no login: <code>User.from</code> returns empty, and the request gets 401. Any non-empty login gets past it.</li></ol></div></div>
-  </article>
   <article class="task" data-id="cse331-w8-l19-trap-page" data-part-checks data-compact>
     <h2>A check in the page keeps users from deleting messages they don't own.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
     <div class="solution"><div class="steps"><ol><li class="answer">Never, as a guarantee: one curl line with <code>-X DELETE</code>, or <code>me = ...</code> at the console, goes around it. It only decides which buttons the page draws.</li></ol></div></div>
-  </article>
-  <article class="task" data-id="cse331-w8-l19-trap-exposure" data-part-checks data-compact>
-    <h2>Because <code>bookOf</code> returns the Book in Books' map and not a copy, a client can break Books' representation invariant.</h2>
-    <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Never. Books' RI says each login maps to a book whose owner has that login. A client can change a Book's messages, through Book's methods, but not its owner: <code>owner</code> is final, and so is a User's login.</li></ol></div></div>
   </article>
   <nav class="pager"></nav>
 </section>
@@ -1206,7 +1254,7 @@ document.getElementById('addbtn')   // null</pre>
   <p class="note">Lessons: <a href="#s7-tabs">Console or Network?</a>, <a href="#s7-add">Add does nothing</a></p>
   <article class="task side" data-id="cse331-w8-s7-p-status" data-part-checks>
     <h2>1. Four requests, four statuses</h2>
-    <p class="prompt">The section's server with all six bugs fixed, from the start (an empty set). Its manual is below; its last two lines say what the handler code does. Each request is sent on its own, from curl or a page. What status does each get?</p>
+    <p class="prompt">Section 7's app, with all six of its bugs fixed. The server keeps one set of integers, empty at the start; the page adds, removes and looks up numbers by sending the requests in the manual on the left. The manual's last three lines say what status a request gets when something is wrong; anything else gets 200. Each request below is sent on its own to the fresh server. What status does each get?</p>
     <pre class="code" data-not-lecture> *   POST /api/add      adds the integer in the form field "number"
  *   POST /api/remove   removes the integer in the form field "number"
  *   POST /api/contains checks the integer in the form field "number"
@@ -2568,7 +2616,7 @@ set.addAll(List.of("a", "b", "c"));</pre>
   <p class="note">Lesson: <a href="#l21-proxy">A proxy</a></p>
   <article class="task side" data-id="cse331-w8-l21-p-again" data-part-checks>
     <h2>5. A proxy that forgets</h2>
-    <p class="prompt">The lecture's fourth exercise, made small: in a copy of LazyBook, <code>real()</code> makes a new SavedBook on every call. SavedBook prints <code>reading</code> and the file's name each time it's made. The file <code>ada.txt</code> holds one line.</p>
+    <p class="prompt">The lecture's fourth exercise, made small. LazyBook is a proxy: it stands in for a SavedBook and is meant to read the file once, the first time <code>messages()</code> is called. In this copy, <code>real()</code> makes a new SavedBook on every call. SavedBook prints <code>reading</code> and the file's name each time it's made. The run writes one line to <code>ada.txt</code>, then asks for the messages twice.</p>
     <pre class="code" data-not-lecture data-java="ForgetfulBook">interface Book {
     List&lt;String&gt; messages() throws IOException;
 }
