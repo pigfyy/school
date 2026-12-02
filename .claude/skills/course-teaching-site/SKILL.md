@@ -152,6 +152,11 @@ with a name no other week uses.
   `setupStepper` / `setupHeapStepper`). Keep the step logic pure in `sim.ts`, narrate arithmetic and comparisons in a
   fixed form ("10/2 = 5", "1.5 < 7 is true"), and have `verify.ts` recheck every narrated claim and end state against
   the real code.
+- **A step runs in one method.** Never jump from a caller's line straight into the method it calls. First a step on
+  the caller's line ("main, line 33, calls open"), then a step inside the callee, then a step back in the caller
+  when it does more with the result (prints it, calls the next thing). Each note says where it is ("Inside open:",
+  "Back in main:"). verify.ts enforces it (w08's fitRun: one method per step, and a step back into the caller takes
+  no trace events).
 - **One stepper per example, stepped one way.** When an example has a step-through, it is the example: the code shows
   once, inside it (the pre[data-run] and its terminal sit inside the .code-step as its source), and the explanation is
   its step notes, written as the questions a student would ask, answered at the step they come up. Don't add reveal
