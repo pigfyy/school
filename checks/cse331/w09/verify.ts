@@ -364,46 +364,74 @@ function fitEach(name: string, T: ProgramTrace) {
     return made((m[1] ? m[1].split(" ") : []).map(classes).join("\n\n"), edit(ent(m[2])));
   };
 
-  // Lecture 22. Reasoning items, from the notes: the old page's json() throws on "not found" and shows nothing; a
-  // post with no server responding breaks no promise (exercise 1); the rule and its examples (exercises 2 and 5).
+  // Lecture 22. Programs: each item's own code, compiled and run. Reasoning items, from the notes' own words: the
+  // exercises (1 the gap, 2 stronger or not, 3 a version's leftover tab, 4 the migration's order, 5 semver), the
+  // requirement, migration's decision, rollback, and versions from the first release.
   const notes = mat("text/lecture22-notes.txt");
   const says = (t: string) => ok("keys", notes.replace(/\s+/g, " ").includes(t), `the notes say: ${t}`);
-  says("So post stops at line 34 with an error that nothing catches.");
-  keyIs("cse331-w9-l22-qc-json", "throws");
+  const ord = PROGS.order.cmds[0].out;
+  ok("keys", ord.slice(1, 3).join() === "  ada: hello,  bob: hi ada" && ord.slice(4).join() === "  bob: hi ada,  ada: hello", "the two versions answer the same messages, in opposite orders");
+  says("The old page relied on the order, and no line of v1's manual promised it.");
+  keyIs("cse331-w9-l22-qc-guess-order", "breaks");
+  says("The browser fetched v1's app.js once, when the tab loaded. From then on, the server cannot change the page in that tab.");
+  keyIs("cse331-w9-l22-qc-oldtab", "old");
   says("Lecture 18's promise is not broken.");
   keyIs("cse331-w9-l22-qc-gap", "no");
-  const ord = PROGS.order.cmds[0].out;
-  ok("keys", ord.slice(1, 3).join() === "  ada: hello,  bob: hi ada" && ord.slice(4).join() === "  bob: hi ada,  ada: hello", "the two books hold the same messages, in opposite orders");
-  keyIs("cse331-w9-l22-qc-guess", "yes");
-  says("(a) is stronger.");
-  keyIs("cse331-w9-l22-qc-count", "yes");
   says("(b) is not stronger. v1 accepted an empty message, so the new precondition is stronger.");
   keyIs("cse331-w9-l22-qc-empty", "no");
+  says("An upgrade is safe for a client that relies only on the old specification if the new version's specification is stronger than that client's requirement.");
+  keyIs("cse331-w9-l22-qc-requirement", "yes");
+  const lf = made(classes("LoginFirst"), 'System.out.println(Server.handle("/api/messages", null));\nSystem.out.println(Server.handle("/api/messages", "ada"));');
+  ok("keys", lf.out[1] === "200 the shared book", `with a login, the old request still gets the shared book: ${lf.out[1]}`);
   says("With the check first, a request with no login would get 401 where v1 sent the messages.");
-  keyIs("cse331-w9-l22-qc-loginfirst", "no");
-  keyIs("cse331-w9-l22-qc-newtab", W.EXCHANGES.contract.steps.find((s) => s.path === "/api/books/ada@example.com/messages")!.status.split(" ")[0]);
-  const swapped = runs("migrate", (b) => { const l = b.split("\n"); [l[1], l[2]] = [l[2], l[1]]; return l.join("\n"); });
-  keyIs("cse331-w9-l22-qc-swap", swapped.out[1] === "v2 reads:  [ada: hello, cy: hi]" ? "both" : swapped.out[1]);
-  says("Ada's \"hello\" in her own book did not: it is in books/, which v1 never reads.");
-  keyIs("cse331-w9-l22-qc-rollback", "no");
-  const cv = made(classes("Readers"), 'System.out.println(Checked.read(List.of("version 1", "ada: hello")));').out[0];
-  keyIs("cse331-w9-l22-qc-checkedv1", cv === "[ada: hello]" ? "msg" : cv);
-  says("410 means \"access to the target resource is no longer available at the origin server and that this condition is likely to be permanent.\"");
-  keyIs("cse331-w9-l22-qc-410", "gone");
-  for (const [p, v] of [["count", "yes"], ["login", "no"], ["open", "no"], ["empty", "no"]]) keyIs(`cse331-w9-l22-p-stronger.${p}`, v);
-  const hy = made(classes("Latest"), `${mainOf("Latest")}\nSystem.out.println(Client.latest(v1));\nSystem.out.println(Client.latest(reorder));`);
-  keyIs("cse331-w9-l22-p-hyrum.v1", hy.out[0].split(":")[0]);
-  keyIs("cse331-w9-l22-p-hyrum.re", hy.out[1].split(":")[0]);
-  keyIs("cse331-w9-l22-p-hyrum.broke", "no");
-  const mg = made("", `${mainOf("Migrate")}\nSystem.out.println(Files.readAllLines(Path.of("v2.txt")));\nSystem.out.println(Files.readAllLines(Path.of("book.txt")));`);
-  keyIs("cse331-w9-l22-p-migrate.v2", mg.out[0] === "[ada: hello, bob: hi]" ? "ab" : mg.out[0]);
-  keyIs("cse331-w9-l22-p-migrate.lost", mg.out[1].includes("cy: hey") && !mg.out[0].includes("cy") ? "cy" : "?");
-  says("Let nothing write book.txt after the migration reads it: stop v1, run the migration, then start v2.");
-  keyIs("cse331-w9-l22-p-migrate.fix", "stop");
+  keyIs("cse331-w9-l22-qc-loginfirst", lf.out[0]?.startsWith("401") ? "no" : lf.out[0]);
+  says("Every version that served a page leaves clients, however briefly it ran.");
+  keyIs("cse331-w9-l22-qc-midversion", "keep");
+  says("A precondition no stronger. The new reader must accept every file that v1's save could have left.");
+  keyIs("cse331-w9-l22-qc-reader", "every");
+  says("That breaks v2's promise that a signature is the login of the user who posted, since anyone could have typed ada.");
+  keyIs("cse331-w9-l22-qc-whosebook", "v2");
+  says("So any other path under /api/ comes from a page loaded from an older version.");
+  keyIs("cse331-w9-l22-qc-unversioned", "old");
+  says("So the code that shows the server's error, like the version, has to be in a page from its first release.");
+  says("So a file's version, like a request's, has to be there from the first release.");
+  keyIs("cse331-w9-l22-qc-firstrelease", "own");
+  says("Not saved. No server is running to receive it.");
+  says("So fetch throws on line 30, and post stops there.");
+  keyIs("cse331-w9-l22-p-gap.first", "fetch");
+  says("Once new/ is up, a 404. new/ does not answer /api/messages, so it sends not found, and line 34 throws on that text.");
+  keyIs("cse331-w9-l22-p-gap.second", "json");
+  says("Bob has to reload.");
+  keyIs("cse331-w9-l22-p-gap.fix", "reload");
+  says("(a) is stronger.");
+  for (const [p, v] of [["count", "yes"], ["login", "no"], ["open", "no"]]) keyIs(`cse331-w9-l22-p-stronger.${p}`, v);
+  const ts = made(classes("Watcher"), `${mainOf("Watcher")}\nSystem.out.println(Watcher.adaHello(v1));\nSystem.out.println(Watcher.adaHello(v2));`);
+  ok("keys", ts.out[0] === "true", `the script works on version 1's answer: ${ts.out[0]}`);
+  says("(c) is the same specification");
+  keyIs("cse331-w9-l22-p-timestamp.same", "yes");
+  keyIs("cse331-w9-l22-p-timestamp.v2", ts.out[1]);
+  says("Yet a client that expects exactly \"ada: hello\" breaks: Hyrum's Law.");
+  keyIs("cse331-w9-l22-p-timestamp.why", "form");
+  says("Expand. Add the new promises, and keep the old ones that some client's requirement includes.");
+  keyIs("cse331-w9-l22-p-rename.a", "stronger");
+  says("So its specification is not stronger than the finished program's.");
+  keyIs("cse331-w9-l22-p-rename.c", "not");
+  says("The date is a decision about which clients we are willing to break. It adds no knowledge: a tab never reloaded still breaks after it.");
+  keyIs("cse331-w9-l22-p-rename.breaks", "old");
+  const rb = made(classes("Rollback"), `${mainOf("Rollback")}\nSystem.out.println(v2File);\nSystem.out.println(bookTxt);`);
+  keyIs("cse331-w9-l22-p-rollback.v2", rb.out[0] === "[ada: hello, bob: hi ada]" ? "both" : rb.out[0]);
+  keyIs("cse331-w9-l22-p-rollback.back", rb.out[1] === "[]" ? "none" : rb.out[1]);
+  says("So keep the old form readable until nobody wants a rollback.");
+  keyIs("cse331-w9-l22-p-rollback.fix", "keep");
   says("MINOR, to 1.5.0: stronger.");
   says("MAJOR, to 2.0.0: not stronger.");
   says("PATCH, to 1.4.3: the same specification.");
   for (const [p, v] of [["add", "minor"], ["remove", "major"], ["fix", "patch"], ["newest", "major"]]) keyIs(`cse331-w9-l22-p-semver.${p}`, v);
+  // the migration loses an answered post only when one lands between its read and v1's stop: the lesson's run, and
+  // the same run with cy's post left out
+  const lost = (out: string[]) => out.find((l) => l.startsWith("book.txt: "))!.slice(10) !== out.find((l) => l.startsWith("v2 reads: "))!.slice(10);
+  const quiet = runs("migrate", (b) => b.split("\n").filter((l) => !l.includes('"cy: hi"')).join("\n"));
+  keyIs("cse331-w9-l22-trap-migrate.p", lost(PROGS.migrate.cmds[0].out) && !lost(quiet.out) ? "sometimes" : "?");
   for (const [t, v] of [["stronger", "sometimes"], ["log", "never"], ["pages", "sometimes"], ["patch", "sometimes"]]) keyIs(`cse331-w9-l22-trap-${t}.p`, v);
 
   // Section 8: one line at a time after its declarations

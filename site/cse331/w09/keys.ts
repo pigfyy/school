@@ -14,50 +14,68 @@ const trap = (answer: string, others: Record<string, string>) => choice(answer, 
 
 export const keys: Keys = {
   /* ================================================================ Lecture 22 */
-  "cse331-w9-l22-qc-guess": yesno("yes", no("Both orders are \"the messages posted so far\". Does the new version break any line of the manual?")),
-  "cse331-w9-l22-qc-json": choice("throws", [
-    m("shows", "page-shows", "v1's page has no code that shows an error. What does response.json() do with \"not found\"?"),
-    m("reloads", "page-reloads", "The server can't change a page already loaded in a tab."),
+  "cse331-w9-l22-qc-guess-order": choice("breaks", [
+    m("safe", "safe-by-spec", "Every promise is kept. Does that cover a page that relies on something the manual never says?"),
+    m("promise", "order-promised", "Both orders are \"the messages posted so far\". Which line of the manual does version 2 break?"),
+  ]),
+  "cse331-w9-l22-qc-oldtab": choice("old", [
+    m("new", "server-swaps", "The browser fetched app.js once, when the tab loaded. Does anything fetch it again?"),
+    m("both", "mixed", "A tab runs one copy of app.js: the one it loaded."),
   ]),
   "cse331-w9-l22-qc-gap": yesno("no", yes("The promise is about posts the server responded to. Did any server respond?")),
-  "cse331-w9-l22-qc-count": yesno("yes", no("v1 promised nothing for that path. Is any old promise broken?")),
-  "cse331-w9-l22-qc-empty": choice("no", [m("yes", "error-is-more", "v1 accepted an empty message. The new version refuses a request v1 allowed: what does that do to the precondition?")]),
-  "cse331-w9-l22-qc-loginfirst": yesno("no", yes("v1 asked for no login. What would the old page's post get, with the check first?")),
-  "cse331-w9-l22-qc-newtab": choice("410", [
-    m("200", "v2-path", "new/'s paths start /api/books/, with no v2."),
-    m("401", "login", "The tab sends ada's login. Which check comes first in contract/?"),
+  "cse331-w9-l22-qc-empty": choice("no", [m("yes", "error-is-more", "Version 1 accepted an empty message. Version 2 refuses a request version 1 allowed: what does that do to the precondition?")]),
+  "cse331-w9-l22-qc-requirement": choice("yes", [m("no", "whole-manual", "True of the whole manual. But which requests does this script rely on?")]),
+  "cse331-w9-l22-qc-loginfirst": yesno("no", yes("Follow the tab's request, with login null, through handle. Which return does it reach first?")),
+  "cse331-w9-l22-qc-midversion": choice("keep", [
+    m("brief", "brief-version", "Bob's tab loaded during that hour. Does the length of the hour change what his tab sends?"),
+    m("old", "which-old", "Which old version's requests? Bob's tab sends version 2's path."),
   ]),
-  "cse331-w9-l22-qc-swap": choice("both", [m("ada", "still-lost", "Now cy is saved before the migration reads. What does it read?")]),
-  "cse331-w9-l22-qc-rollback": yesno("no", yes("Her hello is in books/. Does v1 read books/?")),
-  "cse331-w9-l22-qc-checkedv1": choice("msg", [
-    m("all", "keeps-header", "Checked returns the lines after the first."),
-    m("throws", "throws-v1", "The first line is exactly \"version 1\"."),
+  "cse331-w9-l22-qc-reader": choice("every", [
+    m("login", "login-only", "Version 1 never learned a login. Which of its lines would this reader give back?"),
+    m("books", "new-only", "Then book.txt's messages never come back, though the file is still on the disk."),
   ]),
-  "cse331-w9-l22-qc-410": choice("gone", [
-    m("auth", "401", "A missing login is 401."),
-    m("json", "json", "The old page does parse it as JSON, and that's the problem. Why choose 410 anyway?"),
+  "cse331-w9-l22-qc-whosebook": choice("v2", [
+    m("none", "kept-is-enough", "Who typed \"ada\"? Version 1 never checked."),
+    m("saved", "v1-promise", "The message is still kept. What does its new signature claim?"),
   ]),
+  "cse331-w9-l22-qc-unversioned": choice("old", [
+    m("nothing", "bare-404", "Every page since version 2 sends /api/v2/. So which pages send a path without it?"),
+    m("login", "path-login", "The path says nothing about a login. What does a missing v2 say?"),
+  ]),
+  "cse331-w9-l22-qc-firstrelease": choice("own", [
+    m("page", "change-old-page", "The browser loaded version 1's page code once. Can a server change it now?"),
+    m("reader", "change-old-reader", "A rollback runs version 1's code as it was released. Does that code check anything?"),
+  ]),
+  "cse331-w9-l22-p-gap.first": choice("fetch", [m("json", "json-first", "With no server listening, is there an answer for response.json() to read?"), m("show", "show-first", "Does any server answer between the stop and the start?")]),
+  "cse331-w9-l22-p-gap.second": choice("json", [m("fetch", "404-throws", "fetch throws only when no server answers. Version 2 answers, with 404."), m("show", "404-json", "Is \"not found\" JSON?")]),
+  "cse331-w9-l22-p-gap.fix": choice("reload", [m("wait", "wait-works", "Every click runs the same old page, which sends the same request."), m("never", "lost-forever", "What would the tab run after a reload?")]),
   "cse331-w9-l22-p-stronger.count": yesno("yes", no("Does adding a path break any of version 1's promises?")),
   "cse331-w9-l22-p-stronger.login": yesno("no", yes("Version 1 asked for no login. What does an old client get now?")),
   "cse331-w9-l22-p-stronger.open": yesno("no", yes("Is \"only the tasks not yet done\" at least \"the tasks added so far\"?")),
-  "cse331-w9-l22-p-stronger.empty": yesno("no", yes("Version 1 added an empty title. Does the new one ask more of that request?")),
-  "cse331-w9-l22-p-hyrum.v1": choice("bob", [m("ada", "first-last", "latest takes the last element.")]),
-  "cse331-w9-l22-p-hyrum.re": choice("ada", [m("bob", "same-order", "reorder's last element is a different message.")]),
-  "cse331-w9-l22-p-hyrum.broke": yesno("no", yes("Both lists are the messages posted so far. Which promise did reorder break?")),
-  "cse331-w9-l22-p-migrate.v2": choice("ab", [
-    m("abc", "after-read", "The migration copied what the file held at line 3."),
-    m("a", "before-bob", "bob's save comes before the read."),
+  "cse331-w9-l22-p-timestamp.same": yesno("yes", no("The manual says \"the messages posted so far, as JSON\". Which part of that does version 2 break?")),
+  "cse331-w9-l22-p-timestamp.v2": choice("false", [m("true", "contains-prefix", "contains compares whole elements with equals. Is v2's element exactly \"ada: hello\"?")]),
+  "cse331-w9-l22-p-timestamp.why": choice("form", [
+    m("broke", "promise-broken", "Find the promise in the manual's one line that version 2 breaks."),
+    m("bug", "always-wrong", "On version 1's answer, the script worked."),
   ]),
-  "cse331-w9-l22-p-migrate.lost": choice("cy", [m("bob", "before-bob", "bob was saved before the read."), m("none", "nothing-lost", "v2 reads only v2.txt. Is every answered post in it?")]),
-  "cse331-w9-l22-p-migrate.fix": choice("stop", [m("again", "window", "Each migration still reads while v1 can write after it.")]),
+  "cse331-w9-l22-p-rename.a": choice("stronger", [m("not", "a-not", "Which request did the old server answer that release A doesn't?")]),
+  "cse331-w9-l22-p-rename.c": choice("not", [m("stronger", "c-stronger", "Release A answered /api/tasks. Does release C?")]),
+  "cse331-w9-l22-p-rename.breaks": choice("old", [
+    m("none", "no-old-tabs", "A tab loaded before release A and never reloaded: what does it send?"),
+    m("all", "all-tabs", "A tab loaded after release A sends /api/v2/tasks. Does release C answer it?"),
+  ]),
+  "cse331-w9-l22-p-rollback.v2": choice("both", [m("none", "clear-first", "clear() runs after the loop has copied each message.")]),
+  "cse331-w9-l22-p-rollback.back": choice("none", [m("both", "v1-reads-v2", "v1 reads only bookTxt. What did clear() leave in it?")]),
+  "cse331-w9-l22-p-rollback.fix": choice("keep", [m("later", "later-ok", "v2 could still go wrong after it has started. What would a rollback find then?")]),
   "cse331-w9-l22-p-semver.add": choice("minor", [m("major", "add-major", "Does adding a request break an old promise?"), m("patch", "add-patch", "The specification changed: it promises more.")]),
   "cse331-w9-l22-p-semver.remove": choice("major", [m("minor", "remove-minor", "An old client still sends that request.")]),
   "cse331-w9-l22-p-semver.fix": choice("patch", [m("major", "fix-major", "The specification already said oldest first. Did it change?")]),
   "cse331-w9-l22-p-semver.newest": choice("major", [m("minor", "newest-minor", "\"Newest first\" contradicts \"oldest first\". Is that stronger?"), m("patch", "newest-patch", "The manual changed. A PATCH keeps the specification the same.")]),
-  "cse331-w9-l22-trap-stronger.p": trap("sometimes", { always: "reorder/ met v1's manual. Did the old page keep working?", never: "The finished program kept v1's promises, and the old page worked." }),
+  "cse331-w9-l22-trap-stronger.p": trap("sometimes", { always: "A page that relies on the order of a list nobody promised: does it keep working?", never: "A client that relies only on the old specification is safe." }),
   "cse331-w9-l22-trap-log.p": trap("never", { always: "Can an absence of requests prove a tab won't post later?", sometimes: "Is there any week of logs that proves it?" }),
   "cse331-w9-l22-trap-pages.p": trap("sometimes", { always: "A tab loaded before the change still sends it.", never: "With no old tab and no script, who would send it?" }),
   "cse331-w9-l22-trap-patch.p": trap("sometimes", { always: "A client that relied on the bug: Hyrum's Law.", never: "A client relying only on the specification is safe." }),
+  "cse331-w9-l22-trap-migrate.p": trap("sometimes", { always: "What if nobody posts between the migration's read and the old version's stop?", never: "What if the old version answers a post right after the migration reads its file?" }),
 
   /* ================================================================ Section 8 */
   "cse331-w9-s8-qc-guess": yesno("no", yes("goFishGames might be a List<Game>. Is every Game a GoFish?")),
