@@ -106,9 +106,12 @@ with a name no other week uses.
     code each method runs, a square drawn as it is widened, the page's tree, hash buckets). Week 5's `.walk` lights
     parts of any picture per step. Don't force every example into one template; `api.trace` is for runs with a call
     stack.
-  - **Set up the running example before using it.** When a lecture works on one app (the guestbook, a server),
-    the goals page says in a short box what the app is before and after the lecture's change, with the lecture's
-    rules or requirements as a numbered list. No page may assume the student remembers an app from earlier weeks.
+  - **Every question stands alone.** A check or practice problem shows, on the spot, everything needed to answer
+    it: a small made-up program (or the few lines of state it asks about) and one plain question. It never leans on
+    an app set up on another page, a lecture's big example, or anything from an earlier week. When a lecture works
+    on one big app (the guestbook, a server), shrink the idea into a miniature for each question and name the
+    lecture's version in one line with a link to the code page. Test: could a student who opened only this question
+    answer it?
   - **Explain every library call on first use.** A page that uses `Optional`, `Map.of`, `Collections`, `fetch` or any
     API the course hasn't taught gives it a vocabulary card first (what it is, that it's Java's or the browser's own,
     each method the page calls). "Is `isEmpty` built in or made up?" must never come up.
