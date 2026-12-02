@@ -22,7 +22,7 @@ export const COURSES: Catalog = {
         { id: "w06", title: "Frontends, equality, generics", dates: "Nov 2 – Nov 6", posted: true },
         { id: "midterm", title: "Midterm practice", dates: "Midterm Fri Nov 13", posted: true },
         { id: "w07", title: "Persistent data, equals", dates: "Nov 9 – Nov 13", posted: true },
-        { id: "w08", dates: "Nov 16 – Nov 20" },
+        { id: "w08", title: "Apps with users; design patterns", dates: "Nov 16 – Nov 20", posted: true },
         { id: "w09", dates: "Nov 23 – Nov 27" },
         { id: "w10", dates: "Nov 30 – Dec 4" },
       ],
