@@ -2067,22 +2067,39 @@ String s = new String("hi"), t = new String("hi");</pre>
   <p class="where">Lecture 21 · <span class="today-chip" data-date="2026-11-20">Fri Nov 20</span> · Design Patterns 2</p>
   <a class="code-tab" href="#l21-code" target="_blank" rel="noopener">Open the Lecture 21 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>What this lecture is for</h1>
-  <p class="lede">Some objects are hard to make right: three Strings in a row swap without a word from javac. Others are built from objects we can't or won't change: a JDK class with the wrong interface, logging for every queue, a book read only when someone asks. What does each pattern fix, and what is still ours to check?</p>
+  <p class="lede">Each of today's patterns fixes one design problem, from a call that swaps two Strings to an object too slow to make up front. Once you use the pattern, what does javac check for you, and what is still yours to check?</p>
 
   <h2>What to come out knowing</h2>
   <ul class="takeaways">
-    <li><strong>Builder.</strong> A second object takes each part by name, then builds. A reader sees <code>author(owner)</code>; javac still accepts the swap, and a missing part is caught only at run time, by <code>build()</code>.</li>
-    <li><strong>A wrapper</strong> holds an object in a field and forwards calls to it. Three kinds, by what they keep: an adapter changes the interface, a decorator changes what it does, a proxy keeps both and controls access.</li>
-    <li><strong>javac checks a wrapper's types, never its specification.</strong> A wrapper missing a check, or a forwarding line, still compiles.</li>
-    <li><strong>Wrap it rather than extend it.</strong> A subclass depends on how its superclass is written: if the superclass's <code>joinAll</code> calls <code>join</code>, the subclass logs twice.</li>
+    <li><strong>Builder.</strong> One named method per part, then <code>build()</code>. A reader can see a swap like <code>author(owner)</code>, but javac still accepts it, and a part left out is caught only when <code>build()</code> runs.</li>
+    <li><strong>Wrapper.</strong> An object that holds another in a field and passes each call on to it. An adapter changes the interface, a decorator changes what the object does, a proxy keeps both.</li>
+    <li><strong>javac checks a wrapper's types, not its specification.</strong> A wrapper that forgets a check or a forwarding call still compiles.</li>
+    <li><strong>Wrap rather than extend.</strong> A subclass's override runs even when the superclass calls the method itself, so the subclass depends on how its superclass is written.</li>
+    <li><strong>Proxy.</strong> A stand-in with the object's interface that controls access to it: for example, it makes the object only when it's first used.</li>
   </ul>
 
-  <div class="check" data-id="cse331-w8-l21-qc-guess">
-    <p>Guess first: a logging queue wraps another logging queue that wraps a plain queue. Ada joins once. How many "log: join ada" lines print? <a href="#l21-decorator">A decorator</a> answers it.</p>
+  <div class="check" data-id="cse331-w8-l21-qc-guess-compiles">
+    <p>Guess first: <code>LoudCounter</code> is meant to print a line, then pass each <code>add</code> on to the counter it holds. Its <code>add</code> forgets the second part. Does javac accept the class? <a href="#l21-decorator">A decorator</a> answers it.</p>
+    <pre class="code" data-not-lecture data-java="LoudCounter">interface Counter {
+    /** @effects adds n to this counter's total */
+    void add(int n);
+}
+
+class LoudCounter implements Counter {
+    private Counter inner;
+
+    LoudCounter(Counter inner) {
+        this.inner = inner;
+    }
+
+    public void add(int n) {
+        System.out.println("adding " + n);
+    }
+}</pre>
     <div class="opts">
-      <label data-option="2"><input type="radio" name="cse331-w8-l21-qc-guess"> 2</label>
-      <label data-option="1"><input type="radio" name="cse331-w8-l21-qc-guess"> 1</label>
-      <label data-option="0"><input type="radio" name="cse331-w8-l21-qc-guess"> 0</label>
+      <label data-option="yes"><input type="radio" name="cse331-w8-l21-qc-guess-compiles"> Yes</label>
+      <label data-option="spec"><input type="radio" name="cse331-w8-l21-qc-guess-compiles"> No: its <code>add</code> doesn't add n to the total, as Counter's comment says</label>
+      <label data-option="unused"><input type="radio" name="cse331-w8-l21-qc-guess-compiles"> No: <code>add</code> never uses <code>inner</code></label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -2107,8 +2124,40 @@ String s = new String("hi"), t = new String("hi");</pre>
   <h1>A builder names each part</h1>
 
   <div class="example">
-    <p class="example-head">Worked example: three Strings in a row</p>
-    <p class="example-q">A guestbook message has an author, an owner (whose book it's in) and a text, all Strings. With a constructor <code>new Message(asker, owner, "hi ada")</code>, a call that swaps the first two compiles and signs the wrong book, and nothing on the line shows it. Make each part's name show at the call.</p>
+    <p class="example-head">Worked example: two Strings that swap</p>
+    <p class="example-q">A guestbook message has an author, an owner (whose book it's in) and a text, all Strings, passed to the constructor in that order. The second call below swaps the first two. javac accepts it, and the message lands in bob's book, signed by ada. How can the call itself show which value is which part?</p>
+    <pre class="code" data-not-lecture data-java="PosMessage">class Message {
+    private final String author;
+    private final String owner;
+    private final String text;
+
+    Message(String author, String owner, String text) {
+        this.author = author;
+        this.owner = owner;
+        this.text = text;
+    }
+
+    public String toString() {
+        return author + " signs " + owner + "'s book: " + text;
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-run="positional" data-with="PosMessage">String asker = "bob";
+String owner = "ada";
+System.out.println(new Message(asker, owner, "hi ada"));
+System.out.println(new Message(owner, asker, "hi ada"));</pre>
+    <pre class="wp-term" data-out="positional">$ java Main
+bob signs ada's book: hi ada
+ada signs bob's book: hi ada</pre>
+    <p class="line">The builder's version is stepped below. It uses three pieces of Java:</p>
+    <div class="words">
+      <div class="word"><h3>A class inside a class</h3><p><code>static class Builder</code>, declared inside Message, is named <code>Message.Builder</code>. <code>static</code>: a builder exists before any Message does.</p>
+<pre class="code" data-not-lecture>Message.Builder b = new Message.Builder();</pre></div>
+      <div class="word"><h3><code>return this;</code></h3><p>Each of Builder's methods sets one part and returns the builder itself, so the next call chains onto it.</p>
+<pre class="code" data-not-lecture>b.author("bob").owner("ada").text("hi ada")</pre></div>
+      <div class="word"><h3>A private constructor</h3><p>Only Message's own code, the nested Builder included, may call it. So every Message comes out of <code>build()</code>.</p>
+<pre class="code" data-not-lecture>new Message(b)   // outside Message: doesn't compile</pre></div>
+    </div>
+    <p class="line">The run makes the same two messages, then one with no owner.</p>
     <div class="code-step" data-program="builder">
       <pre class="code" data-not-lecture data-java="Message">class Message {
     private final String author;
@@ -2177,23 +2226,34 @@ refused: a part is not set</pre>
   <div class="rule">
     <p><strong>Builder:</strong> an object that holds the parts of another object while a client sets them, one named method per part, then makes that object with every part at once.</p>
     <ul>
-      <li>Gains: the call names each part, so a reader can see <code>author(owner)</code>. <code>build()</code> checks before the object exists, so its fields can be final and its RI true from the start.</li>
-      <li>Costs: a second class. The check moves from javac, at every compile, to <code>build()</code>, only when a run gets there. javac still checks each setter's name and type, never which value goes to which part.</li>
-      <li>Worth it when a constructor takes four or more parameters, many optional or of one type (Bloch). Bloch's form takes the required parts by position in the builder's constructor, where javac counts them.</li>
+      <li>What javac catches: a part left out, only with the constructor; two parts swapped, with neither. The builder's call at least shows a swap: <code>author(owner)</code>.</li>
+      <li>Gains: the call names each part. <code>build()</code> checks before the object exists, so its fields can be final and its RI true from the start.</li>
+      <li>Costs: a second class to write and read. A check moves from javac, at every compile, to <code>build()</code>, only when a run gets there. javac still checks each method's name and argument type, never which value goes to which part.</li>
     </ul>
   </div>
 
-  <div class="check" data-id="cse331-w8-l21-qc-typo">
-    <p>Quick check: a call is written <code>new Message.Builder().auther(asker).owner(owner).text("hi").build()</code>. Does it compile?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+  <div class="check" data-id="cse331-w8-l21-qc-nocheck">
+    <p>Quick check: a teammate deletes the check from Message.Builder's <code>build()</code>, leaving the method below. A builder's parts start <code>null</code> and stay null until their method is called, and <code>new Message(this)</code> copies them into a new Message. Then a client forgets the owner. What happens?</p>
+    <pre class="code" data-not-lecture>Message build() {
+    return new Message(this);
+}</pre>
+    <pre class="code" data-not-lecture>new Message.Builder().author("bob").text("hi ada").build()</pre>
+    <div class="opts">
+      <label data-option="null"><input type="radio" name="cse331-w8-l21-qc-nocheck"> It makes a Message whose owner is <code>null</code></label>
+      <label data-option="javac"><input type="radio" name="cse331-w8-l21-qc-nocheck"> javac refuses the call</label>
+      <label data-option="throws"><input type="radio" name="cse331-w8-l21-qc-nocheck"> <code>build()</code> throws</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w8-l21-qc-twice">
-    <p>Quick check: <code>new Message.Builder().author("bob").owner("ada").text("hi").author("cy").build()</code>. Whose name is the author?</p>
+  <div class="check" data-id="cse331-w8-l21-qc-when">
+    <p>Quick check: a builder costs a second class. For which of these two constructors is it worth that cost?</p>
+    <pre class="code" data-not-lecture>Point(int x, int y)
+Account(String login, String email, String phone, String city, String note)</pre>
     <div class="opts">
-      <label data-option="cy"><input type="radio" name="cse331-w8-l21-qc-twice"> cy</label>
-      <label data-option="bob"><input type="radio" name="cse331-w8-l21-qc-twice"> bob</label>
-      <label data-option="throws"><input type="radio" name="cse331-w8-l21-qc-twice"> Neither: <code>build()</code> throws</label>
+      <label data-option="account"><input type="radio" name="cse331-w8-l21-qc-when"> Account's: five Strings, easy to swap, and some may be optional</label>
+      <label data-option="point"><input type="radio" name="cse331-w8-l21-qc-when"> Point's: its two ints can swap too</label>
+      <label data-option="both"><input type="radio" name="cse331-w8-l21-qc-when"> Both equally</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -2207,10 +2267,27 @@ refused: a part is not set</pre>
   <a class="code-tab" href="#l21-code" target="_blank" rel="noopener">Open the Lecture 21 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>An adapter</h1>
 
+  <p class="line">This page uses <code>ArrayDeque</code>, a queue class in Java's own library (<code>java.util</code>), not one the lecture wrote. Here's all of it the page needs. Each card starts from an empty <code>d</code>.</p>
+  <div class="words">
+    <div class="word"><h3><code>ArrayDeque&lt;String&gt;</code></h3><p><code>addLast(x)</code> adds x at the back. <code>removeFirst()</code> removes and returns the front, and throws <code>NoSuchElementException</code> if d is empty.</p>
+<pre class="code" data-not-lecture>ArrayDeque&lt;String&gt; d = new ArrayDeque&lt;String&gt;();
+d.addLast("ada");
+d.addLast("bob");
+d.removeFirst()     // "ada"; d holds [bob]</pre></div>
+    <div class="word"><h3><code>d.contains(x)</code></h3><p>Whether x is in d. <code>addLast</code> never checks this itself: it adds a second ada as readily as the first.</p>
+<pre class="code" data-not-lecture>d.addLast("ada");
+d.addLast("ada");   // d holds [ada, ada]
+d.contains("ada")   // true</pre></div>
+    <div class="word"><h3><code>new ArrayList&lt;String&gt;(d)</code></h3><p>A new list holding d's elements, front first. Changing the copy doesn't change d.</p>
+<pre class="code" data-not-lecture>d.addLast("ada");
+d.addLast("bob");
+new ArrayList&lt;String&gt;(d)   // [ada, bob]</pre></div>
+  </div>
+
   <div class="example">
     <p class="example-head">Worked example: a help queue kept in an ArrayDeque</p>
-    <p class="example-q">Java's <code>ArrayDeque</code> already does a help queue's work: <code>addLast</code>, <code>removeFirst</code>. But <code>HelpQueue q = new ArrayDeque&lt;String&gt;();</code> doesn't compile: "ArrayDeque&lt;String&gt; cannot be converted to HelpQueue". ArrayDeque never says <code>implements HelpQueue</code>, and it's the JDK's class, so we can't add it. Give it the interface.</p>
-    <p class="note">A miniature of the lecture's HelpQueue (three of its four methods) and its adapter, DequeQueue. join's specification throws if the student is already in the queue.</p>
+    <p class="example-q">A help queue is the interface below: students join at the back, the TA calls <code>next</code>, and a student may wait only once. ArrayDeque already does most of that work. But <code>HelpQueue queue = new ArrayDeque&lt;String&gt;();</code> doesn't compile: "ArrayDeque&lt;String&gt; cannot be converted to HelpQueue". ArrayDeque never says <code>implements HelpQueue</code>, and it's Java's class, so we can't add those words to it. Give its work the HelpQueue interface.</p>
+    <p class="note">A three-method miniature of the lecture's HelpQueue and its adapter, DequeQueue.</p>
     <div class="code-step" data-program="adapter">
       <pre class="code" data-not-lecture data-java="DequeHelpQueue">interface HelpQueue {
     /** @throws IllegalArgumentException if netid is already in the queue */
@@ -2260,24 +2337,38 @@ refused: ada
   <div class="rule">
     <p><strong>Wrapper:</strong> an object that holds another object in a field and does its work by calling that object's methods (Lecture 14's composition and forwarding). <strong>Adapter:</strong> a wrapper that gives the wrapped object an interface its class lacks.</p>
     <ul>
-      <li>Gains: the JDK's class and its clients stay as they are; only the line that makes the queue changes.</li>
-      <li>Costs: a class to write, of which javac checks only the types. What ArrayDeque doesn't promise (it adds whatever it's handed), the adapter has to add, and we confirm it by reading.</li>
-      <li>Thin only when the two specifications are close. When the class is our own, write <code>implements</code> on it instead.</li>
+      <li>Gains: Java's class and every client stay as they are; only the line that makes the queue changes.</li>
+      <li>Costs: a class to write, of which javac checks only the types. Whatever ArrayDeque doesn't promise (it adds whatever it's handed), the adapter has to add, and we confirm it by reading.</li>
+      <li>Thin only when the two specifications are close: the further apart, the more lines like 14 to 16.</li>
     </ul>
   </div>
 
-  <div class="check" data-id="cse331-w8-l21-qc-empty">
-    <p>Quick check: with the DequeQueue above, a new, empty queue gets <code>next()</code>. What happens?</p>
+  <div class="check" data-id="cse331-w8-l21-qc-methods">
+    <p>Quick check: Robot has Speaker's one method, with the same name and types, but its declaration doesn't say <code>implements Speaker</code>. Does <code>Speaker s = new Robot();</code> compile?</p>
+    <pre class="code" data-not-lecture data-java="Robot">interface Speaker {
+    String speak();
+}
+
+class Robot {
+    public String speak() {
+        return "beep";
+    }
+}</pre>
     <div class="opts">
-      <label data-option="throws"><input type="radio" name="cse331-w8-l21-qc-empty"> It throws <code>NoSuchElementException</code></label>
-      <label data-option="null"><input type="radio" name="cse331-w8-l21-qc-empty"> It returns <code>null</code></label>
+      <label data-option="no"><input type="radio" name="cse331-w8-l21-qc-methods"> No</label>
+      <label data-option="yes"><input type="radio" name="cse331-w8-l21-qc-methods"> Yes</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w8-l21-qc-methods">
-    <p>Quick check: a class of our own has exactly HelpQueue's three methods, with the same types, but its declaration doesn't say <code>implements HelpQueue</code>. Does <code>HelpQueue q = new Ours();</code> compile?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+  <div class="check" data-id="cse331-w8-l21-qc-own">
+    <p>Quick check: this time the class that does the work is your own. <code>LineQueue</code> already has <code>join</code>, <code>next</code> and <code>waiting</code>, the methods of the interface HelpQueue, with their types and behavior, but its declaration is just <code>class LineQueue {</code>. What's the simplest way to use it as a HelpQueue?</p>
+    <div class="opts">
+      <label data-option="implements"><input type="radio" name="cse331-w8-l21-qc-own"> Add <code>implements HelpQueue</code> to LineQueue's declaration</label>
+      <label data-option="adapter"><input type="radio" name="cse331-w8-l21-qc-own"> Write an adapter that holds a LineQueue and forwards to it</label>
+      <label data-option="cast"><input type="radio" name="cse331-w8-l21-qc-own"> Cast it: <code>HelpQueue q = (HelpQueue) new LineQueue();</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -2291,8 +2382,8 @@ refused: ada
 
   <div class="example">
     <p class="example-head">Worked example: a log line for every queue</p>
-    <p class="example-q">The TAs want a line printed for each join and each next, whichever queue class a program uses. Two printlns in every class would do it, and every class written later would have to remember them. Write the logging once, around any HelpQueue.</p>
-    <p class="note">A two-method miniature of the lecture's HelpQueue, ListQueue and LoggingQueue. The run wraps a logging queue in a second one.</p>
+    <p class="example-q">The TAs want a line printed for each join and each next, whichever HelpQueue class a program uses. A println in every class would do it, and every class written later would have to remember it. Write the logging once, so it works around any HelpQueue.</p>
+    <p class="note">A two-method miniature of the lecture's HelpQueue, ListQueue and LoggingQueue. LoggingQueue's field <code>inner</code> has the type HelpQueue, an interface, so a LoggingQueue can hold an object of any class that implements it.</p>
     <div class="code-step" data-program="decorator">
       <pre class="code" data-not-lecture data-java="TwoQueue">interface HelpQueue {
     void join(String netid);
@@ -2329,40 +2420,61 @@ class ListQueue implements HelpQueue {
         return netid;
     }
 }</pre>
-      <pre class="code" data-not-lecture data-run="decorator" data-with="TwoQueue LoggingQueue">HelpQueue queue = new LoggingQueue(new LoggingQueue(new ListQueue()));
+      <pre class="code" data-not-lecture data-run="decorator" data-with="TwoQueue LoggingQueue">HelpQueue queue = new LoggingQueue(new ListQueue());
 queue.join("ada");
-queue.next();</pre>
+queue.join("bob");
+System.out.println("helping " + queue.next());</pre>
       <pre class="wp-term" data-out="decorator">$ java Main
 log: join ada
-log: join ada
+log: join bob
 log: next ada
-log: next ada</pre>
+helping ada</pre>
     </div>
   </div>
 
+  <p class="line">What does it mean that javac accepts LoggingQueue? Change one line and compile again:</p>
   <div class="pair">
-    <div><h3>A client joins through the LoggingQueue</h3><pre class="code" data-not-lecture>logged.join("ada");</pre><p>Forwarded to the ListQueue, then logged.</p><p class="verdict yes">log: join ada</p></div>
-    <div><h3>A client kept the ListQueue itself</h3><pre class="code" data-not-lecture>plain.join("bob");</pre><p>The same queue, reached around the wrapper. A wrapper is not <code>==</code> to what it wraps.</p><p class="verdict no">Nothing logged</p></div>
+    <div><h3>join as written</h3><pre class="code" data-not-lecture>inner.join(netid);
+System.out.println("log: join " + netid);</pre><p>Compiles. Each join reaches the ListQueue, then is logged.</p><p class="verdict yes">Keeps HelpQueue's specification</p></div>
+    <div><h3>join without its first line</h3><pre class="code" data-not-lecture>System.out.println("log: join " + netid);</pre><p>Compiles too. The log says ada joined, but nobody joined the ListQueue, so a later <code>next()</code> throws on an empty list.</p><p class="verdict no">Breaks it, and javac can't tell</p></div>
   </div>
 
   <div class="rule">
     <p><strong>Decorator:</strong> a wrapper that keeps the wrapped object's interface and changes what that object does.</p>
     <ul>
-      <li>Gains: one class for every implementation, chosen where an object is wrapped (say in <code>HelpQueues.empty()</code>). Decorators stack; the inner one prints first.</li>
-      <li>Costs: more objects, and a client holding the inner object skips the decoration.</li>
-      <li>javac checks that LoggingQueue has HelpQueue's methods and that <code>inner</code> has each method it calls. It doesn't check the specification: without line 27's <code>inner.join</code>, it compiles, logs a join, and the next <code>next()</code> throws on an empty queue. We check by reading: each method forwards the same call, and printing changes no queue.</li>
-      <li>It suits behavior written against the specification alone. A decorator may change what an object does only where the specification says nothing, as it says nothing about printing.</li>
+      <li>javac checks that LoggingQueue has HelpQueue's methods, with their types, and that <code>inner</code> has each method LoggingQueue calls on it. It never checks HelpQueue's specification.</li>
+      <li>So check that by reading: each method passes the same call to <code>inner</code> and returns what it returned, and the only other lines print, which changes no queue. So LoggingQueue keeps the specification whenever its inner queue does.</li>
+      <li>Gains: one class for every HelpQueue class, chosen where an object is wrapped. Decorators stack: <code>new LoggingQueue(new LoggingQueue(q))</code> logs each join twice, the inner one first.</li>
+      <li>Costs: more objects, and the wrapper is a different object from the one it wraps (not <code>==</code>).</li>
+      <li>A decorator may change only what the specification leaves open, as it leaves printing open.</li>
     </ul>
   </div>
 
   <div class="check" data-id="cse331-w8-l21-qc-throws">
-    <p>Quick check: suppose the ListQueue's <code>join</code> threw for a student already waiting. With one LoggingQueue around it, ada joins twice and the second join throws. Is "log: join ada" printed for that second join?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <p>Quick check: a logging queue's <code>join</code> is the method below. Its <code>inner</code> queue's <code>join</code> throws <code>IllegalArgumentException</code> for a student who is already waiting. Ada is waiting and joins again through this method. Is "log: join ada" printed for this second join?</p>
+    <pre class="code" data-not-lecture>public void join(String netid) {
+    inner.join(netid);
+    System.out.println("log: join " + netid);
+}</pre>
+    <div class="opts">
+      <label data-option="no"><input type="radio" name="cse331-w8-l21-qc-throws"> No</label>
+      <label data-option="yes"><input type="radio" name="cse331-w8-l21-qc-throws"> Yes</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w8-l21-qc-three">
-    <p>Quick check: three LoggingQueues around one ListQueue, and ada joins once. How many lines print?</p>
-    <div class="row"><span class="gap"><input type="text" aria-label="How many lines" placeholder="a number"><code>lines</code></span><button class="btn primary">Check</button></div>
+  <div class="check" data-id="cse331-w8-l21-qc-around">
+    <p>Quick check: <code>new LoggingQueue(q)</code> holds q, and its <code>join</code> calls <code>q.join</code>, then prints a log line. A program keeps both the plain queue and the logging queue around it. Which joins are logged?</p>
+    <pre class="code" data-not-lecture>ListQueue plain = new ListQueue();
+HelpQueue logged = new LoggingQueue(plain);
+logged.join("ada");
+plain.join("bob");</pre>
+    <div class="opts">
+      <label data-option="ada"><input type="radio" name="cse331-w8-l21-qc-around"> Only ada's</label>
+      <label data-option="both"><input type="radio" name="cse331-w8-l21-qc-around"> Both: they're in the same queue</label>
+      <label data-option="bob"><input type="radio" name="cse331-w8-l21-qc-around"> Only bob's</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -2376,7 +2488,8 @@ log: next ada</pre>
 
   <div class="example">
     <p class="example-head">Worked example: logging as a subclass</p>
-    <p class="example-q">The same logging can be written as a subclass of ListQueue: override <code>join</code>, call <code>super.join</code>, print. It writes less than the wrapper, which must forward every method. Then ListQueue's keeper adds <code>joinAll</code>, written with <code>join</code>, and the subclass logs <code>joinAll</code> too. Ada and bob join at once. What's logged?</p>
+    <p class="example-q">The same logging can be a subclass of ListQueue that overrides <code>join</code>: call <code>super.join</code>, then print. It writes less than a wrapper, which must forward every method. Then ListQueue's keeper adds <code>joinAll</code>, written with <code>join</code>, and the subclass logs <code>joinAll</code> too. Ada and bob join at once. What's logged?</p>
+    <p class="note"><code>List.of("ada", "bob")</code> is Java's own way to write a fixed list.</p>
     <div class="code-step" data-program="subclass">
       <pre class="code" data-not-lecture data-java="JoinAllQueue">class ListQueue {
     private List&lt;String&gt; queue = new ArrayList&lt;String&gt;();
@@ -2417,27 +2530,58 @@ log: join bob</pre>
 
   <div class="pair">
     <div><h3>The subclass</h3><p>ListQueue's <code>joinAll</code> calls <code>join</code>, dynamic dispatch runs the subclass's, and it logs; then the subclass's <code>joinAll</code> logs again.</p><p class="verdict no">Each student logged twice</p></div>
-    <div><h3>The wrapper</h3><p>Its <code>inner</code> is a plain ListQueue, whose <code>join</code> prints nothing. Only the wrapper's own <code>joinAll</code> logs.</p><p class="verdict yes">Each student logged once</p></div>
+    <div><h3>A wrapper with the same two methods</h3><p>Its <code>inner</code> is a plain ListQueue, whose <code>join</code> prints nothing. Only the wrapper's own <code>joinAll</code> logs.</p><p class="verdict yes">Each student logged once</p></div>
   </div>
 
   <div class="rule">
-    <p><strong>Composition over subclassing.</strong></p>
-    <div class="table-wrap"><table class="plain mini">
-      <tr><th></th><th>LoggingListQueue (subclass)</th><th>LoggingQueue (wrapper)</th></tr>
-      <tr><td>Logs</td><td>a ListQueue</td><td>any HelpQueue</td></tr>
-      <tr><td>Writes</td><td>only the methods that change</td><td>every method</td></tr>
-      <tr><td>Relies on</td><td>how ListQueue is written</td><td>HelpQueue's specification</td></tr>
-      <tr><td>Chosen</td><td>when the class is written</td><td>when an object is wrapped</td></tr>
-    </table></div>
-    <p>An override runs on every call, even from inside the superclass, and nothing in the specification says whether the superclass calls its own methods. Subclass only within one package's keeping, or a class designed and documented for it, and only for a behavioral subtype. A class with a private constructor, like the singleton OfficeQueue, can't be subclassed at all: "OfficeQueue() has private access in OfficeQueue". A wrapper of its one object works.</p>
+    <p><strong>Composition over subclassing.</strong> The subclass LoggingListQueue against the wrapper LoggingQueue:</p>
+    <ul>
+      <li><strong>Logs:</strong> the subclass, a ListQueue; the wrapper, any HelpQueue.</li>
+      <li><strong>Writes:</strong> the subclass, only the methods that change; the wrapper, every method.</li>
+      <li><strong>Relies on:</strong> the subclass, how ListQueue is written; the wrapper, HelpQueue's specification.</li>
+      <li><strong>Chosen:</strong> the subclass, when the class is written; the wrapper, when an object is wrapped.</li>
+    </ul>
+    <p>An override runs on every call, even one from inside the superclass, and nothing in a specification says whether the superclass calls its own methods. Bloch counts subclassing safe within one package, kept by the same people, or for a class designed and documented to be extended, and only for a behavioral subtype.</p>
   </div>
 
-  <div class="check" data-id="cse331-w8-l21-qc-nojoinall">
-    <p>Quick check: suppose ListQueue's <code>joinAll</code> added to <code>queue</code> directly, <code>queue.add(netid);</code>, instead of calling <code>join</code>. How many lines would the run above print?</p>
+  <div class="check" data-id="cse331-w8-l21-qc-writes">
+    <p>Quick check: two logging classes. <code>LoggingQueue implements HelpQueue</code> and holds a HelpQueue in a field, so it writes <code>join</code> and <code>next</code>, each forwarding to the one it holds. <code>LoggingListQueue extends ListQueue</code>, a class that implements HelpQueue, and overrides <code>join</code> and <code>next</code>. Now HelpQueue gains a third method, below, and ListQueue writes it. Which logging class stops compiling until someone adds <code>clear</code> to it?</p>
+    <pre class="code" data-not-lecture>interface HelpQueue {
+    void join(String netid);
+
+    String next();
+
+    void clear();
+}</pre>
     <div class="opts">
-      <label data-option="2"><input type="radio" name="cse331-w8-l21-qc-nojoinall"> 2</label>
-      <label data-option="4"><input type="radio" name="cse331-w8-l21-qc-nojoinall"> 4</label>
-      <label data-option="0"><input type="radio" name="cse331-w8-l21-qc-nojoinall"> 0</label>
+      <label data-option="wrapper"><input type="radio" name="cse331-w8-l21-qc-writes"> LoggingQueue, the wrapper</label>
+      <label data-option="subclass"><input type="radio" name="cse331-w8-l21-qc-writes"> LoggingListQueue, the subclass</label>
+      <label data-option="both"><input type="radio" name="cse331-w8-l21-qc-writes"> Both</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w8-l21-qc-private">
+    <p>Quick check: OfficeQueue is a singleton. Its constructor is private, so the program's one OfficeQueue is the one <code>theQueue()</code> returns. To log every join of that one queue, which design compiles?</p>
+    <pre class="code" data-not-lecture data-java="TheOfficeQueue">class OfficeQueue {
+    private static final OfficeQueue THE_QUEUE = new OfficeQueue();
+    private List&lt;String&gt; queue = new ArrayList&lt;String&gt;();
+
+    private OfficeQueue() {
+    }
+
+    static OfficeQueue theQueue() {
+        return THE_QUEUE;
+    }
+
+    void join(String netid) {
+        queue.add(netid);
+    }
+}</pre>
+    <div class="opts">
+      <label data-option="wrapper"><input type="radio" name="cse331-w8-l21-qc-private"> Only a wrapper whose field holds <code>OfficeQueue.theQueue()</code></label>
+      <label data-option="subclass"><input type="radio" name="cse331-w8-l21-qc-private"> Only a subclass, <code>class LoggingOfficeQueue extends OfficeQueue</code></label>
+      <label data-option="both"><input type="radio" name="cse331-w8-l21-qc-private"> Either one</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -2452,88 +2596,117 @@ log: join bob</pre>
   <h1>A proxy</h1>
 
   <div class="example">
-    <p class="example-head">Worked example: read a book when someone asks</p>
-    <p class="example-q">The guestbook keeps each user's book in a file, and the lecture's Books read every file when the server started: with a thousand users, a thousand files on every start, asked for or not. Read each file only when its book is first used, and leave every client, which holds a Book, as it is.</p>
-    <p class="note">A miniature: Book has only <code>messages()</code>, and the program writes the two files itself before it starts. SavedBook prints a line when it reads, so the run shows when that happens.</p>
+    <p class="example-head">Worked example: load a photo when it's first shown</p>
+    <p class="example-q">An album holds a thousand photos. Loading a photo from its file is slow, most are never opened, and yet the album loads every one when it's made. Load each photo only when it's first shown, and leave every client, which holds a <code>Photo</code>, as it is.</p>
+    <p class="note">Design Patterns' own example of a proxy. <code>LoadedPhoto</code> is the photo itself; its constructor stands for the slow load and prints a line, so the run shows when loading happens. The lecture does the same for a guestbook that keeps each user's book in a file: its <code>LazyBook</code> reads the file at the book's first use (<a href="#l21-code" target="_blank" rel="noopener">Lecture 21 code</a>).</p>
     <div class="code-step" data-program="proxy">
-      <pre class="code" data-not-lecture data-java="SavedBook">interface Book {
-    List&lt;String&gt; messages() throws IOException;
+      <pre class="code" data-not-lecture data-java="LoadedPhoto">interface Photo {
+    String show();
 }
 
-class SavedBook implements Book {
-    private List&lt;String&gt; messages = new ArrayList&lt;String&gt;();
+class LoadedPhoto implements Photo {
+    private final String file;
 
-    SavedBook(Path file) throws IOException {
-        System.out.println("reading " + file);
-        messages.addAll(Files.readAllLines(file));
-    }
-
-    public List&lt;String&gt; messages() {
-        return new ArrayList&lt;String&gt;(messages);
-    }
-}</pre>
-      <pre class="code" data-not-lecture data-java="LazyBook">class LazyBook implements Book {
-    private final Path file;
-    private SavedBook real = null;
-
-    LazyBook(Path file) {
+    LoadedPhoto(String file) {
+        System.out.println("loading " + file);
         this.file = file;
     }
 
-    private SavedBook real() throws IOException {
+    public String show() {
+        return "picture of " + file;
+    }
+}</pre>
+      <pre class="code" data-not-lecture data-java="LazyPhoto">class LazyPhoto implements Photo {
+    private final String file;
+    private LoadedPhoto real = null;
+
+    LazyPhoto(String file) {
+        this.file = file;
+    }
+
+    private LoadedPhoto real() {
         if (real == null) {
-            real = new SavedBook(file);
+            real = new LoadedPhoto(file);
         }
         return real;
     }
 
-    public List&lt;String&gt; messages() throws IOException {
-        return real().messages();
+    public String show() {
+        return real().show();
     }
 }</pre>
-      <pre class="code" data-not-lecture data-run="proxy" data-with="SavedBook LazyBook">Files.writeString(Path.of("ada.txt"), "ada: hello\n");
-Files.writeString(Path.of("bob.txt"), "bob: hi\n");
-Map&lt;String, Book&gt; books = new HashMap&lt;String, Book&gt;();
-books.put("ada", new LazyBook(Path.of("ada.txt")));
-books.put("bob", new LazyBook(Path.of("bob.txt")));
-System.out.println("started");
-System.out.println(books.get("ada").messages());
-System.out.println(books.get("ada").messages());</pre>
+      <pre class="code" data-not-lecture data-run="proxy" data-with="LoadedPhoto LazyPhoto">Photo cat = new LazyPhoto("cat.jpg");
+Photo dog = new LazyPhoto("dog.jpg");
+System.out.println("album ready");
+System.out.println(cat.show());
+System.out.println(cat.show());</pre>
       <pre class="wp-term" data-out="proxy">$ java Main
-started
-reading ada.txt
-[ada: hello]
-[ada: hello]</pre>
+album ready
+loading cat.jpg
+picture of cat.jpg
+picture of cat.jpg</pre>
     </div>
   </div>
 
   <div class="pair">
-    <div><h3><code>books.put("ada", new SavedBook(…))</code></h3><p>Prints <code>reading ada.txt</code>, <code>reading bob.txt</code>, then <code>started</code>. Bob's file was read for nobody.</p><p class="verdict no">Every file, at the start</p></div>
-    <div><h3><code>books.put("ada", new LazyBook(…))</code></h3><p>Prints <code>started</code>, then <code>reading ada.txt</code> at the first ask, and nothing more.</p><p class="verdict yes">Each file at its first use, once</p></div>
+    <div><h3>The album makes <code>new LoadedPhoto(…)</code></h3><p>Prints <code>loading cat.jpg</code>, <code>loading dog.jpg</code>, then <code>album ready</code>. dog's photo was loaded for nobody.</p><p class="verdict no">Every photo, at the start</p></div>
+    <div><h3>The album makes <code>new LazyPhoto(…)</code></h3><p>Prints <code>album ready</code>, then <code>loading cat.jpg</code> at the first <code>show()</code>, and nothing more.</p><p class="verdict yes">Each photo at its first use, once</p></div>
   </div>
 
   <div class="rule">
-    <p><strong>Proxy:</strong> a wrapper that has the interface of the object it wraps and controls access to that object. LazyBook is a <em>virtual</em> proxy: it controls when the object is made. (A remote proxy stands in for an object on another machine; a protection proxy checks whether a call may go through.)</p>
+    <p><strong>Proxy:</strong> a wrapper that has the interface of the object it wraps and controls access to that object. LazyPhoto is a <em>virtual</em> proxy: it controls when the object is made. (A remote proxy stands in for an object on another machine; a protection proxy checks whether a caller may make a call.)</p>
     <ul>
-      <li>javac checks each of the proxy's methods against the interface's, checked exceptions included. That's why Book's <code>messages()</code> declares <code>IOException</code>: LazyBook's may read a file. The cost falls on every client, which must catch or declare it.</li>
-      <li>javac doesn't check the forwarding. A copy whose <code>messages()</code> asks the field, <code>real.messages()</code>, still compiles, and throws a NullPointerException at the first request.</li>
-      <li>A file that can't be read now fails at a user's first request, not at the server's start. Worth it when making the object is slow and many are never used.</li>
+      <li>javac checks each of the proxy's methods against the interface's, as for any class that implements it.</li>
+      <li>javac doesn't check the forwarding: that each method goes through <code>real()</code>, or that a photo is loaded only once. You know those by reading LazyPhoto: <code>real</code> is private, starts null, and only <code>real()</code> assigns it.</li>
+      <li>Worth it when making the object is slow and many are never used. The cost: a load that fails now fails at the first <code>show()</code>, in front of a user, not when the album is made.</li>
     </ul>
   </div>
 
   <div class="check" data-id="cse331-w8-l21-qc-field">
-    <p>Quick check: in a copy of LazyBook, <code>messages()</code> is <code>return real.messages();</code>. What does the run's first <code>books.get("ada").messages()</code> do?</p>
+    <p>Quick check: in this copy of LazyPhoto, <code>show()</code> asks the field <code>real</code> instead of calling the method <code>real()</code>. (<code>new LoadedPhoto(file)</code> loads the photo, and its <code>show()</code> returns the picture.) What does <code>new LazyPhoto("cat.jpg").show()</code> do?</p>
+    <pre class="code" data-not-lecture>class LazyPhoto implements Photo {
+    private final String file;
+    private LoadedPhoto real = null;
+
+    LazyPhoto(String file) {
+        this.file = file;
+    }
+
+    private LoadedPhoto real() {
+        if (real == null) {
+            real = new LoadedPhoto(file);
+        }
+        return real;
+    }
+
+    public String show() {
+        return real.show();
+    }
+}</pre>
     <div class="opts">
       <label data-option="npe"><input type="radio" name="cse331-w8-l21-qc-field"> It throws <code>NullPointerException</code></label>
-      <label data-option="reads"><input type="radio" name="cse331-w8-l21-qc-field"> It reads ada.txt and returns <code>[ada: hello]</code></label>
-      <label data-option="empty"><input type="radio" name="cse331-w8-l21-qc-field"> It returns <code>[]</code></label>
+      <label data-option="reads"><input type="radio" name="cse331-w8-l21-qc-field"> It loads cat.jpg and returns its picture</label>
+      <label data-option="javac"><input type="radio" name="cse331-w8-l21-qc-field"> Nothing: javac refuses the class</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w8-l21-qc-bobread">
-    <p>Quick check: with the program above, add <code>System.out.println(books.get("bob").messages());</code> at the end. How many "reading" lines does the whole run print?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+  <div class="check" data-id="cse331-w8-l21-qc-throws-io">
+    <p>Quick check: loading a real photo reads its file, and reading can fail with <code>IOException</code>, a checked exception (a method that may throw one must say so with <code>throws</code>). So the proxy's <code>show()</code> declares it. Does this compile?</p>
+    <pre class="code" data-not-lecture>interface Photo {
+    String show();
+}
+
+class LazyPhoto implements Photo {
+    public String show() throws IOException {
+        return "picture of cat.jpg";
+    }
+}</pre>
+    <div class="opts">
+      <label data-option="no"><input type="radio" name="cse331-w8-l21-qc-throws-io"> No: Photo's <code>show()</code> doesn't declare IOException</label>
+      <label data-option="yes"><input type="radio" name="cse331-w8-l21-qc-throws-io"> Yes: any method may add a <code>throws</code> clause</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -2544,15 +2717,15 @@ reading ada.txt
   <p class="where">Lecture 21 · <span class="today-chip" data-date="2026-11-20">Fri Nov 20</span></p>
   <a class="code-tab" href="#l21-code" target="_blank" rel="noopener">Open the Lecture 21 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>Lecture 21 practice</h1>
-  <div class="prose"><p>Small made-up classes, one pattern each; the last problem is the lecture's fourth exercise, made small. Every answer a run can decide was checked by compiling and running the code.</p></div>
+  <div class="prose"><p>Small made-up classes, one pattern each. Problems 1, 3, 5 and 6 are the lecture's own exercises, made small. Every answer a run can decide was checked by compiling and running the code.</p></div>
   <div data-progress-bar></div>
 
   <h2 class="practice-group">Builder</h2>
   <p class="note">Lesson: <a href="#l21-builder">A builder names each part</a></p>
-  <article class="task side" data-id="cse331-w8-l21-p-order" data-part-checks>
-    <h2>1. An order with a default</h2>
-    <p class="prompt">An order needs an item; its count is optional and starts at 1. Each part is one expression, written in <code>main</code>.</p>
-    <pre class="code" data-not-lecture data-java="Order">class Order {
+  <article class="task side" data-id="cse331-w8-l21-p-bloch" data-part-checks>
+    <h2>1. Bloch's builder</h2>
+    <p class="prompt">An order must have an item; its count is optional and is 1 unless set. In Bloch's form of the builder, a part the object must have goes to the builder's constructor, by position, and only an optional part gets a named method.</p>
+    <pre class="code" data-not-lecture data-java="BlochOrder">class Order {
     private final String item;
     private final int count;
 
@@ -2566,12 +2739,11 @@ reading ada.txt
     }
 
     static class Builder {
-        private String item;
+        private final String item;
         private int count = 1;
 
-        Builder item(String item) {
+        Builder(String item) {
             this.item = item;
-            return this;
         }
 
         Builder count(int count) {
@@ -2580,37 +2752,36 @@ reading ada.txt
         }
 
         Order build() {
-            if (item == null) {
-                throw new IllegalStateException("no item");
-            }
             return new Order(this);
         }
     }
 }</pre>
-    <div class="answer-spec" data-part="milk" data-options="one:&lt;code&gt;1 x milk&lt;/code&gt;|zero:&lt;code&gt;0 x milk&lt;/code&gt;|throws:It throws" data-label="<code>new Order.Builder().item(&quot;milk&quot;).build().toString()</code>"></div>
-    <div class="answer-spec" data-part="compiles" data-label="Does <code>new Order.Builder().count(2).build()</code> compile?"></div>
-    <div class="answer-spec" data-part="runs" data-options="throws:It throws &lt;code&gt;IllegalStateException&lt;/code&gt;|null:It makes &lt;code&gt;2 x null&lt;/code&gt;" data-label="And when it runs?"></div>
-    <div class="answer-spec" data-part="string" data-label="Does <code>new Order.Builder().item(&quot;milk&quot;).count(&quot;2&quot;)</code> compile?"></div>
+    <div class="answer-spec" data-part="noitem" data-label="A client forgets the item. Does <code>new Order.Builder().count(2).build()</code> compile?"></div>
+    <div class="answer-spec" data-part="nocheck" data-options="javac:javac makes every builder start with an item|count:count has a default of 1|never:An Order is never used without its item" data-label="This <code>build()</code> doesn't check that the item was set. Why doesn't it need to?"></div>
+    <div class="answer-spec" data-part="when" data-options="optional:When some parts are optional|required:When every part is required" data-label="When is Bloch's form better than a builder with a named method for every part?"></div>
     <ol class="hints">
-      <li>javac checks each setter's name and argument type. Who checks that a required part was set?</li>
+      <li>javac counts a constructor's arguments. Does it count calls in a chain of methods?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>No <code>count</code> call, so the builder's 1 stays: <code>1 x milk</code>.</li>
-      <li>Leaving out <code>item</code> compiles: nothing in the types says it's required.</li>
-      <li><code>build()</code> checks, and throws <code>IllegalStateException</code>: caught at run time, not by javac.</li>
-      <li><code>count</code> takes an int, and <code>"2"</code> is a String: javac refuses it.</li>
-      <li class="answer"><code>1 x milk</code>; yes; it throws; no.</li>
+      <li><code>new Order.Builder()</code> passes no item, and Builder's only constructor takes one, so javac refuses it, as it refuses a constructor call with an argument missing.</li>
+      <li>So every builder starts with an item, and <code>build()</code> has nothing left to check.</li>
+      <li>Named methods pay for optional parts: a client calls <code>count(…)</code> or leaves it out. If every part were required, Bloch's form would be the positional constructor with a second class around it, and a swap would be as hard to see as before.</li>
+      <li class="answer">No; javac makes every builder start with an item; when some parts are optional.</li>
     </ol></div></div>
   </article>
 
   <h2 class="practice-group">Adapter and decorator</h2>
   <p class="note">Lessons: <a href="#l21-adapter">An adapter</a>, <a href="#l21-decorator">A decorator</a></p>
   <article class="task side" data-id="cse331-w8-l21-p-stack" data-part-checks>
-    <h2>2. A stack from a list</h2>
-    <p class="prompt">A program wants a <code>Stack</code>, and Java's ArrayList does the work under other names. These lines run in <code>main</code>, then each part asks about one more.</p>
+    <h2>2. A stack kept in an ArrayList</h2>
+    <p class="prompt">A program needs a <code>Stack</code>, and Java's <code>ArrayList</code> already does the work under other names. <code>list.add(s)</code> adds at the end; <code>list.remove(i)</code> removes and returns element i, and throws <code>IndexOutOfBoundsException</code> if there's no element i; <code>list.isEmpty()</code> says whether it has no elements.</p>
     <pre class="code" data-not-lecture data-java="Stack">interface Stack {
     void push(String s);
 
+    /**
+     * @return the string pushed last, removing it
+     * @throws IllegalStateException if the stack is empty
+     */
     String pop();
 }
 
@@ -2625,102 +2796,142 @@ class ListStack implements Stack {
         return list.remove(list.size() - 1);
     }
 }</pre>
-    <pre class="code" data-not-lecture data-java-main="Stack">Stack s = new ListStack();
-s.push("a");
-s.push("b");</pre>
-    <div class="answer-spec" data-part="pop" data-options="b:&lt;code&gt;&quot;b&quot;&lt;/code&gt;|a:&lt;code&gt;&quot;a&quot;&lt;/code&gt;" data-label="<code>s.pop()</code> returns"></div>
     <div class="answer-spec" data-part="direct" data-label="Does <code>Stack t = new ArrayList&lt;String&gt;();</code> compile?"></div>
     <div class="answer-spec" data-part="kind" data-options="adapter:An adapter|decorator:A decorator|proxy:A proxy" data-label="ListStack is"></div>
+    <div class="answer-spec" data-part="empty" data-label="On an empty ListStack, does <code>pop()</code> keep its <code>@throws</code> promise?"></div>
+    <div class="answer-spec" data-part="fix" data-options="check:pop checks list.isEmpty() first and throws IllegalStateException|javac:Nothing: javac accepted ListStack as a Stack|catch:Nothing: callers can catch IndexOutOfBoundsException" data-label="What has to change?"></div>
     <ol class="hints">
       <li>Which of the two, the interface or what the object does, does ListStack change?</li>
+      <li>On an empty list, <code>list.size() - 1</code> is -1.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>pop</code> removes the list's last element, the latest push: <code>"b"</code>.</li>
       <li>ArrayList never says <code>implements Stack</code>, so javac refuses it, whatever methods it has.</li>
       <li>ListStack gives an ArrayList an interface its class lacks: an adapter.</li>
-      <li class="answer"><code>"b"</code>; no; an adapter.</li>
+      <li>On an empty list, <code>remove(-1)</code> throws IndexOutOfBoundsException, not the IllegalStateException pop promises. javac accepted it: it checks only the types.</li>
+      <li>What ArrayList doesn't promise, the adapter adds, as the lecture's DequeQueue added its duplicate check: <code>if (list.isEmpty()) { throw new IllegalStateException(); }</code> before removing.</li>
+      <li class="answer">No; an adapter; no; pop checks <code>list.isEmpty()</code> first.</li>
     </ol></div></div>
   </article>
 
-  <article class="task side" data-id="cse331-w8-l21-p-count" data-part-checks>
-    <h2>3. Counting joins</h2>
-    <p class="prompt">A decorator counts joins. A client keeps both the plain queue and the wrapper. These lines run in <code>main</code>.</p>
-    <pre class="code" data-not-lecture data-java="CountingQueue">interface HelpQueue {
+  <article class="task side" data-id="cse331-w8-l21-p-quiet" data-part-checks>
+    <h2>3. A queue that ignores a second join</h2>
+    <p class="prompt">A TA would rather a second join of a student did nothing than throw, and writes a decorator, QuietQueue. These lines run in <code>main</code>:</p>
+    <div class="main-lines"><pre class="code" data-not-lecture data-java-main="QuietQueue">HelpQueue queue = new QuietQueue(new ListQueue());
+queue.join("ada");
+try {
+    queue.join("ada");
+} catch (IllegalArgumentException e) {
+    System.out.println("you're already waiting");
+}
+System.out.println(queue.waiting());</pre></div>
+    <pre class="code" data-not-lecture data-java="QuietQueue">interface HelpQueue {
+    /** @throws IllegalArgumentException if netid is already in the queue */
     void join(String netid);
+
+    /** @return the students waiting, front first */
+    List&lt;String&gt; waiting();
 }
 
 class ListQueue implements HelpQueue {
-    List&lt;String&gt; queue = new ArrayList&lt;String&gt;();
+    private List&lt;String&gt; queue = new ArrayList&lt;String&gt;();
 
     public void join(String netid) {
+        if (queue.contains(netid)) {
+            throw new IllegalArgumentException(netid);
+        }
         queue.add(netid);
+    }
+
+    public List&lt;String&gt; waiting() {
+        return new ArrayList&lt;String&gt;(queue);
     }
 }
 
-class CountingQueue implements HelpQueue {
+class QuietQueue implements HelpQueue {
     private HelpQueue inner;
-    int joins = 0;
 
-    CountingQueue(HelpQueue inner) {
+    QuietQueue(HelpQueue inner) {
         this.inner = inner;
     }
 
     public void join(String netid) {
-        joins = joins + 1;
-        inner.join(netid);
+        if (!inner.waiting().contains(netid)) {
+            inner.join(netid);
+        }
+    }
+
+    public List&lt;String&gt; waiting() {
+        return inner.waiting();
     }
 }</pre>
-    <pre class="code" data-not-lecture data-java-main="CountingQueue">ListQueue plain = new ListQueue();
-CountingQueue counted = new CountingQueue(plain);
-counted.join("ada");
-plain.join("bob");</pre>
-    <div class="answer-spec" data-part="joins" data-options="1:1|2:2" data-label="<code>counted.joins</code> is"></div>
-    <div class="answer-spec" data-part="size" data-options="1:1|2:2" data-label="<code>plain.queue.size()</code> is"></div>
-    <div class="answer-spec" data-part="refused" data-label="If the inner queue's <code>join</code> threw for a student already waiting, would a refused join still be counted?"></div>
+    <div class="answer-spec" data-part="compiles" data-label="Does QuietQueue compile?"></div>
+    <div class="answer-spec" data-part="prints" data-options="once:&lt;code&gt;[ada]&lt;/code&gt; only|caught:&lt;code&gt;you're already waiting&lt;/code&gt;, then &lt;code&gt;[ada]&lt;/code&gt;|twice:&lt;code&gt;[ada, ada]&lt;/code&gt;" data-label="The lines in <code>main</code> print"></div>
+    <div class="answer-spec" data-part="spec" data-label="Does QuietQueue keep HelpQueue's specification?"></div>
+    <div class="answer-spec" data-part="may" data-options="print:Print a line for each join|ignore:Ignore a second join|either:Either one, since both compile" data-label="Which change may a decorator of HelpQueue make and still keep its specification?"></div>
     <ol class="hints">
-      <li>bob joined the plain queue directly. And in <code>join</code>, which line runs first?</li>
+      <li>Read join's <code>@throws</code> line, then follow ada's second join through QuietQueue.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>Only ada went through the wrapper: 1. bob went around it, the decorator's cost.</li>
-      <li>Both are in the one ListQueue: 2.</li>
-      <li><code>joins</code> goes up before the forward, so a join that throws has already been counted. LoggingQueue forwards first, then prints, so it never logs a refused join.</li>
-      <li class="answer">1; 2; yes.</li>
+      <li>QuietQueue has HelpQueue's two methods with their types, and <code>inner</code> has <code>waiting</code> and <code>join</code>: it compiles.</li>
+      <li>The second join finds ada waiting and never calls <code>inner.join</code>, so nothing throws and the catch never runs: only <code>[ada]</code>.</li>
+      <li>The queue holds ada once, as it should, but join's <code>@throws</code> promises an exception when the student is already in the queue, and QuietQueue returns normally. It's a Java subtype of HelpQueue, not a behavioral subtype. A client that tells ada she's already waiting never does.</li>
+      <li>The specification says nothing about printing, so a decorator may print. It says what a second join does, so a decorator may not change that: the TA's wish needs a different specification, and so a different interface.</li>
+      <li class="answer">Yes; <code>[ada]</code> only; no; print a line for each join.</li>
     </ol></div></div>
   </article>
 
   <h2 class="practice-group">Wrap it or extend it</h2>
   <p class="note">Lesson: <a href="#l21-subclass">Wrap it or extend it?</a></p>
-  <article class="task side" data-id="cse331-w8-l21-p-addall" data-part-checks>
-    <h2>4. A set that counts what's added</h2>
-    <p class="prompt">Bloch's example, the one the lecture names: a subclass of the JDK's HashSet that counts every element added to it.</p>
-    <pre class="code" data-not-lecture data-java="CountingSet">class CountingSet extends HashSet&lt;String&gt; {
+  <article class="task side" data-id="cse331-w8-l21-p-tally" data-part-checks>
+    <h2>4. A tally that counts its numbers</h2>
+    <p class="prompt">Bloch's warning about subclassing, small: a subclass of Tally counts how many numbers are added to it. (<code>List.of(5, 6, 7)</code> is Java's own way to write a fixed list.)</p>
+    <pre class="code" data-not-lecture data-java="Tally">class Tally {
+    private int sum = 0;
+
+    void add(int n) {
+        sum = sum + n;
+    }
+
+    void addAll(List&lt;Integer&gt; ns) {
+        for (int n : ns) {
+            add(n);
+        }
+    }
+
+    int sum() {
+        return sum;
+    }
+}
+
+class CountingTally extends Tally {
     int added = 0;
 
     @Override
-    public boolean add(String s) {
+    void add(int n) {
         added = added + 1;
-        return super.add(s);
+        super.add(n);
     }
 
     @Override
-    public boolean addAll(Collection&lt;? extends String&gt; c) {
-        added = added + c.size();
-        return super.addAll(c);
+    void addAll(List&lt;Integer&gt; ns) {
+        added = added + ns.size();
+        super.addAll(ns);
     }
 }</pre>
-    <pre class="code" data-not-lecture data-java-main="CountingSet">CountingSet set = new CountingSet();
-set.addAll(List.of("a", "b", "c"));</pre>
-    <div class="answer-spec" data-part="added" data-options="3:3|6:6|0:0" data-label="<code>set.added</code> is"></div>
-    <div class="answer-spec" data-part="size" data-options="3:3|6:6" data-label="<code>set.size()</code> is"></div>
-    <div class="answer-spec" data-part="why" data-options="calls:HashSet's addAll calls add|twice:Each element is stored twice" data-label="Why does <code>added</code> come out as it does?"></div>
+    <pre class="code" data-not-lecture data-java-main="Tally">CountingTally t = new CountingTally();
+t.addAll(List.of(5, 6, 7));</pre>
+    <div class="answer-spec" data-part="added" data-options="3:3|6:6" data-label="<code>t.added</code> is"></div>
+    <div class="answer-spec" data-part="why" data-options="dispatch:Tally's addAll calls add, and on a CountingTally that runs the override|twice:Each number goes into the sum twice" data-label="Why?"></div>
+    <div class="answer-spec" data-part="later" data-options="3:3|6:6" data-label="Tally's next version writes its loop as <code>sum = sum + n;</code>, without calling add. Now <code>t.added</code> is"></div>
+    <div class="answer-spec" data-part="fix" data-options="wrapper:A class that holds a Tally in a field, counts in its own add and addAll, and forwards each call|addonly:A subclass of Tally that overrides only add|none:None: any counter depends on how Tally is written" data-label="Which design counts each number added exactly once, with either version of Tally?"></div>
     <ol class="hints">
-      <li><code>super.addAll</code> is the JDK's code. Does it call <code>add</code> for each element, and whose <code>add</code> runs?</li>
+      <li><code>super.addAll</code> runs Tally's loop. Whose <code>add</code> does that loop call on a CountingTally?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>The override adds 3, then <code>super.addAll</code> runs the JDK's <code>addAll</code>, which calls <code>add</code> for each element. The object is a CountingSet, so the override runs three more times: 6.</li>
-      <li>The set holds each element once: 3.</li>
-      <li>It's the subclass depending on how its superclass is written, as LoggingListQueue did with <code>joinAll</code>. A wrapper around a Set would count 3.</li>
-      <li class="answer">6; 3; HashSet's <code>addAll</code> calls <code>add</code>.</li>
+      <li>CountingTally's <code>addAll</code> adds 3, then Tally's loop calls <code>add</code> three times. The object is a CountingTally, so dynamic dispatch runs the override each time: 3 more, 6. (The sum is 18: each number went in once. Only the count is wrong.)</li>
+      <li>With Tally's loop adding to <code>sum</code> itself, the override never runs: 3. The same subclass counts differently because Tally changed, and nothing in Tally's specification says whether <code>addAll</code> calls <code>add</code>.</li>
+      <li>A wrapper's inner object is a plain Tally, whose <code>add</code> counts nothing, so only the wrapper's own two methods count: right either way. A subclass that overrides only <code>add</code> counts 3 with the first Tally and 0 with the second.</li>
+      <li class="answer">6; Tally's addAll calls add; 3; a wrapper.</li>
     </ol></div></div>
   </article>
 
@@ -2728,80 +2939,136 @@ set.addAll(List.of("a", "b", "c"));</pre>
   <p class="note">Lesson: <a href="#l21-proxy">A proxy</a></p>
   <article class="task side" data-id="cse331-w8-l21-p-again" data-part-checks>
     <h2>5. A proxy that forgets</h2>
-    <p class="prompt">The lecture's fourth exercise, made small. LazyBook is a proxy: it stands in for a SavedBook and is meant to read the file once, the first time <code>messages()</code> is called. In this copy, <code>real()</code> makes a new SavedBook on every call. SavedBook prints <code>reading</code> and the file's name each time it's made. The run writes one line to <code>ada.txt</code>, then asks for the messages twice.</p>
-    <pre class="code" data-not-lecture data-java="ForgetfulBook">interface Book {
-    List&lt;String&gt; messages() throws IOException;
+    <p class="prompt">LazyPhoto is meant to load its photo once, the first time <code>show()</code> is called. In this copy, <code>real()</code> makes a new LoadedPhoto on every call. LoadedPhoto's constructor stands for the slow load: it prints <code>loading</code> and the file's name. These lines run in <code>main</code>:</p>
+    <div class="main-lines"><pre class="code" data-not-lecture data-java-main="ForgetfulPhoto">Photo cat = new LazyPhoto("cat.jpg");
+cat.show();
+cat.show();</pre></div>
+    <pre class="code" data-not-lecture data-java="LoadedPhoto">interface Photo {
+    String show();
 }
 
-class SavedBook implements Book {
-    private List&lt;String&gt; messages = new ArrayList&lt;String&gt;();
+class LoadedPhoto implements Photo {
+    private final String file;
 
-    SavedBook(Path file) throws IOException {
-        System.out.println("reading " + file);
-        messages.addAll(Files.readAllLines(file));
-    }
-
-    public List&lt;String&gt; messages() {
-        return new ArrayList&lt;String&gt;(messages);
-    }
-}
-
-class LazyBook implements Book {
-    private final Path file;
-    private SavedBook real = null;
-
-    LazyBook(Path file) {
+    LoadedPhoto(String file) {
+        System.out.println("loading " + file);
         this.file = file;
     }
 
-    private SavedBook real() throws IOException {
-        real = new SavedBook(file);
+    public String show() {
+        return "picture of " + file;
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-java="ForgetfulPhoto">/** The photo in file, loaded only when it is first shown. */
+class LazyPhoto implements Photo {
+    private final String file;
+    private LoadedPhoto real = null;
+
+    LazyPhoto(String file) {
+        this.file = file;
+    }
+
+    private LoadedPhoto real() {
+        real = new LoadedPhoto(file);
         return real;
     }
 
-    public List&lt;String&gt; messages() throws IOException {
-        return real().messages();
+    public String show() {
+        return real().show();
     }
 }</pre>
-    <pre class="code" data-not-lecture data-java-main="ForgetfulBook">Files.writeString(Path.of("ada.txt"), "ada: hello\n");
-Book book = new LazyBook(Path.of("ada.txt"));
-book.messages();
-book.messages();</pre>
     <div class="answer-spec" data-part="compiles" data-label="Does the copy compile?"></div>
-    <div class="answer-spec" data-part="reads" data-options="2:2|1:1|0:0" data-label="How many <code>reading</code> lines does the run print?"></div>
-    <div class="answer-spec" data-part="spec" data-label="Book's specification says only that <code>messages</code> returns the messages posted, oldest first. Does the copy satisfy it?"></div>
+    <div class="answer-spec" data-part="reads" data-options="2:2|1:1|0:0" data-label="How many <code>loading</code> lines do the lines in <code>main</code> print?"></div>
+    <div class="answer-spec" data-part="spec" data-label="Photo's specification says only that <code>show()</code> returns the picture. Does the copy keep it?"></div>
+    <div class="answer-spec" data-part="catch" data-options="run:A run that shows each load|javac:javac|spec:An argument from Photo's specification" data-label="Which of these catches the copy?"></div>
     <ol class="hints">
-      <li>Book's specification says nothing about when, or how often, a file is read.</li>
+      <li>Photo's specification says nothing about when, or how often, a photo is loaded.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>real()</code> still returns a SavedBook and declares IOException: every type agrees, so it compiles.</li>
-      <li>Each <code>messages()</code> calls <code>real()</code>, which reads the file again: 2.</li>
-      <li>Each read gets the file's whole contents, so <code>messages</code> returns the right list: it satisfies Book's specification. It loses the proxy's point, which only LazyBook's own comment ("read only when it is first used") promises, and only a run that shows each read catches.</li>
-      <li class="answer">Yes; 2; yes.</li>
+      <li><code>real()</code> still returns a LoadedPhoto: every type agrees, so it compiles.</li>
+      <li>Each <code>show()</code> calls <code>real()</code>, which loads the photo again: 2.</li>
+      <li>Each new LoadedPhoto shows the same picture, so <code>show()</code> returns the right thing: it keeps Photo's specification.</li>
+      <li>So neither javac nor an argument from Photo's specification can find the extra load. It breaks only LazyPhoto's own comment, "loaded only when it is first shown", and a run that prints each load, like this one, shows it.</li>
+      <li class="answer">Yes; 2; yes; a run that shows each load.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">What javac checks</h2>
+  <p class="note">Lessons: <a href="#l21-decorator">A decorator</a>, <a href="#l21-subclass">Wrap it or extend it?</a></p>
+  <article class="task side" data-id="cse331-w8-l21-p-javac" data-part-checks>
+    <h2>6. What does javac check?</h2>
+    <p class="prompt">For each claim about these classes, does javac check it, so that a version that breaks the claim doesn't compile? (<code>toUpperCase()</code> is String's own: the same text in capitals.)</p>
+    <pre class="code" data-not-lecture data-java="Greeter">interface Greeter {
+    /** @return a greeting for name */
+    String greet(String name);
+}
+
+class Plain implements Greeter {
+    public String greet(String name) {
+        return "hi " + name;
+    }
+}
+
+class Polite extends Plain {
+    @Override
+    public String greet(String name) {
+        return super.greet(name) + ", welcome";
+    }
+}
+
+class Shouting implements Greeter {
+    private Greeter inner;
+
+    Shouting(Greeter inner) {
+        this.inner = inner;
+    }
+
+    public String greet(String name) {
+        return inner.greet(name).toUpperCase();
+    }
+}</pre>
+    <div class="answer-spec" data-part="override" data-label="Polite's <code>greet</code> overrides a <code>greet(String)</code> that Plain has."></div>
+    <div class="answer-spec" data-part="returns" data-label="Shouting's <code>greet</code> returns a String."></div>
+    <div class="answer-spec" data-part="forwards" data-label="Shouting's <code>greet</code> passes <code>name</code>, not some other String, on to <code>inner</code>."></div>
+    <div class="answer-spec" data-part="spec" data-label="Shouting keeps Greeter's specification."></div>
+    <ol class="hints">
+      <li>javac reads names, types, <code>@Override</code> and <code>throws</code> clauses. It never reads what a body computes, or a comment.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Yes, because of <code>@Override</code>: it asks javac to check that Plain has a <code>greet(String)</code>. Without it, a misspelled <code>greets</code> would compile as a new method.</li>
+      <li>Yes: <code>greet</code> is declared to return a String, and <code>return 5;</code> wouldn't compile.</li>
+      <li>No: <code>inner.greet("bob")</code> is a String too, and compiles. A reader sees that the body passes <code>name</code>.</li>
+      <li>No: javac never reads the <code>@return</code> comment. We know it by reading: Shouting returns inner's greeting in capitals, so it keeps the specification whenever inner does.</li>
+      <li class="answer">Yes; yes; no; no.</li>
     </ol></div></div>
   </article>
 
   <h2 class="practice-group">Traps</h2>
   <p class="note">Almost-true statements. Each one hides a condition; the solution names the smallest case that decides it.</p>
   <article class="task" data-id="cse331-w8-l21-trap-javac" data-part-checks data-compact>
-    <h2>If a wrapper compiles, it meets the specification of the interface it implements.</h2>
+    <h2>A wrapper class that compiles keeps every promise of the specification of the interface it implements.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. LoggingQueue as written meets it. DequeQueue without its check, and LoggingQueue without its forward, compile too and break it: javac checks only the types.</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. A logging wrapper whose <code>join</code> forwards, then prints, compiles and keeps HelpQueue's specification. The same wrapper without its <code>inner.join(netid);</code> compiles too, and its queue never gets the student. javac checks names, types and checked exceptions only.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse331-w8-l21-trap-swap" data-part-checks data-compact>
+    <h2>A message's author and owner are both Strings. With a builder, javac refuses a call that gives the owner's login to <code>author(…)</code> and the author's to <code>owner(…)</code>.</h2>
+    <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never. Each method gets a String, and that is all javac checks. The builder makes the swap easy to read, <code>author(owner)</code>, not impossible.</li></ol></div></div>
   </article>
   <article class="task" data-id="cse331-w8-l21-trap-refused" data-part-checks data-compact>
-    <h2>A decorator around <code>join</code> records only the joins that succeeded.</h2>
+    <h2>A logging decorator's <code>join</code> calls its inner queue's <code>join</code> and prints a log line. It never logs a join that the inner queue refused by throwing.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. LoggingQueue forwards first, so a join that throws never reaches its println. CountingQueue counts first, so it counts a refused join too.</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: it depends on the order of its two lines. Forward first, then print, and a join that throws leaves before the print. Print first, then forward, and the line is already out when the inner join throws.</li></ol></div></div>
   </article>
   <article class="task" data-id="cse331-w8-l21-trap-override" data-part-checks data-compact>
-    <h2>Overriding <code>join</code> in a subclass of ListQueue changes what ListQueue's other methods do.</h2>
+    <h2>When a subclass overrides one of its superclass's methods, the superclass's other methods change what they do.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: only for the methods that call <code>join</code>. With <code>joinAll</code> written with <code>join</code>, the override runs inside it; with <code>joinAll</code> adding to the list directly, it doesn't.</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: only the other methods that call it. A superclass <code>joinAll</code> that calls <code>join</code> runs the subclass's <code>join</code>, by dynamic dispatch; a <code>joinAll</code> that adds to the list itself is unchanged.</li></ol></div></div>
   </article>
   <article class="task" data-id="cse331-w8-l21-trap-start" data-part-checks data-compact>
-    <h2>With LazyBooks, a book whose file can't be read stops the server at its start.</h2>
+    <h2>Each saved book is a lazy proxy that reads its file the first time the book is used. Then a book whose file can't be read stops the server as it starts.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Never: a LazyBook reads nothing until it's used, so the failure comes at that user's first request. With SavedBooks it stops the server at the start, where whoever started it sees the error.</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never: a lazy proxy reads nothing at the start, so the failure comes at that book's first request. Books that read their files when they're made stop the server at its start, where whoever started it sees the error.</li></ol></div></div>
   </article>
   <nav class="pager"></nav>
 </section>

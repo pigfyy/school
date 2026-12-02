@@ -208,53 +208,92 @@ export const keys: Keys = {
   "cse331-w8-l20-trap-intern.p": trap("always", { sometimes: "intern keeps one string per sequence of characters.", never: "Try s and t both \"hi\"." }),
 
   /* ================================================================ Lecture 21 */
-  "cse331-w8-l21-qc-guess": choice("2", [
-    m("1", "one-log", "Each LoggingQueue prints after its forward returns. How many LoggingQueues does the join pass through?"),
-    m("0", "no-log", "The outer LoggingQueue's join forwards, then prints."),
+  "cse331-w8-l21-qc-guess-compiles": choice("yes", [
+    m("spec", "javac-comment", "javac reads add's name and types. Does it read the comment above add?"),
+    m("unused", "javac-unused", "javac doesn't require a method to use a field. Which of javac's checks would LoudCounter fail?"),
   ]),
-  "cse331-w8-l21-qc-typo": yesno("no", yes("javac checks that each method name is one Builder has. Does it have auther?")),
-  "cse331-w8-l21-qc-twice": choice("cy", [
-    m("bob", "first-wins", "Each setter assigns its field. Which author call ran last?"),
-    m("throws", "twice-throws", "build() checks only that each part is set."),
+  "cse331-w8-l21-qc-nocheck": choice("null", [
+    m("javac", "javac-builder", "javac checks each method's name and argument type. Is a missing owner(…) call either one?"),
+    m("throws", "build-throws", "This build() has no check left. What does the new Message get for owner?"),
   ]),
-  "cse331-w8-l21-qc-empty": choice("throws", [m("null", "deque-null", "next calls removeFirst. What does ArrayDeque's removeFirst do when it's empty?")]),
-  "cse331-w8-l21-qc-methods": yesno("no", yes("javac decides from the extends and implements declarations alone, never from which methods a class has.")),
-  "cse331-w8-l21-qc-throws": yesno("no", yes("The println comes after inner.join. Does a thrown exception let it run?")),
-  "cse331-w8-l21-qc-three": { type: "int", answer: "3", misconceptions: [m("1", "one-log", "Each of the three LoggingQueues prints once."), m("4", "count-list", "The ListQueue prints nothing.")] },
-  "cse331-w8-l21-qc-nojoinall": choice("2", [
-    m("4", "still-calls", "If joinAll doesn't call join, does the subclass's join run at all?"),
-    m("0", "no-log", "The subclass's joinAll still prints each student itself."),
+  "cse331-w8-l21-qc-when": choice("account", [
+    m("point", "builder-small", "Two ints can swap, but a builder is a second class to write and read. How many parts make that worth it?"),
+    m("both", "builder-small", "A builder is a second class to write and read. Does a two-part constructor earn one?"),
+  ]),
+  "cse331-w8-l21-qc-methods": choice("no", [m("yes", "structural", "javac decides from the extends and implements declarations alone, never from which methods a class has.")]),
+  "cse331-w8-l21-qc-own": choice("implements", [
+    m("adapter", "adapter-own", "An adapter is for a class you can't change, like Java's own. Can you change LineQueue?"),
+    m("cast", "cast", "A cast compiles, but when it runs Java checks the object's class. Did LineQueue ever say implements HelpQueue?"),
+  ]),
+  "cse331-w8-l21-qc-throws": choice("no", [m("yes", "throw-after", "The println comes after inner.join. When inner.join throws, does the rest of join run?")]),
+  "cse331-w8-l21-qc-around": choice("ada", [
+    m("both", "same-queue", "Both students are in one ListQueue. But which join ran LoggingQueue's code?"),
+    m("bob", "around", "bob's join went straight to the ListQueue. Which object's join prints?"),
+  ]),
+  "cse331-w8-l21-qc-writes": choice("wrapper", [
+    m("subclass", "inherits", "LoggingListQueue extends ListQueue, which now writes clear. What does a subclass get from its superclass?"),
+    m("both", "inherits", "A subclass inherits every method its superclass writes. Which of the two has no clear to inherit?"),
+  ]),
+  "cse331-w8-l21-qc-private": choice("wrapper", [
+    m("subclass", "private-ctor", "A subclass's constructor runs its superclass's constructor first. May code outside OfficeQueue run OfficeQueue's?"),
+    m("both", "private-ctor", "A subclass's constructor runs its superclass's constructor first. May code outside OfficeQueue run OfficeQueue's?"),
   ]),
   "cse331-w8-l21-qc-field": choice("npe", [
     m("reads", "field-read", "Nothing has called real() yet. What does the field real hold?"),
-    m("empty", "field-empty", "real is null. What happens when you call a method on null?"),
+    m("javac", "field-javac", "The field and the method both have the type LoadedPhoto. Which types disagree?"),
   ]),
-  "cse331-w8-l21-qc-bobread": { type: "int", answer: "2", misconceptions: [m("1", "bob-never", "Asking for bob's messages makes his SavedBook."), m("3", "ada-again", "Ada's second request read nothing.")] },
-  "cse331-w8-l21-p-order.milk": choice("one", [m("zero", "default", "count starts at 1 in the builder."), m("throws", "count-required", "build() checks only item.")]),
-  "cse331-w8-l21-p-order.compiles": yesno("yes", no("Does anything in the types say item is required?")),
-  "cse331-w8-l21-p-order.runs": choice("throws", [m("null", "no-check", "Read build(): what does it do when item is null?")]),
-  "cse331-w8-l21-p-order.string": yesno("no", yes("count takes an int.")),
-  "cse331-w8-l21-p-stack.pop": choice("b", [m("a", "queue-order", "pop removes the list's last element. Which was added last?")]),
+  "cse331-w8-l21-qc-throws-io": choice("no", [m("yes", "throws-free", "A method that implements an interface's method may declare only the checked exceptions that method declares. Does Photo's show declare IOException?")]),
+  "cse331-w8-l21-p-bloch.noitem": yesno("no", yes("Builder's only constructor takes an item. Does new Order.Builder() pass one?")),
+  "cse331-w8-l21-p-bloch.nocheck": choice("javac", [
+    m("count", "default", "count's default is about count. What stops a builder from having no item?"),
+    m("never", "never-used", "Which line makes sure that every builder has an item?"),
+  ]),
+  "cse331-w8-l21-p-bloch.when": choice("optional", [m("required", "bloch-required", "With every part required, every part goes to the constructor by position. What's left for named methods to do?")]),
   "cse331-w8-l21-p-stack.direct": yesno("no", yes("Does ArrayList's declaration say implements Stack?")),
   "cse331-w8-l21-p-stack.kind": choice("adapter", [
     m("decorator", "kind", "A decorator keeps the wrapped object's interface. Is ArrayList a Stack?"),
     m("proxy", "kind", "A proxy keeps the wrapped object's interface."),
   ]),
-  "cse331-w8-l21-p-count.joins": choice("1", [m("2", "around", "bob joined the plain queue directly. Did the wrapper see it?")]),
-  "cse331-w8-l21-p-count.size": choice("2", [m("1", "two-queues", "The wrapper forwards to the same ListQueue bob joined.")]),
-  "cse331-w8-l21-p-count.refused": yesno("yes", no("joins goes up before inner.join runs.")),
-  "cse331-w8-l21-p-addall.added": choice("6", [
-    m("3", "no-self-call", "super.addAll is the JDK's code. Does it call add?"),
-    m("0", "no-count", "The override of addAll adds c.size() first."),
+  "cse331-w8-l21-p-stack.empty": yesno("no", yes("On an empty list, list.size() - 1 is -1. What does remove(-1) throw, and what does pop promise to throw?")),
+  "cse331-w8-l21-p-stack.fix": choice("check", [
+    m("javac", "javac-spec", "javac checked that ListStack has Stack's methods with their types. Did it check what pop throws on an empty stack?"),
+    m("catch", "caller-catch", "Callers were promised IllegalStateException. Should every caller have to know what ArrayList throws?"),
   ]),
-  "cse331-w8-l21-p-addall.size": choice("3", [m("6", "stored-twice", "A set holds each element once.")]),
-  "cse331-w8-l21-p-addall.why": choice("calls", [m("twice", "stored-twice", "A set holds each element once.")]),
+  "cse331-w8-l21-p-quiet.compiles": yesno("yes", no("QuietQueue has HelpQueue's two methods with their types, and inner has waiting and join. Which type disagrees?")),
+  "cse331-w8-l21-p-quiet.prints": choice("once", [
+    m("caught", "quiet-throws", "Follow the second join into QuietQueue: when ada is already waiting, does it call inner.join at all?"),
+    m("twice", "quiet-adds", "QuietQueue calls inner.join only when the student isn't waiting yet."),
+  ]),
+  "cse331-w8-l21-p-quiet.spec": yesno("no", yes("join's @throws line promises an IllegalArgumentException when the student is already in the queue. Does QuietQueue's join throw then?")),
+  "cse331-w8-l21-p-quiet.may": choice("print", [
+    m("ignore", "ignore-ok", "Does ignoring a second join keep join's @throws promise?"),
+    m("either", "compiles-ok", "Both compile. Does compiling mean a decorator keeps the specification?"),
+  ]),
+  "cse331-w8-l21-p-tally.added": choice("6", [m("3", "no-self-call", "super.addAll runs Tally's loop. What does it call, and whose version runs on a CountingTally?")]),
+  "cse331-w8-l21-p-tally.why": choice("dispatch", [m("twice", "added-twice", "Each number goes into the sum once: t.sum() is 18. What was counted twice, and by which method?")]),
+  "cse331-w8-l21-p-tally.later": choice("3", [m("6", "still-calls", "This loop doesn't call add. Does CountingTally's add run at all?")]),
+  "cse331-w8-l21-p-tally.fix": choice("wrapper", [
+    m("addonly", "addonly", "With only add overridden, try the second Tally: does its addAll ever call add?"),
+    m("none", "none-safe", "A wrapper's inner object is a plain Tally. Whose add does its addAll call?"),
+  ]),
   "cse331-w8-l21-p-again.compiles": yesno("yes", no("Do any of the types disagree?")),
-  "cse331-w8-l21-p-again.reads": choice("2", [m("1", "reads-once", "This real() makes a new SavedBook on every call.")]),
-  "cse331-w8-l21-p-again.spec": yesno("yes", no("Does Book's specification say anything about how often a file is read?")),
-  "cse331-w8-l21-trap-javac.p": trap("sometimes", { always: "DequeQueue without its check: does it compile, and does it keep join's promise?", never: "LoggingQueue as written compiles and meets it." }),
-  "cse331-w8-l21-trap-refused.p": trap("sometimes", { always: "CountingQueue counts before it forwards.", never: "LoggingQueue forwards before it prints." }),
-  "cse331-w8-l21-trap-override.p": trap("sometimes", { always: "What if joinAll adds to the list directly?", never: "What if joinAll calls join?" }),
-  "cse331-w8-l21-trap-start.p": trap("never", { always: "When does a LazyBook read its file?", sometimes: "Is there a LazyBook that reads at the start?" }),
+  "cse331-w8-l21-p-again.reads": choice("2", [
+    m("1", "reads-once", "This real() makes a new LoadedPhoto on every call."),
+    m("0", "reads-none", "Each show() calls real(). What does this real() make?"),
+  ]),
+  "cse331-w8-l21-p-again.spec": yesno("yes", no("Photo's specification says what show() returns. Does it say anything about how often a photo is loaded?")),
+  "cse331-w8-l21-p-again.catch": choice("run", [
+    m("javac", "javac-types", "Every type in the copy agrees. What would javac complain about?"),
+    m("spec", "spec-silent", "Photo's specification says nothing about how often a photo is loaded. Can an argument from it find an extra load?"),
+  ]),
+  "cse331-w8-l21-p-javac.override": yesno("yes", no("What does @Override ask javac to check?")),
+  "cse331-w8-l21-p-javac.returns": yesno("yes", no("greet is declared to return a String. Would return 5; compile?")),
+  "cse331-w8-l21-p-javac.forwards": yesno("no", yes("Would inner.greet(\"bob\") compile in its place? It's a String too.")),
+  "cse331-w8-l21-p-javac.spec": yesno("no", yes("javac reads names, types and throws clauses. Does it read the @return comment?")),
+  "cse331-w8-l21-trap-javac.p": trap("sometimes", { always: "A wrapper whose join forgets to call inner.join: does it compile, and does the queue get the student?", never: "A wrapper that forwards each call and only adds a println: does it keep the specification?" }),
+  "cse331-w8-l21-trap-swap.p": trap("never", { always: "What does javac check about each method's argument? Is the owner's login a String?", sometimes: "Is there any swap of two Strings that javac could tell apart?" }),
+  "cse331-w8-l21-trap-refused.p": trap("sometimes", { always: "What if the decorator prints first, then forwards?", never: "What if it forwards first, then prints?" }),
+  "cse331-w8-l21-trap-override.p": trap("sometimes", { always: "What about a superclass method that never calls the overridden one?", never: "What about a superclass method that calls it? Which version runs?" }),
+  "cse331-w8-l21-trap-start.p": trap("never", { always: "When does a lazy proxy read its file?", sometimes: "Is there a lazy proxy that reads its file at the start?" }),
 };
 (globalThis.WEEK ||= {}).keys = keys;
