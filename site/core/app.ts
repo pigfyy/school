@@ -58,7 +58,7 @@ declare global {
   var renderMathInElement: ((node: HTMLElement, options: KatexOptions) => void) | undefined;
   var katex: object | undefined;
 }
-type KatexOptions = { delimiters: { left: string; right: string; display: boolean }[]; throwOnError: boolean };
+type KatexOptions = { delimiters: { left: string; right: string; display: boolean }[]; throwOnError: boolean; ignoredClasses?: string[] };
 
 const $ = <E extends Element = HTMLElement>(sel: string, root: ParentNode = document) => root.querySelector<E>(sel);
 const $$ = <E extends Element = HTMLElement>(sel: string, root: ParentNode = document) => [...root.querySelectorAll<E>(sel)];
@@ -107,7 +107,17 @@ function glueMath(root: HTMLElement) {
     if (tail && nx instanceof Text) { nx.splitText(tail[0].length); span.append(nx); }
   });
 }
-const renderMath = (node: HTMLElement) => { if (window.renderMathInElement) { window.renderMathInElement(node, KATEX_OPTS); glueMath(node); } };
+const renderMath = (node: HTMLElement, ignoredClasses: string[] = []) => {
+  if (window.renderMathInElement) { window.renderMathInElement(node, { ...KATEX_OPTS, ignoredClasses }); glueMath(node); }
+};
+// A page's math renders the first time it shows. Rendering every page at boot froze the practice midterms,
+// whose 125 pages hold over 6,000 formulas.
+const MATH_DONE = new WeakSet<HTMLElement>();
+function renderPageMath(page: HTMLElement) {
+  if (MATH_DONE.has(page)) return;
+  MATH_DONE.add(page);
+  renderMath(page);
+}
 
 /* =========================================================== toasts (transient; only for save trouble) */
 type ToastKind = "info" | "ok" | "error";
@@ -151,7 +161,7 @@ function specFor(id: string, node?: HTMLElement | null): AnswerSpec {
   if (!spec.choices && d.choices) spec.choices = JSON.parse(d.choices);
   if (spec.tol === undefined && d.tol) spec.tol = d.tol;
   if (spec.allowed === undefined && d.allowed) spec.allowed = d.allowed;
-  spec.messages = { ...(WEEK.messages || {}), ...(spec.messages || {}) };
+  spec.messages = spec.messages ? { ...WEEK.messages, ...spec.messages } : WEEK.messages || {};
   return spec;
 }
 const titleOf = (node: HTMLElement) => (($(".q, h2, p", node) || node).textContent || "").replace(/\s+/g, " ").trim().slice(0, 160);
@@ -167,7 +177,7 @@ function show(id: string) {
   if (shownId) SCROLL.set(shownId, window.scrollY);
   shownId = id;
   const y = SCROLL.get(id) || 0;
-  $$(".page").forEach((p) => p.classList.toggle("is-active", p.id === id));
+  $$(".page").forEach((p) => { p.classList.toggle("is-active", p.id === id); if (p.id === id) renderPageMath(p); });
   $$(".rail a[href^='#']").forEach((a) => {
     if (a.classList.contains("brand")) return;
     if (a.getAttribute("href") === `#${id}`) a.setAttribute("aria-current", "page");
@@ -1113,7 +1123,14 @@ function setupTasks() {
     ($("[data-progress-bar]", page) || first).before(bar);
   });
 }
+// Every task's render asks for this, and it reads every task on the site, so calls in one task paint once at its end.
+let countsQueued = false;
 function refreshCounts() {
+  if (countsQueued) return;
+  countsQueued = true;
+  queueMicrotask(() => { countsQueued = false; paintCounts(); });
+}
+function paintCounts() {
   $$(".task-progress").forEach((bar) => {
     const ids = $$(".task[data-id]", bar.closest(".page")!).map((t) => t.dataset.id!);
     const recs = ids.map((tid) => store.get(tid));
@@ -1304,7 +1321,9 @@ function boot() {
   setupTryIts();
   setupChecks();
   setupQuizzes();
-  renderMath(document.body); // before widgets measure text
+  // Math outside the pages, and on the page that opens, before widgets measure text; show() renders the rest.
+  renderMath(document.body, ["page"]);
+  renderPageMath($(`.page#${CSS.escape(currentId())}`) || $(".page")!);
   $$(CODE_BLOCKS).forEach(formatCode);
   watchCode();
   setupSheets();
