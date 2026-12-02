@@ -7,9 +7,9 @@
 //   3. Every Java step-through (sim.ts PROGRAMS) traced under the debugger (checks/cse331/w07/java/Tracer.java): the
 //      rows of each step, the call stack, every value it states, every line it prints, every exception in flight. A
 //      javac step-through reads rows in order and stops on the row javac refuses.
-//   4. Lecture 19's exchanges against the lecture's own curl runs. Section 7's app (the course's scaffold and solution)
-//      run in Chrome at each stage of the bug hunt: the request, its status and response, the console, the page's
-//      message; and the page script's step-through against the same run.
+//   4. Lecture 19's exchanges against the lecture's own curl runs. Section 7's small pages run in Chrome against the
+//      course's server (its scaffold and solution) at each step of each bug hunt: the request, its status and
+//      response, the console, the page's message; and the page script's step-through against the same run.
 //   5. Every answer key recomputed from runs of the code each item shows, where a run can decide it.
 //   6. Every key grades as correct and every listed wrong answer shows its own feedback; every item has a key and every
 //      key an item. No page points at the slides, and the lesson pages show whole programs (no "..." rows).
@@ -25,7 +25,7 @@ import type { ProgramStep, ProgramTrace } from "../../../site/cse331/w08/sim.ts"
 import { Grader as G } from "../../../site/core/grader.ts";
 import { keys } from "../../../site/cse331/w08/keys.ts";
 import type { JavaObject, JavaValue, TraceRow, TraceState } from "../../tracer.ts";
-import { FIXES, launch, matchesSolution, run, serve, type Seen } from "./app.ts";
+import { FIXES, launch, matchesSolution, run, send, serve, stage, type NetRow, type Seen } from "./app.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "../../..");
@@ -339,37 +339,82 @@ function fitJavac(name: string, T: ProgramTrace) {
   console.log(`exchange: ${counts.exchange || 0} checks against the lecture's runs`);
 }
 const browser = await launch();
+/* Section 7's small pages, run in Chrome against the course's own server. S7 holds what each run showed, by name. */
 const S7: Record<string, Seen> = {};
+// a small page's pre[data-html] or pre[data-script], and the page the server sends: the HTML, then the script (or code
+// given in its place)
+const s7pre = (attr: string, name: string) => { const m = new RegExp(`<pre class="code" data-not-lecture ${attr}="${name}"[^>]*>([\\s\\S]*?)</pre>`).exec(html); return m ? ent(m[1]) : ""; };
+const smallPage = (name: string, script = s7pre("data-script", name)) => `${s7pre("data-html", name)}\n<script>\n${script}\n</script>\n`;
+// a JSON body with its keys in order: the server's Map.of orders them differently from one run to the next
+const sorted = (t: string) => { try { const o = JSON.parse(t); return JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]])); } catch { return t; } };
+const sameRow = (a: NetRow | undefined, b: NetRow | null) => (b === null ? a === undefined : a !== undefined && a.method === b.method && a.path === b.path && a.payload === b.payload && a.status === b.status && sorted(a.response) === sorted(b.response));
+// the server's handleRemove as it stands in a version of FavoriteNumbersApp.java, and without the class's indent
+const handlerIn = (java: string) => /^ {4}private void handleRemove[\s\S]*?^ {4}}$/m.exec(java)![0];
+const outdent = (t: string) => t.replace(/^ {4}/gm, "");
+const indent = (t: string) => t.replace(/^(?=.)/gm, "    ");
+const SERVER = "numbers/FavoriteNumbersApp.java";
+const s7addScript = s7pre("data-script", "doadd");
+const s7pathFixed = s7addScript.replace("'/api/addNumber'", "'/api/add'");
 {
   const bugs = mat("section07/code/solutions/bugs.txt");
   ok("s7", matchesSolution(), "the six fixes, in bugs.txt's order, give the course's solution files (its // SOL comments aside)");
-  ok("s7", (bugs.match(/^\d\. /gm) || []).length === FIXES.length && W.HUNT.map((s) => s.fixes).join() === "0,1,2,3,4,5,6", "a stage after each of bugs.txt's six bugs");
-  const sorted = (t: string) => { try { const o = JSON.parse(t); return JSON.stringify(Object.keys(o).sort().map((k) => [k, o[k]])); } catch { return t; } };
-  for (const s of W.HUNT) {
-    const seen = await run(browser, s.fixes, s.acts);
-    const last = seen.at(-1)!;
-    S7[s.id] = last;
-    const net = last.net.at(-1) ?? null;
-    ok("s7", (net === null) === (s.net === null), `stage ${s.id}: the page shows ${s.net ? "a" : "no"} request; Chrome sent ${JSON.stringify(last.net)}`);
-    if (net && s.net) ok("s7", net.method === s.net.method && net.path === s.net.path && net.payload === s.net.payload && net.status === s.net.status && sorted(net.response) === sorted(s.net.response), `stage ${s.id}: ${JSON.stringify(s.net)}; Chrome: ${JSON.stringify(net)}`);
-    ok("s7", JSON.stringify(last.console) === JSON.stringify(s.console), `stage ${s.id}: console ${JSON.stringify(s.console)}; Chrome: ${JSON.stringify(last.console)}`);
-    ok("s7", last.message === s.message, `stage ${s.id}: message ${JSON.stringify(s.message)}; Chrome: ${JSON.stringify(last.message)}`);
+  ok("s7", (bugs.match(/^\d\. /gm) || []).length === FIXES.length, "bugs.txt lists the six bugs the fixes make");
+  // the hunts: each step's code (the listing with that step's fixes in) run again, and compared with what the step shows
+  for (const [name, H] of Object.entries(W.HUNT)) {
+    const box = new RegExp(`<div class="hunt" data-run="${name}">([\\s\\S]*?)</div>`).exec(html)![1];
+    const src = ent(/ data-src>([\s\S]*?)<\/pre>/.exec(box)![1]);
+    const fixes = [...box.matchAll(/ data-fix="(\w+)" data-(line|after)="(\d+)">([\s\S]*?)<\/pre>/g)].map((m) => ({ name: m[1], where: m[2], n: Number(m[3]), rows: ent(m[4]).split("\n") }));
+    const code = (fixed: string[]) => src.split("\n").flatMap((row, i) => {
+      const on = fixes.filter((f) => fixed.includes(f.name) && f.n === i + 1);
+      return [...(on.find((f) => f.where === "line")?.rows ?? [row]), ...on.filter((f) => f.where === "after").flatMap((f) => f.rows)];
+    }).join("\n");
+    ok("s7", H.steps.every((s) => s.fixed.every((f) => fixes.some((x) => x.name === f))), `${name}: every fix a step names is on the page`);
+    if (H.changes === "server") {
+      ok("s7", code([]) === outdent(handlerIn(stage(0).files[SERVER])), `${name}: the listing is the course's handleRemove, line for line`);
+      ok("s7", code(fixes.map((f) => f.name)) === outdent(handlerIn(stage(FIXES.length).files[SERVER])), `${name}: with its fix in, it is the solution's`);
+    } else ok("s7", src === s7pre("data-script", name), `${name}: the listing is the page's script`);
+    let i = 0;
+    for (const s of H.steps) {
+      i++;
+      const rows = code(s.fixed).split("\n").length;
+      ok("s7", (s.lines ?? []).every((n) => n >= 1 && n <= rows), `${name} step ${i}: its lit rows are in the listing`);
+      if (!s.run) continue;
+      const opts = H.changes === "page" ? { html: smallPage(name, code(s.fixed)) } : { html: smallPage(name), java: (j: string) => j.replace(handlerIn(j), indent(code(s.fixed))) };
+      const seen = await run(browser, FIXES.length, s.run.acts, opts);
+      S7[`${name}${i}`] = seen;
+      ok("s7", seen.net.length <= 1 && sameRow(seen.net[0], s.run.net), `${name} step ${i}: the page shows ${JSON.stringify(s.run.net)}; Chrome sent ${JSON.stringify(seen.net)}`);
+      ok("s7", JSON.stringify(seen.console) === JSON.stringify(s.run.console), `${name} step ${i}: console ${JSON.stringify(s.run.console)}; Chrome: ${JSON.stringify(seen.console)}`);
+      ok("s7", seen.message === s.run.page, `${name} step ${i}: message ${JSON.stringify(s.run.page)}; Chrome: ${JSON.stringify(seen.message)}`);
+    }
   }
-  // the page script's step-through: index.js's own lines, and the values of the first stage's run
-  const js = readFileSync(join(root, "materials/cse331/w08/section07/code/scaffold/static/index.js"), "utf8").split("\n");
-  const shown = [...pageOf("s7-add").matchAll(/<div class="ln"><span class="no">(\d+)<\/span><span class="src">([^\n]*?)<\/span><\/div>/g)].map((r) => [Number(r[1]), ent(r[2]) === " " ? "" : ent(r[2])] as const);
-  ok("s7", shown.length > 20 && shown.every(([n, t]) => js[n - 1] === t), "#s7-add's listing is index.js, line for line at its numbers");
-  const T = W.PROGRAMS.doadd, first = S7.path, req = first.net[0];
-  const at = (n: number) => js[n - 1];
+  // the 4XX page's trace: its script, run as it is
+  const T = W.PROGRAMS.doadd, rows = s7addScript.split("\n"), at = (n: number) => rows[n - 1];
+  const first = await run(browser, FIXES.length, ["load", "click add-btn"], { html: smallPage("doadd") });
+  S7.doadd = first;
+  const req = first.net[0];
   const val = (name: string) => T.steps.flatMap((s) => s.state || []).find(([k]) => k === name)?.[1];
-  ok("s7", val("num") === '"7"' && W.HUNT[0].acts.includes("add 7"), "doadd: num is what was typed, \"7\"");
-  ok("s7", val("the request") === `${req.method} ${req.path}, ${req.payload}` && val("its status") === `${req.status} Not Found` && val("its response") === req.response, `doadd: the request as Chrome sent it: ${JSON.stringify(req)}`);
+  ok("s7", at(4) === "  const num = '7';" && val("num") === '"7"' && val("body") === req.payload, `doadd: num is "7", and the body is what Chrome sent: ${req.payload}`);
+  ok("s7", first.net.length === 1 && val("the request") === `${req.method} ${req.path}, ${req.payload}` && val("its status") === `${req.status} Not Found` && val("its response") === req.response, `doadd: the request as Chrome sent it: ${JSON.stringify(req)}`);
   const threw = T.steps.find((s) => s.threw)!;
   ok("s7", first.message === `Could not reach server: ${threw.threw}` && val("the page's message") === first.message, `doadd: the exception and the page's message are Chrome's: ${first.message}`);
   ok("s7", JSON.stringify(T.steps.flatMap((s) => s.err || [])) === JSON.stringify(first.console), "doadd: the red console line is Chrome's");
   const lineOf = (s: ProgramStep) => Math.max(...W.lineList(s.line));
-  ok("s7", at(lineOf(T.steps[2])) .includes("});") && W.lineList(T.steps[2].line).some((n) => at(n).includes("fetch('/api/addNumber'")) && at(lineOf(threw)).includes("resp.json()") && at(lineOf(T.steps[4])).includes("Could not reach server") && W.lineList(T.steps[4].line).includes(13), "doadd: the steps light the fetch, the json() that throws, and the catch that calls showMessage");
-  console.log(`s7: ${counts.s7 || 0} checks against the app run in Chrome`);
+  ok("s7", at(lineOf(T.steps[0])).includes("URLSearchParams({num})") && at(lineOf(T.steps[1])).includes("fetch('/api/addNumber'") && at(lineOf(threw)).includes("resp.json()") && at(lineOf(T.steps[3])).includes("Could not reach server"), "doadd: the steps light the body, the fetch, the json() that throws, and the catch");
+  // the pair after it: the path fixed, then the field's name too
+  const pair = ent(/<p>Fix the path on line 7[\s\S]*?<div class="pair">([\s\S]*?)<div class="rule">/.exec(pageOf("s7-add"))![1]);
+  const shownJson = [...pair.matchAll(/<code>(\{[^<]*\})<\/code>/g)].map((m) => sorted(m[1]));
+  for (const [label, script, payload] of [["num", s7pathFixed, "num=7"], ["number", s7pathFixed.replace("URLSearchParams({num})", "URLSearchParams({number: num})"), "number=7"]] as const) {
+    const r = await run(browser, FIXES.length, ["load", "click add-btn"], { html: smallPage("doadd", script) });
+    S7[`pair-${label}`] = r;
+    ok("s7", r.net.length === 1 && r.net[0].payload === payload && pair.includes(`Payload <code>${payload}</code>`) && pair.includes(`answers ${r.net[0].status}`) && shownJson.includes(sorted(r.net[0].response)) && pair.includes(`<q>${r.message}</q>`), `#s7-add's pair, ${label}: Chrome sent ${payload}, got ${r.net[0]?.status} ${r.net[0]?.response}, and showed ${r.message}`);
+  }
+  // the table of the section's six bugs: each bug it names is that fix, in the file it says
+  const table = /<table class="plain mini">[\s\S]*?<\/table>/.exec(pageOf("s7-hunt"))![0];
+  const named: [number, string, string, string][] = [[0, "<code>/api/addNumber</code>", "static/index.js", "fetch('/api/addNumber'"], [1, "the field <code>num</code>", "static/index.js", "URLSearchParams({num})"],
+    [2, "Remove never called <code>remove</code>", SERVER, "myFavoriteNumbers.remove(num)"], [3, "Contains had none", "static/index.js", "containsBtn.addEventListener"],
+    [4, "<code>contain-btn</code>", "static/index.js", "'contain-btn'"], [5, "Contains sent a GET with a body", "static/index.js", "method: 'GET'"]];
+  for (const [k, says, file, text] of named) ok("s7", table.includes(says) && FIXES[k].every((f) => f.file === file) && FIXES[k].some((f) => f.from.includes(text) || f.to.includes(text)), `#s7-hunt's table: bug ${k + 1} is ${says}`);
+  console.log(`s7: ${counts.s7 || 0} checks against the small pages run in Chrome on the course's server`);
 }
 
 /* ---------------------------------------------------------------- 5. answer keys */
@@ -429,32 +474,73 @@ const S7: Record<string, Seen> = {};
     for (const [t, v] of [["oneuser", "never"], ["rep", "never"], ["page", "never"]]) keyIs(`cse331-w8-l19-trap-${t}.p`, v);
   }
 
-  // Section 7: the hunt's runs, requests to the fixed server, and page code in Chrome
+  // Section 7: the small pages' runs, requests to the course's server, and the shown code run in Chrome
   {
     const slides = mat("text/section07-slides.txt");
     ok("keys", slides.includes("Server Error (5XX) backend server crashed/threw exception") && mat("section07/code/solutions/bugs.txt").includes("GET: USES QUERY PARAMETER INSTEAD OF BODY"), "the section: 5XX is the server crashing; a GET carries its number in a query");
-    keyIs("cse331-w8-s7-qc-guess", FIXES[0].every((f) => f.file.startsWith("static/")) && S7.field.net[0]?.path === "/api/add" ? "js" : "java");
-    keyIs("cse331-w8-s7-qc-5xx", "server");
-    keyIs("cse331-w8-s7-qc-norow", yn(W.HUNT.filter((s) => s.net === null).some((s) => FIXES[s.fixes].some((f) => !f.file.startsWith("static/")))));
-    keyIs("cse331-w8-s7-qc-payload", S7.field.message === "number is required." ? "required" : S7.field.message);
-    const page = await browser.newPage();
-    keyIs("cse331-w8-s7-qc-shorthand", (await page.evaluate(() => { const count = "3"; return new URLSearchParams({ count }).toString(); })).split("=")[0]);
-    const r8 = (await run(browser, 6, ["load", "remove 8"])).at(-1)!;
-    keyIs("cse331-w8-s7-qc-remove8", r8.net[0]?.status);
+    const setOf = (s: Seen) => JSON.parse(s.net[0].response).set;
+    const { remove1, remove3 } = S7;
+    keyIs("cse331-w8-s7-qc-guess-remove", setOf(remove1) === "[7]" && remove1.message === "SUCCESS, the set is [7]" ? "server" : "page");
     keyIs("cse331-w8-s7-qc-getquery", "query");
-    // requests to the fixed server, sent on their own
-    const { port, stop } = await serve(6);
-    const send = async (method: string, path: string, body?: string) => (await fetch(`http://localhost:${port}${path}`, { method, ...(body ? { body, headers: { "Content-Type": "application/x-www-form-urlencoded" } } : {}) })).status;
-    keyIs("cse331-w8-s7-p-status.path", await send("POST", "/api/adds", "number=7"));
-    keyIs("cse331-w8-s7-p-status.field", await send("POST", "/api/add", "n=7"));
-    keyIs("cse331-w8-s7-p-status.method", await send("GET", "/api/add"));
-    keyIs("cse331-w8-s7-p-status.value", await send("POST", "/api/add", "number=seven"));
-    keyIs("cse331-w8-s7-p-status.ok", await send("POST", "/api/contains", "number=7"));
-    await stop();
-    const body = await page.evaluate(() => { const title = "milk", qty = "2"; return [new URLSearchParams({ title, qty }).toString(), new URLSearchParams({ title, count: qty }).toString()]; });
+    keyIs("cse331-w8-s7-qc-5xx", "server");
+    const page = await browser.newPage();
+    // qc-log: a save() that logs first. Not wired to the button, a click logs nothing; wired, it logs once
+    const logs: string[] = [];
+    page.on("console", (m) => logs.push(m.text()));
+    const savePage = (wired: boolean) => `<button id="save-btn">Save</button>\n<script>\nfunction save() {\n  console.log('save ran');\n  fetch('/api/save', {method: 'GET', body: 'x'});\n}\n${wired ? "document.getElementById('save-btn').addEventListener('click', save);\n" : ""}</script>\n`;
+    const counted: number[] = [];
+    for (const wired of [false, true]) {
+      await page.route("http://save.test/**", (r) => r.fulfill({ status: 200, contentType: "text/html", body: savePage(wired) }));
+      await page.goto("http://save.test/");
+      await page.click("#save-btn");
+      await page.waitForTimeout(200);
+      await page.unroute("http://save.test/**");
+      counted.push(logs.filter((l) => l === "save ran").length);
+    }
+    keyIs("cse331-w8-s7-qc-log", counted.join() === "0,1" ? "never" : counted.join());
+    // qc-fetch400: the check's own code, run on the course's page with the set empty
+    const fetch400 = ent(/data-id="cse331-w8-s7-qc-fetch400"[\s\S]*?<pre class="code" data-not-lecture>([\s\S]*?)<\/pre>/.exec(html)![1]);
+    await run(browser, FIXES.length, ["load"], { then: async (p) => {
+      const out = await p.evaluate(async (src) => {
+        const said: string[] = [], log = console.log;
+        console.log = (...a: unknown[]) => { said.push(a.join(" ")); };
+        await (new Function(`return (async () => {\n${src}\n})();`) as () => Promise<void>)();
+        console.log = log;
+        return said;
+      }, fetch400);
+      keyIs("cse331-w8-s7-qc-fetch400", out.join() === "answered 400" ? "answered" : out.join());
+    } });
+    // requests to the fixed server, sent by the check: nothing below succeeds, so the set stays empty throughout
+    const server = await serve();
+    const r8 = await send(server.port, "POST", "/api/remove", "number=8");
+    keyIs("cse331-w8-s7-qc-why400", r8.status === 400 && JSON.parse(r8.response).message === "Number not in the set!" && setOf(remove3) === "[]" ? "report" : "?");
+    // p-rows: each row's request as its label shows it; the server's own words say what was wrong
+    const cause: Record<string, string> = { "Not Found": "path", "Method Not Allowed": "method", "number is required.": "name", "number is not an integer": "value", "Number not in the set!": "none" };
+    for (const part of ["path", "method", "name", "value", "none"]) {
+      const m = new RegExp(`data-id="cse331-w8-s7-p-rows"[\\s\\S]*?data-part="${part}"[^>]*data-label="<code>(\\w+) (\\S+)</code>, (?:payload <code>([^<]*)</code>|no payload): (\\d+) [^"]+"`).exec(html)!;
+      const r = await send(server.port, m[1], m[2], m[3]);
+      ok("keys", r.status === Number(m[4]), `p-rows ${part}: the row says ${m[4]}; the server answered ${r.status} ${r.response}`);
+      const said = r.response.startsWith("{") ? JSON.parse(r.response).message : r.response;
+      keyIs(`cse331-w8-s7-p-rows.${part}`, cause[said] ?? said);
+    }
+    // p-who: what each version's page sends, and the field its server reads, as the problem shows them
+    const who = [...ent(/data-id="cse331-w8-s7-p-who"[\s\S]*?<\/article>/.exec(html)![0]).matchAll(/URLSearchParams\(\{(\w+): '7'\}\);[\s\S]*?fields\.get\("(\w+)"\);/g)].map((m) => ({ sends: m[1], reads: m[2] }));
+    const fieldLine = 'String number = fields.get("number");';
+    ok("keys", who.length === 2 && stage(FIXES.length).files[SERVER].includes(fieldLine), "p-who: two versions, and the course's server reads the field with that line");
+    const answers: { status: number; response: string }[] = [];
+    for (const v of who) {
+      const s = await serve(FIXES.length, { java: (j) => j.replace(fieldLine, `String number = fields.get("${v.reads}");`) });
+      answers.push(await send(s.port, "POST", "/api/add", `${v.sends}=7`));
+      await s.stop();
+    }
+    const required = '{"status":"ERROR","message":"number is required."}';
+    ok("keys", answers.every((a) => a.status === 400 && sorted(a.response) === sorted(required)), `p-who: both versions get 400 ${required}: ${JSON.stringify(answers)}`);
+    who.forEach((v, i) => keyIs(`cse331-w8-s7-p-who.v${i + 1}`, v.sends !== "number" ? "page" : v.reads !== "number" ? "server" : "?"));
+    keyIs("cse331-w8-s7-p-who.why", "manual");
+    const body = await page.evaluate(() => { const title = "milk", qty = "2"; return [new URLSearchParams({ title, qty }).toString(), new URLSearchParams({ title, count: qty }).toString(), new URLSearchParams({ num: "7" }).toString()]; });
     keyIs("cse331-w8-s7-p-payload.body", body[0] === "title=milk&qty=2" ? "tq" : body[0]);
-    keyIs("cse331-w8-s7-p-payload.count", new URLSearchParams(body[0]).get("count") === null ? "null" : "two");
     keyIs("cse331-w8-s7-p-payload.fix", body[1] === "title=milk&count=2" ? "count" : body[1]);
+    ok("keys", body[2] === "num=7", "p-who: URLSearchParams({num: '7'}) sends num=7");
     // the wiring problem's page, as shown
     const wiring = ent(/data-id="cse331-w8-s7-p-wiring"[\s\S]*?<pre class="code" data-not-lecture>([\s\S]*?)<\/pre>/.exec(html)![1]);
     const errs: string[] = [];
@@ -469,6 +555,7 @@ const S7: Record<string, Seen> = {};
     await page.click("#save-btn");
     await page.waitForTimeout(200);
     keyIs("cse331-w8-s7-p-wiring.row", yn(sent > 0));
+    keyIs("cse331-w8-s7-p-wiring.server", yn(sent > 0));
     // and with the id fixed, the same click does send one: the check above can see a request
     await page.unroute("http://wiring.test/**");
     await page.route("http://wiring.test/**", (r) => { if (r.request().url().endsWith("/api/save")) { sent++; return r.fulfill({ status: 200, body: "ok" }); } return r.fulfill({ status: 200, contentType: "text/html", body: wiring.replace("'savebtn'", "'save-btn'") }); });
@@ -478,18 +565,42 @@ const S7: Record<string, Seen> = {};
     ok("keys", sent === 1, `with the id fixed, Save sends one request (${sent})`);
     await page.close();
     // the GET with a body, on the section server's own page
-    await run(browser, 6, ["load"], async (p) => {
+    await run(browser, FIXES.length, ["load"], { then: async (p) => {
       let finds = 0;
       p.on("request", (q) => { if (q.url().includes("/api/find")) finds++; });
       const name = await p.evaluate(async () => { const id = "4"; try { await fetch("/api/find", { method: "GET", body: new URLSearchParams({ id }) }); return "none"; } catch (err) { return (err as Error).name; } });
       keyIs("cse331-w8-s7-p-getbody.name", name);
       keyIs("cse331-w8-s7-p-getbody.row", yn(finds > 0));
-    });
+    } });
     keyIs("cse331-w8-s7-p-getbody.fix", "query");
-    keyIs("cse331-w8-s7-trap-200.p", S7.remove.net[0].status === 200 && JSON.parse(S7.remove.net[0].response).set === "[7]" && S7.done.net[0].status === 200 ? "sometimes" : "?");
-    keyIs("cse331-w8-s7-trap-norow.p", W.HUNT.filter((s) => s.net === null).every((s) => FIXES[s.fixes].every((f) => f.file.startsWith("static/"))) ? "always" : "?");
-    keyIs("cse331-w8-s7-trap-red.p", S7.path.console.length && S7.path.message.startsWith("Could not reach server") && S7.id.console[0].startsWith("Uncaught TypeError") ? "sometimes" : "?");
-    keyIs("cse331-w8-s7-trap-json.p", S7.path.net[0].response === "Not Found" && S7.field.net[0].response.startsWith("{") ? "sometimes" : "?");
+    // p-field: its page with 7 in the set; then each offered line 7, with 7 in the set and with the set empty
+    const fieldTask = ent(/data-id="cse331-w8-s7-p-field"[\s\S]*?<\/article>/.exec(html)![0]);
+    const f0 = await run(browser, FIXES.length, ["post /api/add number=7", "load", "click contains-btn"], { html: smallPage("field") });
+    const shownRow = /<code>(\w+) (\S+)<\/code>, payload <code>([^<]*)<\/code>, status (\d+), response <code>([^<]*)<\/code>/.exec(fieldTask)!;
+    ok("keys", f0.net.length === 1 && sameRow(f0.net[0], { method: shownRow[1], path: shownRow[2], payload: shownRow[3], status: Number(shownRow[4]), response: shownRow[5] }) && f0.message === "", `p-field: the row and the blank message are Chrome's: ${JSON.stringify(f0)}`);
+    keyIs("cse331-w8-s7-p-field.did", yn(JSON.parse(f0.net[0].response).contained === "Contained!"));
+    keyIs("cse331-w8-s7-p-field.side", f0.message === "" && JSON.parse(f0.net[0].response).contained ? "page" : "server");
+    const fieldScript = s7pre("data-script", "field").split("\n");
+    ok("keys", fieldScript[6] === "  message.textContent = data.message;", "p-field: line 7 is the line that shows the message");
+    const offered = [...ent(/data-part="fix" data-options="([^"]*)"/.exec(/data-id="cse331-w8-s7-p-field"[\s\S]*?<\/article>/.exec(html)![0])![1]).split("|")].map((o) => [o.slice(0, o.indexOf(":")), o.slice(o.indexOf(":") + 1).replace(/<\/?code>/g, "")]);
+    const right: string[] = [];
+    for (const [id, line] of offered) {
+      const script = fieldScript.map((l, i) => (i === 6 ? `  ${line}` : l)).join("\n");
+      const shows = [];
+      for (const acts of [["post /api/add number=7", "load", "click contains-btn"], ["load", "click contains-btn"]]) {
+        const r = await run(browser, FIXES.length, acts, { html: smallPage("field", script) });
+        shows.push(r.message === JSON.parse(r.net[0].response).contained);
+      }
+      if (shows.every(Boolean)) right.push(id);
+    }
+    keyIs("cse331-w8-s7-p-field.fix", right.join());
+    // the traps
+    const down = await run(browser, FIXES.length, ["load", "stop", "click add-btn"], { html: smallPage("doadd", s7pathFixed) });
+    await server.stop();
+    keyIs("cse331-w8-s7-trap-200.p", remove1.net[0].status === 200 && setOf(remove1) === "[7]" && remove3.net[0].status === 200 && setOf(remove3) === "[]" ? "sometimes" : "?");
+    keyIs("cse331-w8-s7-trap-norow.p", W.HUNT.contains.changes === "page" && [1, 2, 3].every((i) => S7[`contains${i}`].net.length === 0) && S7.contains4.net.length === 1 && down.net.length === 1 && down.net[0].status === 0 ? "always" : "?");
+    keyIs("cse331-w8-s7-trap-red.p", S7.doadd.console[0]?.startsWith("Failed to load resource") && S7.doadd.message.startsWith("Could not reach server") && S7.contains2.console[0]?.startsWith("Uncaught TypeError") && S7.contains2.net.length === 0 ? "sometimes" : "?");
+    keyIs("cse331-w8-s7-trap-reach.p", down.message === "Could not reach server: TypeError: Failed to fetch" && S7.doadd.net[0].status === 404 && S7.doadd.message.startsWith("Could not reach server") ? "sometimes" : "?");
   }
 
   // Lecture 20

@@ -13,7 +13,7 @@
   Lectures 19, 20 and 21 have code pages (#l19-code, #l20-code, #l21-code) with the lectures' listings and their line
   numbers.
   Ground truth: checks/cse331/w08/verify.ts compiles and runs every program and terminal, traces every step-through under
-  the debugger, checks the code pages against the notes, runs Section 7's app in Chrome at each stage of the bug hunt,
+  the debugger, checks the code pages against the notes, runs Section 7's small pages in Chrome on the course's server,
   and recomputes every key.
 -->
 <html lang="en">
@@ -56,9 +56,9 @@
       <h2>Section 7: Web app debugging <span class="today" data-date="2026-11-17">Tue Nov 17</span></h2>
       <ol class="modules">
         <li><a href="#s7-goals">What this section is for</a></li>
-        <li><a href="#s7-tabs">Console or Network?</a></li>
-        <li><a href="#s7-add">Add does nothing</a></li>
-        <li><a href="#s7-hunt">The rest of the bug hunt</a></li>
+        <li><a href="#s7-tabs">Did a request go out?</a></li>
+        <li><a href="#s7-add">A 4XX: compare it to the manual</a></li>
+        <li><a href="#s7-hunt">A 200 that's still wrong</a></li>
         <li><a href="#s7-practice">Practice</a></li>
       </ol>
     </div>
@@ -1015,22 +1015,22 @@ System.out.println(Bank.pay(payee, payer, 5));</pre>
 <section class="page" id="s7-goals" data-title="What Section 7 is for">
   <p class="where">Section 7 · <span class="today-chip" data-date="2026-11-17">Tue Nov 17</span> · Web app debugging</p>
   <h1>What this section is for</h1>
-  <p class="lede">A button in a web app does nothing. The bug could be in the HTML, the page's JavaScript, the request it sends, or the Java server. Which tab of the browser's developer tools tells you where to look?</p>
+  <p class="lede">You click a button in a web app and nothing happens. The bug could be in the page's HTML, its JavaScript, the request it sends, or the Java server. What do the browser's developer tools show that tells you which?</p>
 
   <h2>What to come out knowing</h2>
   <ul class="takeaways">
-    <li><strong>Console tab: the page's own code.</strong> Errors in red, and your own <code>console.log</code> lines. "Cannot read properties of null" means an element the code looked for isn't on the page.</li>
-    <li><strong>Network tab: the conversation with the server.</strong> One row per request: method, path, payload, status, and the response.</li>
-    <li><strong>The status says whose move went wrong.</strong> 2XX: done. 4XX: the request was wrong (bad path, wrong method, a missing field). 5XX: the server crashed.</li>
-    <li><strong>No row at all: the request was never sent.</strong> A button with no listener, an error that came first, or a <code>fetch</code> that refused.</li>
-    <li><strong>Read the response.</strong> A 200 can still be wrong, and an error's body often names the problem.</li>
+    <li><strong>First: did a request go out?</strong> The Network tab has one row per request. No row means the server never saw the click, so the bug is in the page: no listener, an element the script didn't find, or a <code>fetch</code> the browser refused.</li>
+    <li><strong>The Console is the page's own code.</strong> Its red lines are the script's errors. "Cannot read properties of null" means the script looked up an element that isn't there.</li>
+    <li><strong>A 4XX: hold the request up to the server's manual.</strong> The manual is the list of requests the server takes. Check the path, the method, and each field's name and value. The side that differs from the manual has the bug.</li>
+    <li><strong>A 200 only says the server answered.</strong> Read the response. Wrong data in it: the server's bug. Right data, wrong page: the page's.</li>
+    <li><strong>Trust the row over the page's message.</strong> A page can say "Could not reach server" about a server that answered.</li>
   </ul>
 
-  <div class="check" data-id="cse331-w8-s7-qc-guess">
-    <p>Guess first: you type 7 and click Add. The Network tab shows <code>POST /api/addNumber</code> with status 404, and the server's manual lists <code>POST /api/add</code>. Is the bug in the page's JavaScript or in the Java server? <a href="#s7-add">Add does nothing</a> answers it.</p>
+  <div class="check" data-id="cse331-w8-s7-qc-guess-remove">
+    <p>Guess first: a page's Remove 7 button should take 7 out of the server's set. You click it, and the page says <q>SUCCESS, the set is [7]</q>. The Network tab has one row: <code>POST /api/remove</code>, payload <code>number=7</code>, status 200, response <code>{"status":"SUCCESS","set":"[7]"}</code>. Is the bug in the page or in the server? <a href="#s7-hunt">A 200 that's still wrong</a> answers it.</p>
     <div class="opts">
-      <label data-option="js"><input type="radio" name="cse331-w8-s7-qc-guess"> The page's JavaScript</label>
-      <label data-option="java"><input type="radio" name="cse331-w8-s7-qc-guess"> The Java server</label>
+      <label data-option="page"><input type="radio" name="cse331-w8-s7-qc-guess-remove"> The page</label>
+      <label data-option="server"><input type="radio" name="cse331-w8-s7-qc-guess-remove"> The server</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -1038,67 +1038,208 @@ System.out.println(Bank.pay(payee, payer, 5));</pre>
 
   <h2>Pages</h2>
   <ol class="goals">
-    <li><a href="#s7-tabs">Console or Network?</a></li>
-    <li><a href="#s7-add">Add does nothing</a></li>
-    <li><a href="#s7-hunt">The rest of the bug hunt</a></li>
+    <li><a href="#s7-tabs">Did a request go out?</a></li>
+    <li><a href="#s7-add">A 4XX: compare it to the manual</a></li>
+    <li><a href="#s7-hunt">A 200 that's still wrong</a></li>
   </ol>
-  <p class="line">Then <a href="#s7-practice">Section 7 practice</a>. The section's app is the course's My Favorite Numbers: a Java server holding a set of ints, and a page that adds, removes, and asks whether the set contains a number. Its six bugs are the worked examples.</p>
+  <p class="line">Then <a href="#s7-practice">Section 7 practice</a>. The section debugged the course's My Favorite Numbers app: a Java server that keeps a set of integers, and a page that adds, removes, and asks whether the set contains a number. It came with six bugs. Each page here takes two of them, in a page of about a dozen lines that runs against the same server.</p>
+  <details class="more">
+    <summary>Opening the developer tools, and what the status codes mean</summary>
+    <p>Right-click the page and choose Inspect (or Ctrl+Shift+I; Cmd+Option+I on a Mac), then pick the Console or Network tab. Click a row in Network to see its Payload (what was sent) and its Response (what came back).</p>
+    <p>Status codes, by first digit: 2XX done; 3XX a redirect (none in this section); 4XX the request was refused (a bad path, a wrong method, a missing or bad field, not allowed); 5XX the server crashed or threw.</p>
+  </details>
   <nav class="pager"></nav>
 </section>
 
 <!-- ================================================================ S7: TABS -->
-<section class="page" id="s7-tabs" data-title="Console or Network?">
+<section class="page" id="s7-tabs" data-title="Did a request go out?">
   <p class="where">Section 7 · <span class="today-chip" data-date="2026-11-17">Tue Nov 17</span></p>
-  <h1>Console or Network?</h1>
-  <div class="prose"><p>Open the developer tools with a right-click on the page and Inspect (or Ctrl+Shift+I, Cmd+Option+I on a Mac). Each card is one thing you'll read there.</p></div>
+  <h1>Did a request go out?</h1>
+  <p class="line">The two tabs this page reads, and the calls in its example. All of them are the browser's own; none was made up for the course.</p>
   <div class="words">
     <div class="word">
-      <h3>Console tab</h3>
-      <p>What the page's JavaScript prints, and its errors in red.</p>
-      <pre class="code" data-not-lecture>console.log("got here", number);
-// Uncaught TypeError: Cannot read properties
-//   of null (reading 'addEventListener')</pre>
-    </div>
-    <div class="word">
       <h3>Network tab</h3>
-      <p>One row per request the page sends, with what came back.</p>
-      <pre class="code" data-not-lecture>POST  /api/add   400
-Payload:  num=7
-Response: {"status":"ERROR", …}</pre>
+      <p>One row for each request the page sends: method, path, payload, status, and the response.</p>
+      <pre class="code" data-not-lecture>POST  /api/contains  200
+Payload:  number=7
+Response: {"status":"SUCCESS","contained":"Contained!"}</pre>
     </div>
     <div class="word">
-      <h3>Status code</h3>
-      <p>The server's three-digit verdict on a request, first digit first.</p>
-      <pre class="code" data-not-lecture>200 OK           // 2XX: done
-404 Not Found    // 4XX: the request is wrong
-500 Server Error // 5XX: the server crashed</pre>
-    </div>
-    <div class="word">
-      <h3>Payload</h3>
-      <p>The fields a request carries in its body, by name.</p>
-      <pre class="code" data-not-lecture>new URLSearchParams({number: "7"})
-// the body: number=7</pre>
-    </div>
-    <div class="word">
-      <h3>Event listener</h3>
-      <p>A function the page runs when something happens to an element, like a click.</p>
-      <pre class="code" data-not-lecture>addBtn.addEventListener('click', doAdd);
-// no listener: a click does nothing at all</pre>
+      <h3>Console tab</h3>
+      <p>What the page's script logs, and its errors, in red.</p>
+      <pre class="code" data-not-lecture>console.log('got here');
+// Uncaught TypeError: Cannot read properties of null</pre>
     </div>
     <div class="word">
       <h3><code>getElementById</code></h3>
-      <p>Finds the element with that id in the HTML, or returns <code>null</code> when there is none.</p>
-      <pre class="code" data-not-lecture>&lt;button id="add-btn"&gt;Add&lt;/button&gt;
-document.getElementById('add-btn')  // the button
-document.getElementById('addbtn')   // null</pre>
+      <p>Finds the element with that id in the HTML, or gives <code>null</code> when there is none.</p>
+      <pre class="code" data-not-lecture>&lt;p id="message"&gt;&lt;/p&gt;
+document.getElementById('message')  // the p
+document.getElementById('msg')      // null</pre>
+    </div>
+    <div class="word">
+      <h3><code>addEventListener</code></h3>
+      <p>Runs a function on each click of an element. With no listener, a click runs nothing.</p>
+      <pre class="code" data-not-lecture>button.addEventListener('click', doContains);</pre>
+    </div>
+    <div class="word">
+      <h3><code>fetch</code> and <code>resp.json()</code></h3>
+      <p><code>fetch</code> sends a request and waits for the answer. <code>resp.json()</code> reads the answer's body as JSON.</p>
+      <pre class="code" data-not-lecture>const resp = await fetch('/api/contains', {method: 'POST', body: body});
+const data = await resp.json();</pre>
+    </div>
+    <div class="word">
+      <h3><code>URLSearchParams</code></h3>
+      <p>Builds a form body from an object's fields.</p>
+      <pre class="code" data-not-lecture>new URLSearchParams({number: '7'})   // number=7</pre>
+    </div>
+  </div>
+
+  <div class="example">
+    <p class="example-head">Worked example: Contains does nothing</p>
+    <p class="example-q">A page has one button, Contains 7. Its server's manual says <code>POST /api/contains</code> checks the integer in the form field <code>number</code>, and answers with a field <code>contained</code>. You click the button and nothing happens. Find the bug.</p>
+    <p class="pic-head">The page's HTML</p>
+    <pre class="code" data-not-lecture data-html="contains">&lt;button id="contains-btn"&gt;Contains 7&lt;/button&gt;
+&lt;p id="message"&gt;&lt;/p&gt;</pre>
+    <div class="hunt" data-run="contains">
+      <pre class="code" data-not-lecture data-script="contains" data-src>const containsBtn = document.getElementById('contain-btn');
+const message = document.getElementById('message');
+
+async function doContains() {
+  const body = new URLSearchParams({number: '7'});
+  const resp = await fetch('/api/contains', {method: 'GET', body: body});
+  const data = await resp.json();
+  message.textContent = data.contained;
+}</pre>
+      <pre class="code" data-not-lecture data-fix="listen" data-after="9">containsBtn.addEventListener('click', doContains);</pre>
+      <pre class="code" data-not-lecture data-fix="id" data-line="1">const containsBtn = document.getElementById('contains-btn');</pre>
+      <pre class="code" data-not-lecture data-fix="post" data-line="6">  const resp = await fetch('/api/contains', {method: 'POST', body: body});</pre>
     </div>
   </div>
 
   <div class="pair">
-    <div><h3>A row in Network, status 4XX</h3><p>The page sent a request and the server answered it. The server read the request and refused it: look at the path, the method and the payload, then the response.</p><p class="verdict yes">The click reached the server</p></div>
-    <div><h3>No row in Network</h3><p>No request left the page. The server can't be the cause of this click's failure. Look in the Console, and at how the button is wired.</p><p class="verdict no">The click never reached the server</p></div>
+    <div><h3>A row in Network, any status</h3><p>The request left the page. Read the row: its status, its payload, and the response.</p><p class="verdict yes">The click got as far as a request</p></div>
+    <div><h3>No row</h3><p>Nothing left the page, so the server can't be why this click failed. Look in the Console, and at how the button is wired.</p><p class="verdict no">The bug is in the page</p></div>
   </div>
 
+  <div class="rule">
+    <p><strong>No row in Network: the bug is in the page.</strong></p>
+    <ul>
+      <li>Nothing in the Console: no listener runs on that click.</li>
+      <li>A red TypeError about <code>null</code>: the script asked for an id the HTML doesn't have, and stopped there.</li>
+      <li>A red TypeError from <code>fetch</code>: the browser refused to send, as it does for a GET with a body.</li>
+    </ul>
+    <p>That's about one click's request. A server can still have bugs this click never reached.</p>
+  </div>
+
+  <div class="check" data-id="cse331-w8-s7-qc-getquery">
+    <p>Quick check: a server's manual lists <code>GET /api/contains</code>, which checks a number. A GET can't carry a body, so where does a page put the number 7?</p>
+    <div class="opts">
+      <label data-option="query"><input type="radio" name="cse331-w8-s7-qc-getquery"> In the URL, as a query string: <code>/api/contains?number=7</code></label>
+      <label data-option="header"><input type="radio" name="cse331-w8-s7-qc-getquery"> In the method: <code>GET 7</code></label>
+      <label data-option="body"><input type="radio" name="cse331-w8-s7-qc-getquery"> In the body anyway, as <code>number=7</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w8-s7-qc-log">
+    <p>Quick check: a Save button does nothing. Network has no row, and the Console nothing in red. You add <code>console.log('save ran');</code> as the first line of <code>save</code>, the function the button should run, and click again. The Console stays empty. What does that tell you?</p>
+    <div class="opts">
+      <label data-option="never"><input type="radio" name="cse331-w8-s7-qc-log"> <code>save</code> never ran: nothing calls it on a click</label>
+      <label data-option="fetch"><input type="radio" name="cse331-w8-s7-qc-log"> <code>save</code> ran, and its <code>fetch</code> failed</label>
+      <label data-option="server"><input type="radio" name="cse331-w8-s7-qc-log"> The server got the request and ignored it</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S7: ADD -->
+<section class="page" id="s7-add" data-title="A 4XX: compare it to the manual">
+  <p class="where">Section 7 · <span class="today-chip" data-date="2026-11-17">Tue Nov 17</span></p>
+  <h1>A 4XX: compare it to the manual</h1>
+  <p class="line">The calls in this page's example, all the browser's own:</p>
+  <div class="words">
+    <div class="word">
+      <h3><code>fetch</code></h3>
+      <p>Sends a request and gives back the answer, whatever its status: a 404 or a 400 doesn't throw. It throws only when no answer comes back, or the browser refuses to send.</p>
+      <pre class="code" data-not-lecture>const resp = await fetch('/api/add', {method: 'POST', body: body});
+resp.status   // 200, 400, 404, …</pre>
+    </div>
+    <div class="word">
+      <h3><code>resp.json()</code></h3>
+      <p>Reads the answer's body as JSON. If the body isn't JSON, it throws a <code>SyntaxError</code>.</p>
+      <pre class="code" data-not-lecture>// body: {"status":"ERROR","message":"number is required."}
+const data = await resp.json();
+data.message   // "number is required."</pre>
+    </div>
+    <div class="word">
+      <h3><code>URLSearchParams</code> and <code>{num}</code></h3>
+      <p>Builds a form body from an object's fields. <code>{num}</code> is JavaScript's short way to write <code>{num: num}</code>: the field is named after the variable.</p>
+      <pre class="code" data-not-lecture>const num = '7';
+new URLSearchParams({num})           // num=7
+new URLSearchParams({number: num})   // number=7</pre>
+    </div>
+  </div>
+
+  <div class="example">
+    <p class="example-head">Worked example: Add 7 fails</p>
+    <p class="example-q">A page's Add 7 button should put 7 in the server's set. The server's manual says <code>POST /api/add</code> adds the integer in the form field <code>number</code>. You click Add 7, and the page says <q>Could not reach server: SyntaxError: Unexpected token 'N', "Not Found" is not valid JSON</q>. The server is running. Find the bug.</p>
+    <p class="pic-head">The page's HTML</p>
+    <pre class="code" data-not-lecture data-html="doadd">&lt;button id="add-btn"&gt;Add 7&lt;/button&gt;
+&lt;p id="message"&gt;&lt;/p&gt;</pre>
+    <div class="code-step" data-program="doadd">
+      <pre class="code" data-not-lecture data-script="doadd">const message = document.getElementById('message');
+
+async function doAdd() {
+  const num = '7';
+  const body = new URLSearchParams({num});
+  try {
+    const resp = await fetch('/api/addNumber', {method: 'POST', body: body});
+    const data = await resp.json();
+    message.textContent = data.message || 'Added ' + num;
+  } catch (err) {
+    message.textContent = 'Could not reach server: ' + err;
+  }
+}
+document.getElementById('add-btn').addEventListener('click', doAdd);</pre>
+    </div>
+  </div>
+
+  <p>Fix the path on line 7 to <code>'/api/add'</code>, and the same click gets further: <code>resp.json()</code> works, and line 9 runs. <code>data.message || 'Added ' + num</code> shows the response's message if it has one (the server's errors do), and <q>Added 7</q> if not. Then it stops on the second bug, the field's name on line 5:</p>
+  <div class="pair">
+    <div><h3><code>new URLSearchParams({num})</code></h3><p>Payload <code>num=7</code>, and the manual wants <code>number</code>. The server answers 400, <code>{"status":"ERROR","message":"number is required."}</code>, and the page shows <q>number is required.</q></p><p class="verdict no">The field is named after the variable</p></div>
+    <div><h3><code>new URLSearchParams({number: num})</code></h3><p>Payload <code>number=7</code>. The server answers 200, <code>{"status":"SUCCESS","set":"[7]"}</code>, and the page shows <q>Added 7</q>.</p><p class="verdict yes">The name the manual asks for</p></div>
+  </div>
+
+  <div class="rule">
+    <p><strong>A 4XX row: hold the request up to the server's manual.</strong></p>
+    <ul>
+      <li>This server answers 404 for a wrong path, 405 for a wrong method, and 400 for a missing or bad field. Fix the side that differs from the manual: here, the page.</li>
+      <li>Read the response. The 400 named the missing field. The 404's plain-text <code>Not Found</code> is why <code>resp.json()</code> threw.</li>
+      <li>The page's message is the page's own words, and it can blame the wrong layer, as "Could not reach server" did here.</li>
+    </ul>
+    <p>A 4XX says the server refused the request, not always that the request was malformed: the same server answers 400 to removing a number that isn't in the set.</p>
+  </div>
+
+  <div class="check" data-id="cse331-w8-s7-qc-fetch400">
+    <p>Quick check: the server's set is empty, so it answers this request with status 400. What does the Console print?</p>
+    <pre class="code" data-not-lecture>try {
+  const body = new URLSearchParams({number: '8'});
+  const resp = await fetch('/api/remove', {method: 'POST', body: body});
+  console.log('answered', resp.status);
+} catch (err) {
+  console.log('threw', err.name);
+}</pre>
+    <div class="opts">
+      <label data-option="answered"><input type="radio" name="cse331-w8-s7-qc-fetch400"> <code>answered 400</code></label>
+      <label data-option="threw"><input type="radio" name="cse331-w8-s7-qc-fetch400"> <code>threw TypeError</code></label>
+      <label data-option="ok"><input type="radio" name="cse331-w8-s7-qc-fetch400"> <code>answered 200</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
   <div class="check" data-id="cse331-w8-s7-qc-5xx">
     <p>Quick check: a request's row shows status 500. Where do you look first?</p>
     <div class="opts">
@@ -1109,133 +1250,80 @@ document.getElementById('addbtn')   // null</pre>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w8-s7-qc-norow">
-    <p>Quick check: you click a button and the Network tab stays empty. Could a bug in the Java server's handler be why this click did nothing?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
-  <nav class="pager"></nav>
-</section>
-
-<!-- ================================================================ S7: ADD -->
-<section class="page" id="s7-add" data-title="Add does nothing">
-  <p class="where">Section 7 · <span class="today-chip" data-date="2026-11-17">Tue Nov 17</span></p>
-  <h1>Add does nothing</h1>
-
-  <div class="example">
-    <p class="example-head">Worked example: the first bug</p>
-    <p class="example-q">You start the app, type 7 and click Add. The page says <q>Could not reach server: SyntaxError: Unexpected token 'N', "Not Found" is not valid JSON</q>, and 7 isn't in the set. The server is running. Find the bug.</p>
-    <p class="note">This is the course's <code>index.js</code>, with its line numbers: <code>showMessage</code> and the Add button's handler, <code>doAdd</code>. The server's manual lists <code>POST /api/add</code>, which "adds the integer in the form field <code>number</code>". Every value below is from the app run in Chrome.</p>
-    <div class="code-step" data-program="doadd">
-      <pre class="code listing" data-js="doadd"><div class="ln"><span class="no">12</span><span class="src">function showMessage(msg) {</span></div>
-<div class="ln"><span class="no">13</span><span class="src">    messageEl.textContent = msg || '';</span></div>
-<div class="ln"><span class="no">14</span><span class="src">}</span></div>
-<div class="ln gap"><span class="no"></span><span class="src"> </span></div>
-<div class="ln"><span class="no">31</span><span class="src">async function doAdd() {</span></div>
-<div class="ln"><span class="no">32</span><span class="src">    const num = numberInput.value.trim();</span></div>
-<div class="ln"><span class="no">33</span><span class="src">    if (!num) {</span></div>
-<div class="ln"><span class="no">34</span><span class="src">        showMessage('Number is required.');</span></div>
-<div class="ln"><span class="no">35</span><span class="src">        return;</span></div>
-<div class="ln"><span class="no">36</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">37</span><span class="src"> </span></div>
-<div class="ln"><span class="no">38</span><span class="src">    let data;</span></div>
-<div class="ln"><span class="no">39</span><span class="src">    try {</span></div>
-<div class="ln"><span class="no">40</span><span class="src">        const resp = await fetch('/api/addNumber', {</span></div>
-<div class="ln"><span class="no">41</span><span class="src">            method: 'POST',</span></div>
-<div class="ln"><span class="no">42</span><span class="src">            body: new URLSearchParams({num})</span></div>
-<div class="ln"><span class="no">43</span><span class="src">        });</span></div>
-<div class="ln"><span class="no">44</span><span class="src">        data = await resp.json();</span></div>
-<div class="ln"><span class="no">45</span><span class="src">    } catch (err) {</span></div>
-<div class="ln"><span class="no">46</span><span class="src">        showMessage('Could not reach server: ' + err);</span></div>
-<div class="ln"><span class="no">47</span><span class="src">        return;</span></div>
-<div class="ln"><span class="no">48</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">49</span><span class="src"> </span></div>
-<div class="ln"><span class="no">50</span><span class="src">    if (data &amp;&amp; data.status === 'ERROR') {</span></div>
-<div class="ln"><span class="no">51</span><span class="src">        showMessage(data.message || 'Could not add number.');</span></div>
-<div class="ln"><span class="no">52</span><span class="src">        return;</span></div>
-<div class="ln"><span class="no">53</span><span class="src">    }</span></div>
-<div class="ln"><span class="no">54</span><span class="src"> </span></div>
-<div class="ln"><span class="no">55</span><span class="src">    showMessage('Added "' + num + '".');</span></div>
-<div class="ln"><span class="no">56</span><span class="src">    renderSet(data.set);</span></div>
-<div class="ln"><span class="no">57</span><span class="src">    numberInput.value = '';</span></div>
-<div class="ln"><span class="no">58</span><span class="src">}</span></div></pre>
-    </div>
-  </div>
-
-  <p>After that fix, the same click gets further, and stops on the second bug:</p>
-  <div class="pair">
-    <div><h3><code>new URLSearchParams({num})</code></h3><p>Payload <code>num=7</code>. The server looks for <code>number</code>, finds none, and answers 400 with <code>{"status":"ERROR","message":"number is required."}</code>.</p><p class="verdict no">The field has the variable's name</p></div>
-    <div><h3><code>new URLSearchParams({number})</code></h3><p>Payload <code>number=7</code>. 200, with <code>{"status":"SUCCESS","set":"[7]"}</code>, and the page shows 7.</p><p class="verdict yes">The name the manual asks for</p></div>
-  </div>
-  <p class="note"><code>{num}</code> is JavaScript shorthand for <code>{num: num}</code>: the field takes the variable's name. The fix renames the variable to <code>number</code>.</p>
-
-  <div class="rule">
-    <p><strong>A click that fails: read the Network row, then the Console.</strong></p>
-    <ul>
-      <li>Check the row against the server's manual: the path, the method, the payload's field names.</li>
-      <li>Read the response body. The server's 400 named the missing field; the 404's plain "Not Found" is why <code>resp.json()</code> threw.</li>
-      <li>The page's message is the page's own words, built from whatever went wrong first. It can point you at the wrong layer: "Could not reach server" here, though the server answered.</li>
-    </ul>
-  </div>
-
-  <div class="check" data-id="cse331-w8-s7-qc-payload">
-    <p>Quick check: the path is fixed to <code>/api/add</code>, but the payload still reads <code>num=7</code>. What does the page's message say?</p>
-    <div class="opts">
-      <label data-option="required"><input type="radio" name="cse331-w8-s7-qc-payload"> <q>number is required.</q></label>
-      <label data-option="added"><input type="radio" name="cse331-w8-s7-qc-payload"> <q>Added "7".</q></label>
-      <label data-option="reach"><input type="radio" name="cse331-w8-s7-qc-payload"> <q>Could not reach server: …</q></label>
-    </div>
-    <div class="row"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
-  <div class="check" data-id="cse331-w8-s7-qc-shorthand">
-    <p>Quick check: <code>const count = "3";</code> then <code>new URLSearchParams({count})</code>. Fill in the body it sends.</p>
-    <div class="row"><span class="gap"><input type="text" aria-label="The field's name" placeholder="name"><code>=3</code></span><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
   <nav class="pager"></nav>
 </section>
 
 <!-- ================================================================ S7: HUNT -->
-<section class="page" id="s7-hunt" data-title="The rest of the bug hunt">
+<section class="page" id="s7-hunt" data-title="A 200 that's still wrong">
   <p class="where">Section 7 · <span class="today-chip" data-date="2026-11-17">Tue Nov 17</span></p>
-  <h1>The rest of the bug hunt</h1>
+  <h1>A 200 that's still wrong</h1>
 
   <div class="example">
-    <p class="example-head">Worked example: Remove and Contains</p>
-    <p class="example-q">Add works now. Remove says it removed 7, but 7 is still on the page, and Contains does nothing at all. Fix one bug at a time, and after each fix, look again.</p>
-    <p class="note">Each stage is the app with the bugs before it fixed, run in Chrome; the first two are the bugs on <a href="#s7-add">Add does nothing</a>. Pick a stage to see what the two tabs and the page show, what that tells you, and the fix.</p>
-    <div class="hunt" data-first="2"></div>
+    <p class="example-head">Worked example: Remove 7 says it worked</p>
+    <p class="example-q">The server's set holds 7. A page's Remove 7 button should take it out, and the server's manual says <code>POST /api/remove</code> removes the integer in the form field <code>number</code>. You click it, and the page says <q>SUCCESS, the set is [7]</q>. Is the bug in the page or in the server?</p>
+    <p class="line">The page's HTML and its script. <code>fetch</code> sends the request, and <code>resp.json()</code> reads the answer's JSON body.</p>
+    <pre class="code" data-not-lecture data-html="remove">&lt;button id="remove-btn"&gt;Remove 7&lt;/button&gt;
+&lt;p id="message"&gt;&lt;/p&gt;</pre>
+    <pre class="code" data-not-lecture data-script="remove">const message = document.getElementById('message');
+
+async function doRemove() {
+  const body = new URLSearchParams({number: '7'});
+  const resp = await fetch('/api/remove', {method: 'POST', body: body});
+  const data = await resp.json();
+  message.textContent = data.status + ', the set is ' + data.set;
+}
+document.getElementById('remove-btn').addEventListener('click', doRemove);</pre>
+    <p class="line">The server's handler for <code>POST /api/remove</code> is the course's own, from <code>FavoriteNumbersApp.java</code>. What its calls do:</p>
+    <div class="words">
+      <div class="word"><h3><code>parseNumber(exchange)</code></h3><p>The server's own helper. It reads the field <code>number</code> from the request. If that's missing or not an integer, it answers 400 itself and returns <code>null</code>.</p></div>
+      <div class="word"><h3><code>sendJson(exchange, status, map)</code></h3><p>The server's own helper. It answers with that status, and the map as a JSON object.</p>
+        <pre class="code" data-not-lecture>sendJson(exchange, 200, Map.of("status", "SUCCESS"));
+// answers 200 {"status":"SUCCESS"}</pre></div>
+      <div class="word"><h3><code>Map.of(k1, v1, k2, v2)</code></h3><p>Java's own: a map that can't change, from keys and values in turn.</p></div>
+      <div class="word"><h3><code>myFavoriteNumbers</code></h3><p>The server's set, a <code>MutableIntSet</code> (the section's set ADT). <code>remove(n)</code> takes n out and returns <code>true</code>, or returns <code>false</code> if n wasn't there. Its <code>toString()</code> is <code>[7]</code>.</p></div>
+    </div>
+    <div class="hunt" data-run="remove">
+      <pre class="code" data-src>private void handleRemove(HttpExchange exchange) throws IOException {
+    Integer num = parseNumber(exchange);
+    if (num == null) {
+        return;
+    }
+
+    sendJson(exchange, 200, Map.of("status", "SUCCESS", "set", myFavoriteNumbers.toString()));
+}</pre>
+      <pre class="code" data-fix="remove" data-line="7">    if (myFavoriteNumbers.remove(num)) {
+        sendJson(exchange, 200, Map.of("status", "SUCCESS", "set", myFavoriteNumbers.toString()));
+    } else {
+        sendJson(exchange, 400, Map.of("status", "ERROR", "message", "Number not in the set!"));
+    }</pre>
+    </div>
+  </div>
+
+  <div class="pair">
+    <div><h3>The response's set still has 7</h3><p>The server itself says 7 is there. A page that shows 7 is drawing what it was sent.</p><p class="verdict">The server's bug</p></div>
+    <div><h3>The response's set is <code>[]</code>, the page still shows 7</h3><p>The server did its job. The page didn't draw the new set, or drew something else.</p><p class="verdict">The page's bug</p></div>
   </div>
 
   <div class="rule">
-    <p><strong>Where to look, by what the tabs show.</strong></p>
+    <p><strong>Where to look, by what the tabs show.</strong> The last column is the section's app and its six bugs.</p>
     <div class="table-wrap"><table class="plain mini">
-      <tr><th>You see</th><th>Look at</th></tr>
-      <tr><td>No row in Network, nothing in Console</td><td>The wiring: is there a listener for this button?</td></tr>
-      <tr><td>No row, a red error in Console</td><td>The line it names: <code>null</code> is an id the HTML doesn't have</td></tr>
-      <tr><td>No row, an error in the page's message</td><td>The <code>fetch</code> call: it refused before sending</td></tr>
-      <tr><td>A 4XX row</td><td>The request against the manual: path, method, field names</td></tr>
-      <tr><td>A 200 row with the wrong data</td><td>The server's handler: the page drew what it was sent</td></tr>
+      <tr><th>You see</th><th>Look at</th><th>The section's bug</th></tr>
+      <tr><td>No row, nothing in the Console</td><td>Whether a listener is added for that button</td><td>Contains had none</td></tr>
+      <tr><td>No row; red, reading a property of <code>null</code></td><td>The id the script asks for, against the HTML</td><td><code>contain-btn</code> for <code>contains-btn</code></td></tr>
+      <tr><td>No row; a TypeError from <code>fetch</code></td><td>The request's method and body</td><td>Contains sent a GET with a body</td></tr>
+      <tr><td>A 4XX row</td><td>The request against the manual: path, method, field names and values</td><td>The path <code>/api/addNumber</code>; the field <code>num</code></td></tr>
+      <tr><td>A 200 row, wrong data in the response</td><td>The server's handler</td><td>Remove never called <code>remove</code></td></tr>
+      <tr><td>A 200 row, right data, wrong page</td><td>The page's code that draws the response</td><td>none</td></tr>
+      <tr><td>A 5XX row</td><td>The server's terminal, for the exception</td><td>none</td></tr>
     </table></div>
   </div>
 
-  <div class="check" data-id="cse331-w8-s7-qc-remove8">
-    <p>Quick check: all six bugs fixed, and the set is empty. You type 8 and click Remove. What status does the Network row show?</p>
+  <div class="check" data-id="cse331-w8-s7-qc-why400">
+    <p>Quick check: the fixed handler answers 400, <code>{"status":"ERROR","message":"Number not in the set!"}</code>, when you remove a number that isn't in the set. Why not answer 200 with the set unchanged?</p>
     <div class="opts">
-      <label data-option="400"><input type="radio" name="cse331-w8-s7-qc-remove8"> 400</label>
-      <label data-option="200"><input type="radio" name="cse331-w8-s7-qc-remove8"> 200</label>
-      <label data-option="404"><input type="radio" name="cse331-w8-s7-qc-remove8"> 404</label>
-    </div>
-    <div class="row"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
-  <div class="check" data-id="cse331-w8-s7-qc-getquery">
-    <p>Quick check: the section's extra task makes Contains a GET. A GET has no body, so where does the number go?</p>
-    <div class="opts">
-      <label data-option="query"><input type="radio" name="cse331-w8-s7-qc-getquery"> In the path, as a query: <code>/api/contains?number=7</code></label>
-      <label data-option="header"><input type="radio" name="cse331-w8-s7-qc-getquery"> In the method: <code>GET 7</code></label>
-      <label data-option="body"><input type="radio" name="cse331-w8-s7-qc-getquery"> Still in the body, as <code>number=7</code></label>
+      <label data-option="report"><input type="radio" name="cse331-w8-s7-qc-why400"> So the page can tell the user nothing was removed: the answer says what happened</label>
+      <label data-option="throws"><input type="radio" name="cse331-w8-s7-qc-why400"> Because <code>remove</code> throws when the number isn't there</label>
+      <label data-option="noset"><input type="radio" name="cse331-w8-s7-qc-why400"> Because a 200 answer has to change the set</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -1247,66 +1335,14 @@ document.getElementById('addbtn')   // null</pre>
 <section class="page" id="s7-practice" data-title="Section 7 practice">
   <p class="where">Section 7 · <span class="today-chip" data-date="2026-11-17">Tue Nov 17</span></p>
   <h1>Section 7 practice</h1>
-  <div class="prose"><p>Small pieces of a web app, one idea each. Every status, payload and error message here came from running the code: the requests against the section's server, the page code in Chrome.</p></div>
+  <div class="prose"><p>Small pages and requests, one idea each. Every status, payload, response and error here came from running the code: the requests against the section's Java server, the pages in Chrome.</p></div>
   <div data-progress-bar></div>
 
-  <h2 class="practice-group">Statuses</h2>
-  <p class="note">Lessons: <a href="#s7-tabs">Console or Network?</a>, <a href="#s7-add">Add does nothing</a></p>
-  <article class="task side" data-id="cse331-w8-s7-p-status" data-part-checks>
-    <h2>1. Four requests, four statuses</h2>
-    <p class="prompt">Section 7's app, with all six of its bugs fixed. The server keeps one set of integers, empty at the start; the page adds, removes and looks up numbers by sending the requests in the manual on the left. The manual's last three lines say what status a request gets when something is wrong; anything else gets 200. Each request below is sent on its own to the fresh server. What status does each get?</p>
-    <pre class="code" data-not-lecture> *   POST /api/add      adds the integer in the form field "number"
- *   POST /api/remove   removes the integer in the form field "number"
- *   POST /api/contains checks the integer in the form field "number"
- *
- * Invalid numbers get status 400 and an error message.
- * A GET of an /api path gets 405, Method Not Allowed.
- * Any other path gets 404.</pre>
-    <div class="answer-spec" data-part="path" data-options="200:200|400:400|404:404|405:405" data-label="<code>POST /api/adds</code> with <code>number=7</code>"></div>
-    <div class="answer-spec" data-part="field" data-options="200:200|400:400|404:404|405:405" data-label="<code>POST /api/add</code> with <code>n=7</code>"></div>
-    <div class="answer-spec" data-part="method" data-options="200:200|400:400|404:404|405:405" data-label="<code>GET /api/add</code>"></div>
-    <div class="answer-spec" data-part="value" data-options="200:200|400:400|404:404|405:405" data-label="<code>POST /api/add</code> with <code>number=seven</code>"></div>
-    <div class="answer-spec" data-part="ok" data-options="200:200|400:400|404:404|405:405" data-label="<code>POST /api/contains</code> with <code>number=7</code>"></div>
-    <ol class="hints">
-      <li>The server first matches the path, then the method, then reads the field <code>number</code> and parses it.</li>
-    </ol>
-    <div class="solution"><div class="steps"><ol>
-      <li><code>/api/adds</code> is no path the server has: 404.</li>
-      <li>The path is right, but there's no field <code>number</code>: 400, "number is required."</li>
-      <li>The path is right, the method isn't: 405.</li>
-      <li><code>number</code> is there but isn't an int: 400, "number is not an integer".</li>
-      <li>Contains on an empty set isn't an error: 200, with <code>"contained":"Not contained!"</code>.</li>
-      <li class="answer">404; 400; 405; 400; 200.</li>
-    </ol></div></div>
-  </article>
-
-  <h2 class="practice-group">Payloads</h2>
-  <p class="note">Lesson: <a href="#s7-add">Add does nothing</a></p>
-  <article class="task side" data-id="cse331-w8-s7-p-payload" data-part-checks>
-    <h2>2. A field by another name</h2>
-    <p class="prompt">A shopping page sends an item and how many. Its server's manual says <code>POST /api/items</code> takes the fields <code>title</code> and <code>count</code>.</p>
-    <pre class="code" data-not-lecture>const title = 'milk';
-const qty = '2';
-const body = new URLSearchParams({title, qty});</pre>
-    <div class="answer-spec" data-part="body" data-options="tq:&lt;code&gt;title=milk&amp;qty=2&lt;/code&gt;|tc:&lt;code&gt;title=milk&amp;count=2&lt;/code&gt;|vals:&lt;code&gt;milk&amp;2&lt;/code&gt;" data-label="<code>body.toString()</code> is"></div>
-    <div class="answer-spec" data-part="count" data-options="null:&lt;code&gt;null&lt;/code&gt;|two:&lt;code&gt;&quot;2&quot;&lt;/code&gt;" data-label="On the server, <code>fields.get(&quot;count&quot;)</code> is"></div>
-    <div class="answer-spec" data-part="fix" data-options="count:&lt;code&gt;new URLSearchParams({title, count: qty})&lt;/code&gt;|qty:&lt;code&gt;new URLSearchParams({title, qty: count})&lt;/code&gt;" data-label="Which line sends what the manual asks for?"></div>
-    <ol class="hints">
-      <li><code>{title, qty}</code> is shorthand for <code>{title: title, qty: qty}</code>.</li>
-    </ol>
-    <div class="solution"><div class="steps"><ol>
-      <li>Each shorthand field takes its variable's name: <code>title=milk&amp;qty=2</code>.</li>
-      <li>There is no field named <code>count</code> in that body, so the server's map has no such key: <code>null</code>. (The Network tab's payload shows it at a glance.)</li>
-      <li><code>count: qty</code> names the field <code>count</code> and gives it <code>qty</code>'s value. The other line reads a variable <code>count</code> that doesn't exist.</li>
-      <li class="answer"><code>title=milk&amp;qty=2</code>; <code>null</code>; <code>{title, count: qty}</code>.</li>
-    </ol></div></div>
-  </article>
-
-  <h2 class="practice-group">Wiring</h2>
-  <p class="note">Lessons: <a href="#s7-tabs">Console or Network?</a>, <a href="#s7-hunt">The rest of the bug hunt</a></p>
+  <h2 class="practice-group">Did a request go out?</h2>
+  <p class="note">Lesson: <a href="#s7-tabs">Did a request go out?</a></p>
   <article class="task side" data-id="cse331-w8-s7-p-wiring" data-part-checks>
-    <h2>3. A button that never answers</h2>
-    <p class="prompt">A page's HTML and its whole script. The page loads, then you click Save.</p>
+    <h2>1. A Save button that never answers</h2>
+    <p class="prompt">This is a whole page, its HTML and its script. The page loads, then you click Save. (<code>getElementById</code> gives the element with that id, or <code>null</code>; <code>addEventListener</code> runs a function on each click; <code>fetch</code> sends a request.)</p>
     <pre class="code" data-not-lecture>&lt;button id="save-btn"&gt;Save&lt;/button&gt;
 &lt;script&gt;
   const saveBtn = document.getElementById('savebtn');
@@ -1315,20 +1351,23 @@ const body = new URLSearchParams({title, qty});</pre>
     <div class="answer-spec" data-part="found" data-options="null:&lt;code&gt;null&lt;/code&gt;|button:the Save button" data-label="<code>saveBtn</code> is"></div>
     <div class="answer-spec" data-part="console" data-options="null:&lt;code&gt;Uncaught TypeError: Cannot read properties of null (reading 'addEventListener')&lt;/code&gt;|none:Nothing|fail:&lt;code&gt;Failed to load resource: … 404 (Not Found)&lt;/code&gt;" data-label="When the page loads, the Console shows"></div>
     <div class="answer-spec" data-part="row" data-label="Does clicking Save put a row in the Network tab?"></div>
+    <div class="answer-spec" data-part="server" data-label="Could a change to the server alone make Save work?"></div>
     <ol class="hints">
       <li>Compare the id in the HTML with the one the script asks for, letter by letter.</li>
+      <li>If no request leaves the page, what can the server do about it?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
       <li>The HTML says <code>save-btn</code>; the script asks for <code>savebtn</code>. No element has that id: <code>null</code>.</li>
       <li>Calling a method on <code>null</code> throws, as the page loads: "Cannot read properties of null (reading 'addEventListener')".</li>
       <li>The listener was never added, so a click runs nothing: no request, no row.</li>
-      <li class="answer"><code>null</code>; the TypeError; no.</li>
+      <li>No request reaches the server, so nothing the server does can help. The fix is in the page: ask for <code>'save-btn'</code>.</li>
+      <li class="answer"><code>null</code>; the TypeError; no; no.</li>
     </ol></div></div>
   </article>
 
   <article class="task side" data-id="cse331-w8-s7-p-getbody" data-part-checks>
-    <h2>4. A GET with a body</h2>
-    <p class="prompt">A page looks a record up by id. The server's manual says <code>GET /api/find</code> takes the id as a query, <code>?id=…</code>.</p>
+    <h2>2. A GET with a body</h2>
+    <p class="prompt">A page looks a record up by its id. The server's manual says <code>GET /api/find</code> takes the id in the URL's query string, the part after <code>?</code>: <code>/api/find?id=4</code>. (<code>{id}</code> is short for <code>{id: id}</code>; <code>encodeURIComponent(s)</code> escapes <code>s</code> for a URL, so a space becomes <code>%20</code>.)</p>
     <pre class="code" data-not-lecture>const id = '4';
 try {
   await fetch('/api/find', {method: 'GET', body: new URLSearchParams({id})});
@@ -1339,13 +1378,119 @@ try {
     <div class="answer-spec" data-part="row" data-label="Is there a row for it in the Network tab?"></div>
     <div class="answer-spec" data-part="fix" data-options="query:&lt;code&gt;fetch('/api/find?id=' + encodeURIComponent(id))&lt;/code&gt;|post:&lt;code&gt;fetch('/api/find', {method: 'POST', body: new URLSearchParams({id})})&lt;/code&gt;" data-label="Which call matches the manual?"></div>
     <ol class="hints">
-      <li>Section 7's last bug: a GET can't carry a body. Who refuses it, the browser or the server?</li>
+      <li>A GET can't carry a body. Who refuses it: the browser or the server?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
       <li>The browser's <code>fetch</code> refuses a GET with a body before sending anything: a <code>TypeError</code> ("Request with GET/HEAD method cannot have body").</li>
       <li>Nothing was sent, so there's no row.</li>
-      <li>The manual wants a GET with the id in the query. A POST would get past <code>fetch</code>, but it isn't what the manual lists, so this server would refuse it.</li>
+      <li>The manual wants a GET with the id in the query string. A POST would get past <code>fetch</code>, but the manual doesn't list one, so the server would refuse it.</li>
       <li class="answer"><code>TypeError</code>; no; the query string.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">A 4XX</h2>
+  <p class="note">Lesson: <a href="#s7-add">A 4XX: compare it to the manual</a></p>
+  <article class="task side" data-id="cse331-w8-s7-p-rows" data-part-checks>
+    <h2>3. Five rows, five diagnoses</h2>
+    <p class="prompt">A server keeps a set of integers, empty at the start. Its manual is beside this. Each row below is one request a page sent to the server, fresh each time, as the Network tab shows it. What's wrong with each request?</p>
+    <pre class="code" data-not-lecture>POST /api/add
+  adds the integer in the form field "number"
+POST /api/remove
+  removes the integer in the form field "number";
+  answers 400 if it isn't in the set</pre>
+    <div class="answer-spec" data-part="path" data-options="path:The path|method:The method|name:A field's name|value:A field's value|none:Nothing: the server just says no" data-label="<code>POST /api/adds</code>, payload <code>number=7</code>: 404 Not Found"></div>
+    <div class="answer-spec" data-part="method" data-options="path:The path|method:The method|name:A field's name|value:A field's value|none:Nothing: the server just says no" data-label="<code>GET /api/add</code>, no payload: 405 Method Not Allowed"></div>
+    <div class="answer-spec" data-part="name" data-options="path:The path|method:The method|name:A field's name|value:A field's value|none:Nothing: the server just says no" data-label="<code>POST /api/add</code>, payload <code>n=7</code>: 400 Bad Request"></div>
+    <div class="answer-spec" data-part="value" data-options="path:The path|method:The method|name:A field's name|value:A field's value|none:Nothing: the server just says no" data-label="<code>POST /api/add</code>, payload <code>number=seven</code>: 400 Bad Request"></div>
+    <div class="answer-spec" data-part="none" data-options="path:The path|method:The method|name:A field's name|value:A field's value|none:Nothing: the server just says no" data-label="<code>POST /api/remove</code>, payload <code>number=8</code>: 400 Bad Request"></div>
+    <ol class="hints">
+      <li>Hold each row up to the manual: the path, then the method, then the field's name, then its value.</li>
+      <li>The set starts empty.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><code>/api/adds</code> isn't in the manual: the path. 404 says the server has nothing there.</li>
+      <li>The path is right, but the manual lists only POST: the method. 405 says so.</li>
+      <li>The manual's field is <code>number</code>, not <code>n</code>: the name. The response says "number is required."</li>
+      <li><code>seven</code> isn't an integer: the value. The response says "number is not an integer".</li>
+      <li>The request matches the manual exactly. 8 isn't in the empty set, and the manual says that gets 400: "Number not in the set!"</li>
+      <li class="answer">The path; the method; the field's name; its value; nothing.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task side" data-id="cse331-w8-s7-p-who" data-part-checks>
+    <h2>4. Who fixes a 400?</h2>
+    <p class="prompt">Two versions of an app get the same answer: 400, <code>{"status":"ERROR","message":"number is required."}</code>. The server's manual says <code>POST /api/add</code> adds the integer in the form field <code>number</code>. Beside this: what each version's page sends, and the line where its server reads the field. (<code>fields</code> maps each form field's name to its value; <code>get</code> gives <code>null</code> for a name that isn't there, and the server then answers this 400.)</p>
+    <pre class="code" data-not-lecture>// Version 1: the page
+const body = new URLSearchParams({num: '7'});
+fetch('/api/add', {method: 'POST', body: body});
+// Version 1: the server
+String number = fields.get("number");</pre>
+    <pre class="code" data-not-lecture>// Version 2: the page
+const body = new URLSearchParams({number: '7'});
+fetch('/api/add', {method: 'POST', body: body});
+// Version 2: the server
+String number = fields.get("num");</pre>
+    <div class="answer-spec" data-part="v1" data-options="page:The page|server:The server" data-label="Version 1: which side do you fix?"></div>
+    <div class="answer-spec" data-part="v2" data-options="page:The page|server:The server" data-label="Version 2: which side do you fix?"></div>
+    <div class="answer-spec" data-part="why" data-options="manual:Which side differs from the manual|status:The status code|easier:Whichever side is quicker to change" data-label="What decided it?"></div>
+    <ol class="hints">
+      <li>Both rows show 400 and the same response. What differs is the payload.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Version 1 sends <code>num=7</code>; the manual says <code>number</code>. The page broke the manual: fix the page.</li>
+      <li>Version 2 sends <code>number=7</code>, as the manual says. Its server reads <code>num</code>, so the server broke the manual: fix the server.</li>
+      <li>The status and the response are the same in both, so they can't decide it. The manual is the spec both sides were written against, and other pages and tests rely on it too.</li>
+      <li class="answer">The page; the server; which side differs from the manual.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task side" data-id="cse331-w8-s7-p-payload" data-part-checks>
+    <h2>5. A field by another name</h2>
+    <p class="prompt">A shopping page sends an item and how many. Its server's manual says <code>POST /api/items</code> takes the form fields <code>title</code> and <code>count</code>. (<code>URLSearchParams</code> builds a form body from an object's fields; <code>{title, qty}</code> is short for <code>{title: title, qty: qty}</code>.)</p>
+    <pre class="code" data-not-lecture>const title = 'milk';
+const qty = '2';
+const body = new URLSearchParams({title, qty});
+fetch('/api/items', {method: 'POST', body: body});</pre>
+    <div class="answer-spec" data-part="body" data-options="tq:&lt;code&gt;title=milk&amp;qty=2&lt;/code&gt;|tc:&lt;code&gt;title=milk&amp;count=2&lt;/code&gt;|vals:&lt;code&gt;milk&amp;2&lt;/code&gt;" data-label="The Network tab's payload is"></div>
+    <div class="answer-spec" data-part="fix" data-options="count:&lt;code&gt;new URLSearchParams({title, count: qty})&lt;/code&gt;|qty:&lt;code&gt;new URLSearchParams({title, qty: count})&lt;/code&gt;" data-label="Which line sends what the manual asks for?"></div>
+    <ol class="hints">
+      <li>Write the shorthand out in full first.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Each shorthand field takes its variable's name: <code>title=milk&amp;qty=2</code>. The manual's <code>count</code> isn't there.</li>
+      <li>In <code>{count: qty}</code>, the name comes first and the value second: the field <code>count</code>, with <code>qty</code>'s value. The other line reads a variable <code>count</code> that doesn't exist.</li>
+      <li class="answer"><code>title=milk&amp;qty=2</code>; <code>{title, count: qty}</code>.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">A 200</h2>
+  <p class="note">Lesson: <a href="#s7-hunt">A 200 that's still wrong</a></p>
+  <article class="task side" data-id="cse331-w8-s7-p-field" data-part-checks>
+    <h2>6. A 200 and a blank message</h2>
+    <p class="prompt">The server's set holds 7. This page's Contains 7 button should say whether 7 is in it. You click it, and the page's message stays blank. The Network tab has one row: <code>POST /api/contains</code>, payload <code>number=7</code>, status 200, response <code>{"status":"SUCCESS","contained":"Contained!"}</code>. (<code>resp.json()</code> reads the answer's JSON body into an object.)</p>
+    <pre class="code" data-not-lecture data-html="field">&lt;button id="contains-btn"&gt;Contains 7&lt;/button&gt;
+&lt;p id="message"&gt;&lt;/p&gt;</pre>
+    <pre class="code" data-not-lecture data-script="field">const message = document.getElementById('message');
+
+async function doContains() {
+  const body = new URLSearchParams({number: '7'});
+  const resp = await fetch('/api/contains', {method: 'POST', body: body});
+  const data = await resp.json();
+  message.textContent = data.message;
+}
+document.getElementById('contains-btn').addEventListener('click', doContains);</pre>
+    <div class="answer-spec" data-part="did" data-label="Did the server answer the question?"></div>
+    <div class="answer-spec" data-part="side" data-options="page:The page|server:The server" data-label="Which side has the bug?"></div>
+    <div class="answer-spec" data-part="fix" data-options="contained:&lt;code&gt;message.textContent = data.contained;&lt;/code&gt;|status:&lt;code&gt;message.textContent = data.status;&lt;/code&gt;|fallback:&lt;code&gt;message.textContent = 'Contained!';&lt;/code&gt;" data-label="In place of <code>message.textContent = data.message;</code>, which line fixes it?"></div>
+    <ol class="hints">
+      <li>Read the response first. Which of its fields holds the answer?</li>
+      <li>For the fix, think about a click when 7 isn't in the set, too.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>The response's <code>contained</code> is <code>Contained!</code>: the server answered, and answered right.</li>
+      <li>The page reads <code>data.message</code>, a field this response doesn't have. It reads as <code>undefined</code>, which <code>textContent</code> shows as nothing. The bug is in the page.</li>
+      <li><code>data.contained</code> shows the server's answer. <code>data.status</code> shows SUCCESS either way. <code>'Contained!'</code> shows Contained! even when the response says Not contained!.</li>
+      <li class="answer">Yes; the page; <code>data.contained</code>.</li>
     </ol></div></div>
   </article>
 
@@ -1354,22 +1499,22 @@ try {
   <article class="task" data-id="cse331-w8-s7-trap-200" data-part-checks data-compact>
     <h2>A request whose Network row shows 200 did what the user asked.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. The third bug: Remove 7 got 200 and SUCCESS, but the set in the response still held 7, because the handler never called <code>remove</code>.</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. A remove handler that answers 200, <code>{"status":"SUCCESS","set":"[7]"}</code>, without ever calling <code>remove</code> leaves 7 in the set. A 200 says the server answered without an error; whether it did the job is in the response.</li></ol></div></div>
   </article>
   <article class="task" data-id="cse331-w8-s7-trap-norow" data-part-checks data-compact>
-    <h2>If a click puts no row in the Network tab, the cause is on the page's side: its HTML or its JavaScript.</h2>
+    <h2>If a click puts no row in the Network tab, the cause is in the page: its HTML or its script.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Always: with no request sent, the server never saw the click. The app's three such bugs were a missing listener, a wrong id, and a GET with a body, all in the page.</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always. No request left the browser, so the server never saw the click. Even a request to a server that's down gets a row, marked failed. The page-side causes: no listener, a listener added to <code>null</code>, a <code>fetch</code> the browser refused.</li></ol></div></div>
   </article>
   <article class="task" data-id="cse331-w8-s7-trap-red" data-part-checks data-compact>
     <h2>A red line in the Console means the page's script stopped running.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. "Uncaught TypeError" stops the script where it was thrown. But "Failed to load resource: … 404" is red too, and in the first bug the script went on, caught the next error, and wrote the page's message.</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. An uncaught TypeError, like reading a property of <code>null</code>, stops the script there. But Chrome also prints a red "Failed to load resource: … 404 (Not Found)" for every request that gets an error status, and the script goes on: <code>fetch</code> handed back the response as usual.</li></ol></div></div>
   </article>
-  <article class="task" data-id="cse331-w8-s7-trap-json" data-part-checks data-compact>
-    <h2>The section's server answers a 4XX status with a JSON body.</h2>
+  <article class="task" data-id="cse331-w8-s7-trap-reach" data-part-checks data-compact>
+    <h2>A <code>catch</code> around <code>fetch(…)</code> and <code>resp.json()</code> runs only when the request never reached the server.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. Its 400s are JSON, <code>{"status":"ERROR", …}</code>. Its 404 and 405 are plain text, "Not Found" and "Method Not Allowed", which is why the first bug's <code>resp.json()</code> threw.</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. With the server down, <code>fetch</code> throws <code>TypeError: Failed to fetch</code>, and the request really didn't arrive. But a 404 whose body is the plain text <code>Not Found</code> did reach the server, and <code>resp.json()</code> throws a <code>SyntaxError</code> into the same catch.</li></ol></div></div>
   </article>
   <nav class="pager"></nav>
 </section>

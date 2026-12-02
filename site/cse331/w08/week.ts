@@ -8,8 +8,9 @@
                                 panel is "What javac knows". The console starts with the terminal's command
      .walk                      a worked example's own picture, lit one step at a time (as week 7's)
      .exchange[data-session]    requests to a server and its answers (W8Sim.EXCHANGES), one at a time
-     .hunt                      Section 7's bug hunt (W8Sim.HUNT): pick a stage, see what the browser's tabs show */
-import type { HuntStage } from "./sim.ts";
+     .hunt[data-run]            Section 7's bug hunts (W8Sim.HUNT): a small page's code, run again after each fix, with what
+                                the browser's Network and Console tabs and the page show */
+import type { HuntRun } from "./sim.ts";
 const week = (globalThis.WEEK ||= {});
 week.widgets = function ({ $, $$, el, trace }) {
   const W = window.W8Sim;
@@ -41,11 +42,9 @@ week.widgets = function ({ $, $$, el, trace }) {
   $$(".code-step[data-program]").forEach((box) => {
     const name = box.dataset.program!, P = W.PROGRAMS[name];
     const page = box.closest(".page")!;
-    // Section 7's page script: a listing with index.js's own line numbers, run as it is
+    // Section 7's page scripts: the pre[data-script] inside, its rows numbered from 1, run as it is
     if (P.lang === "js") {
-      const rows = $$(".ln", $("pre.code.listing[data-js]", box)!).map((r) => { const c = r.cloneNode(true) as HTMLElement; if (!r.classList.contains("gap")) c.dataset.line = $(".no", r)!.textContent; return c; });
-      const pre = el("pre", { class: "code excerpt" }, ...rows);
-      splitIndent(pre);
+      const pre = numbered(rowsOf($("pre[data-script]", box)!).map((nodes) => ({ nodes })));
       trace(box, { pre, intro: P.start, valuesTitle: P.values, steps: P.steps.map((s) => ({ lines: W.lineList(s.line), state: s.state, note: s.note, err: s.err, flight: s.threw, frames: s.stack?.map(frame) })) });
       return;
     }
@@ -123,39 +122,64 @@ week.widgets = function ({ $, $$, el, trace }) {
     show();
   });
 
-  /* =========================================================== Section 7: the bug hunt */
-  $$(".hunt").forEach((box) => {
-    const chips = el("div", { class: "choice-btns pick-chips", role: "group", "aria-label": "Which stage" });
-    const click = el("p", { class: "hunt-click" });
-    const net = el("div", { class: "hunt-net" });
-    const con = el("pre", { class: "hunt-con" });
-    const msg = el("p", { class: "hunt-msg" });
-    const look = el("p", { class: "hunt-look" });
-    const fix = el("p", { class: "hunt-fix" });
-    const pick = (s: HuntStage) => {
-      $$(".chip", chips).forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.v === s.id)));
-      click.replaceChildren(el("strong", { text: "You do: " }), s.click);
-      net.replaceChildren(s.net
-        ? el("table", { class: "plain mini net-tab" },
-            el("thead", {}, el("tr", {}, ...["Method", "Path", "Status", "Payload", "Response"].map((h) => el("th", { text: h })))),
-            el("tbody", {}, el("tr", {}, el("td", { text: s.net.method }), el("td", {}, el("code", { text: s.net.path })),
-              el("td", { class: `st${String(s.net.status)[0]}`, text: String(s.net.status) }), el("td", {}, el("code", { text: s.net.payload })), el("td", {}, el("code", { text: s.net.response })))))
-        : el("p", { class: "hunt-none", text: "No request: the Network tab stays empty." }));
-      con.replaceChildren(...(s.console.length ? s.console.map((l) => el("span", { class: "hunt-err", text: l })) : [el("span", { class: "tr-empty", text: "nothing in the Console" })]));
-      msg.replaceChildren(el("strong", { text: "The page says: " }), s.message ? el("q", { text: s.message }) : "nothing new");
-      look.innerHTML = s.look;
-      fix.innerHTML = s.fix;
+  /* =========================================================== Section 7: a small page, run again after each fix */
+  // A highlighted pre.code's rows, each a copy of its nodes; and rows put back together as a listing numbered from 1.
+  function rowsOf(p: HTMLElement) { return $$(":scope > .line", p).map((l) => [...l.cloneNode(true).childNodes]); }
+  function numbered(rows: { nodes: Node[]; cls?: string }[]) {
+    const pre = el("pre", { class: "code excerpt" }, ...rows.map((r, i) => el("div", { class: r.cls ? `ln ${r.cls}` : "ln", "data-line": String(i + 1) },
+      el("span", { class: "no", text: String(i + 1) }), el("span", { class: "src" }, ...(r.nodes.length ? r.nodes : [" "])))));
+    splitIndent(pre);
+    return pre;
+  }
+  // .hunt[data-run] holds the code its steps change, pre[data-src], and a pre[data-fix="name"] for each fix: data-line="n"
+  // puts its rows in place of row n of data-src, data-after="n" adds them after row n. A step's fixed rows are marked.
+  $$(".hunt[data-run]").forEach((box) => {
+    const H = W.HUNT[box.dataset.run!];
+    const src = $("pre[data-src]", box)!;
+    const fixes = $$("pre[data-fix]", box);
+    [src, ...fixes].forEach((p) => { p.hidden = true; });
+    const code = (fixed: string[], lit: number[]) => {
+      const on = fixes.filter((p) => fixed.includes(p.dataset.fix!));
+      const rows: { nodes: Node[]; cls?: string }[] = [];
+      rowsOf(src).forEach((nodes, i) => {
+        const swap = on.find((p) => Number(p.dataset.line) === i + 1);
+        rows.push(...(swap ? rowsOf(swap).map((n) => ({ nodes: n, cls: "fixed" })) : [{ nodes }]));
+        on.filter((p) => Number(p.dataset.after) === i + 1).forEach((p) => rows.push(...rowsOf(p).map((n) => ({ nodes: n, cls: "fixed" }))));
+      });
+      lit.forEach((n) => { if (rows[n - 1]) rows[n - 1].cls = `${rows[n - 1].cls ?? ""} hl`.trim(); });
+      return numbered(rows);
     };
-    W.HUNT.forEach((s) => {
-      const b = el("button", { class: "chip", type: "button", "data-v": s.id, "aria-pressed": "false", text: s.label });
-      b.addEventListener("click", () => pick(s));
-      chips.append(b);
-    });
-    box.append(chips, click,
+    const listing = el("div", { class: "hunt-code" });
+    const did = el("p", { class: "hunt-do" });
+    const net = el("pre", { class: "hunt-net" });
+    const con = el("pre", { class: "hunt-con" });
+    const page = el("p", { class: "hunt-page" });
+    const note = el("p", { class: "walk-note", "aria-live": "polite" });
+    const seen = el("div", { class: "hunt-seen" }, did,
       el("div", { class: "hunt-grid" },
         el("div", {}, el("p", { class: "pic-head", text: "Network tab" }), net),
         el("div", {}, el("p", { class: "pic-head", text: "Console tab" }), con)),
-      msg, look, fix);
-    pick(W.HUNT[Number(box.dataset.first ?? 0)]);
+      page);
+    const showRun = (r: HuntRun, again: boolean) => {
+      did.replaceChildren(el("strong", { text: "You do: " }), again ? "nothing new; another look at the same run." : r.do);
+      // the row as the Network tab shows it when you click it: the request and status, then its payload and response
+      net.replaceChildren(...(r.net
+        ? [el("span", { class: "hunt-line" }, `${r.net.method}  ${r.net.path}  `, el("strong", { class: `st${String(r.net.status)[0]}`, text: String(r.net.status) })),
+           el("span", { class: "hunt-line", text: `Payload:  ${r.net.payload}` }),
+           el("span", { class: "hunt-line", text: `Response: ${r.net.response}` })]
+        : [el("span", { class: "tr-empty", text: "no request: the Network tab is empty" })]));
+      con.replaceChildren(...(r.console.length ? r.console.map((l) => el("span", { class: "hunt-err", text: l })) : [el("span", { class: "tr-empty", text: "nothing in the Console" })]));
+      page.replaceChildren(el("strong", { text: "The page's message: " }), r.page ? el("q", { text: r.page }) : "blank");
+    };
+    const { bar, show } = stepBar(H.steps.length, (k) => {
+      const s = H.steps[k - 1];
+      listing.replaceChildren(el("p", { class: "pic-head", text: H.changes === "page" ? "The page's script" : "The server's handler" }), code(s ? s.fixed : [], s?.lines ?? []));
+      const last = H.steps.slice(0, k).reverse().find((t) => t.run)?.run;
+      seen.hidden = !last;
+      if (last) showRun(last, !s.run);
+      note.innerHTML = s ? s.note : H.start;
+    });
+    box.append(listing, el("div", { class: "walk-say" }, bar, note), seen);
+    show();
   });
 };
