@@ -5,6 +5,16 @@ pages here, check them, commit and deploy. Dot never touches this code or the de
 Saved answers go to the site's Neon database on purpose: Dot reads them to make review material (Dot's read access to Neon is
 not set up yet). Don't hide or encrypt them.
 
+## Questions about the course right now
+
+For any question about dates, deadlines, meetings, exams, grading or what an exam covers, start with
+`bun tools/live.ts <course>`. It fetches the course site's calendar, task and exam pages (in `site/courses.ts`, gently)
+and reads the last two weeks of Ed through the signed-in browser (`--days N` for more), then prints them. Run it
+yourself before you answer; don't answer from `materials/` and don't offer to check. `materials/` holds snapshots
+saved when a week was built, and staff post changes on Ed first (on Dec 1 a 12-day-old calendar put the CSE 331
+project meeting on the wrong day; Ed had the real booking window). For grades or due times, also check Gradescope or
+Canvas with the `authenticated-browser` skill. If the tool can't reach Ed or the site, say so in your answer.
+
 ## Layout
 
 ```
@@ -29,6 +39,8 @@ server/app.ts               the API: sign-in, sign-out, saved answers (merge + c
 server/db.ts, schema.sql    the database: Neon in production, PGlite on this machine
 api/index.ts, vercel.json   Vercel's entry for /api/* and its routing
 tools/build.ts              builds dist/, the deployed site: site/ with each .ts compiled to .js (`bun run build`)
+tools/live.ts               a course's current facts: its live site pages and recent Ed posts (see above)
+tools/hooks/course-facts.ts reminds agents that read logistics in materials/ to run tools/live.ts (.claude/settings.json)
 tools/serve.ts              the site on this machine, saving included (`bun dev`); compiles each .ts on request
 tools/db.ts                 users and the schema: setup, add-user, list-users, import
 tests/check.ts              one browser check for the whole site (builds and typechecks first)
@@ -57,7 +69,7 @@ it. Adding to a week that already exists is the same job: add the new sessions t
 1. `tools/ingest.sh <zip or folder> <course> <week>` puts the files in `materials/<course>/<week>/` and text copies in
    `text/`. If the materials are on the course website instead of in a zip, download them into a folder first and
    run the script on it; record each URL in `materials/<course>/<week>/sources.json`. Read `text/`. Open a PDF or
-   slide image only when its text is garbled.
+   slide image only when its text is garbled. Fetch from course servers gently (next section).
 2. Use the `course-teaching-site` skill for what the pages contain and how they look. Start from the course's
    previous week: copy its `index.html` as the shape and replace the content. Write the week's scripts as `week.ts`,
    `keys.ts`, `sim.ts`; the page's script tags name those `.ts` files.
@@ -75,6 +87,19 @@ it. Adding to a week that already exists is the same job: add the new sessions t
 
 Keep it simple. New behavior that every week needs goes in `core/` once. A week only adds content and its own
 widgets. Don't add per-week stores, graders, test harnesses, export bundles or integration docs.
+
+### Fetching from course servers
+
+A burst of requests to `courses.cs.washington.edu` got this machine's IP blocked for over an hour, which also locked
+the user out of their own course sites. The block covers the whole connection, not just the agent, so:
+
+- One request at a time, at least 2 seconds apart. No parallel `curl`, no `xargs -P`, no loops without a `sleep`, and
+  no more than about 30 requests in one job.
+- Never guess file names. Follow links from a page that lists them (the quarter's `exams.html`, schedule, calendar),
+  or ask the user for the page. For past quarters, try the Web Archive (`web.archive.org`) before the course server.
+- The same rules bind every subagent: put them in its brief, and never have two agents fetch from one server at once.
+- If requests start timing out, refusing connections or returning 403/429, stop. Don't retry in a loop. Tell the user
+  the server is blocking you and carry on with what you already have.
 
 ## Running it locally
 
@@ -97,3 +122,11 @@ build (`bun tools/build.ts`, from `vercel.json`), serves `dist/` and sends `/api
 `server/schema.sql`, run `bun tools/db.ts setup` before the deploy.
 
 Live site: https://cse-study-pigfy.vercel.app (Vercel project `cse-study`, Neon database `cse-study` through the Vercel integration)
+
+## Rules and what enforces them
+
+| Rule | Enforced by |
+|---|---|
+| Course facts (dates, deadlines, meetings, exams, scope) come from the live site and Ed, not `materials/` | `tools/live.ts` is the one way to get them; the `tools/hooks/course-facts.ts` hook says so when a tool call reads logistics in `materials/`; `tests/course-facts.test.ts` replays the Dec 1 lookups |
+| A course's site pages and Ed id live in `site/courses.ts` | `Course` type requires `pages` and `ed`; `bun run typecheck` |
+| Fetch course servers one request at a time, 2 s apart | `tools/live.ts` does; elsewhere only "Fetching from course servers" (judgment) |
