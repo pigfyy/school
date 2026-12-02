@@ -542,76 +542,153 @@ const S7: Record<string, Seen> = {};
     for (const [t, v] of [["private", "never"], ["newobj", "sometimes"], ["clients", "always"], ["intern", "always"]]) keyIs(`cse331-w8-l20-trap-${t}.p`, v);
   }
 
-  // Lecture 21
+  // Lecture 21. Reasoning keys, from the notes: Bloch's four-or-more rule, an adapter only for a class we can't change,
+  // a decorator may change only what the specification leaves open (exercise 3), Bloch's form pays when parts are
+  // optional (exercise 2), and a lazy proxy that loads every time breaks only its own comment (exercise 4).
   {
-    const deco = PROGS.decorator.cmds[0].out;
-    keyIs("cse331-w8-l21-qc-guess", deco.filter((l) => l === "log: join ada").length);
+    const notes = mat("text/lecture21-notes.txt");
+    // the plain pre.code blocks inside one check or task, in order
+    const preIn = (id: string) => [...new RegExp(`data-id="${id}"[\\s\\S]*?(?:<p class="feedback"|</article>)`).exec(html)![0].matchAll(/<pre class="code" data-not-lecture>([\s\S]*?)<\/pre>/g)].map((x) => ent(x[1]));
+    keyIs("cse331-w8-l21-qc-guess-compiles", made(classes("LoudCounter"), "").ok ? "yes" : "spec");
+
+    // builder
+    ok("keys", JSON.stringify(PROGS.positional.cmds[0].out) === JSON.stringify(["bob signs ada's book: hi ada", "ada signs bob's book: hi ada"]) && PROGS.positional.P.b.ok, "the swapped constructor call compiles and signs bob's book");
     const msg = classes("Message");
-    keyIs("cse331-w8-l21-qc-typo", yn(made(msg, 'System.out.println(new Message.Builder().auther("bob").owner("ada").text("hi").build());').ok));
-    const tw = made(msg, 'System.out.println(new Message.Builder().author("bob").owner("ada").text("hi").author("cy").build());').out[0];
-    keyIs("cse331-w8-l21-qc-twice", tw?.split(" ")[0]);
+    const unchecked = msg.replace(/\n {12}if \(author == null[\s\S]*?\n {12}}/, "");
+    ok("keys", unchecked !== msg && !unchecked.includes("IllegalStateException") && preIn("cse331-w8-l21-qc-nocheck")[0] === "Message build() {\n    return new Message(this);\n}", "qc-nocheck shows build() as the builder has it, without its check");
+    const call = preIn("cse331-w8-l21-qc-nocheck")[1];
+    const nc = made(unchecked, `System.out.println(${call});`);
+    keyIs("cse331-w8-l21-qc-nocheck", !nc.ok ? "javac" : nc.threw ? "throws" : nc.out[0] === "bob signs null's book: hi ada" ? "null" : nc.out[0]);
+    ok("keys", made(msg, `${call};`).threw === "IllegalStateException", "with its check, build() throws for the same call");
+    ok("keys", notes.includes("Bloch suggests one when a\nconstructor would take four or more parameters"), "the notes: a builder for four or more parameters");
+    keyIs("cse331-w8-l21-qc-when", "account");
     const r1 = refusal("class Message {\n    Message(String author, String owner, String text) {\n    }\n}", 'new Message("bob", "hi ada");');
     ok("keys", r1?.msg.startsWith("constructor Message in class Message cannot be applied to given types"), `a constructor call with a part left out doesn't compile: ${r1?.msg}`);
-    const dq = `${classes("DequeHelpQueue")}\n\n${classes("DequeQueue")}`;
-    keyIs("cse331-w8-l21-qc-empty", made(dq, "new DequeQueue().next();").threw === "NoSuchElementException" ? "throws" : "null");
+    const outside = refusal(msg, "Message.Builder b = new Message.Builder();\nMessage m = new Message(b);");
+    ok("keys", outside?.msg === "Message(Builder) has private access in Message" && made(msg, 'Message.Builder b = new Message.Builder();\nSystem.out.println(b.author("bob").owner("ada").text("hi ada").build());').out[0] === "bob signs ada's book: hi ada", `the builder cards: new Message(b) outside Message: ${outside?.msg}; the chain builds`);
+    const swapB = made(msg,'System.out.println(new Message.Builder().author("ada").owner("bob").text("hi").build());');
+    keyIs("cse331-w8-l21-trap-swap.p", swapB.ok ? "never" : "always");
+
+    // adapter: the cards' claims, the run without the check, and the checks
+    const deq = made("", 'ArrayDeque<String> d = new ArrayDeque<String>();\nd.addLast("ada");\nd.addLast("bob");\nSystem.out.println(d.removeFirst());\nSystem.out.println(d);\nArrayDeque<String> e = new ArrayDeque<String>();\ne.addLast("ada");\ne.addLast("ada");\nSystem.out.println(e);\nSystem.out.println(e.contains("ada"));\nArrayDeque<String> f = new ArrayDeque<String>();\nf.addLast("ada");\nf.addLast("bob");\nList<String> copy = new ArrayList<String>(f);\ncopy.add("cy");\nSystem.out.println(copy);\nSystem.out.println(f);\nnew ArrayDeque<String>().removeFirst();');
+    ok("keys", deq.out.join("|") === "ada|[bob]|[ada, ada]|true|[ada, bob, cy]|[ada, bob]" && deq.threw === "NoSuchElementException", `the ArrayDeque cards: ${deq.out} ${deq.threw}`);
     const noCheck = runs("adapter", (b) => b);
     ok("keys", noCheck.out.join() === "refused: ada,[ada]", "the adapter refuses the second join");
     const without = made(`${classes("DequeHelpQueue")}\n\n${classes("DequeQueue").replace("        if (deque.contains(netid)) {\n            throw new IllegalArgumentException(netid);\n        }\n", "")}`, ent(/data-run="adapter"[^>]*>([\s\S]*?)<\/pre>/.exec(html)![1]));
     ok("keys", without.ok && without.out.join() === "[ada, ada]" && PROGS.adapter.P.display[13].includes("if (deque.contains(netid))") && PROGS.adapter.P.display[15].trim() === "}", `without rows 14 to 16, it compiles and prints [ada, ada]: ${without.out}`);
     ok("keys", refusal(classes("DequeHelpQueue"), "HelpQueue q = new ArrayDeque<String>();")?.msg === "incompatible types: ArrayDeque<String> cannot be converted to HelpQueue", "an ArrayDeque isn't a HelpQueue");
-    keyIs("cse331-w8-l21-qc-methods", yn(made(`${classes("DequeHelpQueue")}\n\nclass Ours {\n    public void join(String netid) {\n    }\n\n    public String next() {\n        return null;\n    }\n\n    public List<String> waiting() {\n        return null;\n    }\n}`, "HelpQueue q = new Ours();").ok));
+    keyIs("cse331-w8-l21-qc-methods", yn(made(classes("Robot"), "Speaker s = new Robot();").ok));
+    const lineQ = "interface HelpQueue {\n    void join(String netid);\n}\n\nclass LineQueue {\n    public void join(String netid) {\n    }\n}";
+    const own = made(lineQ.replace("class LineQueue {", "class LineQueue implements HelpQueue {"), 'HelpQueue q = new LineQueue();\nq.join("ada");');
+    const cast = made(lineQ, 'HelpQueue q = (HelpQueue) new LineQueue();\nq.join("ada");');
+    ok("keys", own.ok && !own.threw && cast.ok && cast.threw === "ClassCastException" && notes.includes("When the class is our own, we\ncan write implements HelpQueue on it instead."), `with implements it works; the cast compiles and throws ${cast.threw}; the notes say so`);
+    keyIs("cse331-w8-l21-qc-own", "implements");
+
+    // decorator
     const two = classes("TwoQueue"), logq = classes("LoggingQueue");
     const strict = two.replace("    public void join(String netid) {\n        queue.add(netid);", "    public void join(String netid) {\n        if (queue.contains(netid)) {\n            throw new IllegalArgumentException(netid);\n        }\n        queue.add(netid);");
-    const thr = made(`${strict}\n\n${logq}`, 'HelpQueue q = new LoggingQueue(new ListQueue());\nq.join("ada");\ntry {\n    q.join("ada");\n} catch (IllegalArgumentException e) {\n}');
     ok("keys", strict !== two, "the throwing ListQueue differs");
+    const twice = 'HelpQueue q = new LoggingQueue(new ListQueue());\nq.join("ada");\ntry {\n    q.join("ada");\n} catch (IllegalArgumentException e) {\n}';
+    const thr = made(`${strict}\n\n${logq}`, twice);
+    const joinShown = preIn("cse331-w8-l21-qc-throws")[0];
+    ok("keys", logq.includes(joinShown.split("\n").map((l) => `    ${l}`).join("\n")), "qc-throws shows LoggingQueue's join as the page's class has it");
     keyIs("cse331-w8-l21-qc-throws", yn(thr.out.length > 1));
-    keyIs("cse331-w8-l21-qc-three", made(`${two}\n\n${logq}`, 'HelpQueue q = new LoggingQueue(new LoggingQueue(new LoggingQueue(new ListQueue())));\nq.join("ada");').out.length);
+    const around = made(`${two}\n\n${logq}`, preIn("cse331-w8-l21-qc-around")[0]);
+    keyIs("cse331-w8-l21-qc-around", JSON.stringify(around.out) === '["log: join ada"]' ? "ada" : JSON.stringify(around.out));
     const noForward = made(`${two}\n\n${logq.replace("        inner.join(netid);\n", "")}`, 'HelpQueue q = new LoggingQueue(new ListQueue());\nq.join("ada");\nq.next();');
     ok("keys", noForward.ok && noForward.out[0] === "log: join ada" && noForward.threw === "IndexOutOfBoundsException", `without the forward, it compiles, logs the join, and next throws: ${noForward.out} ${noForward.threw}`);
+    const stacked = made(`${two}\n\n${logq}`, 'HelpQueue q = new LoggingQueue(new LoggingQueue(new ListQueue()));\nq.join("ada");');
+    ok("keys", stacked.out.join() === "log: join ada,log: join ada", `two LoggingQueues log each join twice: ${stacked.out}`);
+    const printFirst = logq.replace('        inner.join(netid);\n        System.out.println("log: join " + netid);', '        System.out.println("log: join " + netid);\n        inner.join(netid);');
+    const pf = made(`${strict}\n\n${printFirst}`, twice);
+    ok("keys", printFirst !== logq && pf.out.length === 2, `printing first logs the refused join too: ${pf.out}`);
+    keyIs("cse331-w8-l21-trap-refused.p", thr.out.length === 1 && pf.out.length === 2 ? "sometimes" : "?");
+
+    // wrap it or extend it
     const direct = made(`${classes("JoinAllQueue").replace("            join(netid);", "            queue.add(netid);")}\n\n${classes("LoggingListQueue")}`, 'new LoggingListQueue().joinAll(List.of("ada", "bob"));');
-    keyIs("cse331-w8-l21-qc-nojoinall", direct.out.length);
     const wrapped = made(`interface HelpQueue {\n    void join(String netid);\n    void joinAll(List<String> netids);\n}\n\n${classes("JoinAllQueue").replace("class ListQueue {", "class ListQueue implements HelpQueue {")}\n\nclass LoggingQueue implements HelpQueue {\n    private HelpQueue inner = new ListQueue();\n    public void join(String netid) {\n        inner.join(netid);\n        System.out.println("log: join " + netid);\n    }\n    public void joinAll(List<String> netids) {\n        inner.joinAll(netids);\n        for (String netid : netids) {\n            System.out.println("log: join " + netid);\n        }\n    }\n}`, 'new LoggingQueue().joinAll(List.of("ada", "bob"));');
     ok("keys", wrapped.out.length === 2, `the wrapper logs each student once: ${wrapped.out}`);
-    ok("keys", refusal(`class OfficeQueue {\n    private OfficeQueue() {\n    }\n}\n\nclass LoggingOfficeQueue extends OfficeQueue {\n}`, "")?.msg === "OfficeQueue() has private access in OfficeQueue", "a subclass of a class with a private constructor doesn't compile");
-    const proxyBody = ent(/data-run="proxy"[^>]*>([\s\S]*?)<\/pre>/.exec(html)![1]);
-    const books = `${classes("SavedBook")}\n\n${classes("LazyBook")}`;
-    const viaField = made(books.replace("return real().messages();", "return real.messages();"), proxyBody);
-    keyIs("cse331-w8-l21-qc-field", viaField.ok && viaField.threw === "NullPointerException" ? "npe" : JSON.stringify(viaField.out));
-    keyIs("cse331-w8-l21-qc-bobread", made(books, `${proxyBody}\nSystem.out.println(books.get("bob").messages());`).out.filter((l) => l.startsWith("reading")).length);
-    const eager = made(books, proxyBody.replaceAll("new LazyBook(", "new SavedBook("));
-    ok("keys", eager.out.slice(0, 3).join() === "reading ada.txt,reading bob.txt,started", `with SavedBooks, both files are read before started: ${eager.out}`);
-    const noThrows = refusal(books.replace("    List<String> messages() throws IOException;", "    List<String> messages();"), "");
-    ok("keys", noThrows?.msg.includes("cannot implement messages() in Book"), `without IOException on Book's messages, LazyBook doesn't compile: ${noThrows?.msg}`);
-    const order = classes("Order");
-    const o1 = made(order, 'System.out.println(new Order.Builder().item("milk").build());');
-    keyIs("cse331-w8-l21-p-order.milk", o1.out[0] === "1 x milk" ? "one" : o1.out[0]);
-    const o2 = made(order, "new Order.Builder().count(2).build();");
-    keyIs("cse331-w8-l21-p-order.compiles", yn(o2.ok));
-    keyIs("cse331-w8-l21-p-order.runs", o2.threw === "IllegalStateException" ? "throws" : "null");
-    keyIs("cse331-w8-l21-p-order.string", yn(made(order, 'new Order.Builder().item("milk").count("2");').ok));
-    const st = made(classes("Stack"), `${mainOf("Stack")}\nSystem.out.println(s.pop());`);
-    keyIs("cse331-w8-l21-p-stack.pop", st.out[0]);
-    keyIs("cse331-w8-l21-p-stack.direct", yn(made(classes("Stack"), "Stack t = new ArrayList<String>();").ok));
-    keyIs("cse331-w8-l21-p-stack.kind", "adapter");
-    const cq = classes("CountingQueue");
-    const c1 = made(cq, `${mainOf("CountingQueue")}\nSystem.out.println(counted.joins);\nSystem.out.println(plain.queue.size());`);
-    keyIs("cse331-w8-l21-p-count.joins", c1.out[0]);
-    keyIs("cse331-w8-l21-p-count.size", c1.out[1]);
-    const c2 = made(cq.replace("    public void join(String netid) {\n        queue.add(netid);", "    public void join(String netid) {\n        if (queue.contains(netid)) {\n            throw new IllegalArgumentException(netid);\n        }\n        queue.add(netid);"), 'ListQueue plain = new ListQueue();\nCountingQueue counted = new CountingQueue(plain);\ncounted.join("ada");\ntry {\n    counted.join("ada");\n} catch (IllegalArgumentException e) {\n}\nSystem.out.println(counted.joins);');
-    keyIs("cse331-w8-l21-p-count.refused", yn(c2.out[0] === "2"));
-    const cs = made(classes("CountingSet"), `${mainOf("CountingSet")}\nSystem.out.println(set.added);\nSystem.out.println(set.size());`);
-    keyIs("cse331-w8-l21-p-addall.added", cs.out[0]);
-    keyIs("cse331-w8-l21-p-addall.size", cs.out[1]);
-    const noAddAll = made(classes("CountingSet").replace(/\n\n    @Override\n    public boolean addAll[\s\S]*?\n    }\n/, "\n"), `${mainOf("CountingSet")}\nSystem.out.println(set.added);`);
-    keyIs("cse331-w8-l21-p-addall.why", noAddAll.out[0] === "3" && cs.out[0] === "6" ? "calls" : "?");
-    const fb = made(classes("ForgetfulBook"), mainOf("ForgetfulBook"));
-    keyIs("cse331-w8-l21-p-again.compiles", yn(fb.ok));
-    keyIs("cse331-w8-l21-p-again.reads", fb.out.filter((l) => l.startsWith("reading")).length);
-    keyIs("cse331-w8-l21-p-again.spec", "yes");
-    keyIs("cse331-w8-l21-trap-javac.p", without.ok && noForward.ok ? "sometimes" : "?");
-    keyIs("cse331-w8-l21-trap-refused.p", !(thr.out.length > 1) && c2.out[0] === "2" ? "sometimes" : "?");
     keyIs("cse331-w8-l21-trap-override.p", direct.out.length === 2 && PROGS.subclass.cmds[0].out.length === 4 ? "sometimes" : "?");
+    const hq = preIn("cse331-w8-l21-qc-writes")[0];
+    const listQ = "class ListQueue implements HelpQueue {\n    private List<String> queue = new ArrayList<String>();\n\n    public void join(String netid) {\n        queue.add(netid);\n    }\n\n    public String next() {\n        return queue.remove(0);\n    }\n\n    public void clear() {\n        queue.clear();\n    }\n}";
+    const subQ = "class LoggingListQueue extends ListQueue {\n    @Override\n    public void join(String netid) {\n        super.join(netid);\n        System.out.println(\"log: join \" + netid);\n    }\n\n    @Override\n    public String next() {\n        String netid = super.next();\n        System.out.println(\"log: next \" + netid);\n        return netid;\n    }\n}";
+    const subOk = made(`${hq}\n\n${listQ}\n\n${subQ}`, "").ok, wrapOk = made(`${hq}\n\n${listQ}\n\n${logq}`, "").ok;
+    ok("keys", hq.includes("void clear();") && made(`${hq.replace("\n\n    void clear();", "")}\n\n${logq}`, "").ok, "without clear, LoggingQueue implements the check's HelpQueue");
+    keyIs("cse331-w8-l21-qc-writes", subOk && !wrapOk ? "wrapper" : !subOk && wrapOk ? "subclass" : "both");
+    const office = classes("TheOfficeQueue");
+    const subOffice = refusal(`${office}\n\nclass LoggingOfficeQueue extends OfficeQueue {\n    @Override\n    void join(String netid) {\n        super.join(netid);\n        System.out.println("log: join " + netid);\n    }\n}`, "");
+    const wrapOffice = made(`${office}\n\nclass LoggingOffice {\n    private OfficeQueue inner = OfficeQueue.theQueue();\n\n    void join(String netid) {\n        inner.join(netid);\n        System.out.println("log: join " + netid);\n    }\n}`, 'new LoggingOffice().join("ada");');
+    ok("keys", subOffice?.msg === "OfficeQueue() has private access in OfficeQueue", `the subclass of a class with a private constructor: ${subOffice?.msg}`);
+    keyIs("cse331-w8-l21-qc-private", wrapOffice.ok && wrapOffice.out[0] === "log: join ada" ? (subOffice ? "wrapper" : "both") : "subclass");
+
+    // proxy
+    const proxyBody = ent(/data-run="proxy"[^>]*>([\s\S]*?)<\/pre>/.exec(html)![1]);
+    const photos = `${classes("LoadedPhoto")}\n\n${classes("LazyPhoto")}`;
+    const eager = made(photos, proxyBody.replaceAll("new LazyPhoto(", "new LoadedPhoto("));
+    ok("keys", eager.out.slice(0, 3).join() === "loading cat.jpg,loading dog.jpg,album ready", `with LoadedPhotos, both photos load before album ready: ${eager.out}`);
+    const fieldCopy = preIn("cse331-w8-l21-qc-field")[0];
+    ok("keys", fieldCopy === classes("LazyPhoto").replace("return real().show();", "return real.show();") && fieldCopy !== classes("LazyPhoto"), "qc-field's copy differs from LazyPhoto only in show()");
+    const viaField = made(`${classes("LoadedPhoto")}\n\n${fieldCopy}`, 'System.out.println(new LazyPhoto("cat.jpg").show());');
+    keyIs("cse331-w8-l21-qc-field", !viaField.ok ? "javac" : viaField.threw === "NullPointerException" ? "npe" : "reads");
+    const io = refusal(preIn("cse331-w8-l21-qc-throws-io")[0], "");
+    ok("keys", io?.msg === "show() in LazyPhoto cannot implement show() in Photo", `a show() that adds throws IOException: ${io?.msg}`);
+    keyIs("cse331-w8-l21-qc-throws-io", io ? "no" : "yes");
     keyIs("cse331-w8-l21-trap-start.p", "never");
+
+    // practice
+    const bloch = classes("BlochOrder");
+    ok("keys", made(bloch, 'System.out.println(new Order.Builder("milk").build());\nSystem.out.println(new Order.Builder("eggs").count(12).build());').out.join() === "1 x milk,12 x eggs", "Bloch's builder makes orders, count 1 unless set");
+    const noItem = made(bloch, "new Order.Builder().count(2).build();");
+    keyIs("cse331-w8-l21-p-bloch.noitem", yn(noItem.ok));
+    keyIs("cse331-w8-l21-p-bloch.nocheck", noItem.ok ? "count" : "javac");
+    ok("keys", notes.includes("Bloch's form pays when parts are optional."), "the notes' answer to exercise 2");
+    keyIs("cse331-w8-l21-p-bloch.when", "optional");
+    const stack = classes("Stack");
+    keyIs("cse331-w8-l21-p-stack.direct", yn(made(stack, "Stack t = new ArrayList<String>();").ok));
+    keyIs("cse331-w8-l21-p-stack.kind", "adapter");
+    const emptyPop = made(stack, "new ListStack().pop();");
+    ok("keys", emptyPop.ok && emptyPop.threw === "IndexOutOfBoundsException", `pop on an empty ListStack throws ${emptyPop.threw}`);
+    keyIs("cse331-w8-l21-p-stack.empty", yn(emptyPop.threw === "IllegalStateException"));
+    const fixed = made(stack.replace("    public String pop() {\n", "    public String pop() {\n        if (list.isEmpty()) {\n            throw new IllegalStateException();\n        }\n"), 'Stack s = new ListStack();\ns.push("a");\ns.push("b");\nSystem.out.println(s.pop());\nSystem.out.println(s.pop());\nnew ListStack().pop();');
+    keyIs("cse331-w8-l21-p-stack.fix", fixed.out.join() === "b,a" && fixed.threw === "IllegalStateException" ? "check" : "?");
+    const quiet = classes("QuietQueue"), qmain = mainOf("QuietQueue");
+    const q = made(quiet, qmain);
+    keyIs("cse331-w8-l21-p-quiet.compiles", yn(q.ok));
+    const said = (out: string[]) => JSON.stringify(out) === '["[ada]"]' ? "once" : JSON.stringify(out) === '["you\'re already waiting","[ada]"]' ? "caught" : JSON.stringify(out) === '["[ada, ada]"]' ? "twice" : JSON.stringify(out);
+    keyIs("cse331-w8-l21-p-quiet.prints", said(q.out));
+    ok("keys", said(made(quiet, qmain.replace("new QuietQueue(new ListQueue())", "new ListQueue()")).out) === "caught", "a plain ListQueue throws on the second join, as join's @throws says");
+    keyIs("cse331-w8-l21-p-quiet.spec", yn(said(q.out) === "caught"));
+    ok("keys", notes.includes("A decorator may change what an\n  object does only where the specification says nothing"), "the notes' answer to exercise 3");
+    keyIs("cse331-w8-l21-p-quiet.may", "print");
+    const tally = classes("Tally"), tmain = mainOf("Tally");
+    const t1 = made(tally, `${tmain}\nSystem.out.println(t.added);\nSystem.out.println(t.sum());`);
+    keyIs("cse331-w8-l21-p-tally.added", t1.out[0]);
+    keyIs("cse331-w8-l21-p-tally.why", t1.out.join() === "6,18" ? "dispatch" : "twice");
+    const tally2 = tally.replace("            add(n);", "            sum = sum + n;");
+    ok("keys", tally2 !== tally, "the second Tally differs");
+    keyIs("cse331-w8-l21-p-tally.later", made(tally2, `${tmain}\nSystem.out.println(t.added);`).out[0]);
+    const tallyOnly = (src: string) => src.replace(/\n\nclass CountingTally[\s\S]*$/, "");
+    const wrapT = "class Counter {\n    private Tally inner = new Tally();\n    int added = 0;\n\n    void add(int n) {\n        added = added + 1;\n        inner.add(n);\n    }\n\n    void addAll(List<Integer> ns) {\n        added = added + ns.size();\n        inner.addAll(ns);\n    }\n}";
+    const addOnly = "class Counter extends Tally {\n    int added = 0;\n\n    @Override\n    void add(int n) {\n        added = added + 1;\n        super.add(n);\n    }\n}";
+    const count = (design: string, more: string) => [tally, tally2].map((v) => made(`${tallyOnly(v)}\n\n${design}`, `Counter c = new Counter();\nc.addAll(List.of(5, 6, 7));\n${more}System.out.println(c.added);`).out[0]).join();
+    ok("keys", count(addOnly, "") === "3,0" && count(wrapT, "") === "3,3", `addAll of three: add-only subclass ${count(addOnly, "")}, wrapper ${count(wrapT, "")} (the solution's numbers)`);
+    keyIs("cse331-w8-l21-p-tally.fix", count(wrapT, "c.add(4);\n") === "4,4" && count(addOnly, "c.add(4);\n") !== "4,4" ? "wrapper" : "?");
+    const forget = `${classes("LoadedPhoto")}\n\n${classes("ForgetfulPhoto")}`;
+    const fb = made(forget, mainOf("ForgetfulPhoto"));
+    keyIs("cse331-w8-l21-p-again.compiles", yn(fb.ok));
+    keyIs("cse331-w8-l21-p-again.reads", fb.out.filter((l) => l.startsWith("loading")).length);
+    ok("keys", made(forget, 'Photo cat = new LazyPhoto("cat.jpg");\nSystem.out.println(cat.show());\nSystem.out.println(cat.show());').out.filter((l) => l === "picture of cat.jpg").length === 2, "the forgetful copy still shows the picture each time");
+    keyIs("cse331-w8-l21-p-again.spec", "yes");
+    keyIs("cse331-w8-l21-p-again.catch", fb.ok ? "run" : "javac");
+    const greeter = classes("Greeter");
+    const refuses = (from: string, to: string) => { ok("keys", greeter.includes(from), `p-javac: the page has ${from}`); return !made(greeter.replace(from, to), "").ok; };
+    ok("keys", made(greeter, 'System.out.println(new Shouting(new Polite()).greet("ada"));').out[0] === "HI ADA, WELCOME", "Shouting around Polite");
+    ok("keys", !refuses("    @Override\n    public String greet(String name) {\n        return super", "    public String greets(String name) {\n        return super"), "without @Override, a misspelled greets compiles");
+    keyIs("cse331-w8-l21-p-javac.override", yn(refuses("    public String greet(String name) {\n        return super", "    public String greets(String name) {\n        return super")));
+    keyIs("cse331-w8-l21-p-javac.returns", yn(refuses("return inner.greet(name).toUpperCase();", "return 5;")));
+    keyIs("cse331-w8-l21-p-javac.forwards", yn(refuses("return inner.greet(name).toUpperCase();", 'return inner.greet("bob").toUpperCase();')));
+    keyIs("cse331-w8-l21-p-javac.spec", yn(refuses("return inner.greet(name).toUpperCase();", 'return "";')));
+    keyIs("cse331-w8-l21-trap-javac.p", without.ok && noForward.ok ? "sometimes" : "?");
   }
 }
 
