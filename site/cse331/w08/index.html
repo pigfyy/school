@@ -1379,19 +1379,19 @@ try {
   <p class="where">Lecture 20 · <span class="today-chip" data-date="2026-11-18">Wed Nov 18</span> · Design Patterns 1</p>
   <a class="code-tab" href="#l20-code" target="_blank" rel="noopener">Open the Lecture 20 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>What this lecture is for</h1>
-  <p class="lede">Lecture 19 turned a mistake javac accepted into one it refuses, by making the asker a User that only <code>User.from</code> can make. That fix has a name. Which design problems come up again and again in making objects, and what does javac check for us once we use each fix?</p>
+  <p class="lede">Some mistakes in making objects compile without a word: a User made from any String, or two queues where a program needs one. Which ways of making objects let javac refuse those mistakes, and what does each one cost?</p>
 
   <h2>What to come out knowing</h2>
   <ul class="takeaways">
-    <li><strong>A design pattern</strong> is a known fix for a design problem that keeps coming up: a name, the problem, the solution, and what it gains and costs.</li>
-    <li><strong>Static factory method.</strong> A static method makes the object, so it has a name, may return an object that already exists, or none. With a private constructor, javac checks that nothing else makes one.</li>
-    <li><strong>Factory Method.</strong> An overridable method makes the object, so a subclass chooses the class. javac checks nothing new.</li>
-    <li><strong>Singleton.</strong> One object of a class, handed out by a static method; javac refuses a second <code>new</code>. It writes "one" into the type, which makes it hard to test.</li>
-    <li><strong>Interning.</strong> One shared object per value, safe only for objects that never change. Nothing checks it: compare with <code>equals</code>.</li>
+    <li><strong>A design pattern</strong> is a written-down fix for a design problem that keeps coming up: its name, the problem, the solution, and what it gains and costs.</li>
+    <li><strong>Static factory method.</strong> A static method makes the object, so clients don't write <code>new</code>. With the constructor private, you read one class to know where every object came from, and javac refuses any other way in.</li>
+    <li><strong>Factory Method.</strong> Code that knows only an interface calls an overridable method to make the object, and each subclass picks the class. javac checks nothing new.</li>
+    <li><strong>Singleton.</strong> One object of a class, handed out by a static method, and javac refuses a second <code>new</code>. The cost: "one" is written into the type, and a test can't swap in a stand-in.</li>
+    <li><strong>Interning.</strong> One shared object per value, safe only for objects that never change. Nothing checks it, so compare values with <code>equals</code>, not <code>==</code>.</li>
   </ul>
 
   <div class="check" data-id="cse331-w8-l20-qc-guess">
-    <p>Guess first: <code>Integer.valueOf(100) == Integer.valueOf(100)</code> is true. What about <code>Integer.valueOf(1000) == Integer.valueOf(1000)</code>? <a href="#l20-intern">Interning</a> answers it.</p>
+    <p>Guess first. <code>Integer.valueOf(n)</code> is Java's own static method: it returns an Integer object holding n. <code>==</code> on two objects is true only when they are the same object. Java's documentation promises that <code>Integer.valueOf(100) == Integer.valueOf(100)</code> is true. What about <code>Integer.valueOf(1000) == Integer.valueOf(1000)</code>? <a href="#l20-intern">Interning</a> answers it.</p>
     <div class="opts">
       <label data-option="true"><input type="radio" name="cse331-w8-l20-qc-guess"> Always true</label>
       <label data-option="false"><input type="radio" name="cse331-w8-l20-qc-guess"> Always false</label>
@@ -1421,7 +1421,20 @@ try {
 
   <div class="example">
     <p class="example-head">Worked example: <code>new User(owner)</code></p>
-    <p class="example-q">Book's <code>delete</code> now takes a User, and the handler's <code>book.delete(owner, index)</code>, with <code>owner</code> a String from the path, no longer compiles. It's late, and the author wraps the String: <code>book.delete(new User(owner), 0)</code>. Will javac accept it?</p>
+    <p class="example-q">A book's <code>delete(asker, index)</code> must be handed the user who sent the request. When <code>asker</code> was a String, a handler passed the book owner's login there instead, and it compiled, so anyone could delete. Now <code>delete</code> takes a <code>User</code>, and User's constructor is private. It's late, and the author makes the old call fit by wrapping the String: <code>book.delete(new User(owner), 0)</code>. Will it compile?</p>
+    <div class="words">
+      <div class="word">
+        <h3><code>Optional&lt;User&gt;</code></h3>
+        <p>Java's own box that holds one User, or nothing. A method returns one when it may have no answer.</p>
+        <pre class="code" data-not-lecture>Optional.of(user)  // a box holding user
+Optional.empty()   // an empty box
+box.get()          // the User inside</pre>
+      </div>
+      <div class="word">
+        <h3><code>headers.get(name)</code></h3>
+        <p>Here a request's headers are a <code>Map&lt;String, String&gt;</code>, from header name to value. Map's own <code>get</code> returns the value, or <code>null</code> if the request has no such header.</p>
+      </div>
+    </div>
     <div class="code-step" data-program="quickfix">
       <pre class="code" data-not-lecture data-java="FromUser">class User {
     private final String login;
@@ -1462,22 +1475,31 @@ User(String) has private access in User</pre>
 
   <div class="rule">
     <p><strong>Design pattern:</strong> a solution to a design problem that comes up again and again, written down so that others can reuse it. It has four parts: a <strong>name</strong>, the <strong>problem</strong> it solves, the <strong>solution</strong>, and the <strong>consequences</strong>, what it gains and what it costs.</p>
-    <p><code>User.from</code> is a <strong>static factory method</strong>. To know every User came from a request, read User alone, once: its constructor is private, and its one <code>new User</code> is inside <code>from</code>. From then on javac checks every call, at every compile. It doesn't check which request a User came from, or what <code>delete</code> does with it.</p>
+    <p><code>User.from</code> is a <strong>static factory method</strong>: a static method that makes the object. To know every User came from a request, read User alone, once: its constructor is private, and its one <code>new User</code> is inside <code>from</code>. From then on javac checks every call, at every compile. It doesn't check which request a User came from, or what <code>delete</code> does with it.</p>
   </div>
 
   <div class="check" data-id="cse331-w8-l20-qc-read">
-    <p>Quick check: to be sure every User in the program came from a request, which code do you have to read?</p>
+    <p>Quick check: a program has 30 classes. User's constructor is private, and the only <code>new User(…)</code> in User is inside its static method <code>from</code>, which takes the login from a request's header. To be sure every User in the program came from a request, which code do you have to read?</p>
     <div class="opts">
       <label data-option="user"><input type="radio" name="cse331-w8-l20-qc-read"> User, and nothing outside it</label>
-      <label data-option="handlers"><input type="radio" name="cse331-w8-l20-qc-read"> Every handler that calls <code>delete</code></label>
-      <label data-option="all"><input type="radio" name="cse331-w8-l20-qc-read"> Every class in the program</label>
+      <label data-option="handlers"><input type="radio" name="cse331-w8-l20-qc-read"> Every class that calls <code>User.from</code></label>
+      <label data-option="all"><input type="radio" name="cse331-w8-l20-qc-read"> All 30 classes</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w8-l20-qc-guest">
-    <p>Quick check: someone adds a method inside User, <code>static User guest() { return new User("guest"); }</code>. Does it compile?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+  <div class="check" data-id="cse331-w8-l20-qc-inside">
+    <p>Quick check: User's constructor is private, and until today its only <code>new User(…)</code> was inside <code>from</code>, which reads a request. Someone adds this method inside User:</p>
+    <pre class="code" data-not-lecture>static User guest() {
+    return new User("guest");
+}</pre>
+    <p>Is "every User came from a request" still true?</p>
+    <div class="opts">
+      <label data-option="reader"><input type="radio" name="cse331-w8-l20-qc-inside"> No. It compiles, and reading User is how you'd catch it</label>
+      <label data-option="javac"><input type="radio" name="cse331-w8-l20-qc-inside"> Yes. javac refuses <code>guest</code>, since the constructor is private</label>
+      <label data-option="callers"><input type="radio" name="cse331-w8-l20-qc-inside"> No, and only reading every class that calls <code>guest</code> would show it</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -1490,87 +1512,90 @@ User(String) has private access in User</pre>
   <h1>Static factory methods</h1>
 
   <div class="example">
-    <p class="example-head">Worked example: a NetID that might not be one</p>
-    <p class="example-q">Make a NetID from what a student typed. An empty string is no NetID. A constructor has no name of its own, and it must return a new object of its class or throw. A static method can say "none" without throwing.</p>
-    <div class="code-step" data-program="netid">
-      <pre class="code" data-not-lecture data-java="NetId">class NetId {
-    private final String text;
+    <p class="example-head">Worked example: one place names the class</p>
+    <p class="example-q">Every client that needs a help queue writes <code>new ListQueue()</code>, so every client names the class. To switch the program to a faster class, you'd edit each one. <code>new</code> can't help: it always makes an object of exactly the class it names. Put the choice in one place.</p>
+    <p class="note">A help queue in miniature: students join at the back, and <code>next</code> hands out the one at the front. The lecture's version is <code>HelpQueues.java</code> on the <a href="#l20-code">code page</a>.</p>
+    <div class="code-step" data-program="oneplace">
+      <pre class="code" data-not-lecture data-java="L20HelpQueue">interface HelpQueue {
+    void join(String netid);
+    String next();
+}</pre>
+      <pre class="code" data-not-lecture data-java="L20ListQueue">class ListQueue implements HelpQueue {
+    private List&lt;String&gt; list = new ArrayList&lt;String&gt;();
 
-    NetId(String text) {
-        if (text.isEmpty()) {
-            throw new IllegalArgumentException("empty");
-        }
-        this.text = text;
+    public void join(String netid) {
+        list.add(netid);
     }
 
-    static Optional&lt;NetId&gt; parse(String text) {
-        if (text.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(new NetId(text));
+    public String next() {
+        return list.remove(0);
     }
 }</pre>
-      <pre class="code" data-not-lecture data-run="netid" data-with="NetId">try {
-    new NetId("");
-} catch (IllegalArgumentException e) {
-    System.out.println("constructor: threw " + e.getMessage());
-}
-System.out.println("parse: " + NetId.parse("").isEmpty());
-System.out.println("parse: " + NetId.parse("ada").isPresent());</pre>
-      <pre class="wp-term" data-out="netid">$ java Main
-constructor: threw empty
-parse: true
-parse: true</pre>
+      <pre class="code" data-not-lecture data-java="L20HelpQueues">class HelpQueues {
+    static HelpQueue empty() {
+        return new ListQueue();
+    }
+}</pre>
+      <pre class="code" data-not-lecture data-run="oneplace" data-with="L20HelpQueue L20ListQueue L20HelpQueues">HelpQueue queue = HelpQueues.empty();
+queue.join("ada");
+queue.join("bob");
+System.out.println(queue.next());</pre>
+      <pre class="wp-term" data-out="oneplace">$ java Main
+ada</pre>
     </div>
+  </div>
+
+  <div class="pair">
+    <div><h3>Each client writes <code>new ListQueue()</code></h3><p>To switch every queue to another class, edit every client that makes one.</p><p class="verdict no">The class is named all over</p></div>
+    <div><h3>Each client asks <code>HelpQueues.empty()</code></h3><p>To switch, edit one line, the <code>return</code> in <code>empty</code>. The clients know only the interface, HelpQueue.</p><p class="verdict yes">One place names the class</p></div>
   </div>
 
   <h2>What a static factory method gains, and costs</h2>
   <div class="words">
     <div class="word">
       <h3>A name</h3>
-      <p>The name can say what the constructor's arguments can't.</p>
-      <pre class="code" data-not-lecture>List.of("ada", "bob")
-Optional.empty()
-HelpQueues.empty()</pre>
+      <p>A constructor is named after its class. A static method's name can say what it makes. Two of Java's own:</p>
+      <pre class="code" data-not-lecture>List.of("ada", "bob")  // a list of the two
+Optional.empty()       // an empty box</pre>
     </div>
     <div class="word">
       <h3>Need not make a new object</h3>
-      <p>It may hand out one that already exists.</p>
+      <p><code>new</code> always makes one. A static method may hand out one that already exists, as Java's own <code>Boolean.valueOf</code> does:</p>
       <pre class="code" data-not-lecture>Boolean.valueOf(true) == Boolean.valueOf(true)
-// true: the one Boolean.TRUE</pre>
+// true: both are the one Boolean.TRUE</pre>
     </div>
     <div class="word">
-      <h3>May return a subtype</h3>
-      <p>Its return type can be an interface, so one place picks the class.</p>
+      <h3>May return a subtype, or nothing</h3>
+      <p>A constructor returns an object of its own class, or throws. A static method returns anything its type allows: any HelpQueue class, or an empty <code>Optional</code> for "none".</p>
       <pre class="code" data-not-lecture>static HelpQueue empty() {
     return new ListQueue();
 }</pre>
     </div>
     <div class="word">
       <h3>Its costs</h3>
-      <p>Harder to find in the documentation than a constructor. A private constructor rules out subclasses.</p>
-      <pre class="code" data-not-lecture data-extends="OfficeQueue">class Logged extends OfficeQueue { }
-// error: OfficeQueue() has private access in OfficeQueue</pre>
+      <p>Harder to find in the documentation than a constructor. And a private constructor rules out subclasses:</p>
+      <pre class="code" data-not-lecture data-javac-card>class User { private User() { } }
+class Admin extends User { }
+// error: User() has private access in User</pre>
     </div>
   </div>
 
-  <div class="pair">
-    <div><h3>Each client writes <code>new ListQueue()</code></h3><p>To switch every queue to a FastQueue, edit every client that makes one.</p><p class="verdict no">The class is named all over</p></div>
-    <div><h3>Each client asks <code>HelpQueues.empty()</code></h3><p>To switch, edit one line, the <code>return</code> in <code>empty</code>. The clients keep only the interface, HelpQueue.</p><p class="verdict yes">One place names the class</p></div>
-  </div>
-
   <div class="rule">
-    <p><strong>Static factory method.</strong> Problem: a constructor has no name, and always makes a new object or throws. Solution: a static method makes the object and returns it.</p>
-    <p>After <code>empty</code>'s line changes to another class, javac checks that the class is a HelpQueue and that clients call only HelpQueue's methods, so every client still compiles. It doesn't check that the new class meets HelpQueue's specification, so it doesn't check the clients behave the same.</p>
+    <p><strong>Static factory method.</strong> Problem: a constructor has no name, and always makes a new object of its own class, or throws. Solution: a static method makes the object and returns it.</p>
+    <p>javac checks types: that the class <code>empty</code> returns is a HelpQueue, and that each client calls only HelpQueue's methods. It never checks a specification.</p>
   </div>
 
   <div class="check" data-id="cse331-w8-l20-qc-sure">
-    <p>Quick check: <code>HelpQueues.empty()</code> changes from <code>return new ListQueue();</code> to <code>return new LinkedQueue();</code>, and LinkedQueue implements HelpQueue. Without rereading OfficeHours, a client that gets its queue from <code>empty()</code>, can you be sure OfficeHours still compiles?</p>
+    <p>Quick check: every client gets its queue from <code>HelpQueues.empty()</code>, and today its one line changes:</p>
+    <pre class="code" data-not-lecture>static HelpQueue empty() {
+    return new LinkedQueue();  // was: return new ListQueue();
+}</pre>
+    <p>It compiles, so LinkedQueue is a HelpQueue; you haven't read the rest of it. A client, OfficeHours, calls only HelpQueue's methods on its queue. Without rereading OfficeHours, can you be sure it still compiles?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <div class="check" data-id="cse331-w8-l20-qc-behave">
-    <p>Quick check: same change. Can you be sure OfficeHours behaves the same?</p>
+    <p>Quick check: <code>HelpQueues.empty()</code> now returns a LinkedQueue instead of a ListQueue, and it compiles. HelpQueue's specification says <code>next()</code> hands out the student who joined first. Without reading LinkedQueue, can you be sure OfficeHours, which gets its queue from <code>empty()</code>, still helps students in the order they joined?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -1585,8 +1610,8 @@ HelpQueues.empty()</pre>
 
   <div class="example">
     <p class="example-head">Worked example: one test, two classes</p>
-    <p class="example-q">The help queue's tests are written once, against the interface, and should run on every implementation. The test can't name a class. Let each subclass of the test say which class to make.</p>
-    <p class="note">A miniature with Java's own lists: <code>run</code> is the shared test, and <code>emptyQueue</code> the method each subclass overrides. The lecture's version is HelpQueueTest, with a subclass per HelpQueue class.</p>
+    <p class="example-q">A queue's tests are written once, against the interface, and must run on every class that implements it. So the test can't write <code>new ArrayList</code> itself: then it would test one class. How does each run get its own class?</p>
+    <p class="note">A miniature with Java's own lists: <code>run</code> is the shared test, and <code>emptyQueue</code> is the method each subclass overrides. <code>getClass().getSimpleName()</code> is Java's own: the name of the object's class, such as <code>"ArrayList"</code>. The lecture's version is HelpQueueTest, with a subclass for each HelpQueue class.</p>
     <div class="code-step" data-program="factory">
       <pre class="code" data-not-lecture data-java="QueueTest">abstract class QueueTest {
     abstract List&lt;String&gt; emptyQueue();
@@ -1620,21 +1645,34 @@ LinkedList [ada, bob]</pre>
 
   <div class="pair">
     <div><h3>Static factory method</h3><pre class="code" data-not-lecture>static HelpQueue empty()</pre><p>One method, in one class, decides. Callers name the class that has it.</p><p class="verdict yes">Chosen where it's written</p></div>
-    <div><h3>Factory Method</h3><pre class="code" data-not-lecture>abstract HelpQueue emptyQueue();</pre><p>Overridable, not static: each subclass decides, and dynamic dispatch picks the subclass's.</p><p class="verdict yes">Chosen by the object's class</p></div>
+    <div><h3>Factory Method</h3><pre class="code" data-not-lecture>abstract HelpQueue emptyQueue();</pre><p>Overridable, not static: each subclass decides, and dynamic dispatch runs the object's own.</p><p class="verdict yes">Chosen by the object's class</p></div>
   </div>
 
   <div class="rule">
-    <p><strong>Factory Method.</strong> Problem: code that knows only an abstract type must make an object. Solution: it calls an overridable method, and a subclass overrides it to choose the class. javac checks nothing new: only that each concrete subclass has the method, with its types.</p>
+    <p><strong>Factory Method.</strong> Problem: code that knows only an abstract type must make an object. Solution: it calls an overridable method, and a subclass overrides it to choose the class. javac checks nothing new: only that each concrete subclass has the method, with its types, never that it returns what the method promises.</p>
   </div>
 
   <div class="check" data-id="cse331-w8-l20-qc-static">
-    <p>Quick check: could <code>emptyQueue</code> be made <code>static</code> and still be chosen by each subclass?</p>
+    <p>Quick check: a shared test calls <code>emptyQueue()</code>, and each subclass of the test overrides it to pick a list:</p>
+    <pre class="code" data-not-lecture>abstract class QueueTest {
+    abstract List&lt;String&gt; emptyQueue();
+
+    void run() {
+        List&lt;String&gt; queue = emptyQueue();
+    }
+}</pre>
+    <p>If <code>emptyQueue</code> were a <code>static</code> method instead, could each subclass still choose which list <code>run</code> gets?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w8-l20-qc-forgot">
-    <p>Quick check: with the classes above, a third subclass, <code>class SetTest extends QueueTest { }</code>, forgets <code>emptyQueue</code>. Does it compile?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+  <div class="check" data-id="cse331-w8-l20-qc-where">
+    <p>Quick check: a test of "first come, first served" must run once on ListQueue and once on LinkedQueue, both HelpQueues, with no line of the test changed between the runs. Where should the choice of class be written?</p>
+    <div class="opts">
+      <label data-option="override"><input type="radio" name="cse331-w8-l20-qc-where"> In a method the test calls, overridden by one subclass of the test for each class</label>
+      <label data-option="static"><input type="radio" name="cse331-w8-l20-qc-where"> In one static method that the test calls, which returns a new queue</label>
+      <label data-option="test"><input type="radio" name="cse331-w8-l20-qc-where"> In the test itself, as <code>new ListQueue()</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -1648,7 +1686,7 @@ LinkedList [ada, bob]</pre>
 
   <div class="example">
     <p class="example-head">Worked example: who does the TA help?</p>
-    <p class="example-q">At office hours, students arrive at the door and the TA helps the one at the front. In the lecture's first version, the Door and the Ta each made a queue, <code>new ListQueue()</code>. Ada and bob arrived, and the TA printed "nobody to help": two queues. Make sure the program has one.</p>
+    <p class="example-q">At office hours, students arrive at the door, and the TA helps whoever is at the front. If the Door and the Ta each make their own queue with <code>new</code>, ada and bob join the door's queue, the TA's stays empty, and the TA prints "nobody to help". The program must have exactly one queue. How do we make sure?</p>
     <div class="code-step" data-program="singleton">
       <pre class="code" data-not-lecture data-java="OfficeQueue">class OfficeQueue {
     private static final OfficeQueue THE_QUEUE = new OfficeQueue();
@@ -1706,16 +1744,16 @@ helping ada</pre>
   </div>
 
   <div class="check" data-id="cse331-w8-l20-qc-second">
-    <p>Quick check: with the classes above, someone writes <code>private OfficeQueue queue = new OfficeQueue();</code> in Door. Does it compile?</p>
+    <p>Quick check: OfficeQueue's constructor is private, <code>private OfficeQueue() { }</code>, and its one object is handed out by <code>OfficeQueue.theQueue()</code>. In class Door, someone writes <code>private OfficeQueue queue = new OfficeQueue();</code>. Does it compile?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w8-l20-qc-twice">
-    <p>Quick check: with the program above, add a second <code>ta.help();</code> at the end. What does it print?</p>
+  <div class="check" data-id="cse331-w8-l20-qc-rooms">
+    <p>Quick check: OfficeQueue is a singleton. Its constructor is private, and <code>OfficeQueue.theQueue()</code> returns the same one object on every call. Next quarter, two office hours run at once, in two rooms, and each room needs its own queue. What does that take?</p>
     <div class="opts">
-      <label data-option="bob"><input type="radio" name="cse331-w8-l20-qc-twice"> <code>helping bob</code></label>
-      <label data-option="ada"><input type="radio" name="cse331-w8-l20-qc-twice"> <code>helping ada</code></label>
-      <label data-option="nobody"><input type="radio" name="cse331-w8-l20-qc-twice"> <code>nobody to help</code></label>
+      <label data-option="change"><input type="radio" name="cse331-w8-l20-qc-rooms"> Changing OfficeQueue itself, and every client that calls <code>theQueue()</code></label>
+      <label data-option="new"><input type="radio" name="cse331-w8-l20-qc-rooms"> One <code>new OfficeQueue()</code> in the second room's code</label>
+      <label data-option="twice"><input type="radio" name="cse331-w8-l20-qc-rooms"> Calling <code>theQueue()</code> once for each room</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -1731,7 +1769,21 @@ helping ada</pre>
 
   <div class="example">
     <p class="example-head">Worked example: four comparisons with <code>==</code></p>
-    <p class="example-q"><code>==</code> is true only when two names refer to the same object. A constructor always makes a new object, but a static factory method may hand out one that exists. Which of these four print true?</p>
+    <p class="example-q">A constructor always makes a new object, but a static factory method may hand out one that already exists. Which of these four lines print true?</p>
+    <div class="words">
+      <div class="word">
+        <h3><code>==</code> and <code>equals</code></h3>
+        <p>On two objects, <code>==</code> asks: are they the same object? <code>equals</code> asks: do they stand for the same value?</p>
+        <pre class="code" data-not-lecture data-intern-card>String a = new String("hi");
+String b = new String("hi");
+a == b       // false: two objects
+a.equals(b)  // true: same text</pre>
+      </div>
+      <div class="word">
+        <h3><code>valueOf</code> and <code>intern</code></h3>
+        <p>Java's own. <code>Integer.valueOf(100)</code> returns an Integer object holding 100; <code>Boolean.valueOf(true)</code>, a Boolean holding true. A String's <code>intern()</code> returns the one String that Java keeps for those characters.</p>
+      </div>
+    </div>
     <p class="note">This is the lecture's own program, Sharing.java, whole: its <code>main</code> is these four lines.</p>
     <div class="code-step" data-program="sharing">
       <pre class="code" data-not-lecture data-run="sharing">System.out.println(Boolean.valueOf(true) == Boolean.valueOf(true));
@@ -1759,13 +1811,17 @@ true</pre>
     </ul>
   </div>
 
-  <div class="check" data-id="cse331-w8-l20-qc-equals">
-    <p>Quick check: is <code>Integer.valueOf(1000).equals(Integer.valueOf(1000))</code> true?</p>
+  <div class="check" data-id="cse331-w8-l20-qc-same">
+    <p>Quick check: a teammate writes this method, which should return whether two Integers stand for the same number:</p>
+    <pre class="code" data-not-lecture>static boolean same(Integer a, Integer b) {
+    return a == b;
+}</pre>
+    <p>A test calls <code>same(Integer.valueOf(100), Integer.valueOf(100))</code>, expects true, and passes. Does that show <code>same</code> works for every number?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <div class="check" data-id="cse331-w8-l20-qc-mutable">
-    <p>Quick check: a Point class has <code>setX</code>. Its <code>Point.of(1, 2)</code> interns, handing every caller the one Point for (1, 2). A caller runs <code>Point.of(1, 2).setX(9)</code>. What does the next <code>Point.of(1, 2)</code> return?</p>
+    <p>Quick check: a Point class has <code>setX</code>, so a Point can change. Its static method <code>Point.of(1, 2)</code> interns: it hands every caller the one Point it keeps for (1, 2). A caller runs <code>Point.of(1, 2).setX(9)</code>. What does the next <code>Point.of(1, 2)</code> return?</p>
     <div class="opts">
       <label data-option="nine"><input type="radio" name="cse331-w8-l20-qc-mutable"> The shared object, now with x = 9</label>
       <label data-option="fresh"><input type="radio" name="cse331-w8-l20-qc-mutable"> A new Point (1, 2)</label>
@@ -1781,14 +1837,14 @@ true</pre>
   <p class="where">Lecture 20 · <span class="today-chip" data-date="2026-11-18">Wed Nov 18</span></p>
   <a class="code-tab" href="#l20-code" target="_blank" rel="noopener">Open the Lecture 20 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>Lecture 20 practice</h1>
-  <div class="prose"><p>Small made-up classes, one pattern each. Every answer a run can decide was checked by compiling and running the code.</p></div>
+  <div class="prose"><p>Small made-up classes, one pattern each. Each problem's code is complete, and every answer a run can decide was checked by compiling and running it.</p></div>
   <div data-progress-bar></div>
 
   <h2 class="practice-group">Static factory methods</h2>
   <p class="note">Lessons: <a href="#l20-pattern">The quick fix that won't compile</a>, <a href="#l20-static">Static factory methods</a></p>
   <article class="task side" data-id="cse331-w8-l20-p-token" data-part-checks>
-    <h2>1. Who may call <code>new</code>?</h2>
-    <p class="prompt">Token's constructor is private. Each part is about one line, written in <code>main</code> (outside Token) unless it says otherwise.</p>
+    <h2>1. Every Token is trimmed</h2>
+    <p class="prompt">Token promises that its text never starts or ends with a space. (<code>trim()</code> is String's own: it returns the text without the spaces at either end.) Token's constructor is private, and <code>main</code> is outside Token.</p>
     <pre class="code" data-not-lecture data-java="Token">class Token {
     private final String text;
 
@@ -1808,36 +1864,83 @@ true</pre>
         return text;
     }
 }</pre>
-    <div class="answer-spec" data-part="outside" data-label="In <code>main</code>: <code>Token t = new Token(&quot;hi&quot;);</code> compiles?"></div>
-    <div class="answer-spec" data-part="of" data-options="trimmed:&lt;code&gt;&quot;hi&quot;&lt;/code&gt;|raw:&lt;code&gt;&quot; hi &quot;&lt;/code&gt;" data-label="In <code>main</code>: <code>Token.of(&quot; hi &quot;).text()</code> returns"></div>
-    <div class="answer-spec" data-part="twice" data-label="Inside Token, as shown: does <code>twice</code> compile?"></div>
+    <div class="answer-spec" data-part="outside" data-label="In <code>main</code>: does <code>Token t = new Token(&quot; hi &quot;);</code> compile?"></div>
+    <div class="answer-spec" data-part="read" data-options="token:Token's code, and nothing outside it|callers:Token, and every class that calls &lt;code&gt;Token.of&lt;/code&gt;|all:The whole program" data-label="To be sure every Token is trimmed, which code must you read?"></div>
+    <div class="answer-spec" data-part="padded" data-options="breaks:It compiles, and the promise is broken|refused:It doesn't compile: the constructor is private|holds:It compiles, and the promise still holds" data-label="Someone adds, inside Token, <code>Token padded() { return new Token(&quot; &quot; + text); }</code>. Then"></div>
     <ol class="hints">
-      <li>A private member may be used by any code inside its own class, and by nothing outside it.</li>
+      <li>A private constructor may be called by any code inside its own class, and by nothing outside it. So where can a Token be made?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
       <li><code>main</code> is outside Token, so it may not call the private constructor: "Token(String) has private access in Token".</li>
-      <li><code>of</code> trims before it calls the constructor: every Token made through <code>of</code> is trimmed. That's a fact about every Token you learn by reading Token alone, if <code>twice</code> keeps it too.</li>
-      <li><code>twice</code> is inside Token, so its <code>new Token</code> compiles. (Reading Token means reading every <code>new Token</code> in it.)</li>
-      <li class="answer">No; <code>"hi"</code>; yes.</li>
+      <li>So every Token is made by one of the two <code>new Token</code> lines inside Token. <code>of</code> trims. <code>twice</code> joins two texts that are already trimmed, so no space at either end. Reading Token is enough.</li>
+      <li><code>padded</code> is inside Token, so it compiles. It puts a space at the front, so the promise breaks, and javac can't tell. The one class you read is the one place it could break.</li>
+      <li class="answer">No; Token's code alone; it compiles, and the promise is broken.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task side" data-id="cse331-w8-l20-p-switch" data-part-checks>
+    <h2>2. One line changes every queue</h2>
+    <p class="prompt">Every client gets its queue from <code>HelpQueues.empty()</code>. Until today it returned a ListQueue, which hands out students in the order they joined, and this client printed <code>ada</code>. Today <code>empty()</code> returns the new BackQueue instead.</p>
+    <pre class="code" data-not-lecture data-java="L20BackQueue">interface HelpQueue {
+    /** adds netid at the back */
+    void join(String netid);
+
+    /** removes and returns the student who joined first */
+    String next();
+}
+
+class BackQueue implements HelpQueue {
+    private List&lt;String&gt; list = new ArrayList&lt;String&gt;();
+
+    public void join(String netid) {
+        list.add(netid);
+    }
+
+    public String next() {
+        return list.remove(list.size() - 1);
+    }
+}
+
+class HelpQueues {
+    static HelpQueue empty() {
+        return new BackQueue();
+    }
+}</pre>
+    <pre class="code" data-not-lecture data-java-main="L20BackQueue">HelpQueue queue = HelpQueues.empty();
+queue.join("ada");
+queue.join("bob");
+System.out.println(queue.next());</pre>
+    <div class="answer-spec" data-part="compiles" data-label="Does the client still compile?"></div>
+    <div class="answer-spec" data-part="prints" data-options="ada:&lt;code&gt;ada&lt;/code&gt;|bob:&lt;code&gt;bob&lt;/code&gt;" data-label="It prints"></div>
+    <div class="answer-spec" data-part="check" data-options="spec:That BackQueue meets HelpQueue's specification|clients:Every client of &lt;code&gt;HelpQueues.empty()&lt;/code&gt;|nothing:Nothing: it compiled" data-label="After a change like this, what must someone check to know the clients behave as before?"></div>
+    <ol class="hints">
+      <li>javac checks that BackQueue is a HelpQueue and that the client calls only HelpQueue's methods. What does the specification of <code>next</code> say, and what does BackQueue's do?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>BackQueue implements HelpQueue, so <code>empty()</code> compiles, and the client calls only <code>join</code> and <code>next</code>: it compiles.</li>
+      <li>BackQueue's <code>next</code> removes the last element, bob, not the first: it prints <code>bob</code>.</li>
+      <li>The specification says the student who joined first. BackQueue breaks it, and javac never reads specifications. So the check is BackQueue against HelpQueue's specification, once; then no client needs rereading.</li>
+      <li class="answer">Yes; <code>bob</code>; that BackQueue meets HelpQueue's specification.</li>
     </ol></div></div>
   </article>
 
   <h2 class="practice-group">The Factory Method</h2>
   <p class="note">Lesson: <a href="#l20-factory">The Factory Method</a></p>
-  <article class="task side" data-id="cse331-w8-l20-p-shop" data-part-checks>
-    <h2>2. A cart for each shop</h2>
-    <p class="prompt"><code>checkout</code> is written once, in Shop, and each subclass chooses the cart's class. What does each call return?</p>
-    <pre class="code" data-not-lecture data-java="Shop">abstract class Shop {
+  <article class="task side" data-id="cse331-w8-l20-p-cart" data-part-checks>
+    <h2>3. A cart for each shop</h2>
+    <p class="prompt"><code>checkout</code> is written once, in Shop, and knows only that a cart is a <code>List&lt;String&gt;</code>. Each kind of shop chooses its cart by overriding <code>newCart</code>.</p>
+    <pre class="code" data-not-lecture data-java="L20Shop">abstract class Shop {
+    /** @return a new, empty cart */
     abstract List&lt;String&gt; newCart();
 
-    String checkout() {
+    int checkout(String item) {
         List&lt;String&gt; cart = newCart();
-        cart.add("milk");
-        return cart.getClass().getSimpleName() + " " + cart.size();
+        cart.add(item);
+        return cart.size();
     }
 }
 
-class FastShop extends Shop {
+class CornerShop extends Shop {
     List&lt;String&gt; newCart() {
         return new ArrayList&lt;String&gt;();
     }
@@ -1845,28 +1948,32 @@ class FastShop extends Shop {
 
 class BagShop extends Shop {
     List&lt;String&gt; newCart() {
-        return new LinkedList&lt;String&gt;(List.of("bag"));
+        List&lt;String&gt; cart = new ArrayList&lt;String&gt;();
+        cart.add("bag");
+        return cart;
     }
 }</pre>
-    <div class="answer-spec" data-part="fast" data-options="a1:&lt;code&gt;ArrayList 1&lt;/code&gt;|l1:&lt;code&gt;LinkedList 1&lt;/code&gt;|l2:&lt;code&gt;LinkedList 2&lt;/code&gt;" data-label="<code>new FastShop().checkout()</code>"></div>
-    <div class="answer-spec" data-part="bag" data-options="a1:&lt;code&gt;ArrayList 1&lt;/code&gt;|l1:&lt;code&gt;LinkedList 1&lt;/code&gt;|l2:&lt;code&gt;LinkedList 2&lt;/code&gt;" data-label="<code>Shop s = new BagShop();</code> then <code>s.checkout()</code>"></div>
-    <div class="answer-spec" data-part="javac" data-label="Without <code>newCart</code>, would <code>class PlainShop extends Shop { }</code> compile?"></div>
+    <div class="answer-spec" data-part="corner" data-options="1:1|2:2" data-label="<code>new CornerShop().checkout(&quot;milk&quot;)</code> returns"></div>
+    <div class="answer-spec" data-part="bag" data-options="1:1|2:2" data-label="<code>Shop s = new BagShop();</code> then <code>s.checkout(&quot;milk&quot;)</code> returns"></div>
+    <div class="answer-spec" data-part="compiles" data-label="BagShop's <code>newCart</code> breaks its spec: the cart isn't empty. Does BagShop compile?"></div>
+    <div class="answer-spec" data-part="third" data-options="sub:A new subclass of Shop; &lt;code&gt;checkout&lt;/code&gt; stays as it is|checkout:&lt;code&gt;checkout&lt;/code&gt;, so that it makes a LinkedList|shop:Shop's &lt;code&gt;newCart&lt;/code&gt;, so that it returns a LinkedList" data-label="A third shop wants its carts to be LinkedLists. What has to change?"></div>
     <ol class="hints">
-      <li>Which class is the object? Dynamic dispatch picks that class's <code>newCart</code>, whatever <code>s</code> is declared as.</li>
+      <li>Which class is the object? Dynamic dispatch runs that class's <code>newCart</code>, whatever <code>s</code> is declared as.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>FastShop's cart is a new ArrayList; checkout adds milk: <code>ArrayList 1</code>.</li>
-      <li><code>s</code> is declared a Shop, but the object is a BagShop, so its <code>newCart</code> runs: a LinkedList already holding bag, then milk: <code>LinkedList 2</code>.</li>
-      <li>Shop's <code>newCart</code> is abstract, so a class that isn't abstract must override it: "PlainShop is not abstract and does not override abstract method newCart()". That's all javac checks; it doesn't check what the cart holds.</li>
-      <li class="answer"><code>ArrayList 1</code>; <code>LinkedList 2</code>; no.</li>
+      <li>CornerShop's cart starts empty; checkout adds milk: 1.</li>
+      <li><code>s</code> is declared a Shop, but the object is a BagShop, so its <code>newCart</code> runs: a cart already holding bag, then milk: 2.</li>
+      <li>javac checks only that BagShop's <code>newCart</code> returns a <code>List&lt;String&gt;</code>. It does, so BagShop compiles. Nothing checks the "empty" in the spec: that is the Factory Method's "javac checks nothing new".</li>
+      <li>The choice of class lives in each subclass. A new shop is a new subclass whose <code>newCart</code> returns a LinkedList; <code>checkout</code> and Shop don't change.</li>
+      <li class="answer">1; 2; yes; a new subclass of Shop.</li>
     </ol></div></div>
   </article>
 
   <h2 class="practice-group">The singleton</h2>
   <p class="note">Lesson: <a href="#l20-singleton">One queue: the singleton</a></p>
   <article class="task side" data-id="cse331-w8-l20-p-counter" data-part-checks>
-    <h2>3. One counter</h2>
-    <p class="prompt">A program numbers its tickets with one Counter. These lines run in <code>main</code>, then each part asks about one more.</p>
+    <h2>4. One counter</h2>
+    <p class="prompt">A program numbers its tickets with one Counter. The four lines below run in <code>main</code>, which is outside Counter.</p>
     <pre class="code" data-not-lecture data-java="Counter">class Counter {
     private static final Counter THE = new Counter();
     private int count = 0;
@@ -1887,25 +1994,25 @@ class BagShop extends Shop {
 Counter b = Counter.the();
 a.next();
 a.next();</pre>
-    <div class="answer-spec" data-part="b" data-options="1:1|2:2|3:3" data-label="<code>b.next()</code> returns"></div>
-    <div class="answer-spec" data-part="same" data-options="true:&lt;code&gt;true&lt;/code&gt;|false:&lt;code&gt;false&lt;/code&gt;" data-label="<code>a == b</code> is"></div>
-    <div class="answer-spec" data-part="fresh" data-label="Can a test in <code>main</code> get a second Counter that starts at 0?"></div>
+    <div class="answer-spec" data-part="b" data-options="1:1|2:2|3:3" data-label="Then <code>b.next()</code> returns"></div>
+    <div class="answer-spec" data-part="one" data-options="counter:Counter's code, and nothing outside it|callers:Every class that calls &lt;code&gt;Counter.the()&lt;/code&gt;|all:The whole program" data-label="To be sure the program has exactly one Counter, which code must you read?"></div>
+    <div class="answer-spec" data-part="fresh" data-label="A test wants a Counter that starts at 0, after other code has already counted. Can it get one?"></div>
     <ol class="hints">
       <li>How many Counter objects does the program ever make, and where?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
       <li>Line 2 makes the one Counter. <code>a</code> and <code>b</code> are two names for it, so after two <code>next</code>s through <code>a</code>, <code>b.next()</code> returns 3.</li>
-      <li>Same object: <code>a == b</code> is true.</li>
-      <li>The constructor is private, so <code>new Counter()</code> doesn't compile outside Counter, and the one Counter has already counted. That's the singleton's testing cost: a test can't start fresh or put in a stand-in.</li>
-      <li class="answer">3; <code>true</code>; no.</li>
+      <li>The constructor is private, so only Counter's own code can call it, and Counter calls it once, on line 2. javac refuses <code>new Counter()</code> everywhere else.</li>
+      <li>So a test can't make a second Counter, and the one Counter has already counted. That's the singleton's testing cost: a test can't start fresh or put in a stand-in.</li>
+      <li class="answer">3; Counter's code alone; no.</li>
     </ol></div></div>
   </article>
 
   <h2 class="practice-group">Interning</h2>
   <p class="note">Lesson: <a href="#l20-intern">Interning</a></p>
   <article class="task side" data-id="cse331-w8-l20-p-intern" data-part-checks>
-    <h2>4. Promised, or not?</h2>
-    <p class="prompt">Integer's documentation promises one shared object for each int from -128 to 127 and nothing else. For each expression: does Java promise it is <code>true</code> on every JDK?</p>
+    <h2>5. Promised, or not?</h2>
+    <p class="prompt"><code>Integer.valueOf(n)</code> is Java's own: it returns an Integer object holding n. Its documentation promises one shared object for each int from -128 to 127, and nothing about the rest. A String's <code>intern()</code> returns the one String Java keeps for those characters. For each expression: does Java promise it is <code>true</code>, on every JDK?</p>
     <pre class="code" data-not-lecture data-java-main="Interns">Integer a = Integer.valueOf(127), b = Integer.valueOf(127);
 Integer c = Integer.valueOf(128), d = Integer.valueOf(128);
 String s = new String("hi"), t = new String("hi");</pre>
@@ -1917,7 +2024,7 @@ String s = new String("hi"), t = new String("hi");</pre>
       <li><code>==</code> asks whether two names refer to one object; <code>equals</code> whether they stand for the same value.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>127 is in the cached range: one object, promised.</li>
+      <li>127 is in the shared range: one object, promised.</li>
       <li>128 isn't. This JDK printed false, and another may print true: not promised either way.</li>
       <li><code>equals</code> compares the ints, for every value: promised.</li>
       <li><code>intern</code> returns the one string kept for those characters, for both: promised.</li>
@@ -1930,20 +2037,25 @@ String s = new String("hi"), t = new String("hi");</pre>
   <article class="task" data-id="cse331-w8-l20-trap-private" data-part-checks data-compact>
     <h2>A class whose only constructor is private can never have an object.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Never: code inside the class can call it. OfficeQueue's static field calls it once, and User.from calls it for every request.</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never: code inside the class may call it. A static method in the class, like <code>static Token of(String text) { return new Token(text.trim()); }</code>, makes objects for everyone else.</li></ol></div></div>
   </article>
   <article class="task" data-id="cse331-w8-l20-trap-newobj" data-part-checks data-compact>
     <h2>Two calls of a static factory method with equal arguments return two different objects.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. <code>Boolean.valueOf(true)</code> returns the one <code>Boolean.TRUE</code> every time; <code>HelpQueues.empty()</code> makes a new queue on each call. Not making a new object is a gain the pattern allows, not one it requires.</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. Java's own <code>Boolean.valueOf(true)</code> returns its one <code>Boolean.TRUE</code> every time. A static method whose body is <code>return new ArrayList&lt;String&gt;();</code> makes a new list on each call. Not making a new object is a gain the pattern allows, not one it requires.</li></ol></div></div>
   </article>
   <article class="task" data-id="cse331-w8-l20-trap-clients" data-part-checks data-compact>
-    <h2>If <code>HelpQueues</code> still compiles after <code>empty()</code> returns another class, every client that calls <code>empty()</code> still compiles.</h2>
+    <h2>A static method <code>static HelpQueue empty()</code> changes which class it returns, and still compiles. Then every client that gets its queue from <code>empty()</code> and calls only HelpQueue's methods still compiles.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
     <div class="solution"><div class="steps"><ol><li class="answer">Always: for <code>empty()</code> to compile, the class must be a HelpQueue, and the clients see only the return type HelpQueue. Whether they behave the same is another matter, which javac doesn't check.</li></ol></div></div>
   </article>
+  <article class="task" data-id="cse331-w8-l20-trap-override" data-part-checks data-compact>
+    <h2><code>abstract List&lt;String&gt; newCart()</code> promises a new, empty cart. If a subclass's override returns the wrong thing, javac refuses it.</h2>
+    <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. An override whose body is <code>return "bag";</code> is refused: a String isn't a <code>List&lt;String&gt;</code>. One that returns a list with "bag" already in it compiles: javac checks the type, never the "empty".</li></ol></div></div>
+  </article>
   <article class="task" data-id="cse331-w8-l20-trap-intern" data-part-checks data-compact>
-    <h2>For two Strings, <code>s.intern() == t.intern()</code> is true exactly when <code>s.equals(t)</code> is.</h2>
+    <h2>For two Strings, <code>s.intern() == t.intern()</code> is true exactly when <code>s.equals(t)</code> is. (<code>intern()</code> returns the one String Java keeps for those characters.)</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
     <div class="solution"><div class="steps"><ol><li class="answer">Always: <code>intern</code> keeps one string for each sequence of characters, so equal strings intern to the same object, and unequal ones to different objects.</li></ol></div></div>
   </article>

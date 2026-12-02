@@ -497,49 +497,96 @@ const S7: Record<string, Seen> = {};
     const big = made("", "System.out.println(Integer.valueOf(1000) == Integer.valueOf(1000));\nSystem.out.println(Integer.valueOf(1000).equals(Integer.valueOf(1000)));");
     ok("keys", big.out[0] === "false" && mat("text/lecture21-notes.txt").includes("So for\nInteger.valueOf(1000) == Integer.valueOf(1000), the\ndocumentation allows either answer."), `1000 == 1000 printed ${big.out[0]} here, and the notes say the documentation allows either`);
     keyIs("cse331-w8-l20-qc-guess", "open");
-    keyIs("cse331-w8-l20-qc-read", "user");
+    // an item's own code: the first plain pre.code inside it, as shown
+    const snippet = (id: string) => ent(new RegExp(`data-id="${id}"[\\s\\S]*?<pre class="code" data-not-lecture>([\\s\\S]*?)</pre>`).exec(html)![1]);
+    const indent = (s: string) => s.split("\n").map((l) => (l ? `    ${l}` : l)).join("\n");
+    const count = (src: string, s: string) => src.split(s).length - 1;
+
+    // the quick fix page: one new User, inside from; refused outside User; a maker added inside compiles
     const fromUser = classes("FromUser");
-    keyIs("cse331-w8-l20-qc-guest", yn(made(fromUser.replace(/\n}$/, '\n\n    static User guest() {\n        return new User("guest");\n    }\n}'), "").ok));
-    ok("keys", made(fromUser, 'User u = new User("ada");').ok === false, "outside User, new User doesn't compile");
-    keyIs("cse331-w8-l20-qc-sure", "yes");
-    keyIs("cse331-w8-l20-qc-behave", "no");
-    keyIs("cse331-w8-l20-qc-static", "no");
-    keyIs("cse331-w8-l20-qc-forgot", yn(made(`${classes("QueueTest")}\n\nclass SetTest extends QueueTest {\n}`, "").ok));
+    const outside = refusal(fromUser, 'User u = new User("ada");');
+    ok("keys", outside?.msg === "User(String) has private access in User", `outside User, new User doesn't compile: ${outside?.msg}`);
+    keyIs("cse331-w8-l20-qc-read", count(fromUser, "new User(") === 1 && /static Optional<User> from[\s\S]*new User\(login\)/.test(fromUser) && outside ? "user" : "?");
+    const guest = made(fromUser.replace(/\n}$/, `\n\n${indent(snippet("cse331-w8-l20-qc-inside"))}\n}`), 'System.out.println(User.guest() != null);');
+    keyIs("cse331-w8-l20-qc-inside", guest.ok && guest.out[0] === "true" ? "reader" : "javac");
+
+    // static factory methods: the cost card quotes javac; a HelpQueue class swapped in compiles and may break the spec
+    const card = ent(/<pre class="code" data-not-lecture data-javac-card>([\s\S]*?)<\/pre>/.exec(pageOf("l20-static"))![1]);
+    const [cardSrc, cardErr] = card.split("\n// error: ");
+    const cardRefusal = refusal(cardSrc, "");
+    ok("keys", cardRefusal?.msg === cardErr, `the cost card quotes javac: ${cardRefusal?.msg}`);
+    const back = classes("L20BackQueue");
+    const switched = made(back, mainOf("L20BackQueue"));
+    const firstCome = back.replace("return list.remove(list.size() - 1);", "return list.remove(0);").replace("return new BackQueue();", "return new ListQueue();").replace("class BackQueue implements", "class ListQueue implements");
+    const before = made(firstCome, mainOf("L20BackQueue"));
+    ok("keys", firstCome !== back && before.ok && before.out[0] === "ada", `with a first-come ListQueue, the client printed ada: ${before.out}`);
+    keyIs("cse331-w8-l20-p-switch.compiles", yn(switched.ok));
+    keyIs("cse331-w8-l20-p-switch.prints", switched.out[0]);
+    keyIs("cse331-w8-l20-p-switch.check", switched.ok && switched.out[0] !== before.out[0] ? "spec" : "?");
+    keyIs("cse331-w8-l20-qc-sure", yn(switched.ok));
+    keyIs("cse331-w8-l20-qc-behave", yn(switched.out[0] === before.out[0]));
+    keyIs("cse331-w8-l20-trap-clients.p", switched.ok ? "always" : "?");
+
+    // the Factory Method: a static emptyQueue doesn't reach run; one unchanged test runs on both classes
+    const staticTest = made("abstract class QueueTest {\n    static List<String> emptyQueue() {\n        return new ArrayList<String>();\n    }\n\n    void run() {\n        List<String> queue = emptyQueue();\n        System.out.println(queue.getClass().getSimpleName());\n    }\n}\n\nclass LinkedListTest extends QueueTest {\n    static List<String> emptyQueue() {\n        return new LinkedList<String>();\n    }\n}", "new LinkedListTest().run();");
+    ok("keys", staticTest.ok, `the static version compiles: ${staticTest.err}`);
+    keyIs("cse331-w8-l20-qc-static", yn(staticTest.out[0] === "LinkedList"));
+    keyIs("cse331-w8-l20-qc-where", JSON.stringify(PROGS.factory.cmds[0].out) === '["ArrayList [ada, bob]","LinkedList [ada, bob]"]' ? "override" : "?");
+    const shop = classes("L20Shop");
+    const cart = made(shop, 'System.out.println(new CornerShop().checkout("milk"));\nShop s = new BagShop();\nSystem.out.println(s.checkout("milk"));');
+    keyIs("cse331-w8-l20-p-cart.corner", cart.out[0]);
+    keyIs("cse331-w8-l20-p-cart.bag", cart.out[1]);
+    keyIs("cse331-w8-l20-p-cart.compiles", yn(cart.ok));
+    const linked = made(`${shop}\n\nclass LinkedShop extends Shop {\n    List<String> newCart() {\n        return new LinkedList<String>();\n    }\n}`, 'System.out.println(new LinkedShop().checkout("milk"));');
+    keyIs("cse331-w8-l20-p-cart.third", linked.ok && linked.out[0] === "1" ? "sub" : "?");
+    const wrongType = made(`${shop}\n\nclass StringShop extends Shop {\n    List<String> newCart() {\n        return "bag";\n    }\n}`, "");
+    keyIs("cse331-w8-l20-trap-override.p", !wrongType.ok && cart.ok ? "sometimes" : "?");
+
+    // the singleton: a second new is refused outside the class; theQueue() is one object; with a queue each, nobody to help
     const officeQ = classes("OfficeQueue");
     keyIs("cse331-w8-l20-qc-second", yn(made(`${officeQ}\n\n${classes("DoorTa").replace("private OfficeQueue queue = OfficeQueue.theQueue();", "private OfficeQueue queue = new OfficeQueue();")}`, "").ok));
-    const logged = refusal(`${officeQ}\n\nclass Logged extends OfficeQueue { }`, "");
-    ok("keys", logged?.msg === "OfficeQueue() has private access in OfficeQueue" && /data-extends="OfficeQueue">class Logged extends OfficeQueue \{ \}\n\/\/ error: OfficeQueue\(\) has private access in OfficeQueue/.test(html), `the cost card quotes javac: ${logged?.msg}`);
-    const two = runs("singleton", (b) => `${b}\nta.help();`);
-    keyIs("cse331-w8-l20-qc-twice", two.out[1] === "helping bob" ? "bob" : two.out[1]);
-    const each = runs("singleton", (b) => b).ok && made(`${officeQ.replace("private OfficeQueue() {", "OfficeQueue() {")}\n\n${classes("DoorTa").replaceAll("OfficeQueue.theQueue()", "new OfficeQueue()")}`, "Door door = new Door();\nTa ta = new Ta();\ndoor.arrive(\"ada\");\ndoor.arrive(\"bob\");\nta.help();");
-    ok("keys", each && each.out[0] === "nobody to help", `with a queue each, the Ta prints nobody to help: ${each && each.out}`);
-    keyIs("cse331-w8-l20-qc-equals", yn(big.out[1] === "true"));
-    const point = made("class Point {\n    private static Map<String, Point> made = new HashMap<String, Point>();\n    int x, y;\n    private Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n    static Point of(int x, int y) {\n        return made.computeIfAbsent(x + \",\" + y, k -> new Point(x, y));\n    }\n    void setX(int x) {\n        this.x = x;\n    }\n}", "Point.of(1, 2).setX(9);\nSystem.out.println(Point.of(1, 2).x);");
-    keyIs("cse331-w8-l20-qc-mutable", point.out[0] === "9" ? "nine" : "fresh");
+    const each = made(`${officeQ.replace("private OfficeQueue() {", "OfficeQueue() {")}\n\n${classes("DoorTa").replaceAll("OfficeQueue.theQueue()", "new OfficeQueue()")}`, "Door door = new Door();\nTa ta = new Ta();\ndoor.arrive(\"ada\");\ndoor.arrive(\"bob\");\nta.help();");
+    ok("keys", each.out[0] === "nobody to help", `with a queue each, the Ta prints nobody to help: ${each.out}`);
+    const oneQueue = made(officeQ, "System.out.println(OfficeQueue.theQueue() == OfficeQueue.theQueue());");
+    const secondNew = refusal(officeQ, "OfficeQueue room2 = new OfficeQueue();");
+    keyIs("cse331-w8-l20-qc-rooms", oneQueue.out[0] === "true" && secondNew?.msg === "OfficeQueue() has private access in OfficeQueue" ? "change" : "?");
+    const counterSrc = classes("Counter");
+    keyIs("cse331-w8-l20-p-counter.b", made(counterSrc, `${mainOf("Counter")}\nSystem.out.println(b.next());`).out[0]);
+    const counterNew = refusal(counterSrc, "Counter c = new Counter();");
+    keyIs("cse331-w8-l20-p-counter.one", counterNew?.msg === "Counter() has private access in Counter" && count(counterSrc, "new Counter(") === 1 ? "counter" : "?");
+    keyIs("cse331-w8-l20-p-counter.fresh", yn(!counterNew));
+
+    // interning: the == and equals card, Sharing.java, same(a, b), a mutable interned Point
+    // the card's statements run as written; each "expr  // value: why" row prints expr, which must be value
+    const internCard = ent(/<pre class="code" data-not-lecture data-intern-card>([\s\S]*?)<\/pre>/.exec(pageOf("l20-intern"))![1]).split("\n").map((l) => /^(.*?)\s+\/\/ (\w+):/.exec(l) ?? l);
+    const cardRun = made("", internCard.map((r) => (typeof r === "string" ? r : `System.out.println(${r[1]});`)).join("\n"));
+    const cardSays = internCard.flatMap((r) => (typeof r === "string" ? [] : [r[2]]));
+    ok("keys", cardSays.length === 2 && JSON.stringify(cardRun.out) === JSON.stringify(cardSays), `the == and equals card says ${cardSays}; the run printed ${cardRun.out}`);
     const sharing = notesListing(notesOf(L21), 104).slice(3, 7).map((r) => r.text.trim()).join("\n");
     ok("keys", sharing === ent(/data-run="sharing">([\s\S]*?)<\/pre>/.exec(html)![1]), "#l20-intern runs Sharing.java's main, line for line");
-    const token = classes("Token");
-    keyIs("cse331-w8-l20-p-token.outside", yn(made(token, 'Token t = new Token("hi");').ok));
-    const of = made(token, 'System.out.println("[" + Token.of(" hi ").text() + "]");').out[0];
-    keyIs("cse331-w8-l20-p-token.of", of === "[hi]" ? "trimmed" : of === "[ hi ]" ? "raw" : of);
-    keyIs("cse331-w8-l20-p-token.twice", yn(made(token, "").ok));
-    const shop = made(classes("Shop"), "System.out.println(new FastShop().checkout());\nShop s = new BagShop();\nSystem.out.println(s.checkout());");
-    const code = (o: string) => ({ "ArrayList 1": "a1", "LinkedList 1": "l1", "LinkedList 2": "l2" })[o] ?? o;
-    keyIs("cse331-w8-l20-p-shop.fast", code(shop.out[0]));
-    keyIs("cse331-w8-l20-p-shop.bag", code(shop.out[1]));
-    keyIs("cse331-w8-l20-p-shop.javac", yn(made(`${classes("Shop")}\n\nclass PlainShop extends Shop {\n}`, "").ok));
-    const counter = made(classes("Counter"), `${mainOf("Counter")}\nSystem.out.println(b.next());\nSystem.out.println(a == b);`);
-    keyIs("cse331-w8-l20-p-counter.b", counter.out[0]);
-    keyIs("cse331-w8-l20-p-counter.same", counter.out[1]);
-    keyIs("cse331-w8-l20-p-counter.fresh", yn(made(classes("Counter"), "Counter c = new Counter();").ok));
+    const same = made(`class Same {\n${indent(snippet("cse331-w8-l20-qc-same"))}\n}`, "System.out.println(Same.same(Integer.valueOf(100), Integer.valueOf(100)));\nSystem.out.println(Same.same(Integer.valueOf(1000), Integer.valueOf(1000)));");
+    ok("keys", same.out[0] === "true", `the test with 100 passes: ${same.out}`);
+    keyIs("cse331-w8-l20-qc-same", yn(same.out[1] === "true"));
+    const point = made("class Point {\n    private static Map<String, Point> made = new HashMap<String, Point>();\n    int x, y;\n    private Point(int x, int y) {\n        this.x = x;\n        this.y = y;\n    }\n    static Point of(int x, int y) {\n        return made.computeIfAbsent(x + \",\" + y, k -> new Point(x, y));\n    }\n    void setX(int x) {\n        this.x = x;\n    }\n}", "Point.of(1, 2).setX(9);\nSystem.out.println(Point.of(1, 2).x);");
+    keyIs("cse331-w8-l20-qc-mutable", point.out[0] === "9" ? "nine" : "fresh");
     const interns = made("", `${mainOf("Interns")}\nSystem.out.println(a == b);\nSystem.out.println(c == d);\nSystem.out.println(c.equals(d));\nSystem.out.println(s.intern() == t.intern());`);
     ok("keys", JSON.stringify(interns.out) === '["true","false","true","true"]', `this JDK: ${interns.out}`);
     keyIs("cse331-w8-l20-p-intern.small", "yes"); // in -128..127: promised
     keyIs("cse331-w8-l20-p-intern.big", interns.out[1] === "false" ? "no" : "?"); // outside: false here, so not promised true
     keyIs("cse331-w8-l20-p-intern.eq", "yes");
     keyIs("cse331-w8-l20-p-intern.str", "yes");
-    ok("keys", made("", 'System.out.println(Boolean.valueOf(true) == Boolean.valueOf(true));\nSystem.out.println(new ArrayList<String>() == new ArrayList<String>());').out.join() === "true,false", "Boolean.valueOf shares; a new list doesn't (the factory trap)");
-    for (const [t, v] of [["private", "never"], ["newobj", "sometimes"], ["clients", "always"], ["intern", "always"]]) keyIs(`cse331-w8-l20-trap-${t}.p`, v);
+    keyIs("cse331-w8-l20-trap-intern.p", "always");
+
+    // Token: refused outside; of and twice keep it trimmed; padded, added inside as the label shows, compiles and breaks it
+    const token = classes("Token");
+    keyIs("cse331-w8-l20-p-token.outside", yn(made(token, 'Token t = new Token(" hi ");').ok));
+    const trimmed = made(token, 'System.out.println("[" + Token.of("  a b ").twice().text() + "]");');
+    keyIs("cse331-w8-l20-p-token.read", trimmed.out[0] === "[a ba b]" && count(token, "new Token(") === 2 ? "token" : "?");
+    const padM = /data-part="padded"[^>]*data-label="[^"]*?<code>(Token padded\(\)[^<]*)<\/code>/.exec(html);
+    const padded = made(token.replace(/\n}$/, `\n\n    ${ent(padM![1])}\n}`), 'System.out.println("[" + Token.of("hi").padded().text() + "]");');
+    keyIs("cse331-w8-l20-p-token.padded", !padded.ok ? "refused" : padded.out[0].startsWith("[ ") ? "breaks" : "holds");
+    keyIs("cse331-w8-l20-trap-private.p", made(token, 'System.out.println(Token.of("x").text());').out[0] === "x" ? "never" : "?");
+    keyIs("cse331-w8-l20-trap-newobj.p", made("", 'System.out.println(Boolean.valueOf(true) == Boolean.valueOf(true));\nSystem.out.println(new ArrayList<String>() == new ArrayList<String>());').out.join() === "true,false" ? "sometimes" : "?");
   }
 
   // Lecture 21
