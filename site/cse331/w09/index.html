@@ -647,19 +647,23 @@ PATCH  the same specification; the code is fixed</pre>
 <section class="page" id="s8-goals" data-title="What Section 8 is for">
   <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-24">Tue Nov 24</span> · Generics</p>
   <h1>What this section is for</h1>
-  <p class="lede">A <code>List&lt;? extends CardGame&gt;</code> and a <code>List&lt;? super GoFish&gt;</code> each hold games of some type you don't know. What may you put in each, what do you get out, and how do wildcards and type parameters make one method declaration stronger than another?</p>
+  <p class="lede">A <code>List&lt;? extends Game&gt;</code> is a list of some one kind of Game, and your code doesn't know which kind. What may it put into such a list and take out, and how do <code>?</code>, a type parameter <code>T</code> and a bound decide which calls a generic method accepts?</p>
 
   <h2>What to come out knowing</h2>
   <ul class="takeaways">
-    <li><strong><code>? extends X</code>: read X out, put nothing in</strong> (but <code>null</code>). The list holds some subtype of X, and javac doesn't know which.</li>
-    <li><strong><code>? super X</code>: put X in, read only Object out.</strong> The list holds some supertype of X.</li>
-    <li><strong>Each <code>?</code> is its own unknown type; a <code>T</code> ties types together.</strong> Reuse T only when two places must agree.</li>
-    <li><strong>A declaration that accepts more calls is stronger</strong> (a weaker precondition). Wildcards widen what's accepted; a shared T narrows it.</li>
-    <li><strong>A bound lets the body call methods.</strong> A max needs <code>T extends Comparable&lt;T&gt;</code>, or <code>compareTo</code> doesn't compile.</li>
+    <li><strong><code>? extends X</code>: take an X out, put nothing in</strong> but <code>null</code>. The list may hold any one subtype of X, and javac doesn't know which.</li>
+    <li><strong><code>? super X</code>: put an X in, take only an Object out.</strong> The list may hold X or any type above it, up to Object.</li>
+    <li><strong>Pick a parameter's type by what the method does with it.</strong> A method that only reads from a list takes <code>? extends</code>; one that only adds to it takes <code>? super</code>.</li>
+    <li><strong>A declaration that accepts more calls is stronger.</strong> Wildcards widen what's accepted. One T in two places ties them together and accepts fewer calls, so use T only when two types must agree.</li>
+    <li><strong>A bound lets the body call methods, and binds every client.</strong> A max needs <code>T extends Comparable&lt;T&gt;</code>, and its spec must then say "largest" by <code>compareTo</code>.</li>
   </ul>
 
   <div class="check" data-id="cse331-w9-s8-qc-guess">
-    <p>Guess first: <code>List&lt;? super GoFish&gt; goFishGames</code>. Does <code>GoFish g = goFishGames.get(0);</code> compile? <a href="#s8-bounds">What fits in a wildcard list</a> answers it.</p>
+    <p>Guess first: with these four classes, a list is declared <code>List&lt;? super GoFish&gt; goFishGames</code>. Does <code>GoFish g = goFishGames.get(0);</code> compile? <a href="#s8-bounds">What fits in a wildcard list</a> answers it.</p>
+    <pre class="code" data-not-lecture data-java="Games">class Game { }
+class CardGame extends Game { }
+class VideoGame extends Game { }
+class GoFish extends CardGame { }</pre>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -682,13 +686,13 @@ PATCH  the same specification; the code is fixed</pre>
   <div class="words">
     <div class="word">
       <h3>Upper bound: <code>? extends X</code></h3>
-      <p>Some type that is X or a subtype of X.</p>
+      <p>Some one type that is X or a subtype of X. (Integer and Double are subclasses of Java's own Number.)</p>
       <pre class="code" data-not-lecture>List&lt;? extends Number&gt; ns = new ArrayList&lt;Integer&gt;();  // ok
 Number n = ns.get(0);                                    // ok</pre>
     </div>
     <div class="word">
       <h3>Lower bound: <code>? super X</code></h3>
-      <p>Some type that is X or a supertype of X.</p>
+      <p>Some one type that is X or a supertype of X.</p>
       <pre class="code" data-not-lecture>List&lt;? super Integer&gt; xs = new ArrayList&lt;Number&gt;();  // ok
 xs.add(5);                                            // ok</pre>
     </div>
@@ -702,7 +706,7 @@ List&lt;Object&gt; b = new ArrayList&lt;Integer&gt;();  // error</pre>
 
   <div class="example">
     <p class="example-head">Worked example: Task 1, We Game To Please</p>
-    <p class="example-q">Four kinds of game, nine variables, and eleven lines. For each line, will javac accept it? Each line is compiled on its own, after the declarations (every variable starts as <code>null</code>, so only the types matter).</p>
+    <p class="example-q">Four game classes, and lists of them with and without wildcards. javac knows each variable's declared type, never which list it will really hold. For each of the eleven lines at the bottom, does it compile? Each line is compiled on its own, after the declarations. Every variable is <code>null</code>, so only the types matter.</p>
     <div class="code-step" data-program="games">
       <pre class="code" data-not-lecture data-java="Games">class Game { }
 class CardGame extends Game { }
@@ -738,25 +742,46 @@ goFish = cardGames.get(0);</pre>
   </div>
 
   <div class="rule">
-    <p><strong>Reading and writing through a wildcard.</strong></p>
+    <p><strong>Reading and writing through a wildcard.</strong> javac accepts a line only if it works for every list the declared type allows.</p>
     <ul>
-      <li><code>List&lt;? extends X&gt;</code>: <code>get</code> gives an X. <code>add</code> takes only <code>null</code>, since the list's real type may be any subtype of X.</li>
-      <li><code>List&lt;? super X&gt;</code>: <code>add</code> takes an X (or a subtype). <code>get</code> gives only an Object, since the list may be a <code>List&lt;Object&gt;</code>.</li>
-      <li>A list with no wildcard, <code>List&lt;VideoGame&gt;</code>, takes and gives exactly a VideoGame.</li>
+      <li><code>List&lt;? extends X&gt;</code>: <code>get</code> gives an X. <code>add</code> takes only <code>null</code>, since the list may be a list of any one subtype of X.</li>
+      <li><code>List&lt;? super X&gt;</code>: <code>add</code> takes an X (or a subtype of X). <code>get</code> gives only an Object, since the list may be a <code>List&lt;Object&gt;</code>.</li>
+      <li>A list with no wildcard, <code>List&lt;VideoGame&gt;</code>, gives a VideoGame and takes a VideoGame (or a subtype).</li>
+      <li>So a method that only reads from a list takes <code>? extends</code>, and one that only adds to it takes <code>? super</code>.</li>
     </ul>
+    <p>This is javac's check, from declared types only. A line it refuses might have worked on the list the variable really held when the program ran.</p>
   </div>
 
-  <div class="check" data-id="cse331-w9-s8-qc-games">
-    <p>Quick check: with the declarations above, does <code>games.add(goFish);</code> compile?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
   <div class="check" data-id="cse331-w9-s8-qc-assign">
-    <p>Quick check: which list may <code>cardGames</code> be assigned?</p>
+    <p>Quick check: with these four classes, a variable is declared <code>List&lt;? extends CardGame&gt; cardGames</code>. Which list may it be assigned?</p>
+    <pre class="code" data-not-lecture data-java="Games">class Game { }
+class CardGame extends Game { }
+class VideoGame extends Game { }
+class GoFish extends CardGame { }</pre>
     <div class="opts">
       <label data-option="gofish"><input type="radio" name="cse331-w9-s8-qc-assign"> <code>new ArrayList&lt;GoFish&gt;()</code></label>
       <label data-option="game"><input type="radio" name="cse331-w9-s8-qc-assign"> <code>new ArrayList&lt;Game&gt;()</code></label>
       <label data-option="video"><input type="radio" name="cse331-w9-s8-qc-assign"> <code>new ArrayList&lt;VideoGame&gt;()</code></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse331-w9-s8-qc-param">
+    <p>Quick check: <code>addGoFish</code> puts a new GoFish into the list it's given. Callers hold a <code>List&lt;GoFish&gt;</code>, a <code>List&lt;CardGame&gt;</code> and a <code>List&lt;Game&gt;</code>. Which type in the blank lets all three call it?</p>
+    <pre class="code" data-not-lecture data-fill="addgofish">class Game { }
+class CardGame extends Game { }
+class VideoGame extends Game { }
+class GoFish extends CardGame { }
+
+class Shelf {
+    static void addGoFish(List&lt;___&gt; games) {
+        games.add(new GoFish());
+    }
+}</pre>
+    <div class="opts">
+      <label data-option="extends"><input type="radio" name="cse331-w9-s8-qc-param"> <code>? extends Game</code></label>
+      <label data-option="game"><input type="radio" name="cse331-w9-s8-qc-param"> <code>Game</code></label>
+      <label data-option="super"><input type="radio" name="cse331-w9-s8-qc-param"> <code>? super GoFish</code></label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -771,22 +796,22 @@ goFish = cardGames.get(0);</pre>
 
   <div class="example">
     <p class="example-head">Worked example: Task 2, A Compare To Remember</p>
-    <p class="example-q">Four declarations of one method. Each returns an int, so they differ only in which calls they accept. One that accepts more calls has a weaker precondition, so it's stronger. Rank them.</p>
+    <p class="example-q">Four declarations of one method, <code>find</code>. Each returns an int, so they differ only in which calls they accept. One that accepts more calls has a weaker precondition, so it's stronger. Rank them.</p>
     <pre class="code" data-not-lecture data-java="Finds">class Finds {
     static int a(Collection&lt;?&gt; sub, Collection&lt;?&gt; list) { return 0; }
     static int b(Collection&lt;Object&gt; sub, Collection&lt;Object&gt; list) { return 0; }
     static &lt;T&gt; int c(Collection&lt;T&gt; sub, Collection&lt;T&gt; list) { return 0; }
     static &lt;T&gt; int d(Collection&lt;? extends T&gt; sub, Collection&lt;? super T&gt; list) { return 0; }
 }</pre>
-    <p class="note">The section's A, B, C and D, as methods <code>a</code> to <code>d</code>. Each row below is a call with those two arguments; each cell says whether javac accepts it.</p>
+    <p class="note">The section's declarations A, B, C and D, as methods <code>a</code> to <code>d</code>. <code>Collection</code> is Java's own interface for a group of elements; every List and Set is one. Each row below is a call whose two arguments are Collections of those element types, and each cell says whether that declaration accepts it.</p>
     <div class="table-wrap"><table class="plain mini accept" data-accept>
-      <tr><th><code>sub</code>, <code>list</code></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
-      <tr data-args="Object Object"><td><code>Collection&lt;Object&gt;</code>, <code>Collection&lt;Object&gt;</code></td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td></tr>
-      <tr data-args="String String"><td><code>Collection&lt;String&gt;</code>, <code>Collection&lt;String&gt;</code></td><td class="y">yes</td><td class="n">no</td><td class="y">yes</td><td class="y">yes</td></tr>
-      <tr data-args="String Object"><td><code>Collection&lt;String&gt;</code>, <code>Collection&lt;Object&gt;</code></td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="y">yes</td></tr>
-      <tr data-args="Integer Number"><td><code>Collection&lt;Integer&gt;</code>, <code>Collection&lt;Number&gt;</code></td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="y">yes</td></tr>
-      <tr data-args="Object String"><td><code>Collection&lt;Object&gt;</code>, <code>Collection&lt;String&gt;</code></td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="n">no</td></tr>
-      <tr data-args="String Integer"><td><code>Collection&lt;String&gt;</code>, <code>Collection&lt;Integer&gt;</code></td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="n">no</td></tr>
+      <tr><th>Elements of <code>sub</code>, <code>list</code></th><th>A</th><th>B</th><th>C</th><th>D</th></tr>
+      <tr data-args="Object Object"><td><code>Object</code>, <code>Object</code></td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td><td class="y">yes</td></tr>
+      <tr data-args="String String"><td><code>String</code>, <code>String</code></td><td class="y">yes</td><td class="n">no</td><td class="y">yes</td><td class="y">yes</td></tr>
+      <tr data-args="String Object"><td><code>String</code>, <code>Object</code></td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="y">yes</td></tr>
+      <tr data-args="Integer Number"><td><code>Integer</code>, <code>Number</code></td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="y">yes</td></tr>
+      <tr data-args="Object String"><td><code>Object</code>, <code>String</code></td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="n">no</td></tr>
+      <tr data-args="String Integer"><td><code>String</code>, <code>Integer</code></td><td class="y">yes</td><td class="n">no</td><td class="n">no</td><td class="n">no</td></tr>
     </table></div>
     <div class="steps"><ol>
       <li data-ask="A or B?">A accepts every call B does, and more (two Strings). A is stronger than B.</li>
@@ -798,11 +823,13 @@ goFish = cardGames.get(0);</pre>
 
   <div class="rule">
     <p><strong>Generics control strength.</strong> Which declaration accepts more valid calls? <code>extends</code> and <code>super</code> widen what's accepted (stronger); a T shared by two parameters ties them together (fewer calls, weaker); each <code>?</code> is independent. If neither accepts strictly more, they're incomparable. This compares only the types: what <code>find</code> promises to return is the same here.</p>
+    <p>Use T when the method must name a type or relate two: the same element type in both lists, or a result of the argument's element type. Use <code>?</code> when the type is never named again.</p>
   </div>
 
   <h2>Task 2b: a type that makes no sense</h2>
   <div class="example">
     <p class="example-q"><code>Collection&lt;? extends Comparable&lt;?&gt;&gt;</code> is legal. Why is it probably useless? Try to compare two of its elements.</p>
+    <p class="note"><code>Comparable&lt;X&gt;</code> is Java's own interface for types with an order: <code>a.compareTo(b)</code> compares a with an X and says which comes first. A String is a <code>Comparable&lt;String&gt;</code>. <code>List.of("a", "b")</code> makes a fixed list.</p>
     <div class="code-step" data-program="capture">
       <pre class="code" data-not-lecture data-run="capture">Collection&lt;? extends Comparable&lt;?&gt;&gt; c = List.of("a", "b");
 for (Comparable&lt;?&gt; x : c) {
@@ -821,11 +848,12 @@ incompatible types: Comparable&lt;CAP#1&gt; cannot be converted to CAP#2</pre>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w9-s8-qc-ret">
-    <p>Quick check: which return type compiles?</p>
+  <div class="check" data-id="cse331-w9-s8-qc-first">
+    <p>Quick check: <code>first</code> returns a list's first element, <code>xs.get(0)</code>. A caller passes a <code>List&lt;String&gt; words</code> and wants a String back with no cast: <code>String s = first(words);</code>. Which declaration lets that line compile?</p>
     <div class="opts">
-      <label data-option="listq"><input type="radio" name="cse331-w9-s8-qc-ret"> <code>public List&lt;?&gt; getItems()</code></label>
-      <label data-option="q"><input type="radio" name="cse331-w9-s8-qc-ret"> <code>public ? getItems()</code></label>
+      <label data-option="obj"><input type="radio" name="cse331-w9-s8-qc-first"> <code>static Object first(List&lt;?&gt; xs)</code></label>
+      <label data-option="t"><input type="radio" name="cse331-w9-s8-qc-first"> <code>static &lt;T&gt; T first(List&lt;T&gt; xs)</code></label>
+      <label data-option="q"><input type="radio" name="cse331-w9-s8-qc-first"> <code>static ? first(List&lt;?&gt; xs)</code></label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -837,16 +865,71 @@ incompatible types: Comparable&lt;CAP#1&gt; cannot be converted to CAP#2</pre>
 <section class="page" id="s8-max" data-title="A generic set with a max">
   <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-24">Tue Nov 24</span></p>
   <h1>A generic set with a max</h1>
+  <p class="line">The two Java calls this page uses, both Java's own:</p>
+  <div class="words">
+    <div class="word">
+      <h3><code>Comparable&lt;T&gt;</code> and <code>compareTo</code></h3>
+      <p>Java's interface for types with an order. <code>a.compareTo(b)</code> is negative when a comes first, 0 when they're equal, and positive when a comes after. String and Integer are each Comparable to themselves.</p>
+      <pre class="code" data-not-lecture>"apple".compareTo("pear")   // negative
+"pear".compareTo("pear")    // 0</pre>
+    </div>
+    <div class="word">
+      <h3>List's <code>contains</code></h3>
+      <p>True when some element of the list <code>equals</code> the argument.</p>
+      <pre class="code" data-not-lecture>List.of("pear").contains("pear")   // true</pre>
+    </div>
+  </div>
 
   <div class="example">
     <p class="example-head">Worked example: Task 3, Nothing Is Certain But Death and Maxes</p>
-    <p class="example-q">MutableIntSet holds ints and gains <code>max()</code>, "the largest value in the set, which must be non-empty". Make it hold any type T. Which <code>int</code>s become T, what bound does T need, and does the spec still make sense?</p>
-    <pre class="code" data-not-lecture>public boolean contains(int n);   // n: an element    → T
-public void add(int n);           // n: an element    → T
-public boolean remove(int n);     // n: an element    → T
-public int size();                // a count          → stays int
-public int max();                 // an element       → T</pre>
-    <p>A miniature of the generic set, with only <code>add</code> and <code>max</code>:</p>
+    <p class="example-q">MutableIntSet is a set of ints that just gained <code>max</code>. Turn it into <code>MutableSet</code>, which holds elements of any type T. Which ints become T, what bound does T need, and does the spec still make sense?</p>
+    <pre class="code" data-not-lecture data-java="IntSet">/** A mutable set of distinct integers. */
+interface MutableIntSet {
+    /** true if n is in the set */
+    boolean contains(int n);
+
+    /** adds n, if it isn't in the set already */
+    void add(int n);
+
+    /** takes n out; true if n was in the set */
+    boolean remove(int n);
+
+    /** the number of elements in the set */
+    int size();
+
+    /** @requires the set is not empty
+     *  @return the largest integer in the set */
+    int max();
+}</pre>
+    <div class="steps"><ol>
+      <li data-ask="Which ints become T?">The ones that are elements: <code>n</code> in <code>contains</code>, <code>add</code> and <code>remove</code>, and <code>max</code>'s return type. <code>size</code>'s int is a count, an int whatever the elements are, so it stays. The booleans are answers, not elements.</li>
+      <li data-ask="What bound does T need?"><code>max</code> has to compare two elements. A T with no bound has only Object's methods, and Object has no <code>compareTo</code>. So <code>T extends Comparable&lt;T&gt;</code>: every T can be compared with another T. The run below shows it at work.</li>
+      <li data-ask="Does the spec still make sense?">Not all of it. "Integers" becomes "elements". "The largest" must say by what order: <code>compareTo</code>'s. "In the set" and "distinct" now mean by <code>equals</code>, which each T defines for itself. The rest (not empty, the number of elements) is true of any T.</li>
+      <li data-ask="So what's the new interface?">Every element int is a T, and the comments say what they mean for any T:
+        <pre class="code" data-not-lecture data-java="GenericSet">/** A mutable set of distinct elements: no two are equal. */
+interface MutableSet&lt;T extends Comparable&lt;T&gt;&gt; {
+    /** true if some element equals n */
+    boolean contains(T n);
+
+    /** adds n, if no element equals it already */
+    void add(T n);
+
+    /** takes out the element equal to n; true if there was one */
+    boolean remove(T n);
+
+    /** the number of elements in the set */
+    int size();
+
+    /** @requires the set is not empty
+     *  @return the largest element, by compareTo */
+    T max();
+}</pre></li>
+    </ol></div>
+  </div>
+
+  <div class="example">
+    <p class="example-head">Worked example: the bound at work</p>
+    <p class="example-q">ListSet is a small generic set with only <code>add</code> and <code>max</code>, kept in a list. main adds "pear", "apple" and "pear" again, then prints the max. Which line needs the bound, and what does it print?</p>
     <div class="code-step" data-program="maxset">
       <pre class="code" data-not-lecture data-java="ListSet">class ListSet&lt;T extends Comparable&lt;T&gt;&gt; {
     private List&lt;T&gt; elems = new ArrayList&lt;T&gt;();
@@ -888,19 +971,33 @@ pear</pre>
     <p><strong>Making an ADT generic.</strong></p>
     <ul>
       <li>Replace the types that are elements with T; leave counts (<code>size</code>) and answers (<code>contains</code>'s boolean) alone.</li>
-      <li>Bound T by what the body needs: <code>max</code> compares, so <code>T extends Comparable&lt;T&gt;</code>. Code can only call methods its bound guarantees.</li>
-      <li>Fix the words: "integer" becomes "element", and "largest" has to say by what order (<code>compareTo</code>'s). <code>contains</code> and <code>remove</code> now depend on what <code>equals</code> means for T.</li>
+      <li>Bound T by what the body calls: <code>max</code> compares, so <code>T extends Comparable&lt;T&gt;</code>. Code can only call methods its bound guarantees.</li>
+      <li>A bound on the class binds every client: no set can be made of a type without <code>compareTo</code>, even by a client that never calls max.</li>
+      <li>Fix the words: "integer" becomes "element"; "largest" says by what order (<code>compareTo</code>'s); "in the set" and "distinct" mean by T's <code>equals</code>.</li>
     </ul>
   </div>
 
-  <div class="check" data-id="cse331-w9-s8-qc-ints">
-    <p>Quick check: with the ListSet above, <code>ListSet&lt;Integer&gt; nums</code> gets 3, 10 and 7. What does <code>nums.max()</code> return?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+  <div class="check" data-id="cse331-w9-s8-qc-order">
+    <p>Quick check: a generic set's <code>max</code> keeps the element that <code>compareTo</code> puts last, and its spec says max returns "the largest element". A set of Strings holds <code>"apple"</code> and <code>"Banana"</code>, and max returns <code>"apple"</code>: String's <code>compareTo</code> compares character codes, which put every capital letter before every lowercase one. A client expected <code>"Banana"</code>, the last in the alphabet. What needs fixing?</p>
+    <div class="opts">
+      <label data-option="code"><input type="radio" name="cse331-w9-s8-qc-order"> max: it should compare the letters and ignore case</label>
+      <label data-option="spec"><input type="radio" name="cse331-w9-s8-qc-order"> The spec: "largest" has to say by what order, <code>compareTo</code>'s</label>
+      <label data-option="client"><input type="radio" name="cse331-w9-s8-qc-order"> Nothing: the client should know how Strings compare</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w9-s8-qc-object">
-    <p>Quick check: with the ListSet above, does <code>ListSet&lt;Object&gt; things = new ListSet&lt;Object&gt;();</code> compile?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+  <div class="check" data-id="cse331-w9-s8-qc-point">
+    <p>Quick check: a set class is declared <code>class ListSet&lt;T extends Comparable&lt;T&gt;&gt;</code>, and the bound is there only so its max compiles. A client wants a set of these Points and never calls max. Does <code>new ListSet&lt;Point&gt;()</code> compile?</p>
+    <pre class="code" data-not-lecture data-java="PointXY">class Point {
+    int x;
+    int y;
+}</pre>
+    <div class="opts">
+      <label data-option="yes"><input type="radio" name="cse331-w9-s8-qc-point"> Yes</label>
+      <label data-option="no"><input type="radio" name="cse331-w9-s8-qc-point"> No</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -910,14 +1007,14 @@ pear</pre>
 <section class="page" id="s8-practice" data-title="Section 8 practice">
   <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-24">Tue Nov 24</span></p>
   <h1>Section 8 practice</h1>
-  <div class="prose"><p>New small classes, one idea each. Every "does it compile?" was checked with javac, each line on its own, and every output by running it.</p></div>
+  <div class="prose"><p>New small classes, one idea each, in the order of the section's three tasks. Every "does it compile?" was checked with javac, each line on its own, and every output by running it.</p></div>
   <div data-progress-bar></div>
 
   <h2 class="practice-group">Wildcards</h2>
   <p class="note">Lesson: <a href="#s8-bounds">What fits in a wildcard list</a></p>
   <article class="task side" data-id="cse331-w9-s8-p-zoo" data-part-checks>
     <h2>1. Dogs and puppies</h2>
-    <p class="prompt">Each part is one line, compiled on its own after these declarations. Does it compile?</p>
+    <p class="prompt">Task 1 on new classes. Each part is one line, compiled on its own after these declarations. Does it compile?</p>
     <pre class="code" data-not-lecture data-java="Zoo">class Animal { }
 class Dog extends Animal { }
 class Puppy extends Dog { }</pre>
@@ -944,11 +1041,43 @@ List&lt;? super Dog&gt; homes = null;</pre>
     </ol></div></div>
   </article>
 
+  <article class="task side" data-id="cse331-w9-s8-p-kennel" data-part-checks>
+    <h2>2. A method that reads dogs</h2>
+    <p class="prompt">Task 1's rule, used to choose a parameter type. <code>callAll</code> calls <code>name()</code> on each dog in the list it's given. Callers hold a <code>List&lt;Dog&gt;</code> and a <code>List&lt;Puppy&gt;</code>.</p>
+    <pre class="code" data-not-lecture data-fill="kennel">class Dog {
+    String name() {
+        return "rex";
+    }
+}
+
+class Puppy extends Dog { }
+
+class Kennel {
+    static void callAll(List&lt;___&gt; dogs) {
+        for (Dog d : dogs) {
+            System.out.println(d.name());
+        }
+    }
+}</pre>
+    <div class="answer-spec" data-part="type" data-options="exact:&lt;code&gt;Dog&lt;/code&gt;|extends:&lt;code&gt;? extends Dog&lt;/code&gt;|super:&lt;code&gt;? super Dog&lt;/code&gt;" data-label="Which type in the blank lets both callers call <code>callAll</code>?"></div>
+    <div class="answer-spec" data-part="add" data-label="With that type in the blank, could <code>callAll</code> also run <code>dogs.add(new Puppy());</code>?"></div>
+    <ol class="hints">
+      <li>For each choice, ask two things: does a <code>List&lt;Puppy&gt;</code> fit it, and is what comes out of the list a Dog?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li><code>Dog</code>: a <code>List&lt;Puppy&gt;</code> isn't a <code>List&lt;Dog&gt;</code>, so the second caller is refused.</li>
+      <li><code>? super Dog</code>: a <code>List&lt;Puppy&gt;</code> doesn't fit (Puppy is below Dog), and what comes out may be only an Object, so <code>for (Dog d : dogs)</code> doesn't compile.</li>
+      <li><code>? extends Dog</code>: both lists fit, and whatever comes out is a Dog.</li>
+      <li>The price: <code>dogs</code> may be a list of some other subtype of Dog, so javac lets nothing in but <code>null</code>. A method that reads takes <code>? extends</code>; one that adds would take <code>? super</code>.</li>
+      <li class="answer"><code>? extends Dog</code>; no.</li>
+    </ol></div></div>
+  </article>
+
   <h2 class="practice-group">Strength of declarations</h2>
   <p class="note">Lesson: <a href="#s8-compare">Which declaration is stronger?</a></p>
   <article class="task side" data-id="cse331-w9-s8-p-sum" data-part-checks>
-    <h2>2. Two ways to sum</h2>
-    <p class="prompt">Two declarations of a sum. Both return the total of the numbers as a double.</p>
+    <h2>3. Two ways to sum</h2>
+    <p class="prompt">Task 2's idea on one parameter. Two declarations of a sum; both return the total of the numbers as a double. (<code>doubleValue()</code> is Java's own Number method: the number as a double. <code>List.of</code> makes a fixed list.)</p>
     <pre class="code" data-not-lecture data-java="Sums">class Sums {
     static double exact(List&lt;Number&gt; xs) {
         double total = 0;
@@ -981,34 +1110,73 @@ List&lt;? super Dog&gt; homes = null;</pre>
     </ol></div></div>
   </article>
 
-  <h2 class="practice-group">Bounds</h2>
-  <p class="note">Lesson: <a href="#s8-max">A generic set with a max</a></p>
-  <article class="task side" data-id="cse331-w9-s8-p-bigger" data-part-checks>
-    <h2>3. The bigger of two</h2>
-    <p class="prompt">A generic method with a bound. Each part is one call, written in <code>main</code>.</p>
-    <pre class="code" data-not-lecture data-java="Bigger">class Pick {
-    static &lt;T extends Comparable&lt;T&gt;&gt; T bigger(T a, T b) {
-        return a.compareTo(b) &gt;= 0 ? a : b;
+  <article class="task side" data-id="cse331-w9-s8-p-addall" data-part-checks>
+    <h2>4. One T, or a wildcard on each side?</h2>
+    <p class="prompt">Task 2's last comparison, on a method you'd really write. Both copy every element of <code>from</code> into <code>to</code>. <code>tight</code> ties both lists to one T; <code>loose</code> lets <code>from</code> hold any subtype of T and <code>to</code> any supertype.</p>
+    <pre class="code" data-not-lecture data-java="Copies">class Copy {
+    static &lt;T&gt; void tight(List&lt;T&gt; from, List&lt;T&gt; to) {
+        for (T x : from) {
+            to.add(x);
+        }
+    }
+
+    static &lt;T&gt; void loose(List&lt;? extends T&gt; from, List&lt;? super T&gt; to) {
+        for (T x : from) {
+            to.add(x);
+        }
     }
 }</pre>
-    <div class="answer-spec" data-part="words" data-options="pear:&lt;code&gt;&quot;pear&quot;&lt;/code&gt;|apple:&lt;code&gt;&quot;apple&quot;&lt;/code&gt;" data-label="<code>Pick.bigger(&quot;apple&quot;, &quot;pear&quot;)</code> returns"></div>
-    <div class="answer-spec" data-part="nums" data-options="9:9|12:12" data-label="<code>Pick.bigger(12, 9)</code> returns"></div>
-    <div class="answer-spec" data-part="mixed" data-label="Does <code>Pick.bigger(12, &quot;pear&quot;)</code> compile?"></div>
+    <pre class="code" data-not-lecture data-java-main="Copies">List&lt;Integer&gt; ints = new ArrayList&lt;Integer&gt;();
+List&lt;Number&gt; nums = new ArrayList&lt;Number&gt;();</pre>
+    <div class="answer-spec" data-part="tight" data-label="Does <code>Copy.tight(ints, nums)</code> compile?"></div>
+    <div class="answer-spec" data-part="loose" data-label="Does <code>Copy.loose(ints, nums)</code> compile?"></div>
+    <div class="answer-spec" data-part="which" data-options="tight:&lt;code&gt;tight&lt;/code&gt; is stronger|loose:&lt;code&gt;loose&lt;/code&gt; is stronger|neither:They're incomparable" data-label="Which declaration is stronger?"></div>
     <ol class="hints">
-      <li>There's one T. What T would make both an Integer and a String acceptable, and is it Comparable to itself?</li>
+      <li>For <code>tight</code>: what one T would make <code>ints</code> a <code>List&lt;T&gt;</code> and <code>nums</code> a <code>List&lt;T&gt;</code> too?</li>
+      <li>For <code>loose</code>: try T = Integer.</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>Strings compare alphabetically: "pear" is after "apple".</li>
-      <li>Integers compare by value: 12.</li>
-      <li>One T must cover both arguments, and no type that covers Integer and String is Comparable to itself: refused.</li>
-      <li class="answer"><code>"pear"</code>; 12; no.</li>
+      <li><code>tight</code>: <code>ints</code> needs T = Integer, and <code>nums</code> needs T = Number. One T can't be both: refused.</li>
+      <li><code>loose</code>, with T = Integer: <code>ints</code> is a list of a subtype of Integer, and <code>nums</code> a list of a supertype. Compiles. Its body compiles too: what comes out of <code>from</code> is a T, and a T may go into <code>to</code>.</li>
+      <li>Every call <code>tight</code> accepts, <code>loose</code> accepts with the same T, and <code>loose</code> also copies Integers into a list of Numbers. The same copying, more calls: <code>loose</code> is stronger.</li>
+      <li class="answer">No; yes; <code>loose</code> is stronger.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Bounds and generic ADTs</h2>
+  <p class="note">Lesson: <a href="#s8-max">A generic set with a max</a></p>
+  <article class="task side" data-id="cse331-w9-s8-p-bound" data-part-checks>
+    <h2>5. The bigger of two</h2>
+    <p class="prompt">A bound and one T at work. <code>bigger</code> returns the larger of two by <code>compareTo</code>. (<code>Comparable&lt;T&gt;</code> is Java's interface for types with an order: <code>a.compareTo(b)</code> is negative, 0 or positive as a comes before, equals or comes after b.) Each part is one call, or one change to Pick.</p>
+    <pre class="code" data-not-lecture data-java="Pick">class Pick {
+    static &lt;T extends Comparable&lt;T&gt;&gt; T bigger(T a, T b) {
+        if (a.compareTo(b) &gt;= 0) {
+            return a;
+        }
+        return b;
+    }
+}</pre>
+    <div class="answer-spec" data-part="ints" data-label="Does <code>Pick.bigger(12, 9)</code> compile?"></div>
+    <div class="answer-spec" data-part="mixed" data-label="Does <code>Pick.bigger(12, &quot;pear&quot;)</code> compile?"></div>
+    <div class="answer-spec" data-part="nobound" data-label="With <code>&lt;T&gt;</code> in place of <code>&lt;T extends Comparable&lt;T&gt;&gt;</code>, does Pick compile?"></div>
+    <div class="answer-spec" data-part="wild" data-label="With no T at all, <code>static Comparable&lt;?&gt; bigger(Comparable&lt;?&gt; a, Comparable&lt;?&gt; b)</code>, does Pick compile?"></div>
+    <ol class="hints">
+      <li>Integer is a <code>Comparable&lt;Integer&gt;</code> and String a <code>Comparable&lt;String&gt;</code>. There's one T for both arguments.</li>
+      <li>Without a bound, which methods does javac know a T has? With two <code>?</code>s, are they the same unknown type?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>12 and 9 are Integers, and Integer is a <code>Comparable&lt;Integer&gt;</code>: T = Integer. Compiles.</li>
+      <li>One T must cover an Integer and a String, and no type that covers both is Comparable to itself: refused.</li>
+      <li>Without the bound, a T has only Object's methods: <code>compareTo</code> is "cannot find symbol".</li>
+      <li>Each <code>?</code> is its own unknown type. <code>a</code> compares only with whatever its <code>?</code> stands for, and nothing says <code>b</code> is that: the <code>compareTo</code> line is refused, as for Task 2b's <code>Collection&lt;? extends Comparable&lt;?&gt;&gt;</code>. One T relates the two.</li>
+      <li class="answer">Yes; no; no; no.</li>
     </ol></div></div>
   </article>
 
   <article class="task side" data-id="cse331-w9-s8-p-stack" data-part-checks>
-    <h2>4. Making a stack generic</h2>
-    <p class="prompt">An IntStack is to become a <code>Stack&lt;T&gt;</code>. For each <code>int</code> below, does it become T?</p>
-    <pre class="code" data-not-lecture>interface IntStack {
+    <h2>6. Making a stack generic</h2>
+    <p class="prompt">Task 3's first question on another ADT. An IntStack is to become a <code>Stack&lt;T&gt;</code>. For each <code>int</code> below, does it become T?</p>
+    <pre class="code" data-not-lecture data-java="IntStack">interface IntStack {
     void push(int x);         // adds x on top
     int pop();                // removes and returns the top
     int size();               // how many are on the stack
@@ -1018,6 +1186,7 @@ List&lt;? super Dog&gt; homes = null;</pre>
     <div class="answer-spec" data-part="pop" data-label="<code>pop</code>'s return type"></div>
     <div class="answer-spec" data-part="size" data-label="<code>size</code>'s return type"></div>
     <div class="answer-spec" data-part="depth" data-label="<code>peekAt</code>'s parameter <code>depth</code>"></div>
+    <div class="answer-spec" data-part="peek" data-label="<code>peekAt</code>'s return type"></div>
     <ol class="hints">
       <li>An element becomes T. A count or a position stays an int.</li>
     </ol>
@@ -1025,8 +1194,37 @@ List&lt;? super Dog&gt; homes = null;</pre>
       <li><code>x</code> is an element: T.</li>
       <li><code>pop</code> returns an element: T.</li>
       <li><code>size</code> is a count: int.</li>
-      <li><code>depth</code> is a position: int. (<code>peekAt</code>'s return type, an element, becomes T.)</li>
-      <li class="answer">Yes; yes; no; no.</li>
+      <li><code>depth</code> is a position: int.</li>
+      <li><code>peekAt</code> returns an element: T.</li>
+      <li class="answer">Yes; yes; no; no; yes.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task side" data-id="cse331-w9-s8-p-spec" data-part-checks>
+    <h2>7. The spec, after the change</h2>
+    <p class="prompt">Task 3's last question, line by line. An int set became generic: each element <code>int</code> is now a T, and its comments were copied over unchanged. For each comment, is it still right for a set of T?</p>
+    <pre class="code" data-not-lecture data-java="CopiedSpec">/** A mutable set of distinct integers. */
+interface MutableSet&lt;T extends Comparable&lt;T&gt;&gt; {
+    /** the number of elements in the set */
+    int size();
+
+    /** @requires the set is not empty
+     *  @return the largest integer in the set */
+    T max();
+}</pre>
+    <div class="answer-spec" data-part="what" data-label="“A mutable set of distinct integers.”"></div>
+    <div class="answer-spec" data-part="size" data-label="“the number of elements in the set”"></div>
+    <div class="answer-spec" data-part="requires" data-label="“@requires the set is not empty”"></div>
+    <div class="answer-spec" data-part="largest" data-label="“@return the largest integer in the set”"></div>
+    <ol class="hints">
+      <li>A comment is right if it's true of a set of any T: Strings, or any class that is Comparable to itself.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>The elements aren't integers any more. It's a set of distinct elements, and "distinct" now means no two are equal by T's <code>equals</code>.</li>
+      <li>The number of elements is a count for any T: still right.</li>
+      <li>An empty set of any T has no largest element, so max still needs it: still right.</li>
+      <li>The result is a T, not an integer, and "largest" needs an order: the largest element, by <code>compareTo</code>.</li>
+      <li class="answer">No; yes; yes; no.</li>
     </ol></div></div>
   </article>
 
@@ -1038,14 +1236,14 @@ List&lt;? super Dog&gt; homes = null;</pre>
     <div class="solution"><div class="steps"><ol><li class="answer">Never, as far as javac is concerned: the list might be a <code>List&lt;Double&gt;</code>, so it accepts only <code>null</code>, even when the list really is a <code>List&lt;Integer&gt;</code>.</li></ol></div></div>
   </article>
   <article class="task" data-id="cse331-w9-s8-trap-get" data-part-checks data-compact>
-    <h2><code>get</code> on a <code>List&lt;? super Integer&gt;</code> gives an Integer.</h2>
+    <h2><code>Integer i = xs.get(0);</code> compiles when <code>xs</code> is a <code>List&lt;? super Integer&gt;</code>.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Never, as a declared type: the list might be a <code>List&lt;Object&gt;</code>, so <code>get</code> gives an Object. (<code>Integer i = xs.get(0);</code> doesn't compile.)</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never: <code>xs</code> might be a <code>List&lt;Number&gt;</code> or a <code>List&lt;Object&gt;</code>, so <code>get</code> gives only an Object. Even <code>List&lt;? super Integer&gt; xs = new ArrayList&lt;Integer&gt;();</code>, a list that really holds Integers, refuses the line.</li></ol></div></div>
   </article>
   <article class="task" data-id="cse331-w9-s8-trap-t" data-part-checks data-compact>
     <h2>Rewriting a declaration's <code>?</code>s as one type parameter T makes it accept fewer calls.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. With two <code>?</code>s, one T ties them together: A accepted two different element types, C doesn't. With a single <code>?</code>, <code>List&lt;?&gt;</code> and <code>&lt;T&gt; List&lt;T&gt;</code> accept the same calls.</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. With two <code>?</code>s, one T ties them together: <code>void f(List&lt;?&gt; a, List&lt;?&gt; b)</code> accepts a <code>List&lt;String&gt;</code> with a <code>List&lt;Integer&gt;</code>, and <code>&lt;T&gt; void f(List&lt;T&gt; a, List&lt;T&gt; b)</code> refuses that call. With a single <code>?</code>, <code>void g(List&lt;?&gt; a)</code> and <code>&lt;T&gt; void g(List&lt;T&gt; a)</code> accept the same calls.</li></ol></div></div>
   </article>
   <article class="task" data-id="cse331-w9-s8-trap-bound" data-part-checks data-compact>
     <h2>A bound <code>T extends B</code> lets the generic code call B's methods on a T.</h2>

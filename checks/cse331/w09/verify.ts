@@ -408,39 +408,102 @@ function fitEach(name: string, T: ProgramTrace) {
 
   // Section 8: one line at a time after its declarations
   const compiles = (cls: string, decls: string, line: string) => refusal(cls, `${decls}\n${line}`) === null;
+  // a pre[data-fill] on the page: made-up classes with a ___ for a type, filled with each choice
+  const fillOf = (name: string) => ent(new RegExp(`<pre class="code" data-not-lecture data-fill="${name}">([\\s\\S]*?)</pre>`).exec(html)![1]);
+  // a quick check's options, id -> the code in its label; a problem part's data-options, id -> the code in its label
+  const checkCode = (id: string) => Object.fromEntries([...new RegExp(`data-id="${id}"[\\s\\S]*?<p class="feedback"`).exec(html)![0].matchAll(/data-option="(\w+)"><input[^>]*> <code>([\s\S]*?)<\/code><\/label>/g)].map((m) => [m[1], ent(m[2])]));
+  const partCode = (id: string, part: string) => Object.fromEntries(ent(new RegExp(`data-id="${id}"[\\s\\S]*?data-part="${part}" data-options="([^"]*)"`).exec(html)![1]).split("|").map((o) => [o.slice(0, o.indexOf(":")), o.slice(o.indexOf(":") + 1).replace(/<\/?code>/g, "")]));
+  const labelled = (id: string, part: string, label: string) => ok("keys", new RegExp(`data-id="${id}"[\\s\\S]*?data-part="${part}" data-label="${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}"`).test(html), `${id}.${part} asks: ${label}`);
+  const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  // #s8-bounds' word cards, each line after the one before it
+  for (const [decl, line, yes] of [
+    ["List<? extends Number> ns = new ArrayList<Integer>();", "Number n = ns.get(0);", true],
+    ["List<? super Integer> xs = new ArrayList<Number>();", "xs.add(5);", true],
+    ["", "List<?> a = new ArrayList<Integer>();", true],
+    ["", "List<Object> b = new ArrayList<Integer>();", false],
+  ] as [string, string, boolean][]) ok("keys", compiles("", decl, line) === yes, `#s8-bounds card: ${decl} ${line} ${yes ? "compiles" : "is refused"}`);
   const games = classes("Games");
   const gdecls = ent(/data-run="games"[^>]*>([\s\S]*?)<\/pre>/.exec(html)![1]).split("\n\n")[0];
   keyIs("cse331-w9-s8-qc-guess", yn(compiles(games, gdecls, "GoFish g = goFishGames.get(0);")));
-  keyIs("cse331-w9-s8-qc-games", yn(compiles(games, gdecls, "games.add(goFish);")));
   const assign = Object.entries({ gofish: "GoFish", game: "Game", video: "VideoGame" }).filter(([, t]) => compiles(games, gdecls, `cardGames = new ArrayList<${t}>();`)).map(([k]) => k);
   keyIs("cse331-w9-s8-qc-assign", assign.join("|"));
+  const shelf = fillOf("addgofish");
+  ok("keys", shelf.startsWith(games), "addGoFish's check shows Task 1's four classes");
+  const param = Object.entries(checkCode("cse331-w9-s8-qc-param")).filter(([, t]) => made(shelf.replace("___", t), ["GoFish", "CardGame", "Game"].map((g) => `Shelf.addGoFish(new ArrayList<${g}>());`).join("\n")).ok).map(([k]) => k);
+  keyIs("cse331-w9-s8-qc-param", param.join("|"));
   const twoT = made("class F {\n    static <T1, T2> void foo(List<T1> a, List<T2> b) { }\n    static void bar(List<?> a, List<?> b) { }\n}", "F.foo(List.of(1), List.of(\"a\"));\nF.bar(List.of(1), List.of(\"a\"));");
   keyIs("cse331-w9-s8-qc-tt", yn(twoT.ok));
-  keyIs("cse331-w9-s8-qc-ret", made("class G {\n    public List<?> getItems() { return null; }\n}", "").ok && !made("class G {\n    public ? getItems() { return null; }\n}", "").ok ? "listq" : "q");
-  keyIs("cse331-w9-s8-qc-ints", made(classes("ListSet"), "ListSet<Integer> nums = new ListSet<Integer>();\nnums.add(3);\nnums.add(10);\nnums.add(7);\nSystem.out.println(nums.max());").out[0]);
-  keyIs("cse331-w9-s8-qc-object", yn(made(classes("ListSet"), "ListSet<Object> things = new ListSet<Object>();").ok));
-  const unbound = refusal(classes("ListSet").replace("class ListSet<T extends Comparable<T>> {", "class ListSet<T> {"), "");
+  const first = Object.entries(checkCode("cse331-w9-s8-qc-first")).filter(([, d]) => made(`class F {\n    ${d} {\n        return xs.get(0);\n    }\n}`, 'List<String> words = List.of("a");\nString s = F.first(words);').ok).map(([k]) => k);
+  ok("keys", Object.keys(checkCode("cse331-w9-s8-qc-first")).length === 3, "qc-first has three declarations");
+  keyIs("cse331-w9-s8-qc-first", first.join("|"));
+
+  // #s8-max: the cards, the two interfaces, the set's runs
+  const cards = made("", 'System.out.println(Integer.signum("apple".compareTo("pear")));\nSystem.out.println("pear".compareTo("pear"));\nSystem.out.println(List.of("pear").contains("pear"));').out;
+  ok("keys", cards.join() === "-1,0,true", `#s8-max cards: negative, 0, true; the run printed ${cards}`);
+  const sigs = (s: string) => s.split("\n").map((l) => l.trim()).filter((l) => /^[\w<>]+ \w+\(.*\);$/.test(l));
+  ok("java", made(classes("IntSet"), "").ok && made(classes("GenericSet"), "").ok, "MutableIntSet and MutableSet compile");
+  ok("keys", JSON.stringify(sigs(classes("GenericSet"))) === JSON.stringify(sigs(classes("IntSet")).map((l) => l.replace("(int n)", "(T n)").replace(/^int max/, "T max"))), `MutableSet is MutableIntSet with each element int a T: ${sigs(classes("GenericSet"))}`);
+  const listSet = classes("ListSet");
+  const order = made(listSet, 'ListSet<String> s = new ListSet<String>();\ns.add("apple");\ns.add("Banana");\nSystem.out.println(s.max());').out[0];
+  keyIs("cse331-w9-s8-qc-order", order === "apple" ? "spec" : order);
+  keyIs("cse331-w9-s8-qc-point", yn(made(`${listSet}\n\n${classes("PointXY")}`, "ListSet<Point> ps = new ListSet<Point>();").ok));
+  ok("keys", !made(listSet, "ListSet<Object> things = new ListSet<Object>();").ok, "a ListSet<Object> doesn't compile");
+  const unbound = refusal(listSet.replace("class ListSet<T extends Comparable<T>> {", "class ListSet<T> {"), "");
   ok("keys", unbound?.msg === "cannot find symbol" && unbound.at.includes("x.compareTo(best)"), `without the bound, max doesn't compile: ${JSON.stringify(unbound)}`);
+
+  // the practice page
   const zoo = classes("Zoo"), zd = mainOf("Zoo");
   const zl: Record<string, string> = { a: "dog = dogs.get(0);", b: "dogs.add(puppy);", c: "homes.add(puppy);", d: "dog = homes.get(0);", e: "homes = new ArrayList<Animal>();" };
   for (const [p, l] of Object.entries(zl)) {
-    ok("keys", html.includes(`data-part="${p}" data-label="<code>${l.replace(/</g, "&lt;").replace(/>/g, "&gt;")}</code>"`), `p-zoo.${p} asks about ${l}`);
+    labelled("cse331-w9-s8-p-zoo", p, `<code>${esc(l)}</code>`);
     keyIs(`cse331-w9-s8-p-zoo.${p}`, yn(compiles(zoo, zd, l)));
   }
+  const kennel = fillOf("kennel");
+  const callers = "Kennel.callAll(new ArrayList<Dog>());\nKennel.callAll(new ArrayList<Puppy>());";
+  const kt = Object.entries(partCode("cse331-w9-s8-p-kennel", "type")).filter(([, t]) => made(kennel.replace("___", t), callers).ok);
+  keyIs("cse331-w9-s8-p-kennel.type", kt.map(([k]) => k).join("|"));
+  const loop = "        for (Dog d : dogs) {";
+  ok("keys", kennel.includes(loop) && kt.length === 1, "callAll's loop, and one type that fits");
+  keyIs("cse331-w9-s8-p-kennel.add", yn(kt.length === 1 && made(kennel.replace("___", kt[0][1]).replace(loop, `        dogs.add(new Puppy());\n${loop}`), callers).ok));
   const sums = classes("Sums");
   const ex = compiles(sums, mainOf("Sums"), "Sums.exact(ints);"), wi = compiles(sums, mainOf("Sums"), "Sums.wide(ints);");
   keyIs("cse331-w9-s8-p-sum.exact", yn(ex));
   keyIs("cse331-w9-s8-p-sum.wide", yn(wi));
   ok("keys", compiles(sums, "List<Number> nums = List.of(1, 2.5);", "Sums.wide(nums);") && compiles(sums, "List<Number> nums = List.of(1, 2.5);", "Sums.exact(nums);"), "both accept a List<Number>: wide accepts every call exact does");
   keyIs("cse331-w9-s8-p-sum.which", !ex && wi ? "wide" : "?");
-  const big = made(classes("Bigger"), 'System.out.println(Pick.bigger("apple", "pear"));\nSystem.out.println(Pick.bigger(12, 9));');
-  keyIs("cse331-w9-s8-p-bigger.words", big.out[0]);
-  keyIs("cse331-w9-s8-p-bigger.nums", big.out[1]);
-  keyIs("cse331-w9-s8-p-bigger.mixed", yn(compiles(classes("Bigger"), "", 'Pick.bigger(12, "pear");')));
-  for (const [p, v] of [["push", "yes"], ["pop", "yes"], ["size", "no"], ["depth", "no"]]) keyIs(`cse331-w9-s8-p-stack.${p}`, v);
+  const copies = classes("Copies"), cm = mainOf("Copies");
+  for (const p of ["tight", "loose"]) labelled("cse331-w9-s8-p-addall", p, `Does <code>Copy.${p}(ints, nums)</code> compile?`);
+  const tight = compiles(copies, cm, "Copy.tight(ints, nums);"), loose = compiles(copies, cm, "Copy.loose(ints, nums);");
+  keyIs("cse331-w9-s8-p-addall.tight", yn(tight));
+  keyIs("cse331-w9-s8-p-addall.loose", yn(loose));
+  ok("keys", ["ints, ints", "nums, nums"].every((a) => compiles(copies, cm, `Copy.tight(${a});`) && compiles(copies, cm, `Copy.loose(${a});`)), "loose accepts the calls tight does");
+  const copied = made(copies, "List<Integer> ints = new ArrayList<Integer>(List.of(1, 2));\nList<Number> nums = new ArrayList<Number>();\nCopy.loose(ints, nums);\nSystem.out.println(nums);").out[0];
+  ok("keys", copied === "[1, 2]", `loose copies: ${copied}`);
+  keyIs("cse331-w9-s8-p-addall.which", !tight && loose ? "loose" : "?");
+  const pick = classes("Pick");
+  const head = "static <T extends Comparable<T>> T bigger(T a, T b) {", wildHead = "static Comparable<?> bigger(Comparable<?> a, Comparable<?> b) {";
+  ok("keys", pick.includes(head), "Pick's header");
+  labelled("cse331-w9-s8-p-bound", "ints", "Does <code>Pick.bigger(12, 9)</code> compile?");
+  labelled("cse331-w9-s8-p-bound", "mixed", "Does <code>Pick.bigger(12, &quot;pear&quot;)</code> compile?");
+  labelled("cse331-w9-s8-p-bound", "nobound", "With <code>&lt;T&gt;</code> in place of <code>&lt;T extends Comparable&lt;T&gt;&gt;</code>, does Pick compile?");
+  labelled("cse331-w9-s8-p-bound", "wild", `With no T at all, <code>${esc(wildHead.slice(0, -2))}</code>, does Pick compile?`);
+  keyIs("cse331-w9-s8-p-bound.ints", yn(compiles(pick, "", "Pick.bigger(12, 9);")));
+  keyIs("cse331-w9-s8-p-bound.mixed", yn(compiles(pick, "", 'Pick.bigger(12, "pear");')));
+  const nob = refusal(pick.replace("<T extends Comparable<T>>", "<T>"), "");
+  ok("keys", nob?.msg === "cannot find symbol" && nob.at.includes("compareTo"), `without the bound: ${JSON.stringify(nob)}`);
+  keyIs("cse331-w9-s8-p-bound.nobound", yn(!nob));
+  const wild = refusal(pick.replace(head, wildHead), "");
+  ok("keys", wild?.at.includes("compareTo"), `with Comparable<?> parameters: ${JSON.stringify(wild)}`);
+  keyIs("cse331-w9-s8-p-bound.wild", yn(!wild));
+  for (const [p, v] of [["push", "yes"], ["pop", "yes"], ["size", "no"], ["depth", "no"], ["peek", "yes"]]) keyIs(`cse331-w9-s8-p-stack.${p}`, v);
+  // reasoning: which copied comments stay true for any T (the section's Task 3d)
+  for (const [p, v] of [["what", "no"], ["size", "yes"], ["requires", "yes"], ["largest", "no"]]) keyIs(`cse331-w9-s8-p-spec.${p}`, v);
   keyIs("cse331-w9-s8-trap-add.p", compiles("", "List<? extends Number> xs = new ArrayList<Integer>();", "xs.add(Integer.valueOf(1));") ? "?" : "never");
   keyIs("cse331-w9-s8-trap-get.p", compiles("", "List<? super Integer> xs = new ArrayList<Integer>();", "Integer i = xs.get(0);") ? "?" : "never");
-  keyIs("cse331-w9-s8-trap-t.p", "sometimes");
+  const fg = "class F {\n    static void f(List<?> a, List<?> b) { }\n    static <T> void tf(List<T> a, List<T> b) { }\n    static void g(List<?> a) { }\n    static <T> void tg(List<T> a) { }\n}";
+  const sn = 'List<String> s = List.of("a");\nList<Integer> n = List.of(1);';
+  const two = compiles(fg, sn, "F.f(s, n);") && !compiles(fg, sn, "F.tf(s, n);"), one = ["s", "n"].every((x) => compiles(fg, sn, `F.g(${x});`) && compiles(fg, sn, `F.tg(${x});`));
+  keyIs("cse331-w9-s8-trap-t.p", two && one ? "sometimes" : "?");
   keyIs("cse331-w9-s8-trap-bound.p", "always");
 
   // Section 8's table: every cell compiled, a call of that declaration with those two arguments
@@ -451,6 +514,7 @@ function fitEach(name: string, T: ProgramTrace) {
   const accepted: Record<string, Set<string>> = { a: new Set(), b: new Set(), c: new Set(), d: new Set() };
   for (const [, x, y, cells] of rows) {
     const shown = [...cells.matchAll(/<td class="(y|n)">/g)].map((c) => c[1]);
+    ok("accept", cells.startsWith(`<td><code>${x}</code>, <code>${y}</code></td>`), `the row for ${x}, ${y} shows those element types`);
     ["a", "b", "c", "d"].forEach((f, i) => {
       const yes = compiles(finds, `Collection<${x}> sub = null;\nCollection<${y}> list = null;`, `Finds.${f}(sub, list);`);
       if (yes) accepted[f].add(`${x} ${y}`);
