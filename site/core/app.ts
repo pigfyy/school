@@ -660,6 +660,7 @@ function statusOf(s: ItemRecord | null, hasAuto: boolean, hasSelf: boolean): Sta
 }
 const TASKS = new Map<string, { hasAuto: boolean; hasSelf: boolean }>();
 // Yes/no and data-options answers are buttons over a hidden input that holds the chosen value.
+// data-options is value:label|value:label; it splits only at a | that starts the next value:, so labels may hold |V|.
 type ChoiceButtons = { group: HTMLElement; paint(value: string, correct: boolean | null | undefined): void };
 function choiceButtons(choices: [value: string, label: string][], onPick: (value: string) => void): ChoiceButtons {
   const group = el("div", { class: "choice-btns", role: "group" });
@@ -843,7 +844,7 @@ function buildTask(task: HTMLElement) {
     const domId = `${p.pid}-input`.replace(/\./g, "--");
     const d = p.spec.dataset;
     let input: HTMLInputElement | HTMLTextAreaElement;
-    const choices = p.type === "yesno" ? YES_NO : d.options ? d.options.split("|").map((o): [string, string] => { const [v = "", ...t] = o.split(":"); return [v, t.join(":") || v]; }) : null;
+    const choices = p.type === "yesno" ? YES_NO : d.options ? d.options.split(/\|(?=[\w-]+:)/).map((o): [string, string] => { const [v = "", ...t] = o.split(":"); return [v, t.join(":") || v]; }) : null;
     // Short self-check answers are one line, like the other rows; data-long gives a written one a textarea.
     if (p.type === "self" && p.spec.hasAttribute("data-long")) {
       const rows = p.template ? Math.max(8, p.template.split("\n").length + 1) : 3;

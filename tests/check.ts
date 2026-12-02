@@ -91,7 +91,7 @@ for (const wk of weeks) {
     if (w === 1280) {
       const labels = await page.evaluate(() => [
         ...[...document.querySelectorAll(".choice-btns .chip, .ans-row > label")].map((n) => n.textContent).filter((t) => /<\/?code>|&(#\d+|[a-z]+);/.test(t)).map((t) => `shows markup as text: ${t}`),
-        ...[...document.querySelectorAll<HTMLElement>(".answer-spec[data-options]")].flatMap((sp) => sp.dataset.options!.split("|").filter((o) => !o.includes("\\(")).map((o) => {
+        ...[...document.querySelectorAll<HTMLElement>(".answer-spec[data-options]")].flatMap((sp) => sp.dataset.options!.split(/\|(?=[\w-]+:)/).filter((o) => !o.includes("\\(")).map((o) => {
           const at = o.includes(":") ? o.indexOf(":") : o.length, v = o.slice(0, at), want = (o.slice(at + 1) || v).replace(/<\/?code>/g, "");
           const got = sp.querySelector(`.chip[data-value="${v}"]`)?.textContent;
           return got === want ? null : `${sp.closest<HTMLElement>("[data-id]")!.dataset.id}.${sp.dataset.part} button ${v} shows "${got}", not "${want}"`;
