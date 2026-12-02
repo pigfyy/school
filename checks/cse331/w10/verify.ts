@@ -341,66 +341,121 @@ const flat = (t: string) => t.replace(/\s+/g, " ").trim();
 
 /* ---------------------------------------------------------------- 5. answer keys */
 {
-  const runs = (name: string, edit: (body: string) => string) => {
-    const m = new RegExp(`data-run="${name}"(?: data-with="([\\w ]+)")?>([\\s\\S]*?)</pre>`).exec(html)!;
-    return made((m[1] ? m[1].split(" ") : []).map(classes).join("\n\n"), edit(ent(m[2])));
-  };
   const says = (t: string) => ok("keys", flat(notes).includes(t), `the notes say: ${t}`);
-  // Lecture 23. Reasoning items, from the notes.
-  says("port 9332: health WORK/prod/locked is not writable (503) rolled back: port 9333 serves as before");
-  keyIs("cse331-w10-l23-qc-guess", "no");
-  says("- if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH");
-  keyIs("cse331-w10-l23-qc-branch", "no");
+  // Lecture 23. Reasoning keys come from the notes (their half-sheet and exercise answers); every key a run can decide
+  // is recomputed from a run of the code its item shows.
+  says("So the bad release answered only deploy.sh's health checks.");
+  says("backends.txt lists a release only after the claim this release may write to its books' directory was true of that run (line 126).");
+  keyIs("cse331-w10-l23-qc-guess-ada", "no");
+  says("Their laptop also differs from the server in ways nobody wrote down, such as its JDK, or a file never committed.");
+  ok("keys", refusal("", 'Helper.greet("ada");')?.msg === "cannot find symbol", "javac says cannot find symbol for a class the commit lacks");
+  keyIs("cse331-w10-l23-qc-uncommitted", "uncommitted");
+  says("So javac confirms its one claim, that every value has the right type, about every run of the code we pushed.");
+  says("Neither says anything about the server's machine.");
+  keyIs("cse331-w10-l23-qc-confirms", "types");
   says("Gradescope's autograder is one such check");
   keyIs("cse331-w10-l23-qc-autograder", "grader");
-  const cfg = PROGS.config.P;
-  keyIs("cse331-w10-l23-qc-books", cfg.run(fresh(), [], { BOOKS: "books-b" }).out[0].match(/localhost:(\d+)/)![1]);
+  says("A program's configuration is the values, such as its port and its directory, that differ from one place it runs to the next.");
+  says("A password, for a database say, is configuration too, kept out of the code the same way.");
+  ok("keys", ent(pageOf("l23-code")).includes("a message must be one line"), "the one-line rule is in the lecture's code, not its configuration");
+  keyIs("cse331-w10-l23-qc-stays", "rule");
   says("Nothing then starts the guestbook again unless we set the operating system to start it, or run the deploy script.");
   keyIs("cse331-w10-l23-qc-vmrestart", "no");
-  keyIs("cse331-w10-l23-qc-fifth", runs("roundrobin", (b) => `${b}\nSystem.out.println(proxy.pick(Set.of()));`).out[4]);
+  says("Serverless fits an app whose state already lives in a separate store.");
+  keyIs("cse331-w10-l23-qc-fits", "convert");
+  says("Line 68 reads the file again for every request.");
+  const once = made(classes("Proxy"), 'List<String> file = new ArrayList<String>(List.of("9332"));\nProxy proxy = new Proxy(new ArrayList<String>(file));\nfile.set(0, "9333");\nSystem.out.println(proxy.pick(Set.of("9332")));');
+  keyIs("cse331-w10-l23-qc-readonce", once.out[0] === "no answer" ? "none" : once.out[0]);
+  const share = made(classes("Proxy"), 'Proxy proxy = new Proxy(List.of("9332", "9333", "9334"));\nint n = 0;\nfor (int k = 0; k < 3; k++) {\n    if (proxy.pick(Set.of("9333")).equals("9334")) {\n        n++;\n    }\n}\nSystem.out.println(n);');
+  keyIs("cse331-w10-l23-qc-share", share.out[0]);
   says("It would have switched.");
   keyIs("cse331-w10-l23-qc-careless", "yes");
   says("404 and not found. The old release passes the path to");
   keyIs("cse331-w10-l23-qc-count", "404");
-  keyIs("cse331-w10-l23-qc-p90", made(classes("Latency"), "System.out.println(Latency.percentile(List.of(1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 2L, 90L), 80));").out[0]);
+  says("So a page that relies only on that list works with either release.");
+  keyIs("cse331-w10-l23-qc-safe-roll", "same");
   says("A full disk would still get 200, since problem asks only whether the directory exists and may be written");
+  if (process.getuid?.() !== 0) {
+    const h = made(classes("Health"), 'Path d = Files.createDirectory(Path.of("books"));\nSystem.out.println(Health.health(d));\nd.toFile().setWritable(false, false);\nSystem.out.println(Health.health(d));\nd.toFile().setWritable(true, false);');
+    ok("keys", h.out.join() === "200,503", `health: 200 for a directory it may write, 503 for one it may not: ${h.out}`);
+  }
   keyIs("cse331-w10-l23-qc-full", "200");
-  const sticky = runs("stateful", (b) => b.replaceAll("b.read(", "a.read(").replaceAll("b.post(", "a.post("));
-  keyIs("cse331-w10-l23-qc-sticky", sticky.out.at(-1) === "[hello, hello again]" ? "both" : sticky.out.at(-1));
-  const stateless = made(classes("StatefulServer").replace("        if (!books.containsKey(login)) {\n            books.put(login, new ArrayList<String>(Disk.files.getOrDefault(login, List.of())));\n        }\n        return books.get(login);", "        return new ArrayList<String>(Disk.files.getOrDefault(login, List.of()));"), ent(/data-run="stateful"[^>]*>([\s\S]*?)<\/pre>/.exec(html)![1]));
-  ok("keys", stateless.out.at(-1) === "[hello, hello again]" && stateless.out[2] === "[hello]", `the stateless read keeps both: ${stateless.out}`);
-  const joined = made("", 'List<String> none = List.of();\nSystem.out.println(("" + String.join("\\n", none) + "\\n").equals(""));');
-  keyIs("cse331-w10-l23-qc-join", yn(joined.out[0] === "true"));
+  says("A server that has stopped cannot send its own alert, and neither can a machine without power.");
+  keyIs("cse331-w10-l23-qc-watcher", "stopped");
+  says("a service whose mean is 100ms may well have 1% of its requests take 5 seconds");
+  const mean5s = made("", "List<Long> times = new ArrayList<Long>();\nfor (int i = 0; i < 99; i++) {\n    times.add(50L);\n}\ntimes.add(5050L);\nlong total = 0;\nfor (long t : times) {\n    total += t;\n}\nSystem.out.println(total / (double) times.size());");
+  keyIs("cse331-w10-l23-qc-mean5s", yn(mean5s.out[0] === "100.0"));
+  const two = made(classes("Latency"), "List<Long> times = new ArrayList<Long>();\nfor (int i = 0; i < 98; i++) {\n    times.add(2L);\n}\ntimes.add(900L);\ntimes.add(900L);\nSystem.out.println(Latency.percentile(times, 99));");
+  keyIs("cse331-w10-l23-qc-p99-two", yn(two.out[0] === "900"));
+  says("The proxy's log says the post went to 9332, which saved it in books-a, and the first read went to 9333, which never saw it.");
+  keyIs("cse331-w10-l23-qc-halfsheet", "other");
+  says("[], as 9333 answered in Scaling's first run.");
+  keyIs("cse331-w10-l23-qc-sticky-stop", "empty");
   says("The fix changed only the code, so bob's false message is still there.");
   keyIs("cse331-w10-l23-qc-repair", "yes");
-  const sb = made(`${classes("TextBook")}\n\nclass Faster {\n    static String text(List<String> messages) {\n        StringBuilder text = new StringBuilder();\n        for (String m : messages) {\n            text.append(m).append("\\n");\n        }\n        return text.toString();\n    }\n}`, 'for (List<String> l : List.of(List.<String>of(), List.of("a"), List.of("a", "b\\nc"))) {\n    System.out.println(Book.text(l).equals(Faster.text(l)));\n}');
-  ok("keys", sb.out.join() === "true,true,true", `the StringBuilder text() returns the same, empty book included: ${sb.out}`);
+  says("A later change that let \\n in again would fail it, before any deploy.");
+  keyIs("cse331-w10-l23-qc-keeptest", "later");
+  const variants = made(`${classes("TextBook")}\n\nclass Faster {\n    static String text(List<String> messages) {\n        StringBuilder text = new StringBuilder();\n        for (String m : messages) {\n            text.append(m).append("\\n");\n        }\n        return text.toString();\n    }\n}\n\nclass NoLast {\n    static String text(List<String> messages) {\n        return String.join("\\n", messages);\n    }\n}`, 'for (List<String> l : List.of(List.<String>of(), List.of("a"), List.of("a", "b\\nc"))) {\n    System.out.println(Book.text(l).equals(Faster.text(l)) + " " + Book.text(l).equals(NoLast.text(l)));\n}');
+  ok("keys", variants.out.join() === "true true,true false,true false", `the StringBuilder text() returns the same for every list, the empty one included, and dropping the last line break doesn't: ${variants.out}`);
+  keyIs("cse331-w10-l23-qc-which-refactor", variants.out.every((l) => l.startsWith("true ")) ? "builder" : "?");
+  // practice
+  {
+    const yml = ent(/data-id="cse331-w10-l23-p-pipeline"[\s\S]*?<pre class="code" data-not-lecture>([\s\S]*?)<\/pre>/.exec(html)![1]);
+    ok("keys", yml.includes("stage: deploy") && yml.includes('- if: $CI_COMMIT_BRANCH == "main"'), "the pipeline problem's file has the deploy stage and the main-only rule");
+  }
+  says("GitLab runs a job in the deploy stage only after every job in the test stage has passed");
+  keyIs("cse331-w10-l23-p-pipeline.mainfail", "no");
+  keyIs("cse331-w10-l23-p-pipeline.branch", "no");
+  keyIs("cse331-w10-l23-p-pipeline.mainpass", "yes");
+  says("Continuous deployment (CD) deploys every change that passes CI, by a script that CI runs, with no person choosing when.");
+  keyIs("cse331-w10-l23-p-pipeline.kind", "deployment");
   const w = mainOf("Worker");
   const worker = (env: Record<string, string>) => { const r = made("", w, env); return r.threw ? "throws" : r.out[0].replace(" ", ""); };
   keyIs("cse331-w10-l23-p-env.plain", worker({}));
   keyIs("cse331-w10-l23-p-env.prod", worker({ MODE: "prod" }));
   keyIs("cse331-w10-l23-p-env.bad", made("", w, { TIMEOUT: "soon" }).threw === "NumberFormatException" ? "throws" : worker({ TIMEOUT: "soon" }));
-  const rr = made(classes("Proxy3"), `${mainOf("Proxy3")}\nSystem.out.println(proxy.pick(stopped));\nSystem.out.println(proxy.pick(stopped));\nSystem.out.println(proxy.pick(stopped));`);
-  keyIs("cse331-w10-l23-p-rr.first", rr.out[0]);
-  keyIs("cse331-w10-l23-p-rr.second", rr.out[1]);
-  keyIs("cse331-w10-l23-p-rr.third", rr.out[2]);
-  const pc = made(classes("Latency2"), `${mainOf("Latency2")}\nSystem.out.println(Latency.percentile(times, 50));\nSystem.out.println(Latency.percentile(times, 95));\nlong total = 0;\nfor (long t : times) {\n    total += t;\n}\nSystem.out.println(total / (double) times.size());`);
-  keyIs("cse331-w10-l23-p-pct.median", pc.out[0]);
-  keyIs("cse331-w10-l23-p-pct.p95", pc.out[1]);
-  keyIs("cse331-w10-l23-p-pct.mean", pc.out[2]);
-  ok("keys", notesListing(notesOf(L23), 845).slice(-3, -1).map((r) => r.text.trim()).join("|") === classes("Latency").split("\n").slice(2, 4).map((l) => l.trim()).join("|"), "the lessons' percentile body is Latency.java's, line for line");
   const who = (p: "vm" | "sls", e: number) => (W.STACK.events[e].who[p] === "we" ? "we" : "provider");
   keyIs("cse331-w10-l23-p-who.vmos", who("vm", 0));
   keyIs("cse331-w10-l23-p-who.vmpower", who("vm", 2));
   keyIs("cse331-w10-l23-p-who.slsos", who("sls", 0));
   keyIs("cse331-w10-l23-p-who.bug", "we");
+  const canary = made(classes("Proxy"), `${mainOf("Canary")}\nint fresh = 0;\nfor (int k = 0; k < 8; k++) {\n    if (proxy.pick(Set.of()).equals("new")) {\n        fresh++;\n    }\n}\nSystem.out.println(fresh);\n${mainOf("Canary").replace("Proxy proxy", "Proxy crashed")}\nint none = 0;\nfor (int k = 0; k < 8; k++) {\n    if (crashed.pick(Set.of("new")).equals("no answer")) {\n        none++;\n    }\n}\nSystem.out.println(none);`);
+  keyIs("cse331-w10-l23-p-canary.eight", canary.out[0]);
+  keyIs("cse331-w10-l23-p-canary.stopped", canary.out[1]);
+  says("a backends.txt that lists the old release three times and the new one once would send the new one every fourth request");
+  keyIs("cse331-w10-l23-p-canary.why", Number(canary.out[0]) * 4 === 8 ? "quarter" : "?");
+  says("With its books' directory read only, the lecture's guestbook gives a post no answer at all.");
+  says("The real check tests that this server, on this run, may write to the directory in its configuration. The careless one tests only that the server answers.");
+  keyIs("cse331-w10-l23-p-health.real", "old");
+  keyIs("cse331-w10-l23-p-health.careless", "new");
+  keyIs("cse331-w10-l23-p-health.post", "none");
+  keyIs("cse331-w10-l23-p-health.claim", "write");
+  const tail = (posts: number) => made(classes("Latency"), `${mainOf("Tail").replace("i < 990", `i < ${1000 - posts}`).replace("i < 10", `i < ${posts}`)}\nlong total = 0;\nfor (long t : times) {\n    total += t;\n}\nSystem.out.println(Latency.percentile(times, 50));\nSystem.out.println(Latency.percentile(times, 99));\nSystem.out.println(total / (double) times.size());\nSystem.out.println(times.get(times.size() - 1));`).out;
+  const t10 = tail(10), t20 = tail(20);
+  keyIs("cse331-w10-l23-p-tail.median", t10[0]);
+  keyIs("cse331-w10-l23-p-tail.p99", t10[1]);
+  keyIs("cse331-w10-l23-p-tail.mean", String(Number(t10[2])));
+  keyIs("cse331-w10-l23-p-tail.shows", t10[3] === "301" && t10[1] !== "301" && t10[0] !== "301" ? "max" : "?");
+  ok("keys", t20[1] === "301", `with 20 slow posts the 99th percentile is 301ms (the solution and the p99 trap): ${t20[1]}`);
+  says("The 99th percentile is the time at rank 990, the last read.");
+  says("With 20 posts, 301ms.");
+  const lost = made("", mainOf("Lost"));
+  keyIs("cse331-w10-l23-p-lost.file", lost.out[0] === "[hello, bob: hey]" ? "bob" : lost.out[0]);
+  says("So statelessness made the copies agree on what the file holds. It does nothing to order two writers. A store built for many writers does that.");
+  keyIs("cse331-w10-l23-p-lost.stateless", "no");
+  keyIs("cse331-w10-l23-p-lost.fix", "db");
   const tx = made(classes("Texts"), 'System.out.println(Texts.loop(List.of("a", "b")).equals(Texts.joined(List.of("a", "b"))));\nSystem.out.println(Texts.loop(List.of()).equals(Texts.joined(List.of())));');
   keyIs("cse331-w10-l23-p-join.two", yn(tx.out[0] === "true"));
   keyIs("cse331-w10-l23-p-join.none", yn(tx.out[1] === "true"));
   keyIs("cse331-w10-l23-p-join.refactor", yn(tx.out.every((o) => o === "true")));
-  says("rank 990 is the time at rank 990, the last read.".replace("rank 990 is the time at rank 990", "The 99th percentile is the time at rank 990")) ;
-  says("With 20 posts, 301ms.");
-  for (const [t, v] of [["ci", "sometimes"], ["health", "sometimes"], ["p99", "sometimes"], ["copies", "sometimes"]]) keyIs(`cse331-w10-l23-trap-${t}.p`, v);
+  ok("keys", notesListing(notesOf(L23), 845).slice(-3, -1).map((r) => r.text.trim()).join("|") === classes("Latency").split("\n").slice(2, 4).map((l) => l.trim()).join("|"), "the lessons' percentile body is Latency.java's, line for line");
+  // the stateless read keeps both posts in the lesson's own run
+  const stateless = made(classes("StatefulServer").replace("        if (book == null) {\n            book = new ArrayList<String>(Disk.file);\n        }\n        return book;", "        return new ArrayList<String>(Disk.file);"), ent(/data-run="stateful"[^>]*>([\s\S]*?)<\/pre>/.exec(html)![1]));
+  ok("keys", stateless.out.at(-1) === "[hello, hello again]" && stateless.out[2] === "[hello]", `the stateless read keeps both: ${stateless.out}`);
+  // traps
+  says("So stickiness hides the state on one machine until that machine stops.");
+  says("Neither BookTest nor the cmp check ever saves an empty book.");
+  for (const t of ["ci", "health", "p99", "copies", "sticky", "refactor"]) keyIs(`cse331-w10-l23-trap-${t}.p`, "sometimes");
 }
 
 /* ---------------------------------------------------------------- 6. feedback, coverage, the pages' rules */
