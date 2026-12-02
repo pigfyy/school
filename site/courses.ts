@@ -24,7 +24,7 @@ export const COURSES: Catalog = {
         { id: "w07", title: "Persistent data, equals", dates: "Nov 9 – Nov 13", posted: true },
         { id: "w08", title: "Apps with users; design patterns", dates: "Nov 16 – Nov 20", posted: true },
         { id: "w09", title: "Upgrading apps; generics", dates: "Nov 23 – Nov 27", posted: true },
-        { id: "w10", dates: "Nov 30 – Dec 4" },
+        { id: "w10", title: "Deploying and operating apps", dates: "Nov 30 – Dec 4", posted: true },
       ],
     },
     {
@@ -42,7 +42,7 @@ export const COURSES: Catalog = {
         { id: "w07", title: "Minimum spanning trees", dates: "Nov 9 – Nov 13", posted: true },
         { id: "w08", title: "Parallelism: ForkJoin, prefix", dates: "Nov 16 – Nov 20", posted: true },
         { id: "w09", title: "Upgrading apps; generics", dates: "Nov 23 – Nov 27", posted: true },
-        { id: "w10", dates: "Nov 30 – Dec 4" },
+        { id: "w10", title: "Deploying and operating apps", dates: "Nov 30 – Dec 4", posted: true },
         { id: "final", title: "Practice finals", dates: "Final Thu Dec 17", posted: true },
       ],
     },

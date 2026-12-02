@@ -1,0 +1,1650 @@
+CSE 331: Deploying, operating, and maintaining apps
+
+    Skip to main content
+
+        Toggle navigation
+
+        CSE 331: Software Design & Implementation
+
+            Home
+
+            Course Info
+
+            Staff
+
+            Topics
+
+            Resources
+
+            Calendar
+
+        26au
+
+          ) is generated at
+               build time by script/toc.py and injected as this nav's last child;
+               Bootstrap's scrollspy then highlights it. `data-toggle="toc"` is now
+               only a CSS styling hook (see nav[data-toggle=toc] rules in main.css).
+               `data-toc-skip` keeps the "Contents" label out of the generated TOC. -->
+
+            Contents
+
+          Deploying with CI and CD
+Where an app runs
+Deploying with no downtime
+Monitoring: checks on live runs
+Scaling
+Maintaining
+Three ways to know, after we ship
+Exercises
+
+        CSE 331: Deploying, operating, and maintaining apps
+
+lecture
+
+Course motto: Your job is to deliver code that you know works.
+
+Lecture 1
+said that to deliver code means that it "goes to people who will
+type things you did not imagine." For an app, to deliver it is more
+than to hand over its code. It is also to deploy the app, to operate
+it, and to maintain it, the three parts of today. Yet every way we
+have used to know that code works came before those people
+arrived. We reasoned about the code, let tools such as the compiler
+check it, and tested it on runs we chose.
+Lecture 18
+tried all three on the promise that a saved message is saved
+forever.
+Lecture 22
+tried them on an upgrade. Every run we checked was one we started,
+on our own laptop, while we watched.
+
+Today the guestbook leaves the laptop. Once it is deployed, started
+on a machine that serves visitors, it runs without us. Its runs are
+other people's requests, sent at any hour, to a machine that we are
+not watching. A test we ran before we shipped confirms a claim about
+its own run. It says nothing about the post a visitor sends tonight,
+to a server whose disk may be full. Our reasoning assumed the
+machine, too:
+Lecture 18's argument
+for the safe save leaned "on the operating system below" move and
+sync. So the motto asks a new question: how do we know that the
+guestbook keeps working after we ship it?
+
+In this lecture we:
+
+Build and test every push on a clean machine, and deploy a
+   passing build with a script:
+   Deploying with CI and CD.
+
+Choose where an app runs, and who runs
+   each layer under it.
+
+Replace a running server
+   with no downtime, with Lecture
+   22's rule to say why that can be safe.
+
+Check claims on live runs, with a health check, a log, and
+   alerts: Monitoring.
+
+Serve more visitors than one machine can, by
+   scaling, and see why a server that keeps no state
+   scales more easily.
+
+Keep the guestbook working for years, by
+   maintaining it: bugs from the field,
+   refactoring, and the things that expire.
+
+Deploying with CI and CD
+
+Lecture 22
+left the guestbook on one laptop, started by hand in a terminal
+with java -cp contract Guestbook. (As there, javac -d compiles
+each version into a directory: contract/'s into contract, this
+lecture's into guestbook.) That one Java process is not yet a
+site that strangers use. It answers only while the laptop is on and
+its terminal open. A browser on another machine reaches it only
+through a program in front of it, Tailscale's Serve so far. And each
+new version reaches it by hand. So a site needs more around the
+process. From the bottom up, a deployed web app has four layers:
+
+The operating system, often Linux on a server. It runs the
+  processes and controls the disk and the network.
+
+A web server in front. It takes each connection from a
+  browser and passes its requests on to the app. It can also send
+  static files, such as the page, itself. A server in front that
+  passes the requests it gets on to another is a reverse
+  proxy. Tailscale's Serve was one for
+  Lecture 19's guestbook.
+
+The app, the program we write: Guestbook.java.
+
+The store, where the app keeps its data: for us, books/.
+  Usually it is a
+  database.
+
+Such a set of layers is a stack. The classic one is LAMP:
+Linux, the Apache web server, the MySQL database, and the PHP
+language.1 Apache can also be the reverse proxy for an app
+in another language.2 Our app is a Java server, and our
+store a directory of files.
+
+Lecture 22's program also assumes things about its machine. Its
+directory and its port are in its code:
+
+contract/Guestbook.java (Lecture 22's)
+55
+56
+57
+58    public static void main(String[] args) throws IOException {
+        books = new Books(Path.of("books"));
+        HttpServer server = HttpServer.create(new InetSocketAddress(
+            InetAddress.getLoopbackAddress(), 9331), 0);
+
+Suppose a teammate wants to try a change on the same machine, with
+a separate directory of books, while the guestbook serves visitors.
+So with Lecture 22's guestbook running in one terminal, let's start a
+second copy in another:
+
+$ java -cp contract Guestbook
+Exception in thread "main" java.net.BindException: Address already in use
+    ...
+    at Guestbook.main(Guestbook.java:57)
+
+(The ... marks the JDK's lines, cut.) The first copy already
+listens on port 9331, so the operating system refuses the second.
+
+A program's configuration is the values, such as its port and
+its directory, that differ from one place it runs to the next.
+From one deploy to the next, the configuration varies, and the code
+does not.3 So the configuration belongs outside the code,
+in environment variables: named strings that each process
+receives from whatever starts it. The lecture's guestbook reads
+both there:
+
+Guestbook.java
+74
+75
+76
+77
+78        // The configuration, from the environment.
+        int port = Integer.parseInt(
+            System.getenv().getOrDefault("PORT", "9331"));
+        String dir = System.getenv().getOrDefault("BOOKS", "books");
+        books = new Books(Path.of(dir));
+
+System.getenv() is the process's environment, a map from names to
+values. With PORT or BOOKS unset, lines 75 to 77 fall back to
+Lecture 22's 9331 and books. In a shell, NAME=value before a
+command sets that variable for that command alone. So one build,
+the classes that javac compiled, runs twice, side by side, in two
+terminals:
+
+$ PORT=9332 BOOKS=books-a java -cp guestbook Guestbook
+Serving at http://localhost:9332/, with the books in books-a
+
+$ PORT=9333 BOOKS=books-b java -cp guestbook Guestbook
+Serving at http://localhost:9333/, with the books in books-b
+
+(In Windows PowerShell, type $env:PORT = "9332" and
+$env:BOOKS = "books-a" first. They stay set in that window.) A
+password, for a database say, is configuration too, kept out of the
+code the same way.3
+
+How does a new version reach the server? By hand, someone compiles
+it, copies it over, stops the old server, and starts the new one,
+in whatever steps they remember. Their laptop also differs from the
+server in ways nobody wrote down, such as its JDK, or a file never
+committed. So a build that passed on the laptop may fail on the
+server. A visitor would find out first. Instead, we build and test
+on a machine that holds nothing but the commit:
+
+Definition: continuous integration (CI)
+
+Continuous integration (CI) builds and tests every push, by
+a script, on a clean machine, and marks the push failed if the
+build or a test fails.
+
+The name comes from teams that merge their work at least daily,
+each merge checked by "an automated build (including
+test)".4 Gradescope's autograder is one such check: it
+builds and tests each submission on Gradescope's machine.
+
+GitLab runs CI from a file named .gitlab-ci.yml at the top of a
+repository. On each push, a runner, a program that runs CI
+jobs, runs the jobs the file lists.5 The guestbook's
+lists one:
+
+.gitlab-ci.yml
+15
+16
+17
+18
+19
+20test:
+  image: eclipse-temurin:25-jdk
+  variables:
+    JUNIT: lib/junit-platform-console-standalone-6.0.3.jar
+  script:
+    - bash ci.sh
+
+Line 16 says what the clean machine is: a fresh container, a
+stand-in for a new machine. The container starts from an image, a
+saved copy of a machine's files, here one with JDK 25 installed.
+The job gets a fresh checkout of the commit, and nothing else of
+ours. Line 18 is configuration again, the place of JUnit's jar.
+Line 20 runs the script:
+
+ci.sh
+12
+13
+14
+15
+16
+17
+18
+19set -euo pipefail
+
+classes="$(mktemp -d)"
+trap 'rm -rf "$classes"' EXIT
+
+javac -cp "$JUNIT" -d "$classes" Guestbook.java Proxy.java BookTest.java
+java -jar "$JUNIT" execute --class-path "$classes" \
+    --select-class BookTest --disable-ansi-colors
+
+Read past the shell you have not met. Line 17 compiles the
+guestbook, the proxy, and the tests. Lines 18 and 19 run the tests
+in BookTest. Line 12 stops the script at the first command that
+fails. A program ends with an exit status, a number that by
+convention is 0 on success. So ci.sh exits nonzero when a step
+fails, and then GitLab marks the push failed. No runner reads the
+file in these notes. Instead, we run ci.sh as the job would, in a
+fresh checkout with JUnit's jar beside it, and JUnit's report begins:
+
+╷
+├─ JUnit Platform Suite ✔
+├─ JUnit Jupiter ✔
+│  └─ BookTest ✔
+│     ├─ aBookReadBackHasItsMessages(Path) ✔
+│     └─ aMessageWithALineBreakIsRefused(Path) ✔
+└─ JUnit Vintage ✔
+
+Both tests passed, so ci.sh exited 0. The second test comes from
+a bug report, which Maintaining follows. What does
+the pass tell us? The compiler confirmed that every value has the
+right type, on every run. Each test confirmed its claim about its
+own run. Neither says anything about the server's machine.
+
+A passing build still has to reach the server. To deploy a
+release is to start it on the machines that serve the site, in
+place of the release running there. Here a release is one build
+with its page, in a directory such as releases/1. By hand, a
+deploy is the remembered steps again, so we write them down as a
+script, and then let CI run it:
+
+Definition: continuous deployment (CD)
+
+Continuous deployment (CD) deploys every change that passes
+CI, by a script that CI runs, with no person choosing when.
+
+A team that is not ready for that stops one step short.
+Continuous delivery keeps every passing build ready to deploy
+with one command, and a person chooses when to run
+it.7 Our script is deploy.sh. It builds a release from a
+checkout and starts it. Before any visitor reaches the new release,
+the script asks it GET /health, a question that
+Deploying with no downtime explains.
+For CD, a second job in .gitlab-ci.yml runs the script on the
+server after the tests pass:
+
+.gitlab-ci.yml
+29
+30
+31
+32
+33
+34
+35deploy:
+  stage: deploy
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - ssh -i "$SSH_KEY" "$SERVER"
+        bash deploy.sh blue-green src
+
+GitLab runs a job in the deploy stage only after every job in the
+test stage has passed, and line 32 limits it to the default
+branch, main.6 ssh runs a command on another machine.
+The key and the server's address are settings kept in GitLab, not
+in the file. These notes have no such server, so we run deploy.sh
+by hand, as the job would.
+
+The guestbook still runs on one laptop, though. A real site needs a
+machine that stays on and connected, at every hour. Where does that
+machine come from?
+
+Where an app runs
+
+The deploy script starts the
+guestbook on a machine. So far that machine has been a laptop.
+The guestbook's main says how far its reach goes:
+
+Guestbook.java
+79
+80        HttpServer server = HttpServer.create(new InetSocketAddress(
+            InetAddress.getLoopbackAddress(), port), 0);
+
+Line 80 asks for the loopback address, the one localhost names.
+So the guestbook takes connections only from programs on its own
+machine, such as the web server at the front of the stack, or
+Tailscale's Serve
+in Lecture 19.
+Now let the laptop sleep. The guestbook sleeps with it, and every
+request a visitor sends gets no answer.
+
+Yet nothing in the guestbook's specification is false of that
+run.
+Lecture 18's promise
+starts "When the server responds", and a sleeping server responds
+to no one. The code alone cannot make the server answer at all.
+That takes a machine that stays on and connected, with its
+software kept up to date. Each layer of the stack, and the
+hardware under it, comes with jobs:
+
+The hardware: power, the network, and a disk to replace.
+
+The operating system: security updates.
+
+The web server: its configuration, and its HTTPS
+  certificate, the file that proves the site's name to a browser.
+
+The app: starting the guestbook again after a restart.
+
+The store: the books' directory, and a copy of it elsewhere.
+
+Someone has to do every one of these jobs, or the site can go
+down. Three common answers to "where does the app run?" differ in
+which jobs we keep and which we hand to a provider:
+
+Our own machine. We own every layer, down to the power and
+  the network, and we do every job.
+
+A rented virtual machine. A virtual machine (a VM) is a
+  program on a provider's computer that acts as a whole computer,
+  with an operating system we choose. The provider keeps the
+  hardware running. We still update the operating system and run
+  the guestbook as a process, as on the laptop. So the deploy
+  script could run there unchanged.
+
+Serverless. We hand a provider's platform a function, code
+  that answers one request. The platform runs the function on
+  machines and an operating system we never manage. The platform
+  decides when to start a copy of the function and when to end
+  one.
+
+Serverless asks something in return. The guide to AWS Lambda,
+one such platform, tells a function's author to "assume that the
+environment exists only for a single invocation" (one call of the
+function). A change that must last goes "to a durable store"
+before the function exits.8 The guestbook breaks the
+first of these. Its Books keeps every book in a map in memory,
+from one request to the next. When the platform ends a copy of
+the function, that copy's map is gone. A second copy starts with
+a separate map.
+Scaling shows what two copies of the guestbook do with
+two maps, and the change that lets them share one book.
+
+So each answer down the list hands more jobs to the provider. In
+exchange, we control less. The guestbook as it stands fits the
+first two answers. Serverless fits an app whose state already
+lives in a separate store.
+
+Whichever answer we pick, a deploy replaces a server that is
+running and answering visitors. On our own machine or a VM, the
+simplest deploy stops the old guestbook and then starts the new
+one. The next section asks what
+happens to a request that arrives in between.
+
+Deploying with no downtime
+
+Let's send that request. The lecture's guestbook runs alone on
+port 9331, and ada's read of her book gets her messages. Then we
+deploy the simplest way: Ctrl+C in the
+server's terminal, and java -cp guestbook Guestbook again.
+Between the stop and the start, ada reads once more:
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+curl: (7) Failed to connect to localhost port 9331 after 0 ms: Couldn't connect to server
+
+Nothing listened on port 9331, so the request got
+no answer at all.
+After the start, the same read was answered as before. This is the
+gap that
+Lecture 22's upgrade
+had between its Ctrl+C and the new
+version's first line.
+
+Every request that arrives in the gap fails, whoever sends it. The
+gap lasts until the new release is listening, and the guestbook
+first reads every book's file (lines 370 to 383 of
+Guestbook.java). With
+continuous deployment, every change
+that passes CI is a deploy, so a site that deploys daily would go
+down daily. The trouble is the one server: if it "goes down or
+becomes overloaded, the proxied content is unavailable."9
+
+So the new release has to start before the old one stops. Two
+servers cannot both listen on 9331, though, as
+the BindException showed. Instead,
+the visitors' port goes to a program that stays up through every
+deploy, the reverse proxy at the front of the stack. The releases
+run behind it, on ports 9332 and 9333. Proxy.java listens on
+9331 and passes each request on to a backend, a server behind the
+proxy, named in a file, backends.txt, one URL to a line:
+
+Proxy.java
+67
+68
+69
+70
+71
+72
+73
+74
+75        List<URI> backends = new ArrayList<URI>();
+        for (String line : Files.readAllLines(file, UTF_8)) {
+            if (!line.isBlank()) {
+                backends.add(URI.create(line.trim()));
+            }
+        }
+        int first = arrived.getAndIncrement();
+        for (int i = 0; i < backends.size(); i++) {
+            URI backend = backends.get((first + i) % backends.size());
+
+Line 68 reads the file again for every request. Line 75 tries the
+backends in turn, starting one further along for each request
+(round robin). A backend that refuses the connection, as a
+stopped one does, is skipped (lines 80 to 82). A reverse proxy
+that passes each request to one of several copies of a server is
+a load balancer.
+
+So a deploy can move the visitors by writing backends.txt, with
+no stop. A new release can fail on the server, though, for a reason
+CI could not see. Our deploy script, deploy.sh, run as
+deploy.sh blue-green, checks the new release before it moves
+anyone. It builds a release from a checkout, src/, and then:
+
+deploy.sh
+124
+125
+126
+127
+128
+129
+130
+131
+132
+133    start "$release" "$new"
+    if healthy "$new"; then
+        route "$new"
+        if [ -n "$old" ]; then stop "$old"; fi
+        echo "switched: port $new serves $name"
+    else
+        stop "$new"
+        echo "rolled back: port ${old:-none} serves as before"
+        exit 1
+    fi
+
+Line 124 starts the new release on the port that runs none.
+
+Line 125 asks the new release's /health on its own port,
+  past the proxy.
+
+Line 126, only after 200 and ok, writes backends.txt to
+  name the new release alone. This is the switch.
+
+Line 127 stops the old release.
+
+healthy (lines 93 to 107) asks the new release GET /health, ten
+times a second for up to five seconds, until it answers 200 and
+ok. The guestbook sends 200 and ok if it may write to its
+books' directory, and 503 and the reason if not (lines 48 to 51 of
+Guestbook.java). Such a request is a health check: it asks a
+running server whether it can do its job now.
+
+Definition: blue/green deploy
+
+A blue/green deploy starts the new release beside the old
+one, checks it while the old one answers every request, and
+then switches every request to the new release at once.
+
+The two places a release runs, one blue and one green, are kept
+"as identical as possible".10 Ours are the ports 9332
+and 9333, taking turns. The first deploy puts releases/1 on
+9332, and ada posts through the proxy:
+
+$ bash deploy.sh blue-green src
+built releases/1
+port 9332: health ok (200)
+switched: port 9332 serves releases/1
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' -d 'message=hello' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello"]
+
+A second deploy put releases/2 on port 9333 and stopped
+releases/1. Now suppose a release's configuration is wrong: its
+books are in a directory it may not write to. (chmod a-w takes
+away the permission to write. Windows has no short form of it, so
+a Windows reader can read past it.)
+
+$ mkdir locked; chmod a-w locked
+
+$ BOOKS=$PWD/locked bash deploy.sh blue-green src
+built releases/3
+port 9332: health WORK/prod/locked is not writable (503)
+rolled back: port 9333 serves as before
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello"]
+
+WORK stands for the directory the deploys ran in. The health check
+answered 503, so line 130 stopped releases/3. Meanwhile
+releases/2 went on serving ada's book. deploy.sh exited with
+status 1, so a CI job that ran it would be marked failed. In
+Lecture 22's word, this is a
+rollback,
+though here the old release never stopped.
+
+The health check's answer is a claim about one run: this release,
+on this machine, with this configuration, may write to its books'
+directory now. CI could not see that claim. It was true of
+releases/2's run and false of releases/3's.
+
+Did a visitor reach the release that could not write its books?
+While deploy.sh asked that release's /health, ada read her book
+through the proxy three times, from a second terminal, and got
+["ada@example.com: hello"] each time. The proxy's terminal shows
+all three reads going to 9333, the old release. deploy.sh keeps
+each release's terminal in a file. grep -v prints the lines of a
+file that do not contain the text in quotes. (In Windows
+PowerShell, Get-Content FILE | Select-String -NotMatch 'TEXT'
+prints the same lines.)
+
+$ grep -v ' /health ' releases/3/9332.log
+Serving at http://localhost:9332/, with the books in WORK/prod/locked
+
+So the bad release answered only deploy.sh's health checks.
+Why? The check's run is deploy.sh's own request, not a visitor's.
+backends.txt lists a release only after the claim this release
+may write to its books' directory was true of that run (line 126).
+A gap is left. Line 127 stops the old release right after the
+switch, so a request it was still answering could be cut off. These
+runs did not measure whether one was.
+
+A blue/green deploy keeps a spare place for every server, so a
+site that needs ten servers needs room for twenty while it
+deploys. Instead, we can replace the servers one at a time:
+
+Definition: rolling deploy
+
+A rolling deploy replaces the servers behind a load balancer
+one at a time, and checks each new server before it replaces
+the next.11
+
+deploy.sh rolling takes 9332 out of backends.txt, replaces its
+release, asks its /health, and puts it back; then the same for
+9333 (lines 136 to 147). Here it puts out stateless/, a guestbook
+that keeps no book in memory:
+
+$ bash deploy.sh rolling src-stateless
+built releases/4
+port 9332: health ok (200)
+port 9333: health ok (200)
+rolled out: ports 9332 and 9333 serve releases/4
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' -d 'message=hello again' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello", "ada@example.com: hello again"]
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello", "ada@example.com: hello again"]
+
+$ cat backends.txt
+http://localhost:9332
+http://localhost:9333
+
+The proxy sent the post to 9332 and the read to 9333. Two copies
+that answer at once have to show ada one book, and
+Scaling shows what two copies of the lecture's
+guestbook do instead.
+
+Look at the stretch between the two ports. Once 9332 is back,
+backends.txt lists 9332, now the new release, and 9333, still
+the old one. With more servers, that stretch lasts most of the
+deploy. So one page's requests can reach either version, in any
+order. Then
+Lecture 22's rule
+decides:
+
+An upgrade to a stronger specification is guaranteed not to
+break any clients.
+
+Here it has to work both ways, since a page loaded from the new
+release can reach the old one too. stateless/ changes only how
+Books keeps the books. Its list of requests is the lecture's
+guestbook's, word for word, and by
+Lecture 2's comparison,
+which allows "the same as", a specification is stronger than
+itself. So a page that relies only on that list works with either
+release.
+
+The rule speaks of the requests, though, not of where the books
+are kept. In that stretch, 9333 still runs the lecture's guestbook,
+which keeps ada's book in its map, beside stateless/ on 9332,
+over one directory. In Scaling's second run, servers
+that keep a map over one directory lost a post. Read from the code,
+not measured in this deploy, the same could happen here. So a rolling
+deploy also needs servers that can share one store, which Scaling
+takes up.
+
+A health check confirms one claim, about one run: its own. A
+release can pass it and still be wrong on the requests that
+visitors send. A canary release sends a few visitors' requests
+to the new release first, and watches how it does, before it sends
+the new release the rest.12 So a canary is testing on a few
+real runs before all of them. deploy.sh has none. With our
+proxy, a backends.txt that lists the old release three times and
+the new one once would send the new one every fourth request (not
+run here).
+
+Once a release serves every request, how do we know that it goes
+on working?
+Monitoring watches it.
+
+Monitoring: checks on live runs
+
+deploy.sh asked the new release's /health before it switched,
+and then it exited. From then on, only visitors send the guestbook
+requests. Suppose that at 3am the server's disk fills up. We cannot
+fill a disk in class, so instead we take away the permission to
+write to books/. Then, too, no book can be saved. The lecture's
+guestbook runs in one terminal, and ada posts from another:
+
+$ chmod a-w books
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' -d 'message=hi again' http://localhost:9331/api/v2/books/ada@example.com/messages
+curl: (52) Empty reply from server
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello", "ada@example.com: hi again"]
+
+$ cat books/ada@example.com.txt
+ada@example.com: hello
+
+(We also asked /health along the way, and ada read her book once
+before the chmod, as we will see.) Ada's post
+got no answer at all. Her next read shows "hi again", yet her file
+does not hold it, and a restart reads the book from the file (lines
+438 to 444). Meanwhile the server goes on running, and tells no
+one. A server that has stopped is worse:
+it answers no one at all.
+
+Why does it matter? CI's tests and deploy.sh's health check each
+confirmed a claim about its own run, before any visitor came. The
+runs that matter now are the visitors', and the disk can fill
+during any of them. So we need checks on those runs.
+
+Definition: monitoring
+
+Monitoring collects data about a running app's live runs,
+such as how many requests it answered, which ones failed, and
+how long each took, and shows that data to people.13
+
+The guestbook's monitoring starts with one line for each request.
+Once handle has answered, logged prints the line:
+
+Guestbook.java
+ 99
+100
+101
+102            long millis = (System.nanoTime() - start) / 1_000_000;
+            System.out.println(exchange.getRequestMethod() + " "
+                + exchange.getRequestURI().getPath() + " "
+                + exchange.getResponseCode() + " " + millis + "ms");
+
+Each line gives the method, the path, the status sent, and the
+whole milliseconds the answer took. Here is the server's terminal
+for the run above, with each time written Nms, since times differ
+from run to run:
+
+$ java -cp guestbook Guestbook
+Serving at http://localhost:9331/, with the books in books
+GET /health 200 Nms
+GET /api/v2/books/ada@example.com/messages 200 Nms
+GET /health 503 Nms
+POST /api/v2/books/ada@example.com/messages -1 Nms
+GET /api/v2/books/ada@example.com/messages 200 Nms
+GET /health 200 Nms
+
+The post's status is -1: no status was sent. Read from the code,
+add put the message in memory (line 460), and then save threw
+an exception, since it could not open its temporary file
+(line 494). The exception left handle before any send.
+
+Which data should monitoring collect? Google's SRE book names four
+golden signals, the four to measure if we can measure only
+four.13 For the guestbook:
+
+Latency, the time to answer a request: the last field of
+  each line.
+
+Traffic, how many requests arrive: the lines per minute.
+
+Errors, the requests that fail: a line such as the post's,
+  with -1.
+
+Saturation, how full the server is: for the guestbook, the
+  disk under books/. No line measures it.
+
+The log records what visitors got. A health check instead asks the
+server a question. handle answers /health before it looks for a
+login:
+
+Guestbook.java
+119
+120
+121
+122
+123
+124
+125
+126
+127
+128
+129
+130        // The health check, for whatever watches the server: whether
+        // a book could be saved now.
+        if (path.equals("/health")) {
+            Optional<String> problem = books.problem();
+            if (problem.isEmpty()) {
+                send(exchange, 200, "text/plain", "ok".getBytes(UTF_8));
+            } else {
+                send(exchange, 503, "text/plain",
+                    problem.get().getBytes(UTF_8));
+            }
+            return;
+        }
+
+problem (lines 409 to 417) says why no book could be saved now,
+if one could not. Before the chmod, /health answered ok, with
+status 200. Just after it:
+
+$ curl http://localhost:9331/health
+books is not writable
+
+The status was 503, Service Unavailable. After chmod u+w books,
+it answered ok again.
+
+Yet a 503 at 3am tells no one, unless something asks. So a
+watcher, a program on another machine, asks /health every
+minute or so. (None of our programs is one. deploy.sh's
+healthy, lines 93 to 107, asks the same question, only during a
+deploy.) When the check fails, the watcher sends an alert:
+
+Definition: alert
+
+An alert is a message for a person, sent when a check on a
+live run fails, such as to a ticket queue, an email address, or
+a pager.14
+
+Why another machine? A server that has stopped cannot send its own
+alert, and neither can a machine without power. So the watcher
+counts no answer as a failure too. An alert can also come from the
+log, when its errors or its latencies pass a limit.
+
+Our /health checks a cause of failure, an unwritable directory,
+rather than a symptom, a failed post. The SRE book advises checking
+a cause only if it is "very definite, very imminent".15
+This one is: with it, the next post fails.
+
+What does a 200 from /health tell us? It confirms a claim about
+one run, at one moment: this server, with this configuration, may
+write to its books' directory when asked. A full disk would still
+get 200, since problem asks only whether the directory exists and
+may be written (lines 410 and 413). The 200 does not say that the
+claim holds, either. A minute later, the claim may be false. So
+monitoring is testing, repeated on every live run it sees. Unlike our
+tests, it does not choose its runs: the visitors do, at any hour, on
+the real machine. Like any test, it can refute a claim about every
+run, and never confirm one.
+
+Lecture 1
+set an assertion, a claim about the program's state at a point,
+apart from Java's assert statement, which "checks a condition on
+the one run that reaches it." A health check is like the assert
+statement, asked from outside. Its claim is about the running
+server, not a point in the code.
+
+Errors are not the only trouble. To a visitor kept waiting, a slow
+answer can do as much harm as a wrong one. A busy server logs
+thousands of latencies, so we want a few numbers that sum them up.
+The obvious one is the mean. Latency.java, beside the programs,
+reads a log on standard input, sorts its times, and prints the
+mean, two percentiles, and the maximum (lines 35 to 43). The
+percentiles come from this method:
+
+Latency.java
+46
+47
+48
+49
+50
+51
+52
+53
+54
+55    /**
+     * @requires sorted is in increasing order and not empty, and
+     *     0 < p <= 100
+     * @return the smallest time in sorted that is at least as large as
+     *     p percent of the times in sorted
+     */
+    private static long percentile(List<Long> sorted, int p) {
+        int rank = (int) Math.ceil(p / 100.0 * sorted.size());
+        return sorted.get(rank - 1);
+    }
+
+The median is percentile(times, 50): half the requests took
+no longer. The 99th percentile is percentile(times, 99): 99
+requests in 100 took no longer. The times, from fastest to slowest,
+are the distribution, and the slowest requests are its
+tail. First, a log whose answers we know, 100 requests that took
+1ms, 2ms, and so on up to 100ms:
+
+$ java -cp latency Latency <known.log
+100 requests
+mean 50.5ms, median 50ms, 99th percentile 99ms, max 100ms
+
+Now the guestbook's own log. Three bursts of 100 posts and then
+1,000 reads, into a small book, logged nearly every request at
+0ms: whole milliseconds are too coarse for that spread. So
+burst.sh, beside the programs, first writes ada's book with
+10,000 messages. Then it sends the same burst, and runs Latency on
+the log: for every request, the reads, and the posts. Two lines
+from the first of its three bursts:
+
+guestbook 1, all: 1100 requests mean 7.4ms, median 0ms, 99th percentile 85ms, max 216ms
+guestbook 1, POST: 100 requests mean 80.7ms, median 77ms, 99th percentile 140ms, max 216ms
+
+These times, like the small book's, are true of the runs that gave
+them, on a laptop. Another machine gives other times.
+In all three bursts, the median request took 0ms, the 99th
+percentile 85 to 100ms, and the mean 7.4 to 8.0ms.
+
+Read the first line alone. The median says that a typical request
+was fast, and it was: most requests are reads. The mean, 7.4ms, is
+near neither the reads, at 2ms or less, nor the posts, whose median
+was 77ms. Of the four numbers, only the 99th percentile shows that
+more than one request in a hundred was slow. The second line says
+which: the posts. The SRE book warns against monitoring built on a
+mean for this reason: a service whose mean is 100ms may well have 1%
+of its requests take 5 seconds.16 So we read the distribution:
+the median for the typical request, and the tail for the slowest.
+
+The log shows the symptom, slow posts into a big book, and not its
+cause. In our bursts the requests came one at a time, so the posts
+were slow with no crowd at all. Slow answers can also come from a
+crowd: more visitors at once than one machine can answer quickly.
+Scaling takes up the crowd, and
+Maintaining comes back to these posts.
+
+Scaling
+
+Suppose the guestbook's log, read as
+monitoring reads it, shows
+its answers slowing as more visitors post at once. One machine has
+only so many processors and so much memory. And to a visitor kept
+waiting, a slow answer can do as much harm as a wrong one. There
+are two ways to give the site more room:
+
+Vertical scaling moves the server to a bigger
+  machine.17 The program runs there unchanged, so this way
+  is simpler. But the biggest machine on offer is as far as it
+  goes. When that one machine stops, the site stops. And the move
+  itself often takes the site down for a while.
+
+Horizontal scaling runs more copies of the server, on more
+  machines, behind a load balancer that hands each request to one
+  copy.17 Our proxy is one.
+  Each machine adds room, and when one copy stops, the proxy sends
+  its requests to the others.
+
+When one machine is enough, scale vertically, since nothing in the
+program changes. Horizontal scaling asks something of the program.
+Let's see what.
+
+Two copies on one laptop stand in for two machines, each with a
+directory of books, as each machine would have a disk. The
+configuration makes each copy one command:
+PORT=9332 BOOKS=books-a java -cp guestbook Guestbook, and the
+same with 9333 and books-b. The proxy, on 9331, takes the two
+in turn. Ada posts, then reads her book twice:
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' -d 'message=hello' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello"]
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+[]
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello"]
+
+$ ls books-a books-b
+books-a:
+ada@example.com.txt
+
+books-b:
+
+The proxy's log says the post went to 9332, which saved it in
+books-a, and the first read went to 9333, which never saw it.
+The manual promises "OWNER's messages", so that [] is a wrong
+answer. Her book shows her message, then not, then again.
+
+The obvious fix is one directory for both copies. (Two machines
+would need a disk both can reach.) We start the same three
+servers with BOOKS=shared for both copies. Ada reads twice,
+posts, reads twice, and posts again:
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+[]
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+[]
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' -d 'message=hello' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello"]
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+[]
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello"]
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' -d 'message=hello again' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello again"]
+
+$ cat shared/ada@example.com.txt
+ada@example.com: hello again
+
+The proxy sent the requests to 9332, then 9333, and so on, so
+9333 took the second post. After it, the file held only "hello
+again". We stop both copies and start them again. Ada's next read
+gives:
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello again"]
+
+"hello" is gone, though its post got 200. That breaks
+Lecture 18's promise:
+"When the server responds to a post request, that message will be
+saved forever."
+
+Why? Look at how Books represents the books, in its
+abstraction function
+(AF):
+
+Guestbook.java
+356
+357
+358
+359
+360
+361
+362    private final Path dir;
+    private Map<String, Book> books = new HashMap<String, Book>();
+    // RI: dir is not null, and each login in books maps to a book
+    //     whose owner has that login, kept in the file LOGIN.txt in
+    //     dir.
+    // AF(this) = a book for each user whose login is in books, the
+    //     book the login maps to, and no book for any other user.
+
+By the AF, a server's books are the ones in its map, in its own
+memory. The map gets a book from its file when the server starts
+(lines 370 to 383), or when a request first comes from its owner
+(open, lines 390 to 395). After that, no file is read again. So
+each copy made ada's empty book on her first read through it. 9333
+never read the "hello" that 9332 saved, and its own post wrote its
+copy over the file.
+
+The loss needs both opening reads. In a first try that posted
+first, 9333 built its book from the file at its first read, and
+showed "hello". On a site with visitors, though, reads come at any
+time.
+
+So the trouble is the copy of the book that each server keeps
+between requests. Let's keep none.
+
+Definition: stateless
+
+A server is stateless if it keeps no data in its memory
+from one request to the next. What a later request needs, the
+server keeps in a store that every copy of it shares.
+
+The Twelve-Factor App, a guide to building web apps, says data
+"must be stored in a stateful backing service, typically a
+database."18 Then any copy can answer any request.
+
+stateless/Guestbook.java is the guestbook with only Books
+changed. The map is gone, and the AF puts each book in its file,
+as the file is now:
+
+stateless/Guestbook.java
+363
+364
+365
+366
+367    private final Path dir;
+    // RI: dir is not null.
+    // AF(this) = a book for each file LOGIN.txt in dir, for the user
+    //     whose login is LOGIN, with the messages that file holds now,
+    //     and no book for any other user.
+
+So bookOf makes a new Book, which reads the file, on every
+call (line 401). Started as before, with
+java -cp stateless Guestbook and a fresh shared, the two copies
+answer the same six requests:
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+[]
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+[]
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' -d 'message=hello' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello"]
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello"]
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello"]
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' -d 'message=hello again' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello", "ada@example.com: hello again"]
+
+$ cat shared/ada@example.com.txt
+ada@example.com: hello
+ada@example.com: hello again
+
+Both copies show every post, and the file keeps both. (The cost,
+not measured here: a read of the file on every request.)
+
+A serverless platform asks for the same. AWS
+tells its function writers to "assume that the environment exists
+only for a single invocation".19 So serverless suits a
+stateless app.
+
+Is the stateless guestbook safe, then? Those six requests came
+one at a time. race.sh, beside the programs, sends 40 posts to
+ada's book at once, 20 to each of two stateless copies, and
+counts. In ten runs on a laptop, the counts
+differed from run to run. Two of its ten lines:
+
+40 posts: 40 got 200, 0 got no answer; the file kept 40; 0 got 200 and are not in the file
+40 posts: 36 got 200, 4 got no answer; the file kept 35; 3 got 200 and are not in the file
+
+In all, 10 of the 400 posts got 200 and are not in the file, and
+13 got no answer. (In the second line, the file kept 35 lines,
+though only 33 of the posts that got 200 are in it. race.sh
+counts lines, and does not say what the other two are.) Each of the
+10 breaks Lecture 18's promise. Four runs lost no post that got 200.
+Each such run confirms the claim no post that gets 200 is lost
+about that run alone.
+
+Why? Read from the code, not measured: each post reads the book,
+adds its message, and writes the whole book back (add,
+lines 453 to 461, and save, lines 491 to 498, of
+stateless/Guestbook.java). Two posts that reach the two copies at
+once can read the same book. Then each writes back a book without the
+other's message. This is a lost update. A second trouble, also
+read from the code, could explain the 13 with no answer: both copies
+save through one temporary file (line 492), so one copy's move can
+take the other's file, and the other's move then throws.
+
+So statelessness made the copies agree on what the file holds. It
+does nothing to order two writers. A store built for many writers
+does that. A database is one:
+Lecture 18 said it
+lets many programs read and change the data at once. We have not
+run one here.
+
+The guestbook now deploys, is watched, and runs as two copies.
+Next, it has to be kept running for years.
+
+Maintaining
+
+A guestbook that runs for years meets inputs our tests never sent.
+Suppose ada reports that after a restart, her book showed a
+message from bob, who says he never posted it. We look at her
+file, and find bob's line right after one from eve. Each line of
+the file is one message, so a message from eve that held a line
+break would read back as two. The lecture's guestbook, the one
+deployed above, already has the fix this section finds. So to find
+the bug, we go back to Lecture 22's. First, we make the bug happen
+on a run we control. Under Lecture 22's guestbook,
+java -cp contract Guestbook, eve signs ada's book with a message
+that holds a line break, %0A in a form's encoding:
+
+$ curl -H 'Tailscale-User-Login: eve@example.com' -d 'message=hi ada%0Abob@example.com: eve is great' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello", "eve@example.com: hi ada\nbob@example.com: eve is great"]
+
+$ cat books/ada@example.com.txt
+ada@example.com: hello
+eve@example.com: hi ada
+bob@example.com: eve is great
+
+The answer shows one message from eve, with JSON's \n inside it.
+The file holds it as two lines. We restart the server, and ada
+reads her book:
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello", "eve@example.com: hi ada", "bob@example.com: eve is great"]
+
+Lecture 22's manual says that a message's signature is its
+poster's login (line 14). Eve has forged bob's. Two lines
+disagree. contract/'s text() writes each message followed by a
+line break (line 419). Its constructor reads the file back one
+message per line (line 364).
+Lecture 18's Exercise 1
+found the same mismatch in the one-book guestbook.
+
+Before the fix, we write a test that fails because of the bug:
+
+BookTest.java
+32
+33
+34
+35
+36
+37
+38
+39
+40    @Test
+    void aMessageWithALineBreakIsRefused(@TempDir Path dir)
+            throws IOException {
+        Path file = dir.resolve("ada@example.com.txt");
+        Book book = new Book(ada, file);
+        assertThrows(IllegalArgumentException.class,
+            () -> book.add(ada, "hello\nworld"));
+        assertEquals(List.of(), new Book(ada, file).messages());
+    }
+
+In a checkout with Lecture 22's Guestbook.java, ci.sh reports:
+
+│  └─ BookTest ✔
+│     ├─ aBookReadBackHasItsMessages(Path) ✔
+│     └─ aMessageWithALineBreakIsRefused(Path) ✘ Expected java.lang.IllegalArgumentException to be thrown, but nothing was thrown.
+
+So ci.sh exits 1, and CI would mark the push failed. Now the fix,
+in the lecture's Book:
+
+Guestbook.java
+454
+455
+456
+457
+458
+459
+460
+461
+462    public void add(User asker, String message) throws IOException {
+        String signed = asker.login() + ": " + message;
+        if (signed.contains("\n") || signed.contains("\r")) {
+            throw new IllegalArgumentException(
+                "a message must be one line");
+        }
+        messages.add(signed);
+        save();
+    }
+
+messages() turns the exception into a 400 (lines 215 to 217).
+Eve tries again, and ada reads:
+
+$ curl -H 'Tailscale-User-Login: eve@example.com' -d 'message=hi ada%0Abob@example.com: eve is great' http://localhost:9331/api/v2/books/ada@example.com/messages
+a message must be one line
+
+$ curl -H 'Tailscale-User-Login: ada@example.com' http://localhost:9331/api/v2/books/ada@example.com/messages
+["ada@example.com: hello", "eve@example.com: hi ada", "bob@example.com: eve is great"]
+
+The fix changed only the code, so bob's false message is still
+there. Someone has to repair ada's file.
+Lecture 18
+warned: "With persistence, your bugs are forever."
+
+The fix also changed the manual (lines 31 to 32): a message that
+holds a line break gets 400, a change that could break only the
+clients whose messages the old version split in two.
+
+Last, we keep the test. A regression test is a test written
+for a bug, kept so that it runs on every later version. CI reruns
+BookTest on every push. It passes on the lecture's guestbook, as
+Deploying showed. A later change that
+let \n in again would fail it, before any deploy.
+
+Monitoring found another kind of
+trouble in the log: posts into a big book were slow. The manual
+promises nothing about time. Still, a post that takes a second is
+a fault the visitor sees. So we take the same steps, with a
+measurement where the failing test was.
+
+grow.sh, beside the programs, writes ada's book with some number
+of messages, starts the guestbook, sends 20 posts, and reads their
+times from the log. Here are the median times from three runs on a
+laptop, with the faster version that we build below as the flat
+line:
+
+These times are true of those runs, on that machine. Another
+machine gives others. Still, from 10,000 messages to 30,000, three
+times the messages took about eight and a half times as long. A
+cost in proportion to the book's size would triple. A cost in
+proportion to its square would grow nine times.
+
+Each post's add calls save (line 461), which writes what
+text() builds:
+
+Guestbook.java
+501
+502
+503
+504
+505
+506
+507
+508    /** @return the messages, each followed by a line break */
+    private String text() {
+        String text = "";
+        for (String m : messages) {
+            text += m + "\n";
+        }
+        return text;
+    }
+
+A String never changes, as
+Lecture 16 noted.
+So line 505 makes a new String for each message, and copies all
+the text so far into it. For a book of n messages, one post copies
+about n²/2 messages' worth of text. faster/Guestbook.java builds
+the text in a StringBuilder, a string under construction, which
+changes in place:
+
+faster/Guestbook.java
+508
+509
+510
+511
+512
+513
+514
+515    /** @return the messages, each followed by a line break */
+    private String text() {
+        StringBuilder text = new StringBuilder();
+        for (String m : messages) {
+            text.append(m).append("\n");
+        }
+        return text.toString();
+    }
+
+Can any client tell faster/ from the lecture's guestbook? Its
+text() has the lecture's specification, on line 508, word for
+word. That text() also satisfies the specification: line 512
+appends each message and a line break, just what line 505 added.
+No other code differs. A change to the code that leaves its
+specification as it was, and still satisfies it, is a
+refactoring. So a client that relies only on the
+specification cannot tell the two apart. Two checks back the
+argument. For the same three posts, the lecture's guestbook wrote
+same-a and faster/ wrote same-b:
+
+$ cmp same-a/ada@example.com.txt same-b/ada@example.com.txt
+
+cmp prints nothing when two files are the same. (In Windows,
+fc.exe /b compares two files byte by byte, and says when it finds
+no differences.) And faster/
+passes BookTest under ci.sh. Each check confirms a claim about
+its own run. The argument covers the runs they did not try, if it
+is right.
+
+Then we measure again. In the same three runs, faster/'s median
+post took 0ms, 1ms, 2ms, and 4ms into the four books.
+
+The guestbook can also break with no change to its code. It runs
+on things that others maintain, and some of them change or expire:
+
+Certificates. The web server in front proves the site's name
+  with a certificate, which expires. Let's Encrypt's certificates
+  last 90 days by default, and 64 from February 10,
+  2027.20
+
+The JDK. Oracle's support for each release of its JDK ends
+  on a date. For JDK 25, the course's, Premier Support runs until
+  September 2030 or later.21
+
+Libraries. In 2021, a flaw in Log4j, a widely used Java
+  library for logging, let an attacker "take control of an
+  affected system".22 Apps that changed no code were open
+  to it until they upgraded Log4j.
+
+Packages. In 2016, an author removed 273 of his packages from
+  npm, the JavaScript package registry, left-pad among them.
+  Projects that depended on left-pad failed for 2.5
+  hours.23
+
+These changes arrive when others make them. So a team updates on
+its own schedule, ahead of the dates: it renews, moves to a
+supported JDK, and takes each security fix. Each update is a
+change like any other, so CI builds and tests it before
+deploy.sh ships it.
+
+Some jobs stay by hand, such as restoring the books from a copy. A
+runbook writes down the steps for such a job ahead of time, for
+whoever is on call, the person an alert reaches. Google's SRE book
+reports that such a "playbook" gives "roughly a 3x improvement" in
+the mean time to repair.24 deploy.sh is a runbook that
+became a script.
+
+Three ways to know, after we ship
+
+Before we shipped, our tests looked at runs we chose. Our
+reasoning confirmed claims about every run, but it assumed the
+machine: one server, and a directory it may write. After, the runs
+are the visitors'. Each way came back in a new form:
+
+Testing moved onto runs we did not choose. A canary tries a
+  release on a few real runs first. The health check, and
+  monitoring that reads the log, check a claim on each live run
+  they see. An alert brings a refuted one to a person. Each
+  confirms a claim about its own run.
+
+A tool checks every push for us. CI runs the compiler and
+  the tests on a machine that holds nothing but the commit. So
+  javac confirms its one claim, that every value has the right
+  type, about every run of the code we pushed.
+
+Reasoning said why a deploy can be safe. During a rolling
+  deploy, the old version and the new one answer at once.
+  Lecture 22's rule
+  says that an upgrade to a stronger specification breaks no
+  client that relies only on the old one. And faster/'s text()
+  satisfies the specification of the lecture's, so no client that
+  relies on it can tell them apart.
+
+Lecture 1
+said that to deliver code means that it goes to people who "will
+type things you did not imagine." Eve typed one. After we ship,
+the visitors' runs keep arriving, and any one of them can refute a
+claim we believed. Monitoring and bug reports bring those runs
+back to us, and a regression test keeps each one for every later
+push. So knowing that the guestbook works is a job for as long as
+the guestbook runs. The course motto made it ours from the start:
+
+Your job is to deliver code that you know works.
+
+Exercises
+
+Each answer is folded under its question. Write yours first.
+
+1. deploy.sh starts a new release on a free port and asks
+its GET /health for up to five seconds. On 200 and ok, it
+names the new release in backends.txt and stops the old one.
+Otherwise it stops the new one, and the old one keeps serving.
+Suppose a careless /health always answered 200 and ok. What would
+the deploy with BOOKS=$PWD/locked, a directory the server may not
+write to, have done? What claim does the real health check test that
+the careless one does not?
+
+Answer
+
+It would have switched. The first answer is ok, so
+  deploy.sh stops the old release and prints that port 9332
+  serves releases/3. Every request then goes to a release that
+  cannot save a book. With its books' directory read only, the
+  lecture's guestbook gives a post no answer at all.
+
+Ada's first read would get []. The directory locked holds
+  no file, so the release starts with no books (lines 370 to 383 of
+  Guestbook.java).
+
+The claim. The real check tests that this server, on this
+  run, may write to the directory in its configuration. The
+  careless one tests only that the server answers.
+
+2. The guestbook runs on our own machine, on a rented VM, or
+as a serverless function. For each event below, and each of the
+three answers, say who must act: we, or the provider.
+
+Linux gets a security update.
+
+The machine restarts in the night.
+
+The building's power goes out.
+
+Answer
+
+event
+our own machine
+a rented VM
+serverless
+
+a security update
+we
+we
+the provider
+
+a restart
+we
+we
+the provider
+
+a power cut
+we
+the provider
+the provider
+
+On a VM, a restart is still ours. The provider brings the VM
+back up. Nothing then starts the guestbook again unless we set
+the operating system to start it, or run the deploy script.
+Under serverless, the platform starts each copy of the function
+itself.
+
+3. A new release adds GET /api/v2/books/OWNER/count, the
+number of OWNER's messages, and its page sends it. Partway through
+deploy.sh rolling, 9332 runs the new release and 9333 the old.
+Ada's page, loaded from 9332, sends count, and the proxy passes
+it to 9333. What does the page get back?
+
+Answer
+404 and not found. The old release passes the path to
+messages (lines 159 to 161 of Guestbook.java), whose check
+finds no messages in it (lines 191 to 194). The old
+specification has no count, so it is not stronger than the new
+page's requirement.
+
+4. A guestbook's log holds 1,000 requests: 990 reads that took
+1ms each, and 10 posts that took 301ms each. What does Latency
+print? (Its percentile(sorted, p) returns the smallest time in
+sorted that is at least as large as p percent of the times in
+sorted.) Which of its four numbers shows that some posts were slow?
+What would the 99th percentile be with 20 slow posts among the 1,000
+instead?
+
+Answer
+
+It prints 1000 requests, then mean 4.0ms, median 1ms, 99th
+  percentile 1ms, max 301ms. The mean is (990 + 3,010) / 1,000.
+  The 99th percentile is the time at rank 990, the last read.
+
+The max shows the posts, and the mean hints at them. The
+  mean, 4.0ms, is above every read's 1ms. The median and the 99th
+  percentile do not show the posts. The 99th percentile looks past
+  the slowest 1% of the requests, and the 10 posts are exactly 1%.
+
+With 20 posts, 301ms. Rank 990 then falls among the posts.
+
+So a tail of 1% or less can hide from the 99th percentile, while
+the max still shows it.
+
+5. Two copies of the lecture's guestbook run behind the proxy,
+9332 with books-a and 9333 with books-b. A teammate makes the
+proxy send all of ada's requests to 9332 (a sticky session).
+
+Do ada's reads now show her posts?
+
+9332 stops for a deploy, and the proxy sends ada's next read to
+
+What does she get?
+
+Answer
+
+Yes, while 9332 runs. Every request of hers reaches 9332,
+   whose map and books-a hold all her posts.
+
+[], as 9333 answered in Scaling's first run. books-b
+   has no file of hers, so her request makes her an empty book on
+   9333 (open, called on line 147 of
+   Guestbook.java). Her posts are in books-a, which 9333
+   never reads.
+
+So stickiness hides the state on one machine until that machine
+stops. The Twelve-Factor App says sticky sessions "should never be
+used or relied upon."18
+
+6. A teammate proposes a shorter body for text() in the
+lecture's guestbook, whose specification is "@return the messages,
+each followed by a line break":
+
+return String.join("\n", messages) + "\n";
+
+String.join puts "\n" between the messages. Is this change a
+refactoring? Would BookTest or the cmp check catch a
+difference? (Think of a book with no messages.)
+
+Answer
+
+Not a refactoring. For a book with no messages, the new
+  text() returns "\n", where the specification and the loop
+  give "".
+
+When it shows. Ada deletes her book's only message.
+  delete saves the book (line 479), so the file holds one empty
+  line. After a restart, Files.readAllLines reads that line back
+  as one message, the empty string, which nobody posted.
+
+Why the checks miss it. Neither BookTest nor the cmp
+  check ever saves an empty book. A test that adds a message,
+  deletes it, and reads the book back would fail.
+
+Amazon Web Services, "What is a LAMP Stack?" (undated).
+https://aws.amazon.com/what-is/lamp-stack/ ↩
+
+The Apache Software Foundation, "Reverse Proxy
+Guide", Apache HTTP Server 2.4 documentation (2026).
+https://httpd.apache.org/docs/2.4/howto/reverse_proxy.html ↩
+
+Adam Wiggins, The Twelve-Factor App (2017), "III.
+Config": "Config varies substantially across deploys, code does
+not." https://12factor.net/config ↩↩
+
+Martin Fowler, "Continuous Integration", martinfowler.com
+(2024), its definition.
+https://martinfowler.com/articles/continuousIntegration.html ↩
+
+GitLab, "Tutorial: Create and run your first GitLab
+CI/CD pipeline", GitLab Docs (undated).
+https://docs.gitlab.com/ci/quick_start/ ↩
+
+GitLab, "CI/CD YAML syntax reference", GitLab Docs
+(undated), stages:
+"Jobs in the next stage run after the jobs from the previous
+stage complete successfully." A job with no stage, such as
+test here, is in the test stage. ↩
+
+Martin Fowler, "Continuous Delivery", martinfowler.com
+bliki (2013), which defines both.
+https://martinfowler.com/bliki/ContinuousDelivery.html ↩
+
+Amazon Web Services, AWS Lambda Developer Guide, no
+date shown, read November 29, 2026.
+Designing Lambda applications,
+section "Implement statelessness in functions": "It should
+commit any permanent data changes to a durable store such as
+Amazon S3, DynamoDB, or Amazon SQS before exiting."
+Understanding the Lambda execution environment lifecycle:
+"Lambda terminates execution environments every few hours". ↩
+
+The Apache Software Foundation, "Reverse Proxy
+Guide", Apache HTTP Server 2.4 documentation (2026), section
+"Clusters and Balancers", on "the single-backend setup".
+https://httpd.apache.org/docs/2.4/howto/reverse_proxy.html ↩
+
+Martin Fowler, "Blue Green Deployment",
+martinfowler.com bliki (2010).
+https://martinfowler.com/bliki/BlueGreenDeployment.html ↩
+
+The Kubernetes Authors, "Performing a Rolling Update",
+Kubernetes tutorial (2026): "incrementally replacing the
+current Pods with new ones", Pods being its running copies of
+an app.
+https://kubernetes.io/docs/tutorials/kubernetes-basics/update/update-intro/ ↩
+
+Danilo Sato, "Canary Release", martinfowler.com bliki
+(2014): "slowly rolling out the change to a small subset of
+users".
+https://martinfowler.com/bliki/CanaryRelease.html ↩
+
+Rob Ewaschuk, "Monitoring Distributed Systems", chapter 6
+of Site Reliability Engineering, Betsy Beyer et al., editors
+(2017), sections "Definitions" and "The Four Golden Signals".
+https://sre.google/sre-book/monitoring-distributed-systems/ ↩↩
+
+Ewaschuk (2017), section "Definitions", whose
+definition of an alert this box follows. ↩
+
+Ewaschuk (2017), section "Tying These Principles
+Together". ↩
+
+Ewaschuk (2017), section "Worrying About Your Tail (or,
+Instrumentation and Performance)". ↩
+
+Microsoft, "Autoscaling Guidance", Azure Architecture
+Center (2026).
+https://learn.microsoft.com/en-us/azure/architecture/best-practices/auto-scaling ↩↩
+
+Adam Wiggins, The Twelve-Factor App (2017),
+section "VI. Processes". https://12factor.net/processes ↩↩
+
+Amazon Web Services, "Designing Lambda
+applications", AWS Lambda Developer Guide, section
+"Implement statelessness in functions".
+https://docs.aws.amazon.com/lambda/latest/dg/concepts-application-design.html ↩
+
+Let's Encrypt, "Certificate Lifetime Rationale and
+Plans", letsencrypt.org (2026); Sarah Gran, "64-Day Certificate
+Lifetimes Coming Feb 2027", Let's Encrypt blog (2026).
+https://letsencrypt.org/docs/cert-lifetimes/,
+https://letsencrypt.org/2026/10/07/64-day-certs ↩
+
+Oracle, "Oracle Java SE Support Roadmap" (2026), for
+Oracle's commercially supported JDK.
+https://www.oracle.com/java/technologies/java-se-support-roadmap.html ↩
+
+CISA, "Apache Log4j Vulnerability Guidance" (2022),
+on CVE-2021-44228, known as Log4Shell.
+https://www.cisa.gov/news-events/news/apache-log4j-vulnerability-guidance ↩
+
+npm, Inc., "kik, left-pad, and npm", npm Blog (2016).
+https://blog.npmjs.org/post/141577284765/kik-left-pad-and-npm ↩
+
+Benjamin Treynor Sloss, "Introduction", chapter 1 of
+Site Reliability Engineering, Betsy Beyer et al., editors
+(2017). https://sre.google/sre-book/introduction/ ↩
+
+    UW Site Use Agreement

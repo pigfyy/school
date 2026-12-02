@@ -1,0 +1,575 @@
+Deploying, Operating,
+and Maintaining Apps
+CSE 331: Software Design and Implementation, Autumn 2026
+Your job is to deliver code that you know works.
+
+
+
+                                                           1
+TODO
+ Tomorrow: no section
+   Remember: meet with your project mentor this week!
+ HW4: due Friday, December 4, 11:59pm
+
+
+
+
+                                                        2
+What "deliver" means for an app
+      Your job is to deliver code that you know works.
+
+ Deliver: putting the code in front of (unpredictable) users
+ For an app, delivering includes:
+   deploying: running it on a machine that's always on
+   operating: keeping it running, and knowing it still works
+   maintaining: keeping it working as the world changes
+  How do we know that the guestbook keeps working after we ship it?
+                                                                      3
+Deploying
+
+
+            4
+A deployed web app
+            visitor's machine                              server machine
+
+
+                                     web server A                  app     P           store   M
+                                    a reverse proxy            the guestbook,         books/
+                browser
+                                    Apache, nginx,              a Java server        a directory;
+                                   or Tailscale serve                             often a database
+
+
+                                                        operating system: Linux                L
+
+
+                                                              hardware
+
+
+             The classic stack, LAMP: Linux, Apache, MySQL, PHP
+
+
+
+ Simplest type of deployment is a single server that we administer.
+
+
+                                                                                                     5
+Deploying by hand
+ Build, copy to server, stop the old code, start the new code
+ Programmer's laptop may differ from the server!
+    "It works on my machine"
+
+Definition: continuous integration (CI)
+Continuous integration (CI) builds and tests every commit in a server-like environment.
+
+
+
+
+                                                                                          6
+Deploying automatically
+ To deploy a release is to start it on the machine(s) that serve the site
+   a release: one build with its page, in a directory such as releases/1
+
+Definition: continuous deployment (CD)
+Continuous deployment (CD) deploys every change that passes CI.
+
+
+
+
+                                                                            7
+Where an app runs
+ Let the laptop sleep: every request a visitor sends gets no answer
+                                our own machine    a rented VM           serverless
+
+             hardware                   us             provider            provider
+
+
+             operating system           us                us               provider
+
+
+             web server                 us                us               provider
+
+
+             app                        us                us             us: a function
+
+
+             store                      us                us               provider
+
+
+                                 we run it        the provider runs it
+
+
+
+ From left to right, each answer hands more of the jobs to the provider
+                                                                                          8
+A deploy leaves a gap
+                                                    gap
+
+           old server      serving
+
+
+           new server                                                        serving
+
+
+                                        stop                      start
+
+           ada
+                        200: her book          couldn't connect           200: her book
+
+
+                                                                                          time
+
+
+ The simplest deploy stops the old server, then starts the new one.
+ This creates a gap where requests fail.
+
+
+                                                                                                 9
+Blue/green deploy
+      1. The
+      2.
+      3. Green
+             proxy
+               starts;
+                   sends
+                   switches
+                       deploy.sh
+                          every
+                             to green,
+                                 request
+                                  checks
+                                       and
+                                         to
+                                         it directly.
+                                            blue
+                                            blue.stops.
+
+                                                                       blue
+                                                         uest     releases/1
+                                                ry   req            stopped
+                                                                    serving
+                                             eve
+                                proxy
+         visitors
+                              port 9331       eve
+                                                   ry r
+                                                       eque
+                                                      st
+                                                                      green
+                                             GET /health
+                                                                  releases/2
+                             deploy.sh                          no visitor's
+                                                                    not
+                                                                      serving
+                                                                         started
+                                                                             request
+                                                200 ok
+
+
+
+
+                                                                                       10
+What blue/green does
+                                                                                          blue
+                                                                                        releases/1
+
+                                                                             proxy
+                                                                 visitors
+                                                                            port 9331
+
+
+                                                                                          green
+                                                                                        releases/2
+
+
+
+
+Definition: blue/green deploy
+A blue/green deploy starts the new release beside the old one,
+checks it while the old one answers every request,
+and then switches every request to the new release at once.
+
+ First, deploy.sh asks the new release GET /health: a health check
+
+
+
+
+                                                                                                     11
+Half sheet, question 1
+ Suppose a new release has a problem, so its health check fails
+   deploy.sh stops it: a rollback
+ Meanwhile, ada reads her book through the proxy
+  Why does Ada not observe the problem with the new version?
+
+
+
+
+                                                                  12
+Only deploy.sh reached the bad release
+ That is the point: no visitor ever saw the bad release
+ The proxy sends a visitor only to a release that backends.txt lists
+ deploy.sh lists a release only after its health check passes
+   the failed release was never listed
+ So only deploy.sh's own checks reached it, past the proxy
+ The check's claim is about one run, on the server
+   CI could not check it: CI never runs there
+
+
+
+                                                                       13
+Operating: monitoring
+
+
+                        14
+What goes wrong at 3am
+          1. The
+          2.
+          3. ada reads:
+                 posts
+                 ﬁle holds
+                        theonly
+                       hi   answer
+                           again: no
+                                   comes
+                                     reply.from memory.
+                                hello.
+
+               ada's page                        guestbook                ada@example.com.txt
+
+                                                                                the disk is full
+                              post
+                               readhi
+                                    heragain
+                                        book
+
+                                                            a restart
+                                                                 savereads
+                                                                      throws
+                                                                           the ﬁle
+                                   200
+                                no reply
+                            [hello, hi again]           from memory
+                                                        log: status -1
+                                               book in memory                    ﬁle on disk
+
+                                                   hello                             hello
+                                                 hi again                       no hi again
+
+
+ The server runs on, and tells no one
+
+
+                                                                                                   15
+Monitoring
+ CI's tests and deploy's health check each happened without user traffic
+ The runs that matter now are the visitors'. We need checks on them:
+Definition: monitoring
+Monitoring collects data about an app as it runs.
+
+
+
+
+                                                                       16
+A line in the log for each request
+$ java -cp guestbook Guestbook
+Serving at http://localhost:9331/, with the books in books
+GET /health 200 0ms
+GET /api/v2/books/ada@example.com/messages 200 1ms
+GET /health 503 0ms
+POST /api/v2/books/ada@example.com/messages -1 3ms
+GET /api/v2/books/ada@example.com/messages 200 0ms
+GET /health 200 0ms
+
+ Each line: the method, the path, the status sent, and the milliseconds
+ The post's status is -1: none was sent. /health: 503 until chmod u+w
+
+                                                                          17
+A health check asks the server
+ 121   if (path.equals("/health")) {
+ 122       Optional<String> problem = books.problem();
+ 123       if (problem.isEmpty()) {
+ 124           send(exchange, 200, "text/plain", "ok".getBytes(UTF_8));
+ 125       } else {
+ 126           send(exchange, 503, "text/plain",
+ 127               problem.get().getBytes(UTF_8));
+ 128       }
+ 129       return;
+ 130   }
+
+
+ problem says why no book could be saved now, if one could not
+
+                                                                          18
+A 503 at 3am tells no one
+ So a watcher, on another machine, asks /health every minute or so
+   a server that has stopped cannot send its own alert
+ When the check fails, the watcher sends an alert:
+Definition: alert
+An alert tells a person that something is wrong with the app.
+
+
+
+
+                                                                     19
+A watcher outside the server
+                  guestbook                GET /health
+
+                  the live server              503
+
+                                                                         alert
+                          a line per request               watcher
+        its log                                            outside the
+                                                                                 a person
+                                                             server               on call
+        GET …/messages 200 1ms
+        GET /health 503 0ms
+                                               its lines
+        POST …/messages -1 3ms
+
+
+
+
+                                                                                            20
+Operating: scaling
+
+
+                     21
+More visitors than one machine can answer
+                       vertical                            horizontal
+              one machine, made bigger             copies behind a load balancer
+
+
+                                                                          guestbook
+
+
+
+                               guestbook
+                                                  load
+        guestbook            more processors,                             guestbook
+                                                balancer
+                              more memory
+
+
+                                                                          guestbook
+
+           a ceiling, and one machine to fail          each copy adds room
+
+
+
+
+                                                                                      22
+Half sheet, question 2
+ We scale horizontally: two machines each run the guestbook
+   each with its own directory of books, behind a load balancer
+ Ada posts a message, then reads her book
+  Why might Ada not see her message?
+
+
+
+
+                                                                  23
+Two copies, two books
+ Her post went to one machine; her read, to the other
+
+                                               guestbook    books-a/
+                               1. post hello    port 9332   ada's ﬁle
+
+
+                          proxy
+                 ada
+                         port 9331
+
+
+                           2. read her book
+                                               guestbook    books-b/
+                                                port 9333    empty
+                        answers []
+
+
+
+ The manual promises "OWNER's messages", so [] is a wrong answer
+
+
+                                                                        24
+One directory for both?
+ Both machines keep their books on one shared disk, in shared
+                     1. After
+                     2.
+                     3.
+                     4. ada
+                        postreads
+                              ahello
+                                restart
+                                   twice:
+                                      goes
+                                        of both,
+                                           each
+                                            to goes
+                                        again  9332,
+                                                 copy
+                                                 adato
+                                                     reads.
+                                                     which
+                                                      loads
+                                                       9333.saves
+                                                            her empty
+                                                                  the ﬁle.
+                                                                       book.
+
+                                                                 guestbook 9332
+                                                                  book in memory
+                     two reads
+                     post
+                     read hello again                1           [hello
+                                                                    [hello]
+                                                                      [ again]
+                                                                        ]                         shared/
+                                                                                                  ada's ﬁle
+                                        proxy
+                        ada                                                                    nothing
+                                                                                             [hello
+                                                                                                [hello]yet
+                                                                                                     again]
+                                       port 9331
+                                                                 guestbook 9333
+                                                                                                hello lost
+                                                     2            book in memory
+                     answers
+                     answer
+                                                                                            loaded
+                                                                                            9333
+                                                                                             a 9332
+                                                                                               restart
+                                                                                                 writes
+                                                                                                   atsaves
+                                                                                                       ﬁrst
+                                                                                                       reads
+                                                                                                         over
+                                                                                                            read
+                                                                                                            it itit
+                     200
+                     [ ],[hello
+                         [hello]
+                          [ ]   again]                           [hello
+                                                                      [ again]
+                                                                        ]
+                     hello is gone, though
+                     its post got 200                     its stale [ ], plus hello again
+
+
+ "hello" is gone, though its post got 200. That breaks the promise:
+ When the server responds to a post request, that message will be
+ saved forever.
+                                                                                                                      25
+Keep no state between requests
+Definition: stateless
+A server is stateless if it keeps no cross-request data in memory.
+
+
+                                                                      guestbook
+                                                                       port 9332
+                                                                     keeps no book                   shared/
+                                                                                                     one store,
+                                            proxy
+                        visitors                                                                     every book
+                                           port 9331
+                                                                                                      usually a
+                                                                                                      database
+                                                                      guestbook
+                                                                       port 9333
+                                                                     keeps no book
+
+                               Every request reads the store; neither copy keeps a book between requests.
+
+
+
+
+                                                                                                                  26
+Maintaining
+
+
+              27
+A bug report from the field
+ After a restart, ada's book showed a message from bob
+   bob says he never posted it
+ In her file, bob's line comes right after one from eve
+ Each line of the file is one message
+  What message from eve would read back as two?
+
+ One that held a line break
+
+
+                                                          28
+Eve signs ada's book with a line break
+ The lecture's guestbook has the fix, so we run the one as we left it
+       after eve posts: one message from eve                          after a restart: a message from bob
+
+      ada@example.com's guestbook                                  ada@example.com's guestbook
+           ada@example.com: hello Delete                                ada@example.com: hello Delete
+           eve@example.com: hi ada bob@example.com: eve is great        eve@example.com: hi ada Delete
+            Delete                                                      bob@example.com: eve is great Delete
+
+      Message:                       Post                          Message:                       Post
+
+
+
+ Eve's message held a line break, so the file saved it as two lines
+ The fix: a failing test, then the fix, keeping the test, then a deploy
+
+
+
+                                                                                                               29
+Posts into a big book were slow
+ Performance can be as important as correctness
+
+                                      700                                                                the guestbook
+                                                                                                         about 670ms
+                                      600
+
+
+
+
+                   median post (ms)
+                                      500
+
+                                      400
+
+                                      300                                                                if it grew in
+                                      200                                                                proportion
+                                                                                                         to the book
+                                                about 80ms
+                                      100
+                                                                                    the faster version
+                                        0
+                                            0           10,000               20,000               30,000
+                                                             messages in the book
+
+
+
+
+ The cause: text += m copies all the text so far, for every message
+ The fix, a StringBuilder, keeps the specification
+                                                                                                                         30
+Three ways to know, after we ship
+ Testing moved onto runs we did not choose
+    the health check and monitoring check claims on live runs
+    each confirms a claim about its own run
+ A tool: on every push, CI runs the compiler on a clean machine
+ Reasoning said why a change can be safe
+    a refactoring: no client that relies only on the specification can tell
+
+      Your job is to deliver code that you know works.
+
+                                                                              31
+Coming up
+ Tuesday: no section; meet with your project mentor this week
+ Wednesday: Design Patterns 3
+ Friday: Usability
+   HW4 due, 11:59pm
+ Hand in your half sheet at the door
+
+
+
+
+                                                                32
+
