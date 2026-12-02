@@ -103,13 +103,14 @@ const PROGRAMS: Record<string, ProgramTrace> = {
       { line: "23-25", state: [["new User(owner)", "a call of User's private constructor, from Handler"]], err: ["error at: book.delete(new User(owner), 0);", "User(String) has private access in User"], note: "The quick fix calls the constructor from outside User. javac refuses it: outside User, no code can turn a String into a User." },
     ],
   },
-  netid: {
-    start: "NetId's lines are 1 to 17, main's 19 to 25.",
+  oneplace: {
+    start: "HelpQueue is lines 1 to 4, ListQueue 6 to 16, HelpQueues 18 to 22, main 24 to 27.",
     steps: [
-      { line: "20,4-6", stack: ["new NetId at 6", "main at 20"], threw: "IllegalArgumentException: empty", note: "The constructor gets \"\". It can't return \"no NetID\": a constructor returns a new object of its class, or throws. So it throws." },
-      { line: "21-22", stack: ["main at 22"], out: ["constructor: threw empty"], note: "The caller had to catch it." },
-      { line: "24,12-13", stack: ["parse at 13", "main at 24"], out: ["parse: true"], note: "parse is a static method, so it can return anything its type allows: here an empty Optional, and nothing is thrown." },
-      { line: "25,12,15,4-5,8", stack: ["new NetId at 8", "parse at 15", "main at 25"], out: ["parse: true"], note: "For \"ada\", parse calls the constructor and wraps the NetId. The name parse says what the call does; new NetId(…) can't." },
+      { line: "24,20", stack: ["empty at 20", "main at 24"], note: "Which class is the queue? main doesn't say. It asks HelpQueues.empty() for a queue." },
+      { line: "6-7", stack: ["new ListQueue at 7", "empty at 20", "main at 24"], state: [["queue.list", "[]"]], note: "Line 20 is the one place in the program that names a class: it makes a ListQueue. main holds it as a HelpQueue, so main can call only join and next." },
+      { line: "25,10", stack: ["join at 10", "main at 25"], state: [["queue.list", "[ada]"]], note: "Ada joins at the back. Dynamic dispatch runs ListQueue's join, though main never wrote that name." },
+      { line: "26,10", stack: ["join at 10", "main at 26"], state: [["queue.list", "[ada, bob]"]], note: "Bob joins behind her." },
+      { line: "27,14", stack: ["next at 14", "main at 27"], out: ["ada"], note: "next hands out the front: ada. To switch every client to another class, edit line 20 alone. javac then checks that the new class is a HelpQueue." },
     ],
   },
   factory: {
