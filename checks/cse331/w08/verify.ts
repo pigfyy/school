@@ -286,15 +286,18 @@ function fitRun(name: string, T: ProgramTrace) {
     let res = false;
     // A step back into the caller: the debugger shows no new row when a call returns to the line that made it, so
     // such a step (the caller's frames, its one row) takes no events; its values must hold before the next event.
-    const back = (s: ProgramStep) => e > 0 && !!s.stack && JSON.stringify(s.stack) === JSON.stringify(E[e - 1].frames.slice(1)) && W.lineList(s.line).join() === s.stack[0].replace(/^.* at /, "");
+    // It may go up any number of frames, and several in a row (delete, then main).
+    const back = (s: ProgramStep) => e > 0 && !!s.stack && E[e - 1].frames.slice(1).some((_, k, up) => JSON.stringify(s.stack) === JSON.stringify(up.slice(k))) && W.lineList(s.line).join() === s.stack[0].replace(/^.* at /, "");
     if (i === steps.length) res = e === N;
     else if (back(steps[i].s)) {
-      const bad = (steps[i].s.state || []).filter(([lab, v]) => render(resolve(E[Math.min(e, N - 1)], lab)) !== v).map(([lab, v]) => `${lab} = ${JSON.stringify(v)}`);
+      const s = steps[i].s;
+      const bad = (s.state || []).filter(([lab, v]) => render(resolve(E[Math.min(e, N - 1)], lab)) !== v).map(([lab, v]) => `${lab} = ${JSON.stringify(v)}`);
+      if (s.threw && !caught.some((c) => c.after === e && c.what.replace(/^[\w.]+\.(?=\w+:)/, "") === s.threw)) bad.push(`threw ${s.threw} (caught: ${JSON.stringify(caught)})`);
       res = !bad.length && fit(i + 1, e);
       if (res) end.set(key, e);
       else if (bad.length && i >= reached - 1) why = bad.join("; ");
     }
-    else for (let j = e; j < N && steps[i].lines.has(E[j].row); j++) {
+    if (!res && i < steps.length) for (let j = e; j < N && steps[i].lines.has(E[j].row); j++) {
       const bad = stateOk(steps[i].s, E[Math.min(j + 1, N - 1)], E.slice(e, j + 1), e, j);
       if (!bad.length && fit(i + 1, j + 1)) { res = true; end.set(key, j + 1); break; }
       if (bad.length && i >= reached - 1) why = bad.join("; ");
