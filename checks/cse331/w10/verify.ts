@@ -261,22 +261,43 @@ function fitRun(name: string, T: ProgramTrace) {
     return bad;
   };
   const memo = new Map<string, boolean>();
+  const end = new Map<string, number>();
   let reached = 0, why = "";
   const fit = (i: number, e: number): boolean => {
     const key = `${i},${e}`;
     if (memo.has(key)) return memo.get(key)!;
     reached = Math.max(reached, i);
     let res = false;
+    // A step back into the caller: the debugger shows no new row when a call returns to the line that made it, so
+    // such a step (the caller's frames, its one row) takes no events; its values must hold before the next event.
+    // It may go up any number of frames, and several in a row (delete, then main).
+    const back = (s: ProgramStep) => e > 0 && !!s.stack && E[e - 1].frames.slice(1).some((_, k, up) => JSON.stringify(s.stack) === JSON.stringify(up.slice(k))) && W.lineList(s.line).join() === s.stack[0].replace(/^.* at /, "");
     if (i === steps.length) res = e === N;
-    else for (let j = e; j < N && steps[i].lines.has(E[j].row); j++) {
+    else if (back(steps[i].s)) {
+      const s = steps[i].s;
+      const bad = (s.state || []).filter(([lab, v]) => render(resolve(E[Math.min(e, N - 1)], lab)) !== v).map(([lab, v]) => `${lab} = ${JSON.stringify(v)}`);
+      if (s.threw && !caught.some((c) => c.after === e && c.what.replace(/^[\w.]+\.(?=\w+:)/, "") === s.threw)) bad.push(`threw ${s.threw} (caught: ${JSON.stringify(caught)})`);
+      res = !bad.length && fit(i + 1, e);
+      if (res) end.set(key, e);
+      else if (bad.length && i >= reached - 1) why = bad.join("; ");
+    }
+    if (!res && i < steps.length) for (let j = e; j < N && steps[i].lines.has(E[j].row); j++) {
       const bad = stateOk(steps[i].s, E[Math.min(j + 1, N - 1)], E.slice(e, j + 1), e, j);
-      if (!bad.length && fit(i + 1, j + 1)) { res = true; break; }
+      if (!bad.length && fit(i + 1, j + 1)) { res = true; end.set(key, j + 1); break; }
       if (bad.length && i >= reached - 1) why = bad.join("; ");
     }
     memo.set(key, res);
     return res;
   };
-  ok("narration", fit(0, 0), `${name}, ${cmd.text}, doesn't match the run from step ${reached + 1} (${JSON.stringify(T.steps[Math.min(reached, T.steps.length - 1)].line)}): ${why}`);
+  const fits = fit(0, 0);
+  ok("narration", fits, `${name}, ${cmd.text}, doesn't match the run from step ${reached + 1} (${JSON.stringify(T.steps[Math.min(reached, T.steps.length - 1)].line)}): ${why}`);
+  // One method per step: a step never runs a caller's line and then the inside of the method it calls (or the
+  // reverse), so the student sees the call made, then the step into it.
+  if (fits) for (let i = 0, e = 0; i < steps.length; e = end.get(`${i},${e}`)!, i++) {
+    const evs = E.slice(e, end.get(`${i},${e}`));
+    const frame = (x: Ev) => x.frames.map((f) => f.replace(/ at \d+$/, "")).join(" < ");
+    ok("narration", evs.every((x) => frame(x) === frame(evs[0])), `${name} step ${i + 1} (${JSON.stringify(T.steps[i].line)}) runs in more than one method: ${[...new Set(evs.map(frame))].join(" | ")}`);
+  }
   T.steps.forEach((s) => { facts += (s.state || []).length + (s.stack ? 1 : 0) + (s.out !== undefined ? 1 : 0) + (s.threw ? 1 : 0); });
 }
 /** A javac step-through: rows in order, the last on the row javac refuses, with javac's message as its err. */
