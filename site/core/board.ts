@@ -4,7 +4,7 @@
    phone; its week.ts calls Board.start(api, scenes), and each div.scene[data-scene=<id>] on a page plays scenes[id].
    The page links core/anim.css and core/board.css.
      Board   { w, h, steps }             the picture is w × h units (about a pixel each on a desktop)
-     step    { title, say?, frames }     one press of Next; its frames play in order, from the last step's end
+     step    { title, say?, frames }     one press of Next; its frames play in order, from the last step's picture
      frame   { s, fly?, ms?, hold? }     fly: chips travel first (all at once, ms each), from where a shape is drawn
                                          to where s puts its target; then the picture moves to s, which stays hold ms
      state   { shapes, say?, punch? }    shapes keyed by id: a shape kept from the last state glides to its new place
@@ -47,24 +47,33 @@ const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
 const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
 
 /* ---------- a step's timeline ----------
-   Before each frame a short beat; then its chips fly (if any); then the picture moves to the frame; then it holds. */
-const BEAT = 120, FIRST_BEAT = 300, MOVE = 550, FLY = 850, HOLD = 650;
+   A step opens on the last step's picture under its own words (the last step's takeaway is gone) and starts moving at
+   once. A step that keeps none of that picture opens on its own first picture instead, less the boxes its first chips
+   land in. Then each frame: its chips fly (if any), the picture moves to it, it holds, and a short beat before the next. */
+const BEAT = 120, MOVE = 550, FLY = 850, HOLD = 650;
 type Seg = { kind: "hold" | "fly" | "move"; i: number; t0: number; dur: number };
 type Track = { segs: Seg[]; T: number; state: (i: number) => BState };
 const withSay = (s: BState, step: BStep): BState => (s.say === undefined && step.say ? { ...s, say: step.say } : s);
 const lastState = (st: BStep) => st.frames[st.frames.length - 1].s;
+function opening(board: Board, k: number): { s: BState; fresh: boolean } {
+  const step = board.steps[k], f0 = step.frames[0], say = f0.s.say ?? step.say;
+  const prev = k > 0 ? lastState(board.steps[k - 1]).shapes : {};
+  if (Object.keys(f0.s.shapes).some((id) => id in prev)) return { s: { shapes: prev, say }, fresh: false };
+  const landing = new Set(f0.fly?.map((f) => f.to));
+  return { s: { shapes: Object.fromEntries(Object.entries(f0.s.shapes).filter(([id]) => !landing.has(id))), say }, fresh: true };
+}
 function track(board: Board, k: number): Track {
-  const step = board.steps[k], start = withSay(k > 0 ? lastState(board.steps[k - 1]) : step.frames[0].s, step);
+  const step = board.steps[k], open = opening(board, k);
   const segs: Seg[] = [];
   let t = 0;
   const push = (kind: Seg["kind"], i: number, dur: number) => { if (dur > 0) { segs.push({ kind, i, t0: t, dur }); t += dur; } };
   step.frames.forEach((f, i) => {
-    push("hold", i - 1, i === 0 ? (k > 0 ? FIRST_BEAT : 0) : BEAT);
+    if (i > 0) push("hold", i - 1, BEAT);
     if (f.fly?.length) push("fly", i, f.ms ?? FLY);
-    push("move", i, k === 0 && i === 0 ? 0 : MOVE);
+    push("move", i, i === 0 && open.fresh && !f.fly?.length ? 0 : MOVE);
     push("hold", i, f.hold ?? HOLD);
   });
-  return { segs, T: t, state: (i) => (i < 0 ? start : withSay(step.frames[i].s, step)) };
+  return { segs, T: t, state: (i) => (i < 0 ? open.s : withSay(step.frames[i].s, step)) };
 }
 
 /* ---------- drawing ---------- */
