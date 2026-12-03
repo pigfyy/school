@@ -42,38 +42,45 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
   return e;
 }
 
-type Live = { id: string; build: BoardScene; el: HTMLElement; root: SVGSVGElement; layer: SVGGElement; sky: SVGGElement; board: Board; narrow: boolean; at: number; run: number; drawn: Map<string, { g: SVGGElement; s: Shape }> };
+type Live = { id: string; build: BoardScene; el: HTMLElement; root: SVGSVGElement; lines: SVGGElement; layer: SVGGElement; sky: SVGGElement; board: Board; narrow: boolean; at: number; run: number; drawn: Map<string, { g: SVGGElement; s: Shape }> };
 
 /* ---------- drawing one shape ---------- */
 const center = (s: Shape): [number, number] =>
   s.t === "cell" ? [s.x + s.w / 2, s.y + s.h / 2] : s.t === "line" ? [(s.x1 + s.x2) / 2, (s.y1 + s.y2) / 2] : s.t === "code" ? [s.x + s.w / 2, s.y] : [s.x, s.y];
 
+/* draw s into g, reusing g's elements, so a box's colour and width change by CSS transition instead of being redrawn */
+const ONE_SHOT = ["enter", "draw", "pop", "leave"];
+const setClass = (g: SVGGElement, cls: string) => g.setAttribute("class", [cls, ...ONE_SHOT.filter((c) => g.classList.contains(c))].join(" "));
+const child = <K extends "rect" | "text" | "line" | "polygon">(g: SVGGElement, tag: K, sel: string, attrs: Record<string, string | number> = {}) =>
+  (g.querySelector<SVGElementTagNameMap[K]>(sel) ?? svg(tag, attrs, g)) as SVGElementTagNameMap[K];
 function fill(g: SVGGElement, s: Shape) {
-  g.replaceChildren();
   if (s.t === "cell") {
-    const tone = s.tone || "ink";
-    g.setAttribute("class", `b-cell t-${tone}${s.look ? ` ${s.look}` : ""}${s.dim ? " dim" : ""}`);
-    const r = svg("rect", { width: s.w, height: s.h, rx: Math.min(6, s.h / 4) }, g);
+    setClass(g, `b-cell t-${s.tone || "ink"}${s.look ? ` ${s.look}` : ""}${s.dim ? " dim" : ""}`);
+    const r = child(g, "rect", "rect", { width: s.w, height: s.h });
+    r.setAttribute("rx", String(Math.min(6, s.h / 4)));
     r.style.width = `${s.w}px`; r.style.height = `${s.h}px`;
-    const size = s.size ?? Math.min(16, s.h * 0.42);
-    const hasSub = !!s.sub;
-    if (s.v != null) svg("text", { class: `v${s.bold === false ? "" : " bold"}`, x: s.w / 2, y: hasSub ? s.h * 0.4 : s.h / 2, "font-size": size }, g).textContent = s.v;
-    if (hasSub) svg("text", { class: "sub", x: s.w / 2, y: s.h * 0.76, "font-size": Math.max(9, size * 0.66) }, g).textContent = s.sub!;
+    const size = s.size ?? Math.min(16, s.h * 0.42), hasSub = !!s.sub;
+    const v = child(g, "text", "text.v", { class: "v" }), sub = child(g, "text", "text.sub", { class: "sub" });
+    Object.entries({ class: `v${s.bold === false ? "" : " bold"}`, x: s.w / 2, y: hasSub ? s.h * 0.4 : s.h / 2, "font-size": size }).forEach(([a, x]) => v.setAttribute(a, String(x)));
+    v.textContent = s.v ?? "";
+    Object.entries({ x: s.w / 2, y: s.h * 0.76, "font-size": Math.max(9, size * 0.66) }).forEach(([a, x]) => sub.setAttribute(a, String(x)));
+    sub.textContent = s.sub ?? "";
   } else if (s.t === "text") {
-    g.setAttribute("class", `b-text t-${s.tone || "ink"}${s.bold ? " bold" : ""}${s.mono ? " mono" : ""}`);
-    const t = svg("text", { "text-anchor": s.anchor || "middle", "font-size": s.size ?? 14 }, g);
+    setClass(g, `b-text t-${s.tone || "ink"}${s.bold ? " bold" : ""}${s.mono ? " mono" : ""}`);
+    const t = child(g, "text", "text");
+    t.setAttribute("text-anchor", s.anchor || "middle"); t.setAttribute("font-size", String(s.size ?? 14));
     t.textContent = s.v;
   } else if (s.t === "line") {
-    g.setAttribute("class", `b-line t-${s.tone || "faint"}${s.dash ? " dash" : ""}${s.wide ? " wide" : ""}`);
-    const p = svg("line", { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, pathLength: 1 }, g);
-    if (s.arrow) {
-      const dx = s.x2 - s.x1, dy = s.y2 - s.y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, a = 8, b = 4.5;
-      svg("polygon", { points: `${s.x2},${s.y2} ${s.x2 - ux * a - uy * b},${s.y2 - uy * a + ux * b} ${s.x2 - ux * a + uy * b},${s.y2 - uy * a - ux * b}` }, g);
-      p.setAttribute("x2", String(s.x2 - ux * a * 0.6)); p.setAttribute("y2", String(s.y2 - uy * a * 0.6));
-    }
+    setClass(g, `b-line t-${s.tone || "faint"}${s.dash ? " dash" : ""}${s.wide ? " wide" : ""}`);
+    const p = child(g, "line", "line", { pathLength: 1 });
+    const dx = s.x2 - s.x1, dy = s.y2 - s.y1, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, a = 8, b = 4.5, cut = s.arrow ? a * 0.6 : 0;
+    Object.entries({ x1: s.x1, y1: s.y1, x2: s.x2 - ux * cut, y2: s.y2 - uy * cut }).forEach(([k, x]) => p.setAttribute(k, String(x)));
+    g.querySelector("polygon")?.remove();
+    if (s.arrow) svg("polygon", { points: `${s.x2},${s.y2} ${s.x2 - ux * a - uy * b},${s.y2 - uy * a + ux * b} ${s.x2 - ux * a + uy * b},${s.y2 - uy * a - ux * b}` }, g);
   } else {
+    g.replaceChildren();
     const size = s.size ?? 13, lh = size * 1.55, hl = new Set(s.hl || []), bad = new Set(s.bad || []);
-    g.setAttribute("class", "b-code");
+    setClass(g, "b-code");
     svg("rect", { class: "bg", width: s.w, height: lh * s.lines.length + size, rx: 6 }, g);
     s.lines.forEach((ln, i) => {
       const y = size / 2 + i * lh;
@@ -101,7 +108,7 @@ function render(L: Live, S: BState, anim: boolean) {
     const d = L.drawn.get(id);
     if (!d || d.s.t !== s.t) {
       d?.g.remove();
-      const g = svg("g", {}, L.layer);
+      const g = svg("g", {}, s.t === "line" ? L.lines : L.layer); // lines sit under every box
       g.style.transition = "none"; fill(g, s); place(g, s);
       if (anim) { g.classList.add("enter"); if (s.t === "line") g.classList.add("draw"); }
       L.drawn.set(id, { g, s });
@@ -116,8 +123,6 @@ function render(L: Live, S: BState, anim: boolean) {
     place(d.g, s);
     d.s = s;
   }
-  // z-order follows the state's order: later shapes on top
-  for (const id of Object.keys(S.shapes)) L.layer.appendChild(L.drawn.get(id)!.g);
   const say = one(".say", L.el), line = S.say || "";
   if (say.textContent !== line) { say.textContent = line; say.classList.remove("pop"); if (anim && line) { void say.offsetWidth; say.classList.add("pop"); } }
   const pu = S.punch, P = one(".punch", L.el), key = JSON.stringify(pu || null);
@@ -199,7 +204,7 @@ function build(L: Live) {
   L.narrow = narrowNow();
   L.board = L.build(L.narrow);
   L.root.setAttribute("viewBox", `0 0 ${L.board.w} ${L.board.h}`);
-  L.layer.replaceChildren(); L.sky.replaceChildren(); L.drawn.clear();
+  L.lines.replaceChildren(); L.layer.replaceChildren(); L.sky.replaceChildren(); L.drawn.clear();
   L.at = Math.min(L.at, L.board.steps.length - 1);
 }
 
@@ -207,11 +212,16 @@ function mount(el: HTMLElement, id: string, scene: BoardScene): Live {
   el.classList.add("anim");
   el.innerHTML = `<div class="anim-head"><span class="n"></span><span class="t"></span></div>
     <div class="say" aria-live="polite"></div>
-    <div class="b-stage"><svg role="img" preserveAspectRatio="xMidYMin meet"><g class="layer"></g><g class="sky"></g></svg></div>
+    <div class="b-stage"><svg role="img" preserveAspectRatio="xMidYMin meet"><g class="layer lines"></g><g class="layer shapes"></g><g class="sky"></g></svg></div>
     <div class="punch"></div>
     <div class="anim-bar"><button class="btn quiet back" type="button">← Back</button><button class="btn primary next" type="button">Next →</button><button class="btn quiet replay" type="button">Replay</button><span class="dots"></span></div>`;
   const root = one<SVGSVGElement>("svg", el);
-  const L: Live = { id, build: scene, el, root, layer: one<SVGGElement>(".layer", root), sky: one<SVGGElement>(".sky", root), board: { w: 1, h: 1, steps: [] }, narrow: false, at: 0, run: 0, drawn: new Map() };
+  const L: Live = { id, build: scene, el, root, lines: one<SVGGElement>(".lines", root), layer: one<SVGGElement>(".shapes", root), sky: one<SVGGElement>(".sky", root), board: { w: 1, h: 1, steps: [] }, narrow: false, at: 0, run: 0, drawn: new Map() };
+  // a fade-in, line draw or pop plays once: its class goes when it ends
+  root.addEventListener("animationend", (e) => {
+    const cls = ({ "b-in": "enter", "b-draw": "draw", "b-pop": "pop" } as Record<string, string>)[e.animationName];
+    if (cls) (e.target as Element).closest(".layer > g")?.classList.remove(cls);
+  });
   one(".next", el).onclick = () => { if (L.at < L.board.steps.length - 1) play(L, L.at + 1); };
   one(".back", el).onclick = () => { if (L.at > 0) play(L, L.at - 1); };
   one(".replay", el).onclick = () => play(L, L.at);
