@@ -9,6 +9,8 @@ import { cpSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { Cse332ParSim as Sim } from "../../../site/cse332/w08/sim.ts";
 import type { Dag, FjOpts, ScanDir, ScanOp } from "../../../site/cse332/w08/sim.ts";
+import { Cse332W8Boards as Scenes } from "../../../site/cse332/w08/scenes.ts";
+import type { Shape } from "../../../site/core/board.ts";
 import { arithmetic, fail, ok, pageKeys, pass, sp } from "../graphs.ts";
 
 const here = new URL(".", import.meta.url).pathname;
@@ -81,19 +83,17 @@ for (const [key, arr, cut] of [["fj.s8c1", [4, 2, 10, 0, 1, 5, 7, 8], 1], ["fj.p
 ok(J["lt7.2"] === String(Sim.forkJoin([21, 7, 6, 8, 17, 1], { cutoff: 2, base: "le", spawn: "one", kind: "lt7" }).total), "LessThan7: the official solution and the stepper both give 2");
 ok(Sim.LT7_CODE.every((ln) => !ln.trim() || readFileSync(`${root}materials/cse332/w08/forkjoin-solution/LessThan7.java`, "utf8").includes(ln.trim())), "the LessThan7 code on the page is the solution's, line for line");
 
-for (const m of html.matchAll(/<div class="lanes-step"[^>]*>/g)) {
-  const arr = nums(attr(m[0], "data-arr")!), steps = Sim.quarters(arr), last = steps.at(-1)!;
-  const jv = J[`quarters.${arr.length}`].split(" ");
+{ // the four-thread scene's array, against the lecture's code
+  const arr = [5, 8, 2, 9, 4, 1, 6, 3], last = Sim.quarters(arr).at(-1)!, jv = J[`quarters.${arr.length}`].split(" ");
   ok(last.lanes.every((l, i) => jv[i] === `${l.lo},${l.hi},${l.ans}`) && last.ans === sum(arr) && jv.at(-1) === String(sum(arr)), `four threads on ${sp(arr)}: the lecture's code gives the same ranges and sums`);
-  steps.forEach((st, i) => checkSay(st.say, `four threads step ${i}`));
 }
 
+// the timeline scene's orders: parallel exactly when every half handed off is started (or run) before the first join
 const SCHED: Record<string, number> = {};
-for (const m of html.matchAll(/<div class="sched"\s+data-orders="([^"]+)"/g)) for (const o of m[1].split("|")) {
-  const order = o.split(",").map((x) => x.trim()) as Parameters<typeof Sim.schedule>[0], r = Sim.schedule(order);
-  // independent: parallel exactly when every half handed off is started before the first join, or run between
+for (const o of ["start L,start R,join L,join R", "start L,join L,start R,join R", "start L,start R,join R,join L", "start L,run R,join L", "start L,join L,run R"]) {
+  const order = o.split(",") as Parameters<typeof Sim.schedule>[0], r = Sim.schedule(order);
   const firstJoin = order.findIndex((x) => x.startsWith("join")), startsBefore = order.slice(0, firstJoin).filter((x) => /start|fork|run|compute/.test(x)).length;
-  ok(r.total === (startsBefore === 2 ? 1 : 2), `order ${o}: done at time ${r.total}`);
+  ok(r.total === (startsBefore === 2 ? 1 : 2) && r.at.length === order.length && r.at.at(-1) === r.total, `order ${o}: done at time ${r.total}`);
   SCHED[o] = r.total;
 }
 
@@ -122,6 +122,69 @@ for (const m of html.matchAll(/<div class="pk-(?:step|pic)"[^>]*>/g)) {
   ok(sp(r.out) === sp(arr.filter(keep)) && sp(r.bitsum) === sp(scanRef(arr.map((x) => (keep(x) ? 1 : 0)), "sum", "left")), `pack ${sp(arr)} with x ${test}: ${sp(r.out)}`);
   ok(J[JPACK[sp(arr)]] === sp(r.out), `pack ${sp(arr)}: the lecture's parallelPack agrees`);
   r.steps.forEach((st, i) => checkSay(st.say, `pack ${sp(arr)} step ${i}`));
+}
+
+/* ---------------------------------------------------------------- the lectures' animated scenes, at both widths */
+// every narrated sum, every flight's two ends, every shape inside the picture and every value inside its box (JetBrains
+// Mono advances 0.6em; Public Sans averages under 0.55em); then each scene's numbers, read off its own shapes
+const onPage = [...html.matchAll(/<div class="scene" data-scene="([^"]+)"/g)].map((m) => m[1]).sort();
+ok(sp(onPage) === sp(Object.keys(Scenes).sort()), `every scene is on a page, once: ${sp(onPage)}`);
+function fits(s: Shape, w: number, h: number, where: string) {
+  const inside = (x0: number, y0: number, x1: number, y1: number) => x0 >= -1 && y0 >= -1 && x1 <= w + 1 && y1 <= h + 1;
+  if (s.t === "cell") {
+    const size = s.size ?? Math.min(16, s.h * 0.42);
+    ok(inside(s.x, s.y, s.x + s.w, s.y + s.h), `${where}: inside the picture`);
+    if (s.v) ok(s.v.length * size * 0.6 <= s.w - 2, `${where}: "${s.v}" fits its box`);
+    if (s.sub) ok(s.sub.length * Math.max(9, size * 0.66) * 0.6 <= s.w - 2, `${where}: "${s.sub}" fits its box`);
+  } else if (s.t === "code") {
+    const size = s.size ?? 13;
+    ok(inside(s.x, s.y, s.x + s.w, s.y + size * 1.55 * s.lines.length + size), `${where}: inside the picture`);
+    ok(Math.max(...s.lines.map((l) => l.length)) * size * 0.6 + 12 <= s.w, `${where}: every code line fits`);
+  } else if (s.t === "line") ok(inside(Math.min(s.x1, s.x2), Math.min(s.y1, s.y2), Math.max(s.x1, s.x2), Math.max(s.y1, s.y2)), `${where}: inside the picture`);
+  else {
+    const size = s.size ?? 14, tw = s.v.length * size * (s.mono ? 0.6 : 0.55), x0 = s.anchor === "start" ? s.x : s.anchor === "end" ? s.x - tw : s.x - tw / 2;
+    ok(inside(x0, s.y - size / 2, x0 + tw, s.y + size / 2), `${where}: "${s.v}" inside the picture`);
+  }
+}
+const v = (sh: Record<string, Shape>, id: string) => { const s = sh[id]; return s && (s.t === "cell" || s.t === "text") ? s.v ?? "" : ""; };
+const vals = (sh: Record<string, Shape>, p: string) => Object.keys(sh).filter((id) => new RegExp(`^${p}\\d+$`).test(id)).sort((a, b) => Number(a.slice(p.length)) - Number(b.slice(p.length))).map((id) => Number(v(sh, id).replace("−", "-")));
+for (const [name, build] of Object.entries(Scenes)) for (const narrow of [false, true]) {
+  const b = build(narrow), where = `scene ${name}${narrow ? " (phone)" : ""}`;
+  let before: Record<string, Shape> = {};
+  b.steps.forEach((st, k) => st.frames.forEach((f, i) => {
+    const at = `${where} step ${k + 1}.${i + 1}`;
+    checkSay(f.s.say ?? st.say ?? "", at);
+    for (const [id, s] of Object.entries(f.s.shapes)) fits(s, b.w, b.h, `${at} ${id}`);
+    for (const fl of f.fly || []) ok((fl.from in before || fl.from in f.s.shapes) && (fl.to in f.s.shapes || fl.to in before), `${at}: a flight ${fl.from} → ${fl.to} has both ends`);
+    before = f.s.shapes;
+  }));
+  const end = (k: number) => b.steps[k].frames.at(-1)!.s.shapes;
+  if (name === "threads") ok(v(end(3), "main") === String(sum(vals(end(3), "a"))), `${where}: main ends with the array's sum`);
+  if (name === "split") {
+    ok(v(end(4), "n0") === String(sum(vals(end(4), "a"))), `${where}: the top returns the sum`);
+    ok(v(end(2), "count") === `${J["dc.8.2.both"].split(" ")[0]} threads` && v(end(3), "count") === `${J["dc.8.2.one"].split(" ")[0]} threads`, `${where}: 15 and 8 threads, as the lecture's Thread code makes`);
+  }
+  if (name === "forkjoin") ok(v(end(4), "n0") === String(fjJava("fj.s8").total) && v(end(4), "count") === `${fjJava("fj.s8").threads} threads`, `${where}: Section 8's SumTask in Java returns the same and makes as many threads`);
+  if (name === "reduce") {
+    const leaves = (sh: Record<string, Shape>) => Object.entries(sh).filter(([id, s]) => /^n\d+$/.test(id) && s.t === "cell" && s.look !== "fill" && s.look !== "ghost" && s.tone !== "right").map(([id]) => Number(v(sh, id)));
+    ok(v(end(0), "n0") === String(sum(leaves(end(0)))) && v(end(1), "n0") === String(Math.max(...leaves(end(1)))), `${where}: the tree's top is the sum, then the max`);
+    ok(v(end(2), "lv3") === String(((8 - 3) - 2) - 1) && v(end(2), "tt") === String((8 - 3) - (2 - 1)), `${where}: subtraction gives 2 by loop and 4 by tree`);
+  }
+  if (name === "map") {
+    const a = vals(end(0), "a"), bb = vals(end(0), "b");
+    ok(sp(vals(end(0), "s")) === sp(a.map((x, i) => x + bb[i])), `${where}: sum[i] = a[i] + b[i]`);
+    const words = Object.keys(end(1)).filter((id) => /^w\d+$/.test(id)).map((id) => v(end(1), id));
+    ok(v(end(1), "p") === String(words.map((w) => (w.length % 2 ? w.length : 1)).reduce((x, y) => x * y, 1)), `${where}: the odd lengths' product`);
+  }
+  if (name === "prefix") {
+    const input = vals(end(0), "in");
+    ok(sp(vals(end(0), "o")) === sp(scanRef(input, "sum", "left")) && sp(vals(end(3), "o")) === sp(scanRef(input, "sum", "left")), `${where}: the loop and the two passes both give the prefix sums`);
+    ok(J[`prefix.${input.join("_")}`] === sp(vals(end(3), "o")), `${where}: the lecture's prefix-sum code agrees`);
+  }
+  if (name === "pack") {
+    const input = vals(end(3), "in");
+    ok(sp(vals(end(3), "o")) === sp(input.filter((x) => x > 9)) && J["pack.lec"] === sp(vals(end(3), "o")), `${where}: the output is the items over 9, as the lecture's parallelPack gives`);
+  }
 }
 
 // work and span: every path from a source to a sink, brute force
@@ -188,6 +251,7 @@ const EXPECT: Record<string, string> = {
   "cse332-w8-l18-trap-leaves.p": "always",
   "cse332-w8-l18-trap-cutoff.p": "sometimes",
   "cse332-w8-l19-qc-min": "Integer.MAX_VALUE",
+  "cse332-w8-l19-qc-start0": J["max.neg0"],
   "cse332-w8-l19-qc-zero": String([3, 4, 6, 3, 5, 4].map((x) => (x % 2 ? x : 0)).reduce((a, b) => a * b, 1)),
   "cse332-w8-l19-qc-change": String(changed),
   "cse332-w8-l19-qc-18": String(lecPack.bitsum[3] - 1),

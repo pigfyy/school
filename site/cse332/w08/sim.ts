@@ -10,22 +10,6 @@
 /* ---------------------------------------------------------------- the lecture's first attempt: four threads */
 export type LaneState = "none" | "made" | "run" | "done";
 export type QuarterStep = { line: number[]; lanes: { lo: number; hi: number; state: LaneState; ans: number }[]; main: string; ans: number; say: string };
-export const QUARTER_CODE = [
-  "static int parallelSum(int[] arr) {",
-  "  int len = arr.length;",
-  "  int ans = 0;",
-  "  SumThread[] threads = new SumThread[4];",
-  "  for (int i = 0; i < 4; i++) {",
-  "    threads[i] = new SumThread(arr, i*len/4, (i+1)*len/4);",
-  "    threads[i].start(); // start, not run",
-  "  }",
-  "  for (int i = 0; i < 4; i++) {",
-  "    threads[i].join(); // wait for thread i to finish",
-  "    ans += threads[i].ans;",
-  "  }",
-  "  return ans;",
-  "}",
-];
 const plus = (xs: number[]) => (xs.length === 1 ? `${xs[0]}` : `${xs.join(" + ")} = ${xs.reduce((a, b) => a + b, 0)}`);
 export function quarters(arr: number[]): QuarterStep[] {
   const len = arr.length;
@@ -165,18 +149,20 @@ export function forkJoin(arr: number[], opts: FjOpts): FjRun {
 /* ---------------------------------------------------------------- where start, run and join go */
 export type Op = "start L" | "start R" | "run R" | "join L" | "join R" | "compute R" | "fork L";
 export type Bar = { who: "caller" | "left" | "right"; from: number; to: number; what: string };
-/** Each half takes 1 unit of time. Returns when each half runs and when the caller can combine. */
+/** Each half takes 1 unit of time. Returns when each half runs, the caller's clock after each call (at), and when
+    the caller can combine. */
 export function schedule(order: Op[]) {
   let t = 0;
-  const end: Record<string, number> = {}, bars: Bar[] = [], waits: Bar[] = [];
+  const end: Record<string, number> = {}, bars: Bar[] = [], waits: Bar[] = [], at: number[] = [];
   for (const op of order) {
     const [verb, side] = op.split(" ") as [string, "L" | "R"];
     const who = side === "L" ? "left" : "right";
     if (verb === "start" || verb === "fork") { bars.push({ who, from: t, to: t + 1, what: `${who} half` }); end[side] = t + 1; }
     else if (verb === "run" || verb === "compute") { bars.push({ who: "caller", from: t, to: t + 1, what: `${who} half` }); t += 1; end[side] = t; }
     else { const done = end[side] ?? t; if (done > t) waits.push({ who: "caller", from: t, to: done, what: `waits for ${who}` }); t = Math.max(t, done); }
+    at.push(t);
   }
-  return { bars, waits, total: t, threads: 1 + bars.filter((b) => b.who !== "caller").length };
+  return { bars, waits, at, total: t, threads: 1 + bars.filter((b) => b.who !== "caller").length };
 }
 
 /* ---------------------------------------------------------------- parallel prefix (and suffix, and min) */
@@ -291,7 +277,7 @@ export function workSpan(dag: Dag) {
   return { work: dag.nodes.reduce((t, n) => t + n.w, 0), span: span.len, path: span.path };
 }
 
-export const Cse332ParSim = { quarters, forkJoin, schedule, scan, pack, workSpan, DAGS, show, INF, QUARTER_CODE, FJ_CODE, LT7_CODE };
+export const Cse332ParSim = { quarters, forkJoin, schedule, scan, pack, workSpan, DAGS, show, INF, FJ_CODE, LT7_CODE };
 type Cse332ParSimApi = typeof Cse332ParSim;
 declare global { var Cse332ParSim: Cse332ParSimApi }
 globalThis.Cse332ParSim = Cse332ParSim;

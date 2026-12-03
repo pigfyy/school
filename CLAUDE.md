@@ -27,6 +27,8 @@ site/                       the website's sources, in TypeScript: pages name the
     content.ts, api.ts      types only: content shapes several weeks' sims share, and the API as the browser sees it
     anim.ts, anim.css       animated scenes (tabs calling servers over wires, step by step); a week's scenes.ts builds
                             them and its week.ts calls Anim.start (CSE 331 weeks 9 and 10)
+    board.ts, board.css     animated pictures of arrays, trees and timelines in the same frame: values fly between
+                            boxes; a week's scenes.ts builds them and week.ts calls Board.start (CSE 332 week 8)
     base.css fonts/ katex/  house style (CSE 332 week 2 purple), Fraunces/Public Sans/JetBrains Mono, KaTeX
   <course>/<week>/          one folder per week, e.g. cse332/w03/
     index.html              the content
