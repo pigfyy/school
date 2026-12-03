@@ -8,7 +8,7 @@
                                 panel is "What javac knows". The console starts with the terminal's command
      .exchange[data-session]    requests to a server and its answers (W9Sim.EXCHANGES), one at a time, each to the
                                 version its server field names
-     .anim[data-anim]           Lecture 22's animated scenes (anim.ts, window.W9Anim) */
+     .anim[data-anim]           Lecture 22's animated scenes (scenes.ts), drawn by core/anim.ts */
 const week = (globalThis.WEEK ||= {});
 week.widgets = function (api) {
   const { $, $$, el, trace } = api;
@@ -99,5 +99,5 @@ week.widgets = function (api) {
     show();
   });
 
-  window.W9Anim.start(api);
+  window.Anim.start(api, window.W9Scenes);
 };

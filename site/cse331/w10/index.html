@@ -6,11 +6,11 @@
   apps), the calendar. Tue Dec 1 has no section (1:1 project meetings). Wed Dec 2 (Design Patterns 3) and Fri Dec 4
   (Usability) had no materials posted on Dec 1, so they are listed as upcoming. Homework 4 is due Dec 4 (graded: dates
   only).
-  Each page: one worked example (a program stepped in core's debugger view, sim.ts PROGRAMS, or a picture lit step by
-  step), a near-miss pair, the rule, quick checks. Terminal lines quoted from the lecture sit in pre.wp-term[data-quote].
-  Ground truth: checks/cse331/w10/verify.ts compiles and runs every program (environment variables included), traces
-  every step-through under the debugger, checks every quoted line and the code page against the notes, checks the
-  who-does-what picker against the notes' table, and recomputes every key.
+  Lecture 23's idea pages follow the slides, one animated scene each (div.anim[data-anim]: core/anim.ts draws
+  scenes.ts), with a quick check. The week overview steps a program in core's debugger view (sim.ts PROGRAMS).
+  Ground truth: checks/cse331/w10/verify.ts compiles and runs every program, traces the step-through under the
+  debugger, checks the code page against the notes and the who-acts table (sim.ts STACK, the practice's) against the
+  notes' table, and recomputes every key.
 -->
 <html lang="en">
 <head>
@@ -19,6 +19,7 @@
 <title>CSE 331 week 10</title>
 <link rel="stylesheet" href="../../core/fonts.css">
 <link rel="stylesheet" href="../../core/base.css">
+<link rel="stylesheet" href="../../core/anim.css">
 <link rel="stylesheet" href="week.css">
 <link rel="icon" href="../../favicon.ico" sizes="16x16 32x32 48x48">
 <link rel="icon" type="image/png" href="../../favicon.png" sizes="512x512">
@@ -30,7 +31,7 @@
 
 <nav class="rail" aria-label="Week 10 modules">
   <div class="rail-top">
-    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · week 10</span>Deploying and operating apps<small>CI and CD · configuration · where it runs · no-downtime deploys · monitoring · scaling · maintaining</small></a>
+    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · week 10</span>Deploying and operating apps<small>CI and CD · where it runs · blue/green deploys · monitoring · scaling · maintaining</small></a>
     <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
   </div>
   <div class="rail-body" id="rail-body">
@@ -39,15 +40,18 @@
       <ol class="modules">
         <li><a href="#l23-code" target="_blank" rel="noopener">Lecture 23 code ↗</a></li>
         <li><a href="#l23-goals">What this lecture is for</a></li>
-        <li><a href="#l23-ci">Build, test, deploy: by script</a></li>
-        <li><a href="#l23-config">Configuration</a></li>
+        <li><a href="#l23-ci">CI and CD</a></li>
         <li><a href="#l23-where">Where an app runs</a></li>
-        <li><a href="#l23-proxy">A proxy in front</a></li>
-        <li><a href="#l23-bluegreen">Blue/green and rolling</a></li>
+        <li><a href="#l23-gap">A deploy leaves a gap</a></li>
+        <li><a href="#l23-bluegreen">Blue/green deploys</a></li>
+        <li><a href="#l23-rollback">A failed check</a></li>
+        <li><a href="#l23-silent">What goes wrong at 3am</a></li>
         <li><a href="#l23-monitor">Monitoring</a></li>
-        <li><a href="#l23-latency">Latency</a></li>
-        <li><a href="#l23-scale">Scaling: keep no state</a></li>
-        <li><a href="#l23-maintain">Maintaining</a></li>
+        <li><a href="#l23-scale">Two copies</a></li>
+        <li><a href="#l23-shared">A shared disk</a></li>
+        <li><a href="#l23-stateless">Keep no state</a></li>
+        <li><a href="#l23-fieldbug">A bug from the field</a></li>
+        <li><a href="#l23-slow">Slow is broken too</a></li>
         <li><a href="#l23-practice">Practice</a></li>
       </ol>
     </div>
@@ -127,7 +131,7 @@ System.out.println(Disk.file);</pre>
 
   <h2>This week</h2>
   <div class="week">
-    <a href="#l23-goals" class="day"><strong>Mon, Nov 30</strong><span class="tag-today" data-date="2026-11-30">Today</span><span>Lecture 23: Deploying, operating and maintaining apps</span><span>CI and CD, configuration, where an app runs, deploys with no downtime, monitoring, scaling, maintaining.</span></a>
+    <a href="#l23-goals" class="day"><strong>Mon, Nov 30</strong><span class="tag-today" data-date="2026-11-30">Today</span><span>Lecture 23: Deploying, operating and maintaining apps</span><span>CI and CD, where an app runs, blue/green deploys, monitoring, scaling, maintaining.</span></a>
     <div class="day later"><strong>Tue, Dec 1</strong><span class="tag-today" data-date="2026-12-01">Today</span><span>No section</span><span>1:1 project meetings with TAs.</span></div>
     <div class="day later"><strong>Wed, Dec 2</strong><span class="tag-today" data-date="2026-12-02">Today</span><span>Design Patterns 3</span><span>Materials not posted yet.</span></div>
     <div class="day later"><strong>Fri, Dec 4</strong><span class="tag-today" data-date="2026-12-04">Today</span><span>Usability</span><span>Materials not posted yet.</span></div>
@@ -162,11 +166,10 @@ System.out.println(Disk.file);</pre>
 
   <h2>What to come out knowing</h2>
   <ul class="takeaways">
-    <li><strong>CI and CD.</strong> A script builds and tests every push on a clean machine, and another deploys each build that passes; a pass says nothing about the server's machine.</li>
-    <li><strong>Configuration, and where the app runs.</strong> Values that differ between deploys, like the port, come from the environment, and where the app runs decides which jobs (updates, restarts, power) are ours.</li>
-    <li><strong>Deploys with no downtime.</strong> Start the new release beside the old one, behind a proxy, and send it visitors only after its health check passes.</li>
-    <li><strong>Monitoring is testing on live runs.</strong> A log line per request, a health check that a watcher asks, an alert to a person, and latencies read by their tail, not their mean.</li>
-    <li><strong>Scaling and maintaining.</strong> More copies need servers that keep no state between requests; a bug from the field becomes a regression test, and a speedup must keep the specification.</li>
+    <li><strong>Deploying.</strong> CI builds and tests every commit on a clean machine, and CD deploys what passes. Stopping the old server before starting the new one leaves a gap; blue/green starts the new release beside the old, checks it, then switches.</li>
+    <li><strong>Monitoring.</strong> A server can break and keep answering. A log line per request, a health check, and a watcher on another machine that alerts a person.</li>
+    <li><strong>Scaling.</strong> Two copies of a server that keep books of their own, or in memory, give wrong answers and lose posts. Keep no state between requests: every request reads the store.</li>
+    <li><strong>Maintaining.</strong> A bug from the field becomes a failing test, a fix, and a kept test. A fix that keeps the specification, like a faster <code>text()</code>, is safe to ship.</li>
   </ul>
 
   <div class="check" data-id="cse331-w10-l23-qc-guess-ada">
@@ -175,177 +178,42 @@ System.out.println(Disk.file);</pre>
 ask it GET /health directly, past the proxy
 200 ok → write it into backends.txt, stop the old one
 anything else → stop the new one</pre>
-    <p>This new release can't write its books, so it answers <code>503</code>. Meanwhile ada reads her book through the proxy. Does she see anything go wrong? <a href="#l23-bluegreen">Blue/green and rolling deploys</a> answers it.</p>
+    <p>This new release can't write its books, so it answers <code>503</code>. Meanwhile ada reads her book through the proxy. Does she see anything go wrong? <a href="#l23-rollback">A failed health check never reaches a visitor</a> answers it.</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
 
   <h2>Pages</h2>
   <ol class="goals">
-    <li><a href="#l23-ci">Build, test, deploy: by script</a></li>
-    <li><a href="#l23-config">Configuration in the environment</a></li>
-    <li><a href="#l23-where">Where an app runs</a></li>
-    <li><a href="#l23-proxy">A proxy in front</a></li>
-    <li><a href="#l23-bluegreen">Blue/green and rolling deploys</a></li>
-    <li><a href="#l23-monitor">Monitoring: checks on live runs</a></li>
-    <li><a href="#l23-latency">Latency: read the tail</a></li>
-    <li><a href="#l23-scale">Scaling: keep no state</a></li>
-    <li><a href="#l23-maintain">Maintaining</a></li>
+    <li><a href="#l23-ci">CI builds every commit; CD deploys what passes</a></li>
+    <li><a href="#l23-where">Where an app runs: who runs each layer</a></li>
+    <li><a href="#l23-gap">Stop, then start, leaves a gap</a></li>
+    <li><a href="#l23-bluegreen">Blue/green: check the new release, then switch</a></li>
+    <li><a href="#l23-rollback">A failed health check never reaches a visitor</a></li>
+    <li><a href="#l23-silent">A broken server can keep answering</a></li>
+    <li><a href="#l23-monitor">Monitoring: watch from outside the server</a></li>
+    <li><a href="#l23-scale">Scaling out: two copies, two books</a></li>
+    <li><a href="#l23-shared">A shared disk isn't enough</a></li>
+    <li><a href="#l23-stateless">Keep no state between requests</a></li>
+    <li><a href="#l23-fieldbug">A bug from the field becomes a test</a></li>
+    <li><a href="#l23-slow">Slow is broken too</a></li>
   </ol>
   <p class="line">Then <a href="#l23-practice">Lecture 23 practice</a>.</p>
   <nav class="pager"></nav>
 </section>
 
 <!-- ================================================================ L23: CI -->
-<section class="page" id="l23-ci" data-title="Build, test, deploy: by script">
+<section class="page" id="l23-ci" data-title="CI and CD">
   <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
   <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Build, test, deploy: by script</h1>
-
-  <div class="example">
-    <p class="example-head">Worked example: a push, from commit to server</p>
-    <p class="example-q">By hand, a new version reaches the server in whatever steps someone remembers, built on a laptop that differs from the server in ways nobody wrote down: its JDK, a file never committed. A build that passed on the laptop may fail on the server, and a visitor finds out first. Make every step a script, run on a machine that holds nothing but the commit.</p>
-    <div class="walk" data-start="The guestbook's pipeline, from its .gitlab-ci.yml. Press Start.">
-      <div class="walk-pic pipe-pic">
-        <div class="tier" data-k="push"><p class="pic-head">1. Push</p><p class="tier-say">a commit to GitLab</p></div>
-        <div class="tier" data-k="test"><p class="pic-head">2. The test job</p><p class="tier-say">a fresh container from <code>eclipse-temurin:25-jdk</code>: compile, run BookTest</p></div>
-        <div class="tier" data-k="status"><p class="pic-head">3. Exit status</p><p class="tier-say" data-when="start push test status">0: passed. Anything else: the push is marked failed</p><p class="tier-say bad" data-when="fail">1: a test failed, so no deploy</p></div>
-        <div class="tier" data-k="deploy"><p class="pic-head">4. The deploy job</p><p class="tier-say">only on <code>main</code>, only after every test job passed: <code>deploy.sh blue-green</code> on the server</p></div>
-      </div>
-      <ol class="walk-steps">
-        <li data-on="push">A push. Nobody runs anything by hand from here.</li>
-        <li data-on="test">A <strong>runner</strong>, a program that runs CI jobs, starts a fresh container from an <strong>image</strong>, a saved copy of a machine's files, here one with JDK 25. It gets a fresh checkout of the commit, and nothing else of ours, then runs <code>ci.sh</code>: <code>javac</code> on the guestbook, the proxy and the tests, then JUnit on BookTest.<pre class="wp-term" data-quote>│  └─ BookTest ✔
-│     ├─ aBookReadBackHasItsMessages(Path) ✔
-│     └─ aMessageWithALineBreakIsRefused(Path) ✔</pre></li>
-        <li data-on="status">A program ends with an <strong>exit status</strong>, 0 by convention on success. <code>set -euo pipefail</code> stops <code>ci.sh</code> at the first command that fails, so it exits nonzero then, and GitLab marks the push failed.</li>
-        <li data-on="status fail">On Lecture 22's guestbook, which lacks the fix for messages with line breaks, the same job fails:<pre class="wp-term" data-quote>│     └─ aMessageWithALineBreakIsRefused(Path) ✘ Expected java.lang.IllegalArgumentException to be thrown, but nothing was thrown.</pre> So it never deploys.</li>
-        <li data-on="deploy">On a pass, on <code>main</code>, a second job runs the deploy script on the server over ssh, with the key and the address kept as GitLab settings, not in the file. The script checks the new release before any visitor reaches it (two pages on).</li>
-      </ol>
-    </div>
-  </div>
-
-  <div class="words">
-    <div class="word">
-      <h3>Continuous integration (CI)</h3>
-      <p>Builds and tests every push, by a script, on a clean machine, and marks the push failed if the build or a test fails.</p>
-      <pre class="code" data-not-lecture>test:
-  image: eclipse-temurin:25-jdk
-  script:
-    - bash ci.sh</pre>
-    </div>
-    <div class="word">
-      <h3>Continuous deployment (CD)</h3>
-      <p>Deploys every change that passes CI, by a script CI runs, with no person choosing when.</p>
-      <pre class="code" data-not-lecture>deploy:
-  stage: deploy   # after every test job passes
-  script:
-    - ssh "$SERVER" bash deploy.sh blue-green src</pre>
-    </div>
-    <div class="word">
-      <h3>Continuous delivery</h3>
-      <p>One step short of CD: every passing build is ready to deploy with one command, and a person chooses when.</p>
-      <pre class="code" data-not-lecture>$ bash deploy.sh blue-green src   # by hand</pre>
-    </div>
-  </div>
-
-  <div class="rule">
-    <p><strong>What a passing build tells us.</strong> javac confirmed its one claim, that every value has the right type, for every run of the pushed code. Each test confirmed its claim about its own run. Neither says anything about the server's machine: its disk, its directories, its other programs.</p>
-  </div>
-
+  <h1>CI builds every commit; CD deploys what passes</h1>
+  <div class="anim" data-anim="ci"></div>
   <div class="check" data-id="cse331-w10-l23-qc-uncommitted">
     <p>Quick check: on a teammate's laptop, the guestbook compiles and every test passes. CI, on the same commit, fails at the first step: <code>javac</code> says <code>cannot find symbol</code> for <code>Helper</code>, a class the team wrote in <code>Helper.java</code>. What is the likely cause?</p>
     <div class="opts">
       <label data-option="uncommitted"><input type="radio" name="cse331-w10-l23-qc-uncommitted"> <code>Helper.java</code> is on the laptop but not in the commit</label>
       <label data-option="rerun"><input type="radio" name="cse331-w10-l23-qc-uncommitted"> CI is unreliable; pushing again will pass</label>
       <label data-option="jdk"><input type="radio" name="cse331-w10-l23-qc-uncommitted"> CI's JDK doesn't include <code>Helper</code></label>
-    </div>
-    <div class="row"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
-  <div class="check" data-id="cse331-w10-l23-qc-confirms">
-    <p>Quick check: CI compiled the guestbook with <code>javac</code> and ran its tests on a clean machine, and every test passed. Which of these does that confirm about <em>every</em> run of the pushed code, the visitors' runs on the server included?</p>
-    <div class="opts">
-      <label data-option="types"><input type="radio" name="cse331-w10-l23-qc-confirms"> Every value has the right type</label>
-      <label data-option="saved"><input type="radio" name="cse331-w10-l23-qc-confirms"> Every post a visitor sends will be saved</label>
-      <label data-option="dir"><input type="radio" name="cse331-w10-l23-qc-confirms"> The server's books' directory can be written</label>
-    </div>
-    <div class="row"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
-  <div class="check" data-id="cse331-w10-l23-qc-autograder">
-    <p>Quick check: which of these is a kind of CI?</p>
-    <div class="opts">
-      <label data-option="grader"><input type="radio" name="cse331-w10-l23-qc-autograder"> Gradescope's autograder, building and testing each submission on its machine</label>
-      <label data-option="laptop"><input type="radio" name="cse331-w10-l23-qc-autograder"> Running the tests on your laptop before you push</label>
-      <label data-option="review"><input type="radio" name="cse331-w10-l23-qc-autograder"> A teammate reading the diff</label>
-    </div>
-    <div class="row"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
-  <nav class="pager"></nav>
-</section>
-
-<!-- ================================================================ L23: CONFIG -->
-<section class="page" id="l23-config" data-title="Configuration in the environment">
-  <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
-  <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Configuration in the environment</h1>
-
-  <p class="line">The program on this page uses three calls from Java's own library. Here's all of them it needs.</p>
-  <div class="words">
-    <div class="word">
-      <h3><code>System.getenv()</code></h3>
-      <p>The environment this process was started with: a <code>Map</code> from names to values, all Strings. In a shell, <code>NAME=value</code> before a command sets that variable for that one command.</p>
-      <pre class="code" data-not-lecture>$ PORT=9332 java Main
-System.getenv().get("PORT")   // "9332"</pre>
-    </div>
-    <div class="word">
-      <h3><code>map.getOrDefault(name, d)</code></h3>
-      <p>Map's own method: the value for that name, or the default d when the name isn't set at all.</p>
-      <pre class="code" data-not-lecture>$ java Main
-System.getenv().getOrDefault("PORT", "9331")
-// "9331": PORT isn't set</pre>
-    </div>
-    <div class="word">
-      <h3><code>Integer.parseInt(s)</code></h3>
-      <p>Turns digits into an int. Text that isn't a number throws <code>NumberFormatException</code>.</p>
-      <pre class="code" data-not-lecture>Integer.parseInt("9332")   // 9332
-Integer.parseInt("soon")   // throws</pre>
-    </div>
-  </div>
-
-  <div class="example">
-    <p class="example-head">Worked example: two copies of one build</p>
-    <p class="example-q">Lecture 22's guestbook has its port, 9331, and its directory, <code>books</code>, in its code. A teammate starts a second copy on the same machine to try a change, and it dies: <code>java.net.BindException: Address already in use</code>. The first copy already listens on 9331. Let one build run in two places.</p>
-    <p class="note">A miniature of the lecture's lines 74 to 78: just the configuration, and the line the guestbook prints when it starts.</p>
-    <div class="code-step" data-program="config">
-      <pre class="code" data-not-lecture data-run="config">int port = Integer.parseInt(System.getenv().getOrDefault("PORT", "9331"));
-String dir = System.getenv().getOrDefault("BOOKS", "books");
-System.out.println("Serving at http://localhost:" + port + "/, with the books in " + dir);</pre>
-      <pre class="wp-term" data-out="config">$ java Main
-Serving at http://localhost:9331/, with the books in books
-$ PORT=9332 BOOKS=books-a java Main
-Serving at http://localhost:9332/, with the books in books-a</pre>
-    </div>
-  </div>
-
-  <div class="pair">
-    <div><h3>The port in the code</h3><pre class="code" data-not-lecture>int port = 9331;</pre><p>Every copy asks for 9331, and the operating system refuses the second.</p><p class="verdict no">BindException</p></div>
-    <div><h3>The port from the environment</h3><pre class="code" data-not-lecture>int port = Integer.parseInt(
-    System.getenv().getOrDefault("PORT", "9331"));</pre><p>The same compiled classes run on 9332 and on 9333, each with its own books.</p><p class="verdict yes">Two copies, one build</p></div>
-  </div>
-
-  <div class="rule">
-    <p><strong>Configuration</strong> is the values that differ from one place a program runs to the next: its port, its directory, a database password. From one deploy to the next the configuration varies and the code doesn't, so configuration goes in <strong>environment variables</strong>, named strings each process gets from whatever starts it. A password especially stays out of the code.</p>
-  </div>
-
-  <div class="check" data-id="cse331-w10-l23-qc-stays">
-    <p>Quick check: a guestbook runs on a teammate's laptop and on the server. Which of these belongs in the code, the same in every place it runs, rather than in an environment variable?</p>
-    <div class="opts">
-      <label data-option="rule"><input type="radio" name="cse331-w10-l23-qc-stays"> A message must be one line, or the post gets 400</label>
-      <label data-option="port"><input type="radio" name="cse331-w10-l23-qc-stays"> The port it listens on</label>
-      <label data-option="dir"><input type="radio" name="cse331-w10-l23-qc-stays"> The directory that holds the books</label>
-      <label data-option="password"><input type="radio" name="cse331-w10-l23-qc-stays"> The database's password</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -357,60 +225,28 @@ Serving at http://localhost:9332/, with the books in books-a</pre>
 <section class="page" id="l23-where" data-title="Where an app runs">
   <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
   <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Where an app runs</h1>
-
-  <div class="example">
-    <p class="example-head">Worked example: the laptop sleeps</p>
-    <p class="example-q">The guestbook runs on a laptop. Let the laptop sleep, and every request a visitor sends gets no answer. Yet nothing in its specification is false: Lecture 18's promise starts "When the server responds", and a sleeping server responds to no one. Code alone can't make a server answer. Something has to stay on, connected and kept up to date. Who does each of those jobs?</p>
-    <div class="words">
-      <div class="word">
-        <h3>Stack</h3>
-        <p>The layers a deployed web app runs on, from the bottom up. Each layer, and the hardware under it, comes with jobs.</p>
-        <pre class="code" data-not-lecture>store       books/, or a database
-app         Guestbook.java
-web server  Apache, nginx
-OS          Linux</pre>
-      </div>
-      <div class="word">
-        <h3>Reverse proxy</h3>
-        <p>A server in front that passes the requests it gets on to another server: Apache, nginx, or Tailscale's Serve.</p>
-        <pre class="code" data-not-lecture>browser → proxy → guestbook on 9331</pre>
-      </div>
-      <div class="word">
-        <h3>Virtual machine (VM)</h3>
-        <p>A program on a provider's computer that acts as a whole computer, with an operating system we choose.</p>
-        <pre class="code" data-not-lecture>provider's hardware
-  └ our VM: Linux, java Guestbook</pre>
-      </div>
-      <div class="word">
-        <h3>Serverless</h3>
-        <p>We hand a provider's platform a function that answers one request. The platform starts and ends copies of it, on machines and an operating system we never manage.</p>
-        <pre class="code" data-not-lecture>request → our function → answer</pre>
-      </div>
-    </div>
-    <p class="note">Pick where the app runs, and see who acts when something happens below it.</p>
-    <div class="stackpick"></div>
-  </div>
-
-  <div class="pair">
-    <div><h3>On a rented VM</h3><p>The guestbook runs as a process, as on the laptop, keeping its books in a map from one request to the next. The deploy script runs unchanged.</p><p class="verdict yes">Fits the guestbook as it stands</p></div>
-    <div><h3>Serverless</h3><p>"Assume that the environment exists only for a single invocation." A copy's map is gone when the platform ends it, and a second copy has its own.</p><p class="verdict no">Fits only an app whose state is in a separate store</p></div>
-  </div>
-
-  <div class="rule">
-    <p><strong>Each answer down the list hands more jobs to the provider</strong>, and we control less: our own machine (every job ours), a rented VM (the provider keeps the hardware running; the operating system and the app are ours), serverless (only our function is ours). Our own code, and any bug in it, is ours wherever it runs.</p>
-  </div>
-
+  <h1>Where an app runs: who runs each layer</h1>
+  <div class="anim" data-anim="where"></div>
   <div class="check" data-id="cse331-w10-l23-qc-vmrestart">
     <p>Quick check: the guestbook runs as a process on a rented VM, started by hand. The VM restarts in the night, and the provider brings it back up. Does the guestbook start again by itself?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w10-l23-qc-fits">
-    <p>Quick check: on a serverless platform, any request may be answered by a fresh copy of the function, and the platform ends copies whenever it likes. Which app fits serverless as it stands?</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L23: GAP -->
+<section class="page" id="l23-gap" data-title="A deploy leaves a gap">
+  <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
+  <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Stop, then start, leaves a gap</h1>
+  <div class="anim" data-anim="gap"></div>
+  <div class="check" data-id="cse331-w10-l23-qc-gapsave">
+    <p>Quick check: the old server stops at 3:00:00 and the new one starts at 3:00:05. Ada clicks Post at 3:00:02. What happens to her post?</p>
     <div class="opts">
-      <label data-option="convert"><input type="radio" name="cse331-w10-l23-qc-fits"> A converter: each request sends a temperature in Celsius and gets it back in Fahrenheit</label>
-      <label data-option="counter"><input type="radio" name="cse331-w10-l23-qc-fits"> A visit counter that keeps the count in a field, adding 1 for each request</label>
+      <label data-option="fails"><input type="radio" name="cse331-w10-l23-qc-gapsave"> Her browser gets no answer, and nothing is saved</label>
+      <label data-option="queued"><input type="radio" name="cse331-w10-l23-qc-gapsave"> It waits, and the new server saves it at 3:00:05</label>
+      <label data-option="old"><input type="radio" name="cse331-w10-l23-qc-gapsave"> The old server saves it on its way out</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -418,280 +254,45 @@ OS          Linux</pre>
   <nav class="pager"></nav>
 </section>
 
-<!-- ================================================================ L23: PROXY -->
-<section class="page" id="l23-proxy" data-title="A proxy in front">
+<!-- ================================================================ L23: BLUEGREEN -->
+<section class="page" id="l23-bluegreen" data-title="Blue/green deploys">
   <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
   <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>A proxy in front</h1>
-
-  <p class="line">The program on this page uses two kinds of collections from Java's own library. Here's all of them it needs.</p>
-  <div class="words">
-    <div class="word"><h3><code>List.of</code>, <code>Set.of</code></h3><p>A list, or a set, holding exactly the values given, which can't be changed afterward. <code>list.get(i)</code> is the value at index i, counting from 0.</p>
-<pre class="code" data-not-lecture>List&lt;String&gt; ports = List.of("9332", "9333");
-ports.get(1)    // "9333"
-ports.size()    // 2</pre></div>
-    <div class="word"><h3><code>set.contains(x)</code></h3><p>Whether x is in the set.</p>
-<pre class="code" data-not-lecture>Set.of("9332").contains("9332")   // true
-Set.of("9333").contains("9332")   // false</pre></div>
-  </div>
-
-  <div class="example">
-    <p class="example-head">Worked example: deploy without a gap</p>
-    <p class="example-q">The simplest deploy stops the old guestbook, then starts the new one. A read sent in between gets <code>curl: (7) Failed to connect to localhost port 9331 after 0 ms: Couldn't connect to server</code>. With a deploy a day, that's an outage a day. Two servers can't both listen on 9331. So put a program on 9331 that stays up through every deploy, and run the releases behind it, on other ports.</p>
-    <p class="note">A miniature of the lecture's Proxy.java. <code>pick</code> chooses the backend for the next request: it starts one further along the list for each request (round robin; <code>%</code> wraps the index back to 0), and skips a backend in <code>stopped</code>, as one is during a deploy.</p>
-    <div class="code-step" data-program="roundrobin">
-      <pre class="code" data-not-lecture data-java="Proxy">class Proxy {
-    private List&lt;String&gt; backends;
-    private int arrived = 0;
-
-    Proxy(List&lt;String&gt; backends) {
-        this.backends = backends;
-    }
-
-    String pick(Set&lt;String&gt; stopped) {
-        int first = arrived;
-        arrived = arrived + 1;
-        for (int i = 0; i &lt; backends.size(); i++) {
-            String backend = backends.get((first + i) % backends.size());
-            if (!stopped.contains(backend)) {
-                return backend;
-            }
-        }
-        return "no answer";
-    }
-}</pre>
-      <pre class="code" data-not-lecture data-run="roundrobin" data-with="Proxy">Proxy proxy = new Proxy(List.of("9332", "9333"));
-System.out.println(proxy.pick(Set.of()));
-System.out.println(proxy.pick(Set.of()));
-System.out.println(proxy.pick(Set.of("9332")));
-System.out.println(proxy.pick(Set.of("9332", "9333")));</pre>
-      <pre class="wp-term" data-out="roundrobin">$ java Main
-9332
-9333
-9333
-no answer</pre>
-    </div>
-  </div>
-
-  <div class="pair">
-    <div><h3>One server, stopped and started</h3><p>Every request in between finds nothing listening.</p><p class="verdict no">Couldn't connect</p></div>
-    <div><h3>A proxy, and two releases behind it</h3><p>The proxy stays up. A stopped backend is skipped, so a deploy moves visitors by changing the list.</p><p class="verdict yes">An answer, while one backend runs</p></div>
-  </div>
-
-  <div class="rule">
-    <p><strong>A load balancer</strong> is a reverse proxy that passes each request to one of several copies of a server, its <strong>backends</strong>. The lecture's proxy reads its list, <code>backends.txt</code>, again for every request, so writing that file moves the visitors, with nothing stopped. With no backend running, nothing answers.</p>
-  </div>
-
-  <div class="check" data-id="cse331-w10-l23-qc-readonce">
-    <p>Quick check: a proxy passes each request to a backend listed in a file, <code>backends.txt</code>. The lecture's proxy reads that file again for every request. Suppose a proxy read it only once, when the proxy started. A deploy writes the new release's port into <code>backends.txt</code>, then stops the old release. What do visitors get from then on?</p>
+  <h1>Blue/green: check the new release, then switch</h1>
+  <div class="anim" data-anim="bluegreen"></div>
+  <div class="check" data-id="cse331-w10-l23-qc-bgwho">
+    <p>Quick check: deploy.sh has started green beside blue and is asking green <code>GET /health</code>. Right now Ada reloads her book. Which release answers her?</p>
     <div class="opts">
-      <label data-option="none"><input type="radio" name="cse331-w10-l23-qc-readonce"> No answer: the proxy's list still names only the old, stopped release</label>
-      <label data-option="new"><input type="radio" name="cse331-w10-l23-qc-readonce"> Answers from the new release</label>
-      <label data-option="old"><input type="radio" name="cse331-w10-l23-qc-readonce"> Answers from the old release, as before</label>
+      <label data-option="blue"><input type="radio" name="cse331-w10-l23-qc-bgwho"> Blue: the proxy still lists only blue</label>
+      <label data-option="green"><input type="radio" name="cse331-w10-l23-qc-bgwho"> Green: it has started</label>
+      <label data-option="none"><input type="radio" name="cse331-w10-l23-qc-bgwho"> Neither: requests wait until the deploy is done</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
-  <div class="check" data-id="cse331-w10-l23-qc-share">
-    <p>Quick check: a round-robin proxy has three backends, in this order: 9332, 9333, 9334. Request number k, counting from 0, goes to backend k % 3 in the list, or, if that one is stopped, to the next one in the list that runs. 9333 stops. Of every three requests, how many go to 9334?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="a whole number"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
 </section>
 
-<!-- ================================================================ L23: BLUE/GREEN -->
-<section class="page" id="l23-bluegreen" data-title="Blue/green and rolling deploys">
+<!-- ================================================================ L23: ROLLBACK -->
+<section class="page" id="l23-rollback" data-title="A failed check">
   <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
   <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Blue/green and rolling deploys</h1>
-
-  <div class="example">
-    <p class="example-head">Worked example: four deploys behind the proxy</p>
-    <p class="example-q">A release can fail on the server for a reason CI couldn't see. Check it before anyone is moved to it: start it on the port that runs nothing, ask its <code>GET /health</code> directly, and only on <code>200 ok</code> name it in <code>backends.txt</code> and stop the old one. Does a visitor ever reach a release that failed its check?</p>
-    <div class="walk" data-start="The lecture's own runs of deploy.sh. The proxy listens on 9331 and sends visitors only to the ports backends.txt names; releases take turns on 9332 and 9333. Press Start.">
-      <div class="walk-pic deploy-pic">
-        <div class="tier" data-k="b1 b3 r"><p class="pic-head">Port 9332</p>
-          <p class="tier-say" data-when="start">nothing</p>
-          <p class="tier-say" data-when="b1">releases/1: health ok (200)</p>
-          <p class="tier-say" data-when="b2">stopped</p>
-          <p class="tier-say bad" data-when="b3 ada">releases/3: 503, not writable; stopped</p>
-          <p class="tier-say" data-when="r">releases/4, then back in</p></div>
-        <div class="tier" data-k="b2 ada r2"><p class="pic-head">Port 9333</p>
-          <p class="tier-say" data-when="start b1">nothing</p>
-          <p class="tier-say" data-when="b2 b3 ada">releases/2, serving</p>
-          <p class="tier-say" data-when="r">releases/2, still serving</p>
-          <p class="tier-say" data-when="r2">releases/4</p></div>
-        <div class="tier" data-k="b1 b2 ada r r2"><p class="pic-head">backends.txt</p>
-          <p class="tier-say" data-when="start">(none yet)</p>
-          <p class="tier-say" data-when="b1"><code>http://localhost:9332</code></p>
-          <p class="tier-say" data-when="b2 b3 ada"><code>http://localhost:9333</code></p>
-          <p class="tier-say" data-when="r">9332 (new) and 9333 (old): both versions answer</p>
-          <p class="tier-say" data-when="r2">9332 and 9333, both releases/4</p></div>
-      </div>
-      <ol class="walk-steps">
-        <li data-on="b1">The first deploy builds releases/1, starts it on 9332, asks its health, and switches.<pre class="wp-term" data-quote>$ bash deploy.sh blue-green src
-built releases/1
-port 9332: health ok (200)
-switched: port 9332 serves releases/1</pre></li>
-        <li data-on="b2">A second deploy starts releases/2 on 9333, beside releases/1. Visitors still go to 9332 while deploy.sh asks 9333's health. On 200, it writes 9333 into <code>backends.txt</code> and stops releases/1.</li>
-        <li data-on="b3">A third release's configuration names a books' directory it may not write. Its health check answers 503 with the reason, so deploy.sh stops it and exits 1, which would fail a CI job that ran it.<pre class="wp-term" data-quote>$ BOOKS=$PWD/locked bash deploy.sh blue-green src
-built releases/3
-port 9332: health WORK/prod/locked is not writable (503)
-rolled back: port 9333 serves as before</pre></li>
-        <li data-on="ada">Did a visitor reach releases/3? While deploy.sh asked its health, ada read her book through the proxy three times, and each read went to 9333 and showed her messages. releases/3's own log, without the health checks, holds no request at all:<pre class="wp-term" data-quote>$ grep -v ' /health ' releases/3/9332.log
-Serving at http://localhost:9332/, with the books in WORK/prod/locked</pre> The proxy sends visitors only to what <code>backends.txt</code> names, and deploy.sh names a release only after its check passes. Only deploy.sh's own requests reached it.</li>
-        <li data-on="r">A rolling deploy instead: take 9332 out of <code>backends.txt</code>, replace its release, check it, put it back. For a while 9332 runs the new version and 9333 the old, and one page's requests can reach either.</li>
-        <li data-on="r2">Then the same for 9333.<pre class="wp-term" data-quote>$ bash deploy.sh rolling src-stateless
-built releases/4
-port 9332: health ok (200)
-port 9333: health ok (200)
-rolled out: ports 9332 and 9333 serve releases/4</pre></li>
-      </ol>
-    </div>
-  </div>
-
-  <div class="words">
-    <div class="word">
-      <h3>Health check</h3>
-      <p>A request that asks a running server whether it can do its job now.</p>
-      <pre class="code" data-not-lecture>GET /health  →  200 ok
-GET /health  →  503 books is not writable</pre>
-    </div>
-    <div class="word">
-      <h3>Blue/green deploy</h3>
-      <p>Start the new release beside the old, check it while the old answers everything, then switch every request at once.</p>
-      <pre class="code" data-not-lecture>start new; healthy? → route new; stop old</pre>
-    </div>
-    <div class="word">
-      <h3>Rolling deploy</h3>
-      <p>Replace the servers behind a load balancer one at a time, checking each before the next.</p>
-      <pre class="code" data-not-lecture>9332: out, replace, check, in
-9333: out, replace, check, in</pre>
-    </div>
-    <div class="word">
-      <h3>Canary release</h3>
-      <p>Send a few visitors' requests to the new release first, and watch it, before it gets the rest.</p>
-      <pre class="code" data-not-lecture># backends.txt: old ×3, new ×1
-# the new one gets every fourth request</pre>
-    </div>
-  </div>
-
-  <div class="rule">
-    <p><strong>A health check confirms one claim about one run:</strong> this release, on this machine, with this configuration, can write its books now. CI never ran on the server, so it couldn't check that. A release that fails is never named in <code>backends.txt</code>, so no visitor reaches it.</p>
-    <p><strong>A rolling deploy is safe only if</strong></p>
-    <ul>
-      <li>each version is at least as strong as the other on the requests pages send (Lecture 22's rule, both ways, since a page from either version can reach either), and</li>
-      <li>the copies can share one store (<a href="#l23-scale">Scaling</a>).</li>
-    </ul>
-    <p>A passing check is still one run. A canary tries the release on a few real runs before all of them.</p>
-  </div>
-
+  <h1>A failed health check never reaches a visitor</h1>
+  <div class="anim" data-anim="rollback"></div>
   <div class="check" data-id="cse331-w10-l23-qc-careless">
     <p>Quick check: a deploy script starts the new release beside the old one and asks it <code>GET /health</code>. On <code>200 ok</code>, it sends every visitor to the new release and stops the old one; otherwise it stops the new one. This new release can't write its books, but its <code>/health</code> is careless: it always answers <code>200 ok</code>. Does the script send visitors to it?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w10-l23-qc-count">
-    <p>Quick check: a new release adds a request, <code>GET /api/v2/books/OWNER/count</code>, and its page sends it. Halfway through a rolling deploy, one server runs the new release and the other still runs the old one, which has no such request. A page loaded from the new release sends <code>count</code>, and the proxy passes it to the old server. What does the page get?</p>
-    <div class="opts">
-      <label data-option="404"><input type="radio" name="cse331-w10-l23-qc-count"> 404 Not Found</label>
-      <label data-option="count"><input type="radio" name="cse331-w10-l23-qc-count"> The count, since the page came from the new release</label>
-      <label data-option="list"><input type="radio" name="cse331-w10-l23-qc-count"> The old server's list of ada's messages</label>
-    </div>
-    <div class="row"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
-  <div class="check" data-id="cse331-w10-l23-qc-safe-roll">
-    <p>Quick check: during a rolling deploy, the old and new releases answer at once, and the proxy may send any request from any page to either. Which new release is safe to roll out this way?</p>
-    <div class="opts">
-      <label data-option="same"><input type="radio" name="cse331-w10-l23-qc-safe-roll"> One that changes only how books are stored; its requests and answers are the old manual's, word for word</label>
-      <label data-option="newest"><input type="radio" name="cse331-w10-l23-qc-safe-roll"> One that lists messages newest first, where the old manual promised oldest first</label>
-      <label data-option="count"><input type="radio" name="cse331-w10-l23-qc-safe-roll"> One that adds a request, <code>count</code>, that its own page sends</label>
-    </div>
-    <div class="row"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
   <nav class="pager"></nav>
 </section>
 
-<!-- ================================================================ L23: MONITOR -->
-<section class="page" id="l23-monitor" data-title="Monitoring: checks on live runs">
+<!-- ================================================================ L23: SILENT -->
+<section class="page" id="l23-silent" data-title="What goes wrong at 3am">
   <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
   <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Monitoring: checks on live runs</h1>
-
-  <div class="example">
-    <p class="example-head">Worked example: the disk fills at 3am</p>
-    <p class="example-q">CI's tests and the deploy's health check ran before any visitor came. Then, at 3am, the server's disk fills, and no book can be saved. Who finds out, and how?</p>
-    <p class="note">The lecture's own run. A full disk can't be made in class, so <code>chmod a-w books</code>, which takes away the permission to write to <code>books/</code>, stands in for it: then, too, no book can be saved.</p>
-    <div class="walk" data-start="The guestbook runs on one machine. Ada's book holds one message, hello. Press Start.">
-      <div class="walk-pic night-pic">
-        <div class="tier" data-k="post read"><p class="pic-head">Ada</p>
-          <p class="tier-say" data-when="start">her book: hello</p>
-          <p class="tier-say bad" data-when="post">her post: no answer</p>
-          <p class="tier-say" data-when="read file log health alert">her read: hello, hi again</p></div>
-        <div class="tier" data-k="post read"><p class="pic-head">The guestbook's memory</p>
-          <p class="tier-say" data-when="start">hello</p>
-          <p class="tier-say" data-when="post read file log health alert">hello, hi again</p></div>
-        <div class="tier" data-k="file"><p class="pic-head">Ada's file</p>
-          <p class="tier-say" data-when="start post read">hello</p>
-          <p class="tier-say bad" data-when="file log health alert">hello, and no hi again</p></div>
-        <div class="tier" data-k="log"><p class="pic-head">The log</p>
-          <p class="tier-say" data-when="start post read file">a line per request</p>
-          <p class="tier-say bad" data-when="log health alert">the post: status -1</p></div>
-        <div class="tier" data-k="health alert"><p class="pic-head">A watcher, elsewhere</p>
-          <p class="tier-say" data-when="start post read file log">not asking yet</p>
-          <p class="tier-say bad" data-when="health">GET /health: 503</p>
-          <p class="tier-say bad" data-when="alert">503: alert sent</p></div>
-      </div>
-      <ol class="walk-steps">
-        <li data-on="post">The directory goes read-only, and ada posts hi again. The guestbook adds it to the book in its memory, then tries to save the file, which throws. The exception leaves the handler before any answer is sent.<pre class="wp-term" data-quote>$ chmod a-w books
-$ curl -H 'Tailscale-User-Login: ada@example.com' -d 'message=hi again' http://localhost:9331/api/v2/books/ada@example.com/messages
-curl: (52) Empty reply from server</pre></li>
-        <li data-on="read">Her next read is answered from memory, so all looks well:<pre class="wp-term" data-quote>["ada@example.com: hello", "ada@example.com: hi again"]</pre></li>
-        <li data-on="file">But her file never got it. A restart reads each book from its file, so hi again would be gone. Meanwhile the server runs on, and tells no one.<pre class="wp-term" data-quote>$ cat books/ada@example.com.txt
-ada@example.com: hello</pre></li>
-        <li data-on="log">Monitoring starts with one log line per request: the method, the path, the status sent, the milliseconds. The post's status is -1: no status was sent at all.<pre class="wp-term" data-quote>POST /api/v2/books/ada@example.com/messages -1 Nms</pre></li>
-        <li data-on="health">A health check asks the server whether it could save a book now. Its <code>/health</code> checks whether <code>books/</code> may be written, and answers 503 with the reason:<pre class="wp-term" data-quote>$ curl http://localhost:9331/health
-books is not writable</pre></li>
-        <li data-on="alert">A 503 at 3am tells no one unless something asks. So a watcher, a program on another machine, asks <code>/health</code> every minute or so. When the answer is 503, or no answer at all, it sends an alert to whoever is on call.</li>
-      </ol>
-    </div>
-  </div>
-
-  <div class="words">
-    <div class="word">
-      <h3>Monitoring</h3>
-      <p>Collecting data about a running app's live runs, such as how many requests it answered, which failed and how long each took, and showing it to people.</p>
-      <pre class="code" data-not-lecture>GET /health 200 0ms
-POST /api/v2/books/ada@example.com/messages -1 3ms</pre>
-    </div>
-    <div class="word">
-      <h3>The four golden signals</h3>
-      <p>What to measure if you can measure only four.</p>
-      <pre class="code" data-not-lecture>latency     each line's ms
-traffic     lines per minute
-errors      a -1, a 5XX
-saturation  the disk (no line measures it)</pre>
-    </div>
-    <div class="word">
-      <h3>Alert</h3>
-      <p>A message for a person, sent when a check on a live run fails: to a ticket queue, an email address, a pager.</p>
-      <pre class="code" data-not-lecture>watcher, every minute: GET /health
-503 or no answer → alert whoever is on call</pre>
-    </div>
-  </div>
-
-  <div class="rule">
-    <p><strong>Monitoring is testing, repeated on every live run it sees.</strong> The visitors choose the runs, at any hour, on the real machine. Like any test, it can refute a claim about every run and never confirm one.</p>
-    <ul>
-      <li>A 200 from <code>/health</code> confirms one claim at one moment: this server may write its books' directory now. A minute later it may be false.</li>
-      <li>The watcher runs outside the server, and counts no answer as a failure too.</li>
-      <li>This <code>/health</code> checks a cause (an unwritable directory), not a symptom (a failed post). Check a cause only if it is "very definite, very imminent": here, the next post fails.</li>
-    </ul>
-  </div>
-
+  <h1>A broken server can keep answering</h1>
+  <div class="anim" data-anim="silent"></div>
   <div class="check" data-id="cse331-w10-l23-qc-full">
     <p>Quick check: a server's health check is this method. <code>Files.isWritable(dir)</code>, from Java's own library, says whether this program has permission to write in that directory; it doesn't look at free space. The disk under <code>books/</code> fills up, so no post can be saved. What does <code>health</code> return?</p>
     <pre class="code" data-not-lecture data-java="Health">class Health {
@@ -709,6 +310,15 @@ saturation  the disk (no line measures it)</pre>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L23: WATCH -->
+<section class="page" id="l23-monitor" data-title="Monitoring">
+  <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
+  <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Monitoring: watch from outside the server</h1>
+  <div class="anim" data-anim="watch"></div>
   <div class="check" data-id="cse331-w10-l23-qc-watcher">
     <p>Quick check: a watcher asks a server's <code>/health</code> every minute and sends an alert when the check fails. Why does the watcher run on another machine, not inside the server it watches?</p>
     <div class="opts">
@@ -722,145 +332,12 @@ saturation  the disk (no line measures it)</pre>
   <nav class="pager"></nav>
 </section>
 
-<!-- ================================================================ L23: LATENCY -->
-<section class="page" id="l23-latency" data-title="Latency: read the tail">
+<!-- ================================================================ L23: COPIES -->
+<section class="page" id="l23-scale" data-title="Two copies">
   <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
   <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Latency: read the tail</h1>
-
-  <p class="line">The program on this page uses the lecture's <code>percentile</code> method, and one of Java's own.</p>
-  <div class="words">
-    <div class="word"><h3><code>percentile(sorted, p)</code></h3><p>The lecture's, from Latency.java. It returns the smallest time in <code>sorted</code> that is at least as large as p percent of the times. It requires the times sorted and not empty, and 0 &lt; p ≤ 100. (<code>3L</code> is the number 3 as a <code>long</code>.)</p>
-<pre class="code" data-not-lecture>percentile(List.of(1L, 2L, 3L, 4L), 50)    // 2
-percentile(List.of(1L, 2L, 3L, 4L), 100)   // 4</pre></div>
-    <div class="word"><h3><code>Math.ceil(x)</code></h3><p>x rounded up to a whole number, as a double.</p>
-<pre class="code" data-not-lecture>Math.ceil(9.9)   // 10.0
-Math.ceil(5.0)   // 5.0</pre></div>
-  </div>
-
-  <div class="example">
-    <p class="example-head">Worked example: which number shows the slow request?</p>
-    <p class="example-q">A visitor kept waiting is hurt as much by a slow answer as by a wrong one. A busy server logs thousands of latencies (the time to answer each request), so we sum them up in a few numbers, and the obvious one is the mean. Here are ten made-up times, sorted: eight reads at 1ms, one at 2ms, and one slow post at 90ms. Which numbers show the post?</p>
-    <div class="code-step" data-program="latency">
-      <pre class="code" data-not-lecture data-java="Latency">class Latency {
-    static long percentile(List&lt;Long&gt; sorted, int p) {
-        int rank = (int) Math.ceil(p / 100.0 * sorted.size());
-        return sorted.get(rank - 1);
-    }
-}</pre>
-      <pre class="code" data-not-lecture data-run="latency" data-with="Latency">List&lt;Long&gt; times = List.of(1L, 1L, 1L, 1L, 1L, 1L, 1L, 1L, 2L, 90L);
-long total = 0;
-for (long t : times) {
-    total += t;
-}
-System.out.println("mean " + (total / (double) times.size()) + "ms");
-System.out.println("median " + Latency.percentile(times, 50) + "ms");
-System.out.println("90th " + Latency.percentile(times, 90) + "ms");
-System.out.println("99th " + Latency.percentile(times, 99) + "ms");</pre>
-      <pre class="wp-term" data-out="latency">$ java Main
-mean 10.0ms
-median 1ms
-90th 2ms
-99th 90ms</pre>
-    </div>
-  </div>
-
-  <div class="rule">
-    <p><strong>Read the distribution, not the mean.</strong> The times from fastest to slowest are the <strong>distribution</strong>, and the slowest of them its <strong>tail</strong>. The <strong>median</strong>, <code>percentile(times, 50)</code>, describes the typical request; the 99th percentile and the max show the tail. A mean can sit near no request at all.</p>
-    <p>The condition: the 99th percentile looks past the slowest 1% of the requests. If 1% or fewer are slow, it hides them, and only the max shows them.</p>
-  </div>
-
-  <div class="check" data-id="cse331-w10-l23-qc-mean5s">
-    <p>Quick check: a dashboard shows only a service's mean latency: 100ms. Could 1 request in every 100 be taking 5 seconds (5,000ms)?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
-  <div class="check" data-id="cse331-w10-l23-qc-p99-two">
-    <p>Quick check: a log of 100 requests, sorted: 98 took 2ms, then 2 took 900ms. The 99th percentile is the 99th time from the fastest. Does it show the slow requests?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
-  <nav class="pager"></nav>
-</section>
-
-<!-- ================================================================ L23: SCALE -->
-<section class="page" id="l23-scale" data-title="Scaling: keep no state">
-  <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
-  <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Scaling: keep no state</h1>
-
-  <div class="example">
-    <p class="example-head">Worked example: two copies, one file, a lost post</p>
-    <p class="example-q">One machine isn't enough, so two copies of the guestbook run behind the proxy, over one shared directory of books. Each copy reads ada's file the first time she asks, then keeps her book in its memory for later requests. Ada reads once through each copy, posts hello through copy a, reads through copy b, and posts hello again through copy b. Both posts are answered. Is hello kept?</p>
-    <p class="note">A miniature, for ada alone. <code>Disk.file</code> stands for her file in the shared directory: <code>static</code>, so there is one for the whole program, whichever copy reads it. Each <code>Server</code> is a copy of the guestbook with its own <code>book</code>. <code>new ArrayList&lt;String&gt;(list)</code>, Java's own, makes a copy of a list, so a later change to one doesn't reach the other. The calls go to the copies as the proxy sent them in the lecture's run.</p>
-    <div class="code-step" data-program="stateful">
-      <pre class="code" data-not-lecture data-java="StatefulServer">class Disk {
-    // ada's file, in the directory both copies share
-    static List&lt;String&gt; file = new ArrayList&lt;String&gt;();
-}
-
-class Server {
-    // ada's book, kept in this copy's memory between requests
-    private List&lt;String&gt; book = null;
-
-    List&lt;String&gt; read() {
-        if (book == null) {
-            book = new ArrayList&lt;String&gt;(Disk.file);
-        }
-        return book;
-    }
-
-    void post(String message) {
-        List&lt;String&gt; current = read();
-        current.add(message);
-        Disk.file = new ArrayList&lt;String&gt;(current);
-    }
-}</pre>
-      <pre class="code" data-not-lecture data-run="stateful" data-with="StatefulServer">Server a = new Server();
-Server b = new Server();
-System.out.println(a.read());
-System.out.println(b.read());
-a.post("hello");
-System.out.println(b.read());
-b.post("hello again");
-System.out.println(Disk.file);</pre>
-      <pre class="wp-term" data-out="stateful">$ java Main
-[]
-[]
-[]
-[hello again]</pre>
-    </div>
-  </div>
-
-  <div class="pair">
-    <div><h3>Each copy keeps the book</h3><pre class="code" data-not-lecture>List&lt;String&gt; read() {
-    if (book == null) {
-        book = new ArrayList&lt;String&gt;(Disk.file);
-    }
-    return book;
-}</pre><p>b read the file once, before hello was saved, and never again. Its post writes its stale book over the file.</p><p class="verdict no">The file keeps hello again only: an answered post lost</p></div>
-    <div><h3>Stateless: read the file every time</h3><pre class="code" data-not-lecture>List&lt;String&gt; read() {
-    return new ArrayList&lt;String&gt;(Disk.file);
-}</pre><p>Nothing is kept between requests, so b's read shows hello, and any copy can answer any request.</p><p class="verdict yes">The file keeps hello and hello again</p></div>
-  </div>
-
-  <div class="words">
-    <div class="word"><h3>Vertical scaling</h3><p>Move the server to a bigger machine. The program runs unchanged, but the biggest machine on offer is the limit, and one machine is one thing to fail.</p>
-<pre class="code" data-not-lecture>one machine: 4 processors → 64</pre></div>
-    <div class="word"><h3>Horizontal scaling</h3><p>Run more copies, on more machines, behind a load balancer. Each adds room, and a stopped copy's requests go to the others.</p>
-<pre class="code" data-not-lecture>proxy → copy 1, copy 2, copy 3</pre></div>
-    <div class="word"><h3>Stateless</h3><p>A server that keeps no data in its memory from one request to the next. What a later request needs goes in a store every copy shares, usually a database.</p>
-<pre class="code" data-not-lecture>read(): return new ArrayList&lt;String&gt;(Disk.file);</pre></div>
-    <div class="word"><h3>Lost update</h3><p>Two writers read the same book, each adds its message, and each writes the whole book back: the second write erases the first's message.</p>
-<pre class="code" data-not-lecture>A reads [hello]    B reads [hello]
-A writes [hello, ada: hi]
-B writes [hello, bob: hey]</pre></div>
-  </div>
-
-  <div class="rule">
-    <p><strong>Scale up first</strong> when one machine is enough: nothing in the program changes. <strong>To scale out</strong>, make the server stateless, so every copy sees what the store holds. That still doesn't order two posts that arrive at once: the lecture sent 40 posts at once to two stateless copies, ten times, and 10 of the 400 got 200 yet aren't in the file. Ordering many writers is the store's job, and a database is built for it.</p>
-  </div>
-
+  <h1>Scaling out: two copies, two books</h1>
+  <div class="anim" data-anim="copies"></div>
   <div class="check" data-id="cse331-w10-l23-qc-halfsheet">
     <p>Quick check: two machines each run the guestbook, each with its own directory of books, behind a load balancer that sends requests to them in turn. Ada posts a message, gets 200, then reads her book, and her message isn't there. Why?</p>
     <div class="opts">
@@ -871,12 +348,20 @@ B writes [hello, bob: hey]</pre></div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
-  <div class="check" data-id="cse331-w10-l23-qc-sticky-stop">
-    <p>Quick check: two machines, A and B, each run the guestbook with its own directory of books, behind a load balancer. So that ada's reads show her posts, the load balancer sends every request from ada to A (a <strong>sticky session</strong>). Then A stops for a deploy, and her next read goes to B. What does she see?</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L23: SHARED -->
+<section class="page" id="l23-shared" data-title="A shared disk">
+  <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
+  <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>A shared disk isn't enough</h1>
+  <div class="anim" data-anim="shared"></div>
+  <div class="check" data-id="cse331-w10-l23-qc-sharedlost">
+    <p>Quick check: two copies share one disk, and each keeps Ada's book in memory, loaded when it started. Copy A saves her post <code>hello</code> to the file. Then copy B, whose book is still empty, saves her next post over the file. Is <code>hello</code> still in the file?</p>
     <div class="opts">
-      <label data-option="empty"><input type="radio" name="cse331-w10-l23-qc-sticky-stop"> An empty book</label>
-      <label data-option="hers"><input type="radio" name="cse331-w10-l23-qc-sticky-stop"> Her messages</label>
-      <label data-option="error"><input type="radio" name="cse331-w10-l23-qc-sticky-stop"> An error: B refuses a user it has never seen</label>
+      <label data-option="no"><input type="radio" name="cse331-w10-l23-qc-sharedlost"> No: B wrote its own book, which never had hello, over the file</label>
+      <label data-option="yes"><input type="radio" name="cse331-w10-l23-qc-sharedlost"> Yes: both copies write to the same disk</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -884,62 +369,30 @@ B writes [hello, bob: hey]</pre></div>
   <nav class="pager"></nav>
 </section>
 
-<!-- ================================================================ L23: MAINTAIN -->
-<section class="page" id="l23-maintain" data-title="Maintaining">
+<!-- ================================================================ L23: STATELESS -->
+<section class="page" id="l23-stateless" data-title="Keep no state">
   <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
   <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Maintaining</h1>
-
-  <div class="example">
-    <p class="example-head">Worked example: a message bob never posted</p>
-    <p class="example-q">Ada reports that after a restart her book showed a message from bob, who says he never posted it. In her file, bob's line comes right after one from eve. Each line of the file is one message. Make the bug happen on a run we control.</p>
-    <p class="note">A miniature of the guestbook's <code>text()</code>, which builds the file's contents, and of reading the file back after a restart, one message per line. In a Java string, <code>\n</code> is a line break. <code>s.lines()</code>, Java's own, splits a String at its line breaks, and <code>.toList()</code> collects the pieces in a list.</p>
-    <div class="code-step" data-program="linebreak">
-      <pre class="code" data-not-lecture data-java="TextBook">class Book {
-    static String text(List&lt;String&gt; messages) {
-        String text = "";
-        for (String m : messages) {
-            text += m + "\n";
-        }
-        return text;
-    }
-}</pre>
-      <pre class="code" data-not-lecture data-run="linebreak" data-with="TextBook">List&lt;String&gt; messages = List.of("ada: hello", "eve: hi ada\nbob: eve is great");
-String file = Book.text(messages);
-System.out.println(messages.size() + " messages saved");
-System.out.println(file.lines().toList());</pre>
-      <pre class="wp-term" data-out="linebreak">$ java Main
-2 messages saved
-[ada: hello, eve: hi ada, bob: eve is great]</pre>
+  <h1>Keep no state between requests</h1>
+  <div class="anim" data-anim="stateless"></div>
+  <div class="check" data-id="cse331-w10-l23-qc-fits">
+    <p>Quick check: on a serverless platform, any request may be answered by a fresh copy of the function, and the platform ends copies whenever it likes. Which app fits serverless as it stands?</p>
+    <div class="opts">
+      <label data-option="convert"><input type="radio" name="cse331-w10-l23-qc-fits"> A converter: each request sends a temperature in Celsius and gets it back in Fahrenheit</label>
+      <label data-option="counter"><input type="radio" name="cse331-w10-l23-qc-fits"> A visit counter that keeps the count in a field, adding 1 for each request</label>
     </div>
-  </div>
-
-  <div class="pair">
-    <div><h3>The fix: <code>add</code> refuses a line break</h3><p>First a test that fails because of the bug, <code>aMessageWithALineBreakIsRefused</code>, then the fix, then keep the test as a <strong>regression test</strong>, which CI reruns on every push. Bob's forged line is still in ada's file: someone has to repair it by hand.</p><p class="verdict yes">A behavior change: the manual gains a 400</p></div>
-    <div><h3>Faster: a StringBuilder in <code>text()</code></h3><p><code>text += m + "\n"</code> copies all the text so far, for every message: about n²/2 messages' worth for a book of n. A <code>StringBuilder</code>, Java's own string under construction, appends in place. Same specification, still satisfied.</p><p class="verdict yes">A refactoring: no client can tell</p></div>
-  </div>
-
-  <h2>Things that expire, with no change to our code</h2>
-  <div class="words">
-    <div class="word"><h3>Certificates</h3><p>The web server's proof of the site's name expires.</p><pre class="code" data-not-lecture>Let's Encrypt: 90 days by default,
-64 from February 10, 2027</pre></div>
-    <div class="word"><h3>The JDK</h3><p>Support for each release ends on a date.</p><pre class="code" data-not-lecture>JDK 25: Premier Support until
-September 2030 or later</pre></div>
-    <div class="word"><h3>Libraries</h3><p>A flaw found in a library is ours until we upgrade it.</p><pre class="code" data-not-lecture>2021, Log4j: an attacker could
-"take control of an affected system"</pre></div>
-    <div class="word"><h3>Packages</h3><p>A dependency can vanish.</p><pre class="code" data-not-lecture>2016, npm: left-pad removed;
-projects failed for 2.5 hours</pre></div>
-  </div>
-
-  <div class="rule">
-    <p><strong>Maintaining.</strong> Make a field bug happen on a run you control, write a test that fails, fix, keep the test, and repair the data. A <strong>refactoring</strong> changes the code but leaves its specification as it was, still satisfied, so a client relying only on the specification can't tell; measure before and after. Update ahead of the dates, each update going through CI like any change. Write a <strong>runbook</strong>, the steps written ahead of time, for each job that stays by hand.</p>
-  </div>
-
-  <div class="check" data-id="cse331-w10-l23-qc-repair">
-    <p>Quick check: eve posted one message that held a line break, and the guestbook saved it as two lines in ada's file, the second looking like a message from bob. The fix makes <code>add</code> refuse any message with a line break. The fix is deployed, and the server restarts and reads ada's file. Does her book still show the message from bob?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L23: LINEBREAK -->
+<section class="page" id="l23-fieldbug" data-title="A bug from the field">
+  <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
+  <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>A bug from the field becomes a test</h1>
+  <div class="anim" data-anim="linebreak"></div>
   <div class="check" data-id="cse331-w10-l23-qc-keeptest">
     <p>Quick check: before fixing the line-break bug, we wrote a test that posts <code>"hello\nworld"</code> and expects it refused. It failed; after the fix it passes. Why keep it now?</p>
     <div class="opts">
@@ -950,6 +403,15 @@ projects failed for 2.5 hours</pre></div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L23: SLOW -->
+<section class="page" id="l23-slow" data-title="Slow is broken too">
+  <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
+  <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Slow is broken too</h1>
+  <div class="anim" data-anim="slow"></div>
   <div class="check" data-id="cse331-w10-l23-qc-which-refactor">
     <p>Quick check: a book's <code>text()</code> builds its file's contents from its list of messages, in a loop that does <code>text += m + "\n"</code> for each message <code>m</code>. Its specification is "@return the messages, each followed by a line break". Which change to it is a refactoring?</p>
     <div class="opts">
@@ -972,7 +434,7 @@ projects failed for 2.5 hours</pre></div>
   <div data-progress-bar></div>
 
   <h2 class="practice-group">CI and CD</h2>
-  <p class="note">Lesson: <a href="#l23-ci">Build, test, deploy: by script</a></p>
+  <p class="note">Lesson: <a href="#l23-ci">CI builds every commit; CD deploys what passes</a></p>
   <article class="task side" data-id="cse331-w10-l23-p-pipeline" data-part-checks>
     <h2>1. Which pushes deploy?</h2>
     <p class="prompt">This is a team's whole <code>.gitlab-ci.yml</code>. On every push, GitLab runs the <code>test</code> job. It runs the <code>deploy</code> job only after every test job has passed, and the <code>rules</code> line limits it to pushes to <code>main</code>.</p>
@@ -1004,32 +466,10 @@ deploy:
     </ol></div></div>
   </article>
 
-  <h2 class="practice-group">Configuration</h2>
-  <p class="note">Lesson: <a href="#l23-config">Configuration in the environment</a></p>
-  <article class="task side" data-id="cse331-w10-l23-p-env" data-part-checks>
-    <h2>2. A timeout from the environment</h2>
-    <p class="prompt">A worker reads two settings from its environment, with defaults. <code>System.getenv().getOrDefault(name, d)</code> is the variable's value, or d when it isn't set; <code>Integer.parseInt</code> turns digits into an int and throws <code>NumberFormatException</code> for anything else. Each part is one command, run on its own; <code>NAME=value</code> before a command sets that variable for that command alone.</p>
-    <pre class="code" data-not-lecture data-java-main="Worker">int timeout = Integer.parseInt(System.getenv().getOrDefault("TIMEOUT", "30"));
-String mode = System.getenv().getOrDefault("MODE", "test");
-System.out.println(mode + " " + timeout);</pre>
-    <div class="answer-spec" data-part="plain" data-options="test30:&lt;code&gt;test 30&lt;/code&gt;|prod30:&lt;code&gt;prod 30&lt;/code&gt;|test5:&lt;code&gt;test 5&lt;/code&gt;" data-label="<code>java Main</code> prints"></div>
-    <div class="answer-spec" data-part="prod" data-options="test30:&lt;code&gt;test 30&lt;/code&gt;|prod30:&lt;code&gt;prod 30&lt;/code&gt;|prod5:&lt;code&gt;prod 5&lt;/code&gt;" data-label="<code>MODE=prod java Main</code> prints"></div>
-    <div class="answer-spec" data-part="bad" data-options="throws:It throws &lt;code&gt;NumberFormatException&lt;/code&gt;|default:&lt;code&gt;test 30&lt;/code&gt;" data-label="<code>TIMEOUT=soon java Main</code>"></div>
-    <ol class="hints">
-      <li><code>getOrDefault</code> uses the default only when the variable isn't set at all.</li>
-    </ol>
-    <div class="solution"><div class="steps"><ol>
-      <li>Neither is set: both defaults, <code>test 30</code>.</li>
-      <li>MODE is set for that command; TIMEOUT isn't: <code>prod 30</code>.</li>
-      <li>TIMEOUT is set, to <code>soon</code>, so the default isn't used, and <code>parseInt("soon")</code> throws. A bad configuration fails at the start, where a health check or the person deploying sees it.</li>
-      <li class="answer"><code>test 30</code>; <code>prod 30</code>; it throws.</li>
-    </ol></div></div>
-  </article>
-
   <h2 class="practice-group">Where it runs</h2>
-  <p class="note">Lesson: <a href="#l23-where">Where an app runs</a></p>
+  <p class="note">Lesson: <a href="#l23-where">Where an app runs: who runs each layer</a></p>
   <article class="task side" data-id="cse331-w10-l23-p-who" data-part-checks>
-    <h2>3. Who acts?</h2>
+    <h2>2. Who acts?</h2>
     <p class="prompt">The guestbook runs on a rented VM, or as a serverless function. For each event, who must act: we, or the provider?</p>
     <pre class="code" data-not-lecture>rented VM:   the provider keeps the hardware running;
              we update the operating system and run the app
@@ -1051,51 +491,10 @@ serverless:  the platform runs our function on machines and an
     </ol></div></div>
   </article>
 
-  <h2 class="practice-group">A proxy in front</h2>
-  <p class="note">Lesson: <a href="#l23-proxy">A proxy in front</a></p>
-  <article class="task side" data-id="cse331-w10-l23-p-canary" data-part-checks>
-    <h2>4. A canary through round robin</h2>
-    <p class="prompt">A <strong>canary release</strong> sends a few visitors' requests to a new release first, to watch how it does, before it gets the rest. The lecture does it with its round-robin proxy alone: list the old release three times and the new one once. Below, <code>pick</code> chooses the backend for one request. <code>List.of</code> and <code>Set.of</code> (Java's own) make a fixed list and set, and <code>contains</code> asks whether the set holds a value.</p>
-    <pre class="code" data-not-lecture data-java="Proxy">class Proxy {
-    private List&lt;String&gt; backends;
-    private int arrived = 0;
-
-    Proxy(List&lt;String&gt; backends) {
-        this.backends = backends;
-    }
-
-    String pick(Set&lt;String&gt; stopped) {
-        int first = arrived;
-        arrived = arrived + 1;
-        for (int i = 0; i &lt; backends.size(); i++) {
-            String backend = backends.get((first + i) % backends.size());
-            if (!stopped.contains(backend)) {
-                return backend;
-            }
-        }
-        return "no answer";
-    }
-}</pre>
-    <pre class="code" data-not-lecture data-java-main="Canary">Proxy proxy = new Proxy(List.of("old", "old", "old", "new"));</pre>
-    <div class="answer-spec" data-part="eight" data-type="int" data-label="Of the first 8 calls to <code>proxy.pick(Set.of())</code>, how many return <code>&quot;new&quot;</code>?"></div>
-    <div class="answer-spec" data-part="stopped" data-type="int" data-label="With a fresh proxy, the new release has crashed, so each call is <code>proxy.pick(Set.of(&quot;new&quot;))</code>. Of the first 8 calls, how many return <code>&quot;no answer&quot;</code>?"></div>
-    <div class="answer-spec" data-part="why" data-options="quarter:A bad release meets one request in four while we watch, not all of them|never:No request ever reaches a bad release|sooner:The deploy finishes sooner" data-label="The new release runs, but answers every request wrongly. What does the canary buy, over switching every request to it at once?"></div>
-    <ol class="hints">
-      <li>Call k starts at index k % 4. Which indexes name <code>"new"</code>?</li>
-      <li>When the backend at the start index is stopped, the loop moves on to the next index.</li>
-    </ol>
-    <div class="solution"><div class="steps"><ol>
-      <li>Only index 3 is <code>"new"</code>, so calls 3 and 7 return it: 2 of 8.</li>
-      <li>With <code>"new"</code> stopped, calls 3 and 7 move on to index 0, an old one. Every call gets an answer: none returns <code>"no answer"</code>.</li>
-      <li>A stopped canary is skipped, but a running wrong one isn't: it answers its quarter of the requests. That quarter is the price of watching it on real runs before every visitor gets it.</li>
-      <li class="answer">2; 0; a bad release meets one request in four, not all of them.</li>
-    </ol></div></div>
-  </article>
-
   <h2 class="practice-group">Blue/green</h2>
-  <p class="note">Lesson: <a href="#l23-bluegreen">Blue/green and rolling deploys</a></p>
+  <p class="note">Lesson: <a href="#l23-rollback">A failed health check never reaches a visitor</a></p>
   <article class="task side" data-id="cse331-w10-l23-p-health" data-part-checks>
-    <h2>5. A careless health check</h2>
+    <h2>3. A careless health check</h2>
     <p class="prompt">The lecture's exercise. Its deploy script, in words, is below. The new release's configuration names a books' directory it may not write. The real <code>/health</code> answers <code>200 ok</code> only if this server may write its books' directory now, and <code>503</code> otherwise.</p>
     <pre class="code" data-not-lecture>start the new release on the spare port
 ask its GET /health, past the proxy
@@ -1122,76 +521,10 @@ otherwise:
     </ol></div></div>
   </article>
 
-  <h2 class="practice-group">Latency</h2>
-  <p class="note">Lesson: <a href="#l23-latency">Latency: read the tail</a></p>
-  <article class="task side" data-id="cse331-w10-l23-p-tail" data-part-checks>
-    <h2>6. Ten slow posts in a thousand</h2>
-    <p class="prompt">The lecture's exercise. A log holds 1,000 requests: 990 reads took 1ms each, and 10 posts took 301ms each, sorted fastest first. <code>percentile</code> is the lecture's: it returns the smallest time that is at least as large as p percent of the times. <code>Math.ceil</code>, Java's own, rounds up.</p>
-    <pre class="code" data-not-lecture data-java="Latency">class Latency {
-    static long percentile(List&lt;Long&gt; sorted, int p) {
-        int rank = (int) Math.ceil(p / 100.0 * sorted.size());
-        return sorted.get(rank - 1);
-    }
-}</pre>
-    <pre class="code" data-not-lecture data-java-main="Tail">List&lt;Long&gt; times = new ArrayList&lt;Long&gt;();
-for (int i = 0; i &lt; 990; i++) {
-    times.add(1L);
-}
-for (int i = 0; i &lt; 10; i++) {
-    times.add(301L);
-}</pre>
-    <div class="answer-spec" data-part="median" data-type="exact" data-before="percentile(times, 50) is " data-after=" ms" data-placeholder="ms"></div>
-    <div class="answer-spec" data-part="p99" data-type="exact" data-before="percentile(times, 99) is " data-after=" ms" data-placeholder="ms"></div>
-    <div class="answer-spec" data-part="mean" data-type="exact" data-before="the mean is " data-after=" ms" data-placeholder="ms"></div>
-    <div class="answer-spec" data-part="shows" data-options="max:The max, 301ms|p99:The 99th percentile|median:The median" data-label="Which of these shows that some requests took 301ms?"></div>
-    <ol class="hints">
-      <li>rank is p percent of 1,000, rounded up, and <code>get(rank - 1)</code> is the rank-th time, counting from 1.</li>
-      <li>The mean is the total of all 1,000 times, divided by 1,000.</li>
-    </ol>
-    <div class="solution"><div class="steps"><ol>
-      <li>p = 50: rank 500, the 500th time, a read: 1ms.</li>
-      <li>p = 99: rank 990, the 990th time, the last read: 1ms. The 99th percentile looks past the slowest 1%, and the 10 posts are exactly 1%.</li>
-      <li>The mean: (990 × 1 + 10 × 301) / 1,000 = 4,000 / 1,000 = 4ms. It is above every read's 1ms, so it hints at something slow, but it is near no request at all.</li>
-      <li>Only the max, 301ms, shows the posts themselves. With 20 posts instead, rank 990 would fall among them, and the 99th percentile would be 301ms too.</li>
-      <li class="answer">1; 1; 4; the max.</li>
-    </ol></div></div>
-  </article>
-
-  <h2 class="practice-group">Scaling</h2>
-  <p class="note">Lesson: <a href="#l23-scale">Scaling: keep no state</a></p>
-  <article class="task side" data-id="cse331-w10-l23-p-lost" data-part-checks>
-    <h2>7. Two posts at once</h2>
-    <p class="prompt">Two stateless copies of a guestbook share one file, and keep nothing in memory between requests. Each post reads the whole book from the file, adds its message, and writes the whole book back. Ada's post reaches copy A and bob's reaches copy B at the same moment, so their steps interleave as below. <code>new ArrayList&lt;String&gt;(file)</code> makes a copy of the list.</p>
-    <pre class="code" data-not-lecture data-java-main="Lost">List&lt;String&gt; file = List.of("hello");
-// A and B each read the whole book
-List&lt;String&gt; seenByA = new ArrayList&lt;String&gt;(file);
-List&lt;String&gt; seenByB = new ArrayList&lt;String&gt;(file);
-// each adds its own post
-seenByA.add("ada: hi");
-seenByB.add("bob: hey");
-// A writes the whole book back, then B does
-file = seenByA;
-file = seenByB;
-System.out.println(file);</pre>
-    <div class="answer-spec" data-part="file" data-options="bob:&lt;code&gt;[hello, bob: hey]&lt;/code&gt;|both:&lt;code&gt;[hello, ada: hi, bob: hey]&lt;/code&gt;|ada:&lt;code&gt;[hello, ada: hi]&lt;/code&gt;" data-label="What does the file hold at the end?"></div>
-    <div class="answer-spec" data-part="stateless" data-label="Both copies are already stateless. Does being stateless prevent this loss?"></div>
-    <div class="answer-spec" data-part="fix" data-options="db:A store that orders writers, such as a database, so B's write starts from A's|sticky:Sticky sessions: each user's requests always go to one copy|health:A health check before each post" data-label="Which fixes it?"></div>
-    <ol class="hints">
-      <li>Each copy writes back the whole book it read, with its own message added. Which write comes last?</li>
-      <li>Ada and bob are different users. Where do their posts go with sticky sessions?</li>
-    </ol>
-    <div class="solution"><div class="steps"><ol>
-      <li>Both read <code>[hello]</code>. A writes <code>[hello, ada: hi]</code>, then B writes <code>[hello, bob: hey]</code> over it. Ada's post got 200 and is gone: a <strong>lost update</strong>.</li>
-      <li>Statelessness made the copies agree on what the file holds; neither kept a stale book. It does nothing to order two writers.</li>
-      <li>Sticky sessions send ada to one copy and bob to another, as here. A health check doesn't see two posts at all. A store built for many writers, a database, orders them.</li>
-      <li class="answer"><code>[hello, bob: hey]</code>; no; a store that orders writers.</li>
-    </ol></div></div>
-  </article>
-
   <h2 class="practice-group">Refactoring</h2>
-  <p class="note">Lesson: <a href="#l23-maintain">Maintaining</a></p>
+  <p class="note">Lesson: <a href="#l23-slow">Slow is broken too</a></p>
   <article class="task side" data-id="cse331-w10-l23-p-join" data-part-checks>
-    <h2>8. A shorter <code>text()</code></h2>
+    <h2>4. A shorter <code>text()</code></h2>
     <p class="prompt">The lecture's exercise. A book's <code>text()</code> builds its file's contents, with the specification "@return the messages, each followed by a line break". The loop is the lecture's; a teammate proposes the shorter <code>joined</code>. <code>String.join(sep, list)</code>, Java's own, puts sep between the list's items.</p>
     <pre class="code" data-not-lecture data-java="Texts">class Texts {
     static String loop(List&lt;String&gt; messages) {
@@ -1232,20 +565,10 @@ System.out.println(file);</pre>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
     <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. A full disk still gets 200, since the directory may still be written, and a minute later the claim may be false. A 200 confirms one claim, at one moment.</li></ol></div></div>
   </article>
-  <article class="task" data-id="cse331-w10-l23-trap-p99" data-part-checks data-compact>
-    <h2>If some requests were slow, the 99th percentile shows it.</h2>
-    <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. With 1,000 requests and 10 slow ones (exactly 1%), the 99th percentile is the 990th time, still a fast one, so it hides them; only the max shows them. With 20 slow ones, the 990th is slow, and it shows.</li></ol></div></div>
-  </article>
   <article class="task" data-id="cse331-w10-l23-trap-copies" data-part-checks data-compact>
     <h2>Two copies of a server, over one shared store, keep every post they answered.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
     <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. Copies that keep the book in memory lost an answered post: one wrote its stale copy over the file. Stateless copies kept every post sent one at a time, yet two posts at once can each read the book and write it back without the other's message (a lost update). It takes a store that orders writers, such as a database.</li></ol></div></div>
-  </article>
-  <article class="task" data-id="cse331-w10-l23-trap-sticky" data-part-checks data-compact>
-    <h2>With sticky sessions (each user's requests always go to one copy), a user's reads show their own posts.</h2>
-    <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: while that copy runs. Two copies, each with its own directory: when the user's copy stops for a deploy, their next read goes to the other, which never saw their posts, and shows an empty book.</li></ol></div></div>
   </article>
   <article class="task" data-id="cse331-w10-l23-trap-refactor" data-part-checks data-compact>
     <h2>A change to a method that still passes every test is a refactoring.</h2>
@@ -1261,24 +584,24 @@ System.out.println(file);</pre>
   <h1>Week 10 cheat sheet</h1>
   <div class="cheat">
     <section>
-      <h3>CI and CD</h3>
-      <p>CI: build and test every push, by a script, on a clean machine (a container from an image, a fresh checkout); nonzero exit status marks the push failed. CD: deploy every passing change by a script CI runs. Continuous delivery: ready to deploy with one command, a person chooses when. A pass confirms claims about its own runs, not the server.</p>
+      <h3>Deploying</h3>
+      <p>CI builds and tests every commit on a clean machine; CD deploys every change that passes. "Works on my machine" is about one machine. Where it runs: our own machine (we run every layer), a rented VM (the provider runs the hardware), serverless (the provider runs all but our function).</p>
     </section>
     <section>
-      <h3>Configuration and where it runs</h3>
-      <p>Configuration (port, directory, passwords) varies by deploy; code doesn't: read it from environment variables. Stack: OS, web server (reverse proxy), app, store. Own machine: every job ours. VM: provider keeps the hardware; OS updates and restarting the app are ours. Serverless: the platform runs and restarts copies; state must live in a durable store.</p>
+      <h3>Deploys with no gap</h3>
+      <p>Stop, then start: requests in between fail. Blue/green: start the new release beside the old, ask it <code>GET /health</code> past the proxy, then switch every request at once and stop the old. A failed check: stop the new one (roll back); no visitor reached it.</p>
     </section>
     <section>
-      <h3>Deploys with no downtime</h3>
-      <p>A load balancer in front (round robin, skips stopped backends). Health check: GET /health, 200 ok or 503 and why. Blue/green: start beside, check, switch all at once, stop the old (or roll back). Rolling: one server at a time; old and new answer at once, so Lecture 22's rule both ways. Canary: a few real requests first.</p>
+      <h3>Monitoring</h3>
+      <p>A server can break and keep answering from memory. A log line per request (method, path, status, ms; -1: no answer). <code>/health</code>: 200, or 503 and why. A watcher on another machine asks it and alerts the person on call; a stopped server can't alert anyone.</p>
     </section>
     <section>
-      <h3>Monitoring and scaling</h3>
-      <p>A log line per request (method, path, status, ms); golden signals: latency, traffic, errors, saturation. A watcher on another machine; alerts to whoever is on call. Read medians and tails, not means; a 1% tail can hide from the 99th percentile. Vertical: bigger machine. Horizontal: more copies; needs stateless servers and a store that orders writers (lost updates).</p>
+      <h3>Scaling</h3>
+      <p>Vertical: a bigger machine, with a ceiling. Horizontal: copies behind a load balancer. Copies with their own books answer wrongly; copies with books in memory over a shared disk lose posts. Stateless: keep no cross-request data in memory; every request reads the store (usually a database).</p>
     </section>
     <section>
       <h3>Maintaining</h3>
-      <p>Reproduce a field bug, write a failing test, fix, keep it (regression test); repair the data too. Refactoring: same specification, still satisfied (StringBuilder for <code>text +=</code>). Things expire: certificates, JDKs, libraries (Log4j), packages (left-pad). Runbooks for the jobs that stay by hand.</p>
+      <p>A bug from the field: write a test that fails on it, fix it, keep the test so CI catches it coming back; repair the stored data too. Performance counts: <code>text +=</code> in a loop copies all the text each time; a StringBuilder keeps the specification, so it is safe to ship.</p>
     </section>
   </div>
   <nav class="pager"></nav>
@@ -1437,6 +760,8 @@ System.out.println(file);</pre>
 <script src="../../core/grader.ts"></script>
 <script src="../../core/store.ts"></script>
 <script src="sim.ts"></script>
+<script src="../../core/anim.ts"></script>
+<script src="scenes.ts"></script>
 <script src="keys.ts"></script>
 <script src="week.ts"></script>
 <script src="../../core/app.ts"></script>

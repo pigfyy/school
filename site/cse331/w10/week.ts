@@ -6,11 +6,11 @@
      .code-step[data-program]   a page's program (W10Sim.PROGRAMS) in core's debugger view (api.trace), on rows numbered
                                 from the pre[data-java] its pre[data-run] names in data-with, each followed by a blank
                                 row, then the run itself. The console starts with the terminal command the steps follow
-     .walk                      a worked example's own picture, lit one step at a time; a step may hold a terminal
-     .stackpick                 where an app runs (W10Sim.STACK): pick a place, see who acts on each event */
-import type { Place, ProgramTrace } from "./sim.ts";
+     .anim[data-anim]           Lecture 23's animated scenes (scenes.ts), drawn by core/anim.ts */
+import type { ProgramTrace } from "./sim.ts";
 const week = (globalThis.WEEK ||= {});
-week.widgets = function ({ $, $$, el, trace }) {
+week.widgets = function (api) {
+  const { $, $$, el, trace } = api;
   const W = window.W10Sim;
 
   // Each row's leading spaces in a span.ind, which week.css draws at half width on a phone. The text is unchanged.
@@ -59,52 +59,5 @@ week.widgets = function ({ $, $$, el, trace }) {
     });
   });
 
-  /* =========================================================== a worked example's own picture, one step at a time */
-  // .walk holds a picture and ol.walk-steps. A step li's data-on="k1 k2" lights [data-k] parts with one of those keys,
-  // and shows [data-when] parts that name one ("start" names the state before the first step).
-  const words = (s?: string) => (s || "").split(/\s+/).filter(Boolean);
-  $$(".walk").forEach((box) => {
-    const items = $$(":scope > ol.walk-steps > li", box);
-    const note = el("div", { class: "walk-note", "aria-live": "polite" });
-    const back = el("button", { class: "btn", type: "button", text: "← Back" });
-    const next = el("button", { class: "btn primary", type: "button" });
-    const label = el("span", { class: "walk-count" });
-    let k = 0;
-    const show = () => {
-      const on = new Set(k ? words(items[k - 1].dataset.on) : ["start"]);
-      $$("[data-k]", box).forEach((p) => p.classList.toggle("on", words(p.dataset.k).some((x) => on.has(x))));
-      $$("[data-when]", box).forEach((p) => { p.hidden = !words(p.dataset.when).some((x) => on.has(x)); });
-      note.innerHTML = k ? items[k - 1].innerHTML : box.dataset.start || "";
-      back.disabled = k === 0;
-      next.disabled = k === items.length;
-      next.textContent = k === 0 ? "Start →" : k === items.length ? "Done" : "Next step →";
-      label.textContent = k ? `Step ${k} of ${items.length}` : `${items.length} steps`;
-    };
-    back.addEventListener("click", () => { if (k > 0) { k--; show(); } });
-    next.addEventListener("click", () => { if (k < items.length) { k++; show(); } });
-    box.prepend(el("div", { class: "walk-say" }, el("div", { class: "walk-bar" }, back, next, label), note));
-    show();
-  });
-
-  /* =========================================================== where an app runs: who acts */
-  $$(".stackpick").forEach((box) => {
-    const S = W.STACK;
-    const chips = el("div", { class: "choice-btns pick-chips", role: "group", "aria-label": "Where the app runs" });
-    const rows = el("div", { class: "stack-rows" });
-    const say = el("p", { class: "stack-say", "aria-live": "polite" });
-    const pick = (id: Place) => {
-      $$(".chip", chips).forEach((c) => c.setAttribute("aria-pressed", String(c.dataset.v === id)));
-      say.textContent = S.options.find((o) => o.id === id)!.say;
-      rows.replaceChildren(...S.events.map((e) => el("div", { class: `stack-row ${e.who[id]}` },
-        el("span", { class: "stack-layer", text: e.layer }), el("span", { class: "stack-event", text: e.event }),
-        el("strong", { class: "stack-who", text: e.who[id] === "we" ? "we act" : "the provider acts" }))));
-    };
-    S.options.forEach((o) => {
-      const b = el("button", { class: "chip", type: "button", "data-v": o.id, "aria-pressed": "false", text: o.label });
-      b.addEventListener("click", () => pick(o.id));
-      chips.append(b);
-    });
-    box.append(chips, rows, say);
-    pick(S.options[0].id);
-  });
+  window.Anim.start(api, window.W10Scenes);
 };
