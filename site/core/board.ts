@@ -267,8 +267,8 @@ function mount(el: HTMLElement, id: string, scene: BoardScene): Live {
     <div class="b-stage"><svg role="img" preserveAspectRatio="xMidYMin meet"><g class="layer lines"></g><g class="layer shapes"></g><g class="sky"></g></svg></div>
     <div class="punch"></div>
     <div class="anim-bar">
-      <div class="b-scrub"><button class="btn quiet play" type="button">▶</button><input class="scrub" type="range" min="0" step="10" aria-label="Position in this step"></div>
       <button class="btn quiet back" type="button">← Back</button><button class="btn primary next" type="button">Next →</button><span class="dots"></span>
+      <div class="b-scrub"><button class="btn quiet play" type="button">▶</button><input class="scrub" type="range" min="0" step="10" aria-label="Position in this step"></div>
     </div>`;
   const root = one<SVGSVGElement>("svg", el);
   const L: Live = {
