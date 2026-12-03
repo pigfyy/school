@@ -6,11 +6,12 @@
                                 from the pre[data-java] its pre[data-run] names in data-with, each followed by a blank
                                 row, then the run itself. A javac program stops at the line javac refuses; its values
                                 panel is "What javac knows". The console starts with the terminal's command
-     .walk                      a worked example's own picture, lit one step at a time (as week 7's)
      .exchange[data-session]    requests to a server and its answers (W9Sim.EXCHANGES), one at a time, each to the
-                                version its server field names */
+                                version its server field names
+     .anim[data-anim]           Lecture 22's animated scenes (anim.ts, window.W9Anim) */
 const week = (globalThis.WEEK ||= {});
-week.widgets = function ({ $, $$, el, trace }) {
+week.widgets = function (api) {
+  const { $, $$, el, trace } = api;
   const W = window.W9Sim;
 
   // Each row's leading spaces in a span.ind, which week.css draws at half width on a phone. The text is unchanged.
@@ -59,10 +60,7 @@ week.widgets = function ({ $, $$, el, trace }) {
     });
   });
 
-  /* =========================================================== a worked example's own picture, one step at a time */
-  // .walk holds a picture and ol.walk-steps. A step li's data-on="k1 k2" lights [data-k] parts with one of those keys,
-  // and shows [data-when] parts that name one ("start" names the state before the first step).
-  const words = (s?: string) => (s || "").split(/\s+/).filter(Boolean);
+  /* =========================================================== Back and Next for a run of steps */
   function stepBar(count: number, paint: (k: number) => void) {
     const back = el("button", { class: "btn", type: "button", text: "← Back" });
     const next = el("button", { class: "btn primary", type: "button" });
@@ -79,19 +77,6 @@ week.widgets = function ({ $, $$, el, trace }) {
     next.addEventListener("click", () => { if (k < count) { k++; show(); } });
     return { bar: el("div", { class: "walk-bar" }, back, next, label), show };
   }
-  $$(".walk").forEach((box) => {
-    const items = $$(":scope > ol.walk-steps > li", box);
-    const note = el("p", { class: "walk-note", "aria-live": "polite" });
-    const { bar, show } = stepBar(items.length, (k) => {
-      const on = new Set(k ? words(items[k - 1].dataset.on) : ["start"]);
-      $$("[data-k]", box).forEach((p) => p.classList.toggle("on", words(p.dataset.k).some((x) => on.has(x))));
-      $$("[data-when]", box).forEach((p) => { p.hidden = !words(p.dataset.when).some((x) => on.has(x)); });
-      note.innerHTML = k ? items[k - 1].innerHTML : box.dataset.start || "";
-    });
-    box.prepend(el("div", { class: "walk-say" }, bar, note));
-    show();
-  });
-
   /* =========================================================== requests and the server's answers */
   $$(".exchange[data-session]").forEach((box) => {
     const S = W.EXCHANGES[box.dataset.session!];
@@ -114,4 +99,5 @@ week.widgets = function ({ $, $$, el, trace }) {
     show();
   });
 
+  window.W9Anim.start(api);
 };

@@ -6,7 +6,8 @@
   apps), the Section 8 worksheet and slides (generics; no solution was posted, so the answers here are javac's and the
   runs'), the calendar. Section 8's second half, the project proposal workshop, is graded work and left out.
   Nov 25 to 27: no class (Thanksgiving).
-  Each session: a goals page, one page per idea, one practice page. Programs: pre[data-java] classes, pre[data-run]
+  Each session: a goals page, one page per idea, one practice page. Lecture 22's idea pages are animated scenes
+  (div.anim[data-anim], anim.ts SCENES), each with its quick checks. Programs: pre[data-java] classes, pre[data-run]
   main's body, pre.wp-term[data-out] the terminal, all inside .code-step[data-program], stepped (sim.ts PROGRAMS) in core's
   debugger view. Section 8's Task 1 is stepped one line at a time, each line compiled on its own.
   Ground truth: checks/cse331/w09/verify.ts compiles and runs every program, traces every step-through under the
@@ -41,11 +42,16 @@
         <li><a href="#l22-code" target="_blank" rel="noopener">Lecture 22 code ↗</a></li>
         <li><a href="#l22-goals">What this lecture is for</a></li>
         <li><a href="#l22-reading">Reading 4: besides the code</a></li>
-        <li><a href="#l22-twoat">Two versions at once</a></li>
-        <li><a href="#l22-stronger">A stronger specification</a></li>
+        <li><a href="#l22-twoat">Old pages keep running</a></li>
+        <li><a href="#l22-stronger">A stronger spec is safe</a></li>
+        <li><a href="#l22-hyrum">Hyrum's Law</a></li>
+        <li><a href="#l22-requirement">A client's requirement</a></li>
         <li><a href="#l22-order">Expand, move, contract</a></li>
-        <li><a href="#l22-data">Stored data is a client</a></li>
-        <li><a href="#l22-versions">Version numbers</a></li>
+        <li><a href="#l22-when">When to contract</a></li>
+        <li><a href="#l22-data">Old data is an old client</a></li>
+        <li><a href="#l22-errors">Who reads the server's words?</a></li>
+        <li><a href="#l22-fileversion">A file needs a version</a></li>
+        <li><a href="#l22-versions">Semantic versioning</a></li>
         <li><a href="#l22-practice">Practice</a></li>
       </ol>
     </div>
@@ -90,7 +96,7 @@
   <details class="more">
     <summary>The answer</summary>
     <div class="prose">
-      <p>It works: the finished program keeps the old version's two requests, word for word, and answers them from <code>book.txt</code>, ahead of its login check. The lecture's first try at the new version didn't, and her post got a 404 the page never showed. <a href="#l22-twoat">Two versions at once</a> and <a href="#l22-stronger">A stronger specification breaks no client</a> take it step by step. Every answer above is from the lecture's own runs.</p>
+      <p>It works: the finished program keeps the old version's two requests, word for word, and answers them from <code>book.txt</code>, ahead of its login check. The lecture's first try at the new version didn't, and her post got a 404 the page never showed. <a href="#l22-twoat">Old pages keep running</a> and <a href="#l22-stronger">A stronger spec is a safe upgrade</a> take it step by step. Every answer above is from the lecture's own runs.</p>
     </div>
   </details>
 
@@ -142,7 +148,7 @@
     <p>Guess first: a guestbook server's manual promises this about one request:</p>
     <pre class="code" data-not-lecture>GET /api/messages
     the messages posted so far, as JSON</pre>
-    <p>Version 1 answers <code>["ada: hello", "bob: hi ada"]</code>. Version 2 answers <code>["bob: hi ada", "ada: hello"]</code>, newest first, and keeps that line of the manual word for word. Which is true? <a href="#l22-stronger">A stronger specification breaks no client</a> answers it.</p>
+    <p>Version 1 answers <code>["ada: hello", "bob: hi ada"]</code>. Version 2 answers <code>["bob: hi ada", "ada: hello"]</code>, newest first, and keeps that line of the manual word for word. Which is true? <a href="#l22-hyrum">Hyrum's Law</a> answers it.</p>
     <div class="opts">
       <label data-option="safe"><input type="radio" name="cse331-w9-l22-qc-guess-order"> Version 2 keeps every promise, so no page that worked with version 1 can break</label>
       <label data-option="breaks"><input type="radio" name="cse331-w9-l22-qc-guess-order"> Version 2 keeps every promise, and a page that worked with version 1 can still break</label>
@@ -155,11 +161,16 @@
   <h2>Pages</h2>
   <ol class="goals">
     <li><a href="#l22-reading">Reading 4: what you need besides the code</a></li>
-    <li><a href="#l22-twoat">Two versions at once</a></li>
-    <li><a href="#l22-stronger">A stronger specification breaks no client</a></li>
-    <li><a href="#l22-order">Expand, move the clients, contract</a></li>
-    <li><a href="#l22-data">Stored data is a client from the past</a></li>
-    <li><a href="#l22-versions">Version numbers</a></li>
+    <li><a href="#l22-twoat">Old pages keep running</a></li>
+    <li><a href="#l22-stronger">A stronger spec is a safe upgrade</a></li>
+    <li><a href="#l22-hyrum">Hyrum's Law: clients rely on what you never promised</a></li>
+    <li><a href="#l22-requirement">A client's requirement: the part of the spec it uses</a></li>
+    <li><a href="#l22-order">Removing a route: expand, move, contract</a></li>
+    <li><a href="#l22-when">A quiet log doesn't prove nobody calls</a></li>
+    <li><a href="#l22-data">Old data is an old client</a></li>
+    <li><a href="#l22-errors">Who reads the server's words?</a></li>
+    <li><a href="#l22-fileversion">A file needs a version too</a></li>
+    <li><a href="#l22-versions">Semantic versioning: the number records the comparison</a></li>
   </ol>
   <p class="line">Then <a href="#l22-practice">Lecture 22 practice</a>.</p>
   <nav class="pager"></nav>
@@ -196,110 +207,30 @@
   <nav class="pager"></nav>
 </section>
 
-<!-- ================================================================ L22: TWO AT ONCE -->
-<section class="page" id="l22-twoat" data-title="Two versions at once">
+<!-- ================================================================ L22: OLD PAGES -->
+<section class="page" id="l22-twoat" data-title="Old pages keep running">
   <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
   <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Two versions at once</h1>
-
-  <div class="example">
-    <p class="example-head">Worked example: an upgrade from v1 to new/</p>
-    <p class="example-q">v1 is the guestbook with one book for every visitor, saved in <code>book.txt</code>. new/ is the lecture's first try at the next version: a book for each user, saved in <code>books/LOGIN.txt</code>, and no <code>/api/messages</code>. Stop v1, start new/ in the same directory, while visitors keep using the site. Ada opened v1's page in a tab before the upgrade. What happens when she posts from it?</p>
-    <p class="note">The lecture's own runs, with curl sending what each page would send (and the login header, in Tailscale's place). Every page here reads the server's answer with <code>response.json()</code>, the browser's own method: it reads the answer's body as JSON, and throws if the body isn't JSON.</p>
-    <div class="exchange" data-session="upgrade"></div>
-  </div>
-
-  <div class="pair">
-    <div><h3>Ada's new tab: new/'s page</h3><p>Sends new/'s requests, with her login, and her book works.</p><p class="verdict yes">200 <code>["ada@example.com: hello"]</code></p></div>
-    <div><h3>Ada's old tab: v1's page</h3><p>The browser fetched v1's <code>app.js</code> once, when the tab loaded. It still sends v1's post, to a server that no longer answers it.</p><p class="verdict no">404, and the page shows nothing</p></div>
-  </div>
-
-  <div class="rule">
-    <p><strong>During an upgrade, old code and new code run at the same time.</strong> The old version lives on in two places:</p>
-    <ul>
-      <li>the page in a tab opened before the upgrade, until it's reloaded or closed (the server can't change it);</li>
-      <li>the data the old version wrote, such as <code>book.txt</code>, still on the disk.</li>
-    </ul>
-    <p>And between Ctrl+C and the new server's start, no server listens at all. A site that must never go down runs old and new servers side by side on one store of data; that's Lecture 23.</p>
-  </div>
-
-  <div class="check" data-id="cse331-w9-l22-qc-oldtab">
-    <p>Quick check: a site's server is upgraded at 3:00. The new version also serves a new page program, <code>app.js</code>, that shows the server's errors on the page. Ada loaded the site at 2:55 and hasn't reloaded since. At 3:05 she clicks Post, and the server answers with an error. Which <code>app.js</code> handles that answer in her tab?</p>
+  <h1>Old pages keep running</h1>
+  <div class="anim" data-anim="old"></div>
+  <div class="check" data-id="cse331-w9-l22-qc-oldlogin">
+    <p>Quick check: v2 keeps <code>getMessages()</code> but answers <code>401</code> to any call without a login. Ada's tab loaded v1's page, which sends no login, and she never reloaded. Does her tab still get the messages?</p>
     <div class="opts">
-      <label data-option="old"><input type="radio" name="cse331-w9-l22-qc-oldtab"> The one her tab loaded at 2:55</label>
-      <label data-option="new"><input type="radio" name="cse331-w9-l22-qc-oldtab"> The new one, since the server now serves it</label>
-      <label data-option="both"><input type="radio" name="cse331-w9-l22-qc-oldtab"> Both: the old one sends the post, the new one shows the answer</label>
+      <label data-option="no"><input type="radio" name="cse331-w9-l22-qc-oldlogin"> No: her tab makes the same old call, with no login</label>
+      <label data-option="yes"><input type="radio" name="cse331-w9-l22-qc-oldlogin"> Yes: <code>getMessages()</code> is still there</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
-  <div class="check" data-id="cse331-w9-l22-qc-gap">
-    <p>Quick check: a guestbook server promises, "When the server responds to a post request, that message will be saved forever." During an upgrade, the old server is stopped and the new one hasn't started yet. Bob clicks Post right then. His browser gets no answer at all, and his message is not saved. Is the promise broken?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
 </section>
 
 <!-- ================================================================ L22: STRONGER -->
-<section class="page" id="l22-stronger" data-title="A stronger specification breaks no client">
+<section class="page" id="l22-stronger" data-title="A stronger spec is a safe upgrade">
   <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
   <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>A stronger specification breaks no client</h1>
-
-  <div class="example">
-    <p class="example-head">Worked example: the book, newest first</p>
-    <p class="example-q">A guestbook's page lists the messages in the order the server sends them. The server's manual promises "the messages posted so far". Version 1 sends them oldest first. Version 2 changes one line to send them newest first, and keeps that line of the manual. A tab still runs version 1's page. Is version 2 safe for it?</p>
-    <p class="note">A miniature in Java. Each version's <code>messages()</code> is what that version answers, with the manual's line as its comment. <code>OldPage.show</code> is the page: it prints the messages in the order they arrive. (<code>List.of(a, b)</code> is Java's own: a fixed list holding a, then b.) The lecture's version 2 is reorder/; <a href="#l22-code" target="_blank" rel="noopener">its line is on the code page</a>.</p>
-    <div class="code-step" data-program="order">
-      <pre class="code" data-not-lecture data-java="OrderVersions">class V1 {
-    /** @return the messages posted so far */
-    static List&lt;String&gt; messages() {
-        return List.of("ada: hello", "bob: hi ada");
-    }
-}
-
-class V2 {
-    /** @return the messages posted so far */
-    static List&lt;String&gt; messages() {
-        return List.of("bob: hi ada", "ada: hello");
-    }
-}
-
-class OldPage {
-    static void show(List&lt;String&gt; messages) {
-        for (String m : messages) {
-            System.out.println("  " + m);
-        }
-    }
-}</pre>
-      <pre class="code" data-not-lecture data-run="order" data-with="OrderVersions">System.out.println("version 1:");
-OldPage.show(V1.messages());
-System.out.println("version 2:");
-OldPage.show(V2.messages());</pre>
-      <pre class="wp-term" data-out="order">$ java Main
-version 1:
-  ada: hello
-  bob: hi ada
-version 2:
-  bob: hi ada
-  ada: hello</pre>
-    </div>
-  </div>
-
-  <div class="pair">
-    <div><h3>The manual says "the messages posted so far"</h3><p>Newest first meets it as well as oldest first does: the same specification, so stronger or the same. Comparing manuals passes version 2, and the old page's list flips.</p><p class="verdict no">The comparison misses it</p></div>
-    <div><h3>The manual says "the messages posted so far, oldest first"</h3><p>Now newest first breaks a promise: version 2 isn't stronger than version 1, and comparing the manuals finds the change before a visitor does.</p><p class="verdict yes">The comparison catches it</p></div>
-  </div>
-
-  <div class="rule">
-    <p><strong>A safe upgrade.</strong> An upgrade to a stronger specification is guaranteed not to break any client that relies only on the old specification. Stronger is Lecture 2's, request by request: the new version asks no more of a request than the old one did, and on every request the old one allowed, promises at least as much.</p>
-    <ul>
-      <li>A client's <strong>requirement</strong> is the part of the specification it relies on. An upgrade is safe for a client if the new specification is stronger than that client's requirement. (The finished program isn't stronger than v1 at <code>GET /</code>, which now redirects, but the old page never sends <code>GET /</code> again.)</li>
-      <li><strong>Hyrum's Law:</strong> with enough users, every observable behavior is depended on by somebody. The rule protects only clients that rely only on the specification, so write specifications that promise what clients rely on.</li>
-    </ul>
-  </div>
-
+  <h1>A stronger spec is a safe upgrade</h1>
+  <div class="anim" data-anim="stronger"></div>
   <div class="check" data-id="cse331-w9-l22-qc-empty">
     <p>Quick check: version 1 of a guestbook server promises:</p>
     <pre class="code" data-not-lecture>POST /api/messages
@@ -313,6 +244,34 @@ version 2:
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: HYRUM -->
+<section class="page" id="l22-hyrum" data-title="Hyrum's Law">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Hyrum's Law: clients rely on what you never promised</h1>
+  <div class="anim" data-anim="hyrum"></div>
+  <div class="check" data-id="cse331-w9-l22-qc-notfound">
+    <p>Quick check: a server's spec says a missing book gets <code>404</code>. v1 answers with the body <code>not found</code>; v2 answers <code>Not Found</code>. Someone's script looks for the text <code>not found</code>. What happens?</p>
+    <div class="opts">
+      <label data-option="script"><input type="radio" name="cse331-w9-l22-qc-notfound"> v2 keeps the spec, and the script breaks</label>
+      <label data-option="spec"><input type="radio" name="cse331-w9-l22-qc-notfound"> v2 breaks the spec</label>
+      <label data-option="none"><input type="radio" name="cse331-w9-l22-qc-notfound"> Nothing breaks</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: REQUIREMENT -->
+<section class="page" id="l22-requirement" data-title="A client's requirement">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>A client's requirement: the part of the spec it uses</h1>
+  <div class="anim" data-anim="requirement"></div>
   <div class="check" data-id="cse331-w9-l22-qc-requirement">
     <p>Quick check: version 1 of a to-do server needs no login. Its manual:</p>
     <pre class="code" data-not-lecture>GET /api/tasks
@@ -332,64 +291,11 @@ POST /api/tasks
 </section>
 
 <!-- ================================================================ L22: ORDER -->
-<section class="page" id="l22-order" data-title="Expand, move the clients, contract">
+<section class="page" id="l22-order" data-title="Expand, move, contract">
   <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
   <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Expand, move the clients, contract</h1>
-
-  <div class="example">
-    <p class="example-head">Worked example: remove v1's requests without breaking a page</p>
-    <p class="example-q">Some day the server should stop answering v1's <code>/api/messages</code>. Removing a promise is never stronger, so the rule can't approve it outright. Some old tab may still rely on it. In what order do we remove it?</p>
-    <div class="walk" data-start="Three steps. Each shows what each page's requirement needs, and what the server promises. Press Start.">
-      <div class="walk-pic steps-pic">
-        <div class="tier" data-k="e m"><p class="pic-head">The old page's requirement</p>
-          <p class="tier-say"><code>GET</code>, <code>POST /api/messages</code></p>
-          <p class="tier-say" data-when="c">only if an old tab is still open</p></div>
-        <div class="tier" data-k="e m c"><p class="pic-head">The new page's requirement</p>
-          <p class="tier-say"><code>/api/v2/…</code> requests</p></div>
-        <div class="tier" data-k="e c"><p class="pic-head">The server promises</p>
-          <p class="tier-say" data-when="start">v1's requests only</p>
-          <p class="tier-say" data-when="e m">v1's requests and <code>/api/v2/…</code></p>
-          <p class="tier-say" data-when="c"><code>/api/v2/…</code> only; anything else under <code>/api/</code> gets 410</p></div>
-      </div>
-      <ol class="walk-steps">
-        <li data-on="e"><strong>Expand.</strong> Add the new promises and keep the old ones some client still needs. The finished program answers its own page's <code>/api/v2/</code> requests and v1's two, word for word, before its login check (v1 asked for no login). It's stronger than both pages' requirements, so it's safe for both.</li>
-        <li data-on="m"><strong>Move the clients.</strong> Change nothing on the server, and wait. Every page loaded from now on is the new one. An old tab needs <code>/api/messages</code> until it's reloaded or closed, and the server can't make it reload.</li>
-        <li data-on="c"><strong>Contract.</strong> Remove the old promises: contract/ answers any <code>/api/</code> path without <code>v2</code> with 410, Gone. Not stronger than the finished program, so it's safe only once no remaining client's requirement includes <code>/api/messages</code>.</li>
-      </ol>
-    </div>
-    <p>Here is contract/ answering, in the lecture's runs: the old page's post, a request from a tab still open on new/'s page, and the finished program's own page.</p>
-    <div class="exchange" data-session="contract"></div>
-  </div>
-
-  <div class="rule">
-    <p><strong>When to contract?</strong> None of the three ways to know settles it.</p>
-    <ul>
-      <li>Tools: within one program, javac finds every caller. No compiler sees the old page and the new server together.</li>
-      <li>Reasoning: search the pages we own. That says nothing about a tab opened before the upgrade, or someone's curl script.</li>
-      <li>Testing: the server logs each request. One <code>POST /api/messages</code> line refutes "nobody uses it". A log without one confirms nothing: a tab left open over a weekend can post on Monday.</li>
-    </ul>
-    <p>So a site <strong>deprecates</strong> the request: it announces a date, and contracts then. The date decides which clients we are willing to break; it adds no knowledge.</p>
-  </div>
-
-  <div class="check" data-id="cse331-w9-l22-qc-loginfirst">
-    <p>Quick check: version 1 of a guestbook answered <code>/api/messages</code> with the one shared book, and asked no request for a login. Version 2, the expand step, keeps that request and adds a book for each user. Here is version 2's <code>handle</code>, which returns the status and what the server sends:</p>
-    <pre class="code" data-not-lecture data-java="LoginFirst">class Server {
-    /** login is null when the request carries none */
-    static String handle(String path, String login) {
-        if (login == null) {
-            return "401 log in first";
-        }
-        if (path.equals("/api/messages")) {
-            return "200 the shared book";
-        }
-        return "200 " + login + "'s book";
-    }
-}</pre>
-    <p>A tab still running version 1's page sends <code>/api/messages</code> with no login. Is version 2 safe for that tab?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
-    <p class="feedback" role="status"></p>
-  </div>
+  <h1>Removing a route: expand, move, contract</h1>
+  <div class="anim" data-anim="order"></div>
   <div class="check" data-id="cse331-w9-l22-qc-midversion">
     <p>Quick check: a site ran three versions in turn. Each version's page asks for ada's messages with its own path:</p>
     <pre class="code" data-not-lecture>version 1   /api/messages
@@ -407,70 +313,35 @@ version 3   /api/v3/books/ada/messages</pre>
   <nav class="pager"></nav>
 </section>
 
-<!-- ================================================================ L22: DATA -->
-<section class="page" id="l22-data" data-title="Stored data is a client from the past">
+<!-- ================================================================ L22: WHEN -->
+<section class="page" id="l22-when" data-title="When to contract">
   <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
   <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Stored data is a client from the past</h1>
-
-  <div class="example">
-    <p class="example-head">Worked example: a migration while v1 still serves</p>
-    <p class="example-q">v2 reads only its own form of the data, so v1's <code>book.txt</code> has to be converted to v2's form first: a migration. To keep the time with no server short, an operator runs the migration while v1 is still serving, then stops v1 and starts v2. Cy posts in between, and v1 answers her 200 OK. Is cy's message saved?</p>
-    <p class="note">A miniature of the lecture's fourth exercise. Two lists stand for the two files: <code>bookTxt</code> for v1's <code>book.txt</code>, <code>v2File</code> for v2's. <code>V1.post</code> is v1 saving a post and answering it; <code>Migration.run</code> copies v1's file into v2's.</p>
-    <div class="code-step" data-program="migrate">
-      <pre class="code" data-not-lecture data-java="MigrateDemo">class V1 {
-    /** saves message in book, then answers */
-    static String post(List&lt;String&gt; book, String message) {
-        book.add(message);
-        return "200 OK";
-    }
-}
-
-class Migration {
-    /** copies each message in v1's file into v2's */
-    static void run(List&lt;String&gt; v1File, List&lt;String&gt; v2File) {
-        for (String m : v1File) {
-            v2File.add(m);
-        }
-    }
-}</pre>
-      <pre class="code" data-not-lecture data-run="migrate" data-with="MigrateDemo">List&lt;String&gt; bookTxt = new ArrayList&lt;String&gt;();
-List&lt;String&gt; v2File = new ArrayList&lt;String&gt;();
-System.out.println("ada gets " + V1.post(bookTxt, "ada: hello"));
-Migration.run(bookTxt, v2File);
-System.out.println("cy gets " + V1.post(bookTxt, "cy: hi"));
-System.out.println("book.txt: " + bookTxt);
-System.out.println("v2 reads: " + v2File);</pre>
-      <pre class="wp-term" data-out="migrate">$ java Main
-ada gets 200 OK
-cy gets 200 OK
-book.txt: [ada: hello, cy: hi]
-v2 reads: [ada: hello]</pre>
-    </div>
-  </div>
-
-  <div class="pair">
-    <div><h3>Migrate while v1 serves</h3><p>v1 writes <code>book.txt</code> after the migration read it. The copy lacks cy's message, and v2 never reads <code>book.txt</code>.</p><p class="verdict no">An answered post is lost</p></div>
-    <div><h3>Stop v1, migrate, start v2</h3><p>Nothing writes <code>book.txt</code> after the migration reads it. The gap with no server is longer.</p><p class="verdict yes">Nothing answered is lost</p></div>
-  </div>
-
-  <div class="rule">
-    <p><strong>The old version's files are a client from the past.</strong> The new version's reader must accept every file the old save could have left (a precondition no stronger), and give back its messages (a postcondition no weaker). new/ never read <code>book.txt</code>, so it lost ada's and bob's messages while the file sat on the disk.</p>
-    <ul>
-      <li><strong>Migration</strong> converts stored data from the old version's form to the new one's. Here it isn't mechanical: "ada: hello" was signed with a typed name, and no program can turn a name into a login. Whose book gets v1's messages is a decision the people running it make, and v2's specification has to say which.</li>
-      <li>A <strong>rollback</strong> (old for new) is a substitution too. v1 brought back <code>book.txt</code> whole only because the finished program kept it in v1's form. Keep the old form readable until nobody wants a rollback.</li>
-    </ul>
-  </div>
-
-  <div class="check" data-id="cse331-w9-l22-qc-reader">
-    <p>Quick check: version 1 saves each message on its own line of <code>book.txt</code>, signed with whatever name the visitor typed into a box:</p>
-    <pre class="code" data-not-lecture>ada: hello
-bob: hi ada</pre>
-    <p>Version 2 signs new messages with logins, like <code>ada@example.com</code>. Which reader for version 2 accepts every file version 1 could have left, and gives back its messages?</p>
+  <h1>A quiet log doesn't prove nobody calls</h1>
+  <div class="anim" data-anim="when"></div>
+  <div class="check" data-id="cse331-w9-l22-qc-quietlog">
+    <p>Quick check: <code>/api/messages</code> has had no calls in 30 days. You remove it. Can anything break?</p>
     <div class="opts">
-      <label data-option="every"><input type="radio" name="cse331-w9-l22-qc-reader"> One that reads each line of <code>book.txt</code> as a message, whatever name signs it</label>
-      <label data-option="login"><input type="radio" name="cse331-w9-l22-qc-reader"> One that reads only the lines signed with a login, like <code>ada@example.com: hello</code></label>
-      <label data-option="books"><input type="radio" name="cse331-w9-l22-qc-reader"> One that reads only version 2's own files, <code>books/LOGIN.txt</code></label>
+      <label data-option="yes"><input type="radio" name="cse331-w9-l22-qc-quietlog"> Yes: a client can still call it tomorrow</label>
+      <label data-option="no"><input type="radio" name="cse331-w9-l22-qc-quietlog"> No: 30 days of silence proves nobody uses it</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: DATA -->
+<section class="page" id="l22-data" data-title="Old data is an old client">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Old data is an old client</h1>
+  <div class="anim" data-anim="data"></div>
+  <div class="check" data-id="cse331-w9-l22-qc-migorder">
+    <p>Quick check: visitors keep posting while you upgrade from v1 to v2, and a migration copies <code>book.txt</code> into <code>posts.json</code>. Which order loses no post that the server answered?</p>
+    <div class="opts">
+      <label data-option="stop"><input type="radio" name="cse331-w9-l22-qc-migorder"> Stop v1, migrate, start v2</label>
+      <label data-option="first"><input type="radio" name="cse331-w9-l22-qc-migorder"> Migrate, stop v1, start v2</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -488,79 +359,12 @@ bob: hi ada</pre>
   <nav class="pager"></nav>
 </section>
 
-<!-- ================================================================ L22: VERSIONS -->
-<section class="page" id="l22-versions" data-title="Version numbers">
+<!-- ================================================================ L22: ERRORS -->
+<section class="page" id="l22-errors" data-title="Who reads the server's words?">
   <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
   <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>Version numbers</h1>
-
-  <div class="example">
-    <p class="example-head">Worked example: a file from the future</p>
-    <p class="example-q">Suppose a later version rewrites <code>book.txt</code> with a first line, <code>version 2</code>. Then a rollback starts v1, which reads every line as a message. How can a reader say "I don't understand this file" instead of showing it wrong?</p>
-    <p class="note">Each reader takes the file's lines and returns its messages. <code>ReaderV1</code> is v1's; <code>Checked</code> is the reader v1 could have had. <code>isEmpty()</code>, <code>get(0)</code> and <code>subList(1, n)</code> are Java's own List methods: whether the list has no elements, its first element, and its elements from index 1 up to (not including) n.</p>
-    <div class="code-step" data-program="fileversion">
-      <pre class="code" data-not-lecture data-java="Readers">class ReaderV1 {
-    static List&lt;String&gt; read(List&lt;String&gt; lines) {
-        return lines;
-    }
-}
-
-class Checked {
-    static List&lt;String&gt; read(List&lt;String&gt; lines) {
-        if (lines.isEmpty() || !lines.get(0).equals("version 1")) {
-            throw new IllegalStateException("unknown file version");
-        }
-        return lines.subList(1, lines.size());
-    }
-}</pre>
-      <pre class="code" data-not-lecture data-run="fileversion" data-with="Readers">List&lt;String&gt; file = List.of("version 2", "ada@example.com: hello");
-System.out.println(ReaderV1.read(file));
-try {
-    Checked.read(file);
-} catch (IllegalStateException e) {
-    System.out.println("refused: " + e.getMessage());
-}</pre>
-      <pre class="wp-term" data-out="fileversion">$ java Main
-[version 2, ada@example.com: hello]
-refused: unknown file version</pre>
-    </div>
-  </div>
-
-  <p class="line">Requests go the same way. Once a server removes a request, it can answer a page still sending it with 410, Gone, and words that say what to do: <code>this page is out of date; reload it</code>. Whether the visitor ever reads them depends on code the page had from its first release. (<code>response.ok</code>, the browser's own, is true for a status from 200 to 299; <code>response.text()</code> reads the answer's body as text.)</p>
-  <div class="pair">
-    <div><h3>v1's page: no code for an error</h3><pre class="code" data-not-lecture>show(await response.json());</pre><p><code>response.json()</code> throws on the words, which aren't JSON. Nothing catches it, and the page shows nothing.</p><p class="verdict no">Nobody reads the server's words</p></div>
-    <div><h3>The finished program's page: shows the error</h3><pre class="code" data-not-lecture>if (response.ok) {
-  update(await response.json());
-} else {
-  status.textContent = await response.text();
-}</pre><p>On a 410, it puts the server's words at the top of the page. Its requests all start <code>/api/v2/</code>, so a later version can tell them apart too.</p><p class="verdict yes">A later 410 is shown to the visitor</p></div>
-  </div>
-
-  <h2>Semantic versioning: MAJOR.MINOR.PATCH</h2>
-  <div class="words">
-    <div class="word">
-      <h3>MAJOR (1.4.2 → 2.0.0)</h3>
-      <p>An incompatible change: the new specification is not stronger, so some client may break.</p>
-      <pre class="code" data-not-lecture>GET /api/messages now answers
-only the 50 newest</pre>
-    </div>
-    <div class="word">
-      <h3>MINOR (1.4.2 → 1.5.0)</h3>
-      <p>Added, backward compatible: the new specification is stronger.</p>
-      <pre class="code" data-not-lecture>GET /api/messages/count   (new)</pre>
-    </div>
-    <div class="word">
-      <h3>PATCH (1.4.2 → 1.4.3)</h3>
-      <p>The same specification; only the implementation is fixed. A client that relied on the bug can still break (Hyrum's Law).</p>
-      <pre class="code" data-not-lecture>a message with a line break comes back
-as one message, not two</pre>
-    </div>
-  </div>
-
-  <div class="rule">
-    <p><strong>Make a mismatch say what it is.</strong> Put a version on every request and every file, and code that shows the server's error on every page, all from the first release: v1 had neither, so no later server can make it explain anything. A version number records a person's comparison of two specifications; no tool checks it.</p>
-  </div>
-
+  <h1>Who reads the server's words?</h1>
+  <div class="anim" data-anim="errors"></div>
   <div class="check" data-id="cse331-w9-l22-qc-unversioned">
     <p>Quick check: since its first release, version 2's page has put <code>v2</code> right after <code>/api/</code> in every request, as in <code>/api/v2/books/ada/messages</code>. Version 1's page sent <code>/api/messages</code>. Version 3 of the server gets a request for <code>/api/messages</code>. What can it tell from the path?</p>
     <div class="opts">
@@ -571,12 +375,39 @@ as one message, not two</pre>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: FILE VERSION -->
+<section class="page" id="l22-fileversion" data-title="A file needs a version">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>A file needs a version too</h1>
+  <div class="anim" data-anim="fileversion"></div>
   <div class="check" data-id="cse331-w9-l22-qc-firstrelease">
     <p>Quick check: version 1 is already out. Its page has no code that shows the server's errors, and its reader takes every line of <code>book.txt</code> as a message. Which of these can version 2 still do?</p>
     <div class="opts">
       <label data-option="own"><input type="radio" name="cse331-w9-l22-qc-firstrelease"> Put a version on its own requests and files, so a later version can tell them apart</label>
       <label data-option="page"><input type="radio" name="cse331-w9-l22-qc-firstrelease"> Make tabs still open on version 1's page show the server's error words</label>
       <label data-option="reader"><input type="radio" name="cse331-w9-l22-qc-firstrelease"> Make version 1, after a rollback, refuse a file that version 2 wrote</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: SEMVER -->
+<section class="page" id="l22-versions" data-title="Semantic versioning">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Semantic versioning: the number records the comparison</h1>
+  <div class="anim" data-anim="semver"></div>
+  <div class="check" data-id="cse331-w9-l22-qc-optional">
+    <p>Quick check: 1.4.2's <code>getMessages()</code> promises every message. 1.5.0 adds an optional <code>limit</code> parameter, and with no limit returns every message as before. Was MINOR the right number?</p>
+    <div class="opts">
+      <label data-option="minor"><input type="radio" name="cse331-w9-l22-qc-optional"> Yes: every old call still gets what it was promised, so the spec is stronger</label>
+      <label data-option="major"><input type="radio" name="cse331-w9-l22-qc-optional"> No: a new parameter is an incompatible change, so MAJOR</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -593,7 +424,7 @@ as one message, not two</pre>
   <div data-progress-bar></div>
 
   <h2 class="practice-group">Old and new at once</h2>
-  <p class="note">Lesson: <a href="#l22-twoat">Two versions at once</a></p>
+  <p class="note">Lesson: <a href="#l22-twoat">Old pages keep running</a></p>
   <article class="task side" data-id="cse331-w9-l22-p-gap" data-part-checks>
     <h2>1. Bob clicks Post during the upgrade</h2>
     <p class="prompt">Bob's tab runs version 1's page, whose <code>post</code> is below. Two browser calls in it can throw, and nothing in the page catches either: <code>fetch</code> sends the request and waits for the answer, and throws if no server answers at all; <code>response.json()</code> reads the answer's body as JSON, and throws if the body isn't JSON. (<code>show</code> is the page's own function: it lists the messages.) The server is being upgraded to version 2, which has no <code>/api/messages</code>: it answers that path with 404 and the body <code>not found</code>.</p>
@@ -621,7 +452,7 @@ as one message, not two</pre>
   </article>
 
   <h2 class="practice-group">Stronger, or not</h2>
-  <p class="note">Lesson: <a href="#l22-stronger">A stronger specification breaks no client</a></p>
+  <p class="note">Lesson: <a href="#l22-stronger">A stronger spec is a safe upgrade</a></p>
   <article class="task side" data-id="cse331-w9-l22-p-stronger" data-part-checks>
     <h2>2. A to-do server's next version</h2>
     <p class="prompt">Version 1 of a to-do server has the manual below; it needs no login. Each change is made alone to version 1. Is the new specification stronger than (or the same as) version 1's, so that every client relying only on version 1's manual keeps working?</p>
@@ -670,7 +501,7 @@ List&lt;String&gt; v2 = List.of("ada: hello (10:02)");</pre>
   </article>
 
   <h2 class="practice-group">Expand, move the clients, contract</h2>
-  <p class="note">Lesson: <a href="#l22-order">Expand, move the clients, contract</a></p>
+  <p class="note">Lesson: <a href="#l22-order">Expand, move, contract</a></p>
   <article class="task" data-id="cse331-w9-l22-p-rename" data-part-checks>
     <h2>4. Moving a request to a new path</h2>
     <p class="prompt">A to-do server's pages ask for the tasks with <code>GET /api/tasks</code>. The team wants that request at <code>/api/v2/tasks</code> instead, and the old path gone. A page already open in a tab keeps sending what it sent when it loaded, until the visitor reloads it. They plan three releases:</p>
@@ -696,7 +527,7 @@ List&lt;String&gt; v2 = List.of("ada: hello (10:02)");</pre>
   </article>
 
   <h2 class="practice-group">Stored data</h2>
-  <p class="note">Lesson: <a href="#l22-data">Stored data is a client from the past</a></p>
+  <p class="note">Lesson: <a href="#l22-data">Old data is an old client</a></p>
   <article class="task side" data-id="cse331-w9-l22-p-rollback" data-part-checks>
     <h2>5. A migration that cleans up</h2>
     <p class="prompt">A rollback starts the old version again after the new one goes wrong. This migration copies v1's file into v2's, then empties v1's file to save space. Two lists stand for the two files, and v1 reads only its own, <code>bookTxt</code>. (<code>clear()</code> is Java's own List method: it removes every element.)</p>
@@ -728,7 +559,7 @@ Migration.run(bookTxt, v2File);</pre>
   </article>
 
   <h2 class="practice-group">Version numbers</h2>
-  <p class="note">Lesson: <a href="#l22-versions">Version numbers</a></p>
+  <p class="note">Lesson: <a href="#l22-versions">Semantic versioning</a></p>
   <article class="task side" data-id="cse331-w9-l22-p-semver" data-part-checks>
     <h2>6. Which number goes up?</h2>
     <p class="prompt">Release 1.4.2 of a to-do server promises <code>GET /api/tasks</code>, "the tasks added so far, oldest first, as JSON", and <code>POST /api/tasks</code>, which adds a task. Each change is made alone to 1.4.2. Semantic versioning, read as comparing specifications (below): which number should it increment?</p>
@@ -1497,6 +1328,7 @@ interface MutableSet&lt;T extends Comparable&lt;T&gt;&gt; {
 <script src="../../core/grader.ts"></script>
 <script src="../../core/store.ts"></script>
 <script src="sim.ts"></script>
+<script src="anim.ts"></script>
 <script src="keys.ts"></script>
 <script src="week.ts"></script>
 <script src="../../core/app.ts"></script>

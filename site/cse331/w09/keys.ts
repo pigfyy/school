@@ -18,21 +18,19 @@ export const keys: Keys = {
     m("safe", "safe-by-spec", "Every promise is kept. Does that cover a page that relies on something the manual never says?"),
     m("promise", "order-promised", "Both orders are \"the messages posted so far\". Which line of the manual does version 2 break?"),
   ]),
-  "cse331-w9-l22-qc-oldtab": choice("old", [
-    m("new", "server-swaps", "The browser fetched app.js once, when the tab loaded. Does anything fetch it again?"),
-    m("both", "mixed", "A tab runs one copy of app.js: the one it loaded."),
+  "cse331-w9-l22-qc-oldlogin": choice("no", [m("yes", "name-is-enough", "The function's name is the same. What does v2 now ask of every call, and does her tab's call have it?")]),
+  "cse331-w9-l22-qc-notfound": choice("script", [
+    m("spec", "body-promised", "Which words of the spec name the body's text?"),
+    m("none", "spec-protects", "The spec is kept. Does the script rely only on the spec?"),
   ]),
-  "cse331-w9-l22-qc-gap": yesno("no", yes("The promise is about posts the server responded to. Did any server respond?")),
+  "cse331-w9-l22-qc-quietlog": choice("yes", [m("no", "log-proves", "The log covers the last 30 days. What does it say about a tab that is open now and calls tomorrow?")]),
+  "cse331-w9-l22-qc-migorder": choice("stop", [m("first", "migrate-first", "After the migration has read book.txt, is v1 still answering posts?")]),
+  "cse331-w9-l22-qc-optional": choice("minor", [m("major", "param-major", "An old call passes no limit. What does it get back now, and is that less than before?")]),
   "cse331-w9-l22-qc-empty": choice("no", [m("yes", "error-is-more", "Version 1 accepted an empty message. Version 2 refuses a request version 1 allowed: what does that do to the precondition?")]),
   "cse331-w9-l22-qc-requirement": choice("yes", [m("no", "whole-manual", "True of the whole manual. But which requests does this script rely on?")]),
-  "cse331-w9-l22-qc-loginfirst": yesno("no", yes("Follow the tab's request, with login null, through handle. Which return does it reach first?")),
   "cse331-w9-l22-qc-midversion": choice("keep", [
     m("brief", "brief-version", "Bob's tab loaded during that hour. Does the length of the hour change what his tab sends?"),
     m("old", "which-old", "Which old version's requests? Bob's tab sends version 2's path."),
-  ]),
-  "cse331-w9-l22-qc-reader": choice("every", [
-    m("login", "login-only", "Version 1 never learned a login. Which of its lines would this reader give back?"),
-    m("books", "new-only", "Then book.txt's messages never come back, though the file is still on the disk."),
   ]),
   "cse331-w9-l22-qc-whosebook": choice("v2", [
     m("none", "kept-is-enough", "Who typed \"ada\"? Version 1 never checked."),
