@@ -2,7 +2,8 @@
    this one) builds its scenes with Anim's helpers, and its week.ts calls Anim.start(api, scenes). Each
    div.anim[data-anim=<id>] on a page gets scenes[id]: browser tabs (code that calls the server) and server functions, joined by two parallel wires per call, the
    request on one and the reply on the other. A label chip rides each wire into the box it's sent to, then stays
-   docked on its line. Steps play one at a time (Back, Next, Replay, dots); a step's frames play in order:
+   docked on its line. Steps play one at a time (Back, Next, dots), each from its own first frame; a slider beside them
+   goes back and forth through the step, and the button by it plays, pauses and replays. A step's frames play in order:
      { s: state }                draw this state (a step's first frame is where it starts)
      { s, type: id }             draw it, then type in node id's added and changed lines
      { call: wire, hit }         the request travels, the target shows hit (a node and its new look), the reply returns
@@ -77,38 +78,86 @@ const typedLength = (src: string) => parse(src).filter((l) => l.mark === "add" |
 
 
 /* ================================================================ the engine */
-/** One scene on its page: the scene, its elements, and where it is. run counts plays (a newer play stops an older
-    one); state is what's drawn; first and seen keep a hidden node at the size it has when shown. */
+/* ---------- a step's timeline ----------
+   A step is a run of segments. Each holds what is drawn (its state, the halves of calls that have arrived, the boxes a
+   request reached) and what moves in it, if anything: one half of a call travelling, or code typing in. The picture at
+   any time t is computed from them, so playing is t moving forward and the slider under the picture sets t. */
+type Half = { w: Wire; res: boolean };
+type Ctx = { si: number; docked: Half[]; hits: Record<string, Look>; typed: boolean };
+type Seg = { t0: number; dur: number; ctx: Ctx; fly?: Half; typing?: boolean };
+type Track = { segs: Seg[]; T: number };
+const OPEN = 300, BEAT = 120, FLY = 950, END = 300;
+const srcOf = (look: Look) => (narrow() && look.narrow ? look.narrow : look.code || "");
+const typeMs = (look: Look) => { const n = typedLength(srcOf(look)), by = Math.max(2, Math.round(n / 45)); return (Math.ceil(n / by) + 1) * 22; };
+function track(step: Step): Track {
+  const segs: Seg[] = [];
+  let t = 0, ctx: Ctx | null = null;
+  const push = (dur: number, more: Partial<Seg> = {}) => { segs.push({ t0: t, dur, ctx: ctx!, ...more }); t += dur; };
+  const fly = (h: Half, after: number, hit?: [string, Look] | null) => {
+    push(FLY, { fly: h });
+    ctx = { ...ctx!, docked: [...ctx!.docked, h], hits: hit ? { ...ctx!.hits, [hit[0]]: hit[1] } : ctx!.hits };
+    push(after);
+  };
+  step.frames.forEach((f, i) => {
+    if (f.s) {
+      const first = !ctx;
+      if (ctx) push(BEAT);
+      ctx = { si: i, docked: [], hits: {}, typed: !f.type };
+      if (first) push(OPEN);
+      if (f.type) { push(typeMs(f.s.n[f.type]), { typing: true }); ctx = { ...ctx, typed: true }; }
+    } else if (f.call) { fly({ w: f.call, res: false }, f.hit ? 650 : 250, f.hit); fly({ w: f.call, res: true }, 150); }
+    else if (f.req) fly({ w: f.req, res: false }, 200);
+    else if (f.res) fly({ w: f.res, res: true }, 120);
+  });
+  if (segs[segs.length - 1].ctx !== ctx) push(END);
+  return { segs, T: t };
+}
+
+/** One scene on its page: the scene, its elements, which step and where in it (t), and what is drawn now (keys of
+    each node, the wires, the words) so a tick redraws only what changed; first and seen keep a hidden node at the
+    size it has when shown. gen counts layouts: a resize redraws the wires. */
 type Live = Scene & {
-  id: string; el: HTMLElement; stage: HTMLElement; at: number; run: number; state: State | null; grid: Grid;
-  first: Record<string, Look>; seen: Record<string, Look>; shownLedger: Row[];
+  id: string; el: HTMLElement; stage: HTMLElement; grid: Grid; at: number; track: Track; t: number; playing: boolean; raf: number; gen: number;
+  first: Record<string, Look>; seen: Record<string, Look>; drawn: Record<string, { key: string; look?: Look }>;
+  shown: { wires: string; halves: Set<string>; ledger: Row[]; ledgerKey: string; punch: string; say: string; fly: string };
+  fly: { path: SVGPathElement; chip: HTMLElement } | null;
 };
 const one = <T extends Element = HTMLElement>(sel: string, root: ParentNode): T => root.querySelector<T>(sel)!;
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const narrow = () => matchMedia("(max-width: 640px)").matches;
 const ids = (P: Live) => Object.keys(P.layout.at);
 const nodeEl = (P: Live, id: string) => one(`.node[data-id="${id}"]`, P.stage);
 const boxEl = (P: Live, id: string) => one(`.node[data-id="${id}"] .box`, P.stage);
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const clamp01 = (x: number) => Math.max(0, Math.min(1, x));
+const ease = (p: number) => (p < 0.5 ? 2 * p * p : 1 - (-2 * p + 2) ** 2 / 2);
+const blank = (): Live["shown"] => ({ wires: "", halves: new Set(), ledger: [], ledgerKey: "", punch: "", say: "", fly: "" });
 
 function mount(el: HTMLElement, id: string, S: Scene): Live {
   const markers = ["req", "ok", "bad"].map((n) =>
     `<marker id="m-${id}-${n}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill:var(--${n === "req" ? "accent" : n === "ok" ? "right" : "wrong"})"/></marker>`).join("");
   el.innerHTML = `<div class="anim-head"><span class="n"></span><span class="t"></span></div>
     <div class="say" aria-live="polite"></div>
-    <div class="stage"><svg class="wires" aria-hidden="true"><defs>${markers}</defs><g></g></svg>
+    <div class="stage"><svg class="wires" aria-hidden="true"><defs>${markers}</defs><g class="still"></g><g class="moving"></g></svg>
       ${Object.keys(S.layout.at).map((n) => `<div class="node gone" data-id="${n}"><div class="box"></div><div class="tags"></div></div>`).join("")}</div>
     <div class="ledger"></div>
     <div class="punch"></div>
-    <div class="anim-bar"><button class="btn quiet back" type="button">← Back</button><button class="btn primary next" type="button">Next →</button><button class="btn quiet replay" type="button">Replay</button><span class="dots"></span></div>`;
-  const P: Live = { ...S, id, el, stage: one(".stage", el), at: 0, run: 0, state: null, grid: S.layout, first: {}, seen: {}, shownLedger: [] };
+    <div class="anim-bar">
+      <button class="btn quiet back" type="button">← Back</button><button class="btn primary next" type="button">Next →</button><span class="dots"></span>
+      <div class="b-scrub"><button class="btn quiet play" type="button">▶</button><input class="scrub" type="range" min="0" step="10" aria-label="Position in this step"></div>
+    </div>`;
+  const P: Live = {
+    ...S, id, el, stage: one(".stage", el), grid: S.layout, at: 0, track: { segs: [], T: 0 }, t: 0, playing: false, raf: 0, gen: 0,
+    first: {}, seen: {}, drawn: {}, shown: blank(), fly: null,
+  };
   for (const st of P.steps) for (const f of st.frames) {
     if (f.s && st.say && f.s.say === undefined) f.s.say = st.say;
     for (const [n, look] of Object.entries(f.s?.n || {})) P.first[n] ??= { ...look, enter: false };
   }
-  one(".next", el).onclick = () => { if (P.at < P.steps.length - 1) play(P, P.at + 1); };
-  one(".back", el).onclick = () => { if (P.at > 0) play(P, P.at - 1); };
-  one(".replay", el).onclick = () => play(P, P.at);
+  one(".next", el).onclick = () => { if (P.at < P.steps.length - 1) go(P, P.at + 1); };
+  one(".back", el).onclick = () => { if (P.at > 0) go(P, P.at - 1); };
+  one(".play", el).onclick = () => (P.playing ? pause(P) : play(P));
+  const scrub = one<HTMLInputElement>(".scrub", el);
+  scrub.addEventListener("input", () => { pause(P); P.t = Number(scrub.value); drawAt(P); button(P); });
   return P;
 }
 
@@ -135,13 +184,12 @@ function boxHtml(look: Look, opt: { pop?: string[]; reveal?: number } = {}) {
     return `${hd}<pre>${codeHtml(look.call)}</pre>${screen}${reply}`;
   }
   if (look.files !== undefined) return `${hd}<pre>${codeHtml(look.files, { plain: true })}</pre>`;
-  const src = narrow() && look.narrow ? look.narrow : look.code || "";
-  return `${hd}<pre class="${look.focus ? "focus" : ""}">${codeHtml(src, { reveal: opt.reveal ?? Infinity })}</pre>`;
+  return `${hd}<pre class="${look.focus ? "focus" : ""}">${codeHtml(srcOf(look), { reveal: opt.reveal ?? Infinity })}</pre>`;
 }
 const boxClass = (look: Look | undefined) => "box" + (look?.files !== undefined ? " disk" : "") + (look?.off ? " off" : "") + (look?.bad ? " bad" : "");
 const tagsHtml = (tags: Tag[] | undefined, pop = false) => (tags || []).map(([k, t]) => `<span class="tag ${k}${pop ? " pop" : ""}">${t}</span>`).join("");
 
-function renderNode(P: Live, id: string, look: Look | undefined, opt: { anim?: boolean; pop?: string[]; popTags?: boolean; reveal?: number } = {}) {
+function renderNode(P: Live, id: string, look: Look | undefined, opt: { enter?: boolean; pop?: string[]; popTags?: boolean; reveal?: number } = {}) {
   const node = nodeEl(P, id), box = boxEl(P, id);
   if (!look) { // hidden, at the size it has when shown, so the grid doesn't change
     const f = P.seen[id] || P.first[id];
@@ -152,38 +200,54 @@ function renderNode(P: Live, id: string, look: Look | undefined, opt: { anim?: b
   P.seen[id] = look;
   box.innerHTML = boxHtml(look, opt);
   box.className = boxClass(look);
-  node.className = "node" + (opt.anim && look.enter ? " enter" : "");
+  node.className = "node" + (opt.enter && look.enter ? " enter" : "");
   one(".tags", node).innerHTML = tagsHtml(look.tags, opt.popTags);
 }
 
-function render(P: Live, S: State, { anim = false, reveal = {} as Record<string, number> } = {}) {
-  const prev = P.state;
+/* draw state S as ctx has it (hits on top of S's looks, the halves that have arrived); a part pops in only while
+   playing, so a picture the slider stops on holds still */
+function paint(P: Live, S: State, ctx: Ctx, reveal?: { id: string; n: number }) {
+  const anim = P.playing;
   for (const id of ids(P)) {
-    const look = S.n[id], was = prev?.n[id];
-    const pop: string[] = [];
-    if (look?.reply && !same(look.reply, was?.reply)) pop.push("reply");
-    if (look?.screen && !same(look.screen, was?.screen)) pop.push("screen");
-    renderNode(P, id, look, { anim, pop: anim && prev ? pop : [], popTags: anim && !!prev && !same(look?.tags, was?.tags), reveal: reveal[id] });
+    const look = ctx.hits[id] ?? S.n[id], rv = reveal?.id === id ? reveal.n : undefined;
+    const key = JSON.stringify([look ?? null, rv ?? -1]), was = P.drawn[id];
+    if (was?.key === key) continue;
+    const prev = was?.look, pop: string[] = [];
+    if (anim && prev && look?.reply && !same(look.reply, prev.reply)) pop.push("reply");
+    if (anim && prev && look?.screen && !same(look.screen, prev.screen)) pop.push("screen");
+    renderNode(P, id, look, { enter: anim && !prev, pop, popTags: anim && !!prev && !same(look?.tags, prev.tags), reveal: rv });
+    P.drawn[id] = { key, look };
   }
-  one(".wires g", P.el).innerHTML = "";
-  P.el.querySelectorAll(".packet").forEach((p) => p.remove());
-  for (const W of S.wires || []) wire(P, W);
+  /* calls that stay drawn, and the halves that have arrived this state */
+  const halves = ctx.docked.map((h) => JSON.stringify(h)), wkey = JSON.stringify([S.wires || [], halves, P.gen]);
+  if (P.shown.wires !== wkey) {
+    one(".wires .still", P.el).innerHTML = "";
+    P.stage.querySelectorAll(".packet:not(.moving)").forEach((c) => c.remove());
+    for (const W of S.wires || []) wire(P, W);
+    ctx.docked.forEach((h, i) => half(P, h, anim && !P.shown.halves.has(halves[i])));
+    P.shown.wires = wkey; P.shown.halves = new Set(halves);
+  }
   /* a ledger is a table: P.head names its columns, and a row's cells fill in (and pop) as the steps reach them */
-  const led = S.ledger || [], was = P.shownLedger, L = one(".ledger", P.el);
-  P.shownLedger = led;
-  L.style.setProperty("--cols", String(P.head ? P.head.length : 1));
-  if (P.cw) L.style.setProperty("--cw", P.cw);
-  if (P.pcols) L.style.setProperty("--pcols", P.pcols);
-  L.innerHTML = (led.length && P.head ? `<div class="row head"><span></span>${P.head.map((h) => `<span>${h}</span>`).join("")}</div>` : "") + led.map((r, i) => {
-    const cells = r.cells.map((c, j) => (c ? `<span class="tag ${c[0]}${anim && !same(c, was[i]?.cells[j]) ? " pop" : ""}">${c[1]}</span>` : `<span class="gap"></span>`)).join("");
-    return `<div class="row${r.cur ? " cur" : ""}"><span>${r.text}</span>${cells}</div>`;
-  }).join("");
-  const pu = S.punch;
-  if (!anim || !prev || !same(pu, prev.punch)) one(".punch", P.el).innerHTML = pu ? `<div class="${anim ? "pop" : ""}"><div class="big"><span>${pu[0]}</span></div>${pu[1] ? `<div class="small">${pu[1]}</div>` : ""}</div>` : "";
+  const led = S.ledger || [], lkey = JSON.stringify(led);
+  if (P.shown.ledgerKey !== lkey) {
+    const was = P.shown.ledger, L = one(".ledger", P.el);
+    L.style.setProperty("--cols", String(P.head ? P.head.length : 1));
+    if (P.cw) L.style.setProperty("--cw", P.cw);
+    if (P.pcols) L.style.setProperty("--pcols", P.pcols);
+    L.innerHTML = (led.length && P.head ? `<div class="row head"><span></span>${P.head.map((h) => `<span>${h}</span>`).join("")}</div>` : "") + led.map((r, i) => {
+      const cells = r.cells.map((c, j) => (c ? `<span class="tag ${c[0]}${anim && !same(c, was[i]?.cells[j]) ? " pop" : ""}">${c[1]}</span>` : `<span class="gap"></span>`)).join("");
+      return `<div class="row${r.cur ? " cur" : ""}"><span>${r.text}</span>${cells}</div>`;
+    }).join("");
+    P.shown.ledger = led; P.shown.ledgerKey = lkey;
+  }
+  const pu = S.punch, pkey = JSON.stringify(pu || null);
+  if (P.shown.punch !== pkey) {
+    one(".punch", P.el).innerHTML = pu ? `<div class="${anim ? "pop" : ""}"><div class="big"><span>${pu[0]}</span></div>${pu[1] ? `<div class="small">${pu[1]}</div>` : ""}</div>` : "";
+    P.shown.punch = pkey;
+  }
   /* one short line under the step's title: what this moment shows */
   const say = one(".say", P.el), line = S.say || "";
-  if (say.textContent !== line) { say.textContent = line; say.classList.remove("pop"); if (anim && line) { void say.offsetWidth; say.classList.add("pop"); } }
-  P.state = S;
+  if (P.shown.say !== line) { say.textContent = line; say.classList.remove("pop"); if (anim && line) { void say.offsetWidth; say.classList.add("pop"); } P.shown.say = line; }
 }
 
 /* ---------- wires: a call is two parallel lines, the request on one side and the reply on the other ----------
@@ -243,11 +307,16 @@ function paths(P: Live, W: Wire) {
   const out = (q: Pt[]) => (side ? (q[0][0] > pts[0][0] ? "r" : "l") : null);
   return { req: d(a), res: d(b.reverse()), reqSide: out(a), resSide: out(b) };
 }
-function path(P: Live, dd: string, cls: string, marker?: string) {
+/* one half of a call: its line, its colour, its label and the side the label sits on */
+function halfOf(P: Live, h: Half) {
+  const D = paths(P, h.w);
+  return h.res ? { dd: D.res, cls: h.w.look, label: h.w.r, side: D.resSide } : { dd: D.req, cls: "req", label: narrow() && h.w.qn ? h.w.qn : h.w.q, side: D.reqSide };
+}
+function path(P: Live, dd: string, cls: string, marker?: string, layer = ".still") {
   const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
   p.setAttribute("d", dd); p.setAttribute("class", cls); p.setAttribute("pathLength", "1");
   if (marker) p.setAttribute("marker-end", `url(#m-${P.id}-${marker})`);
-  one(".wires g", P.el).appendChild(p);
+  one(`.wires ${layer}`, P.el).appendChild(p);
   return p;
 }
 function chip(P: Live, dd: string, cls: string, label: string, at: number, pop: boolean, side: string | null) {
@@ -264,75 +333,83 @@ function dock(P: Live, line: SVGPathElement, dd: string, cls: string, label: str
   const L = line.getTotalLength(), half = c.offsetWidth / 2;
   c.style.offsetDistance = (side ? L / 2 : Math.max(half + 4, L - half - 16)) + "px";
 }
-function wire(P: Live, W: Wire) {
-  const D = paths(P, W);
-  dock(P, path(P, D.req, "req", "req"), D.req, "req", narrow() && W.qn ? W.qn : W.q, false, D.reqSide);
-  dock(P, path(P, D.res, W.look, W.look), D.res, W.look, W.r, false, D.resSide);
+function half(P: Live, h: Half, pop: boolean) {
+  const H = halfOf(P, h);
+  dock(P, path(P, H.dd, H.cls, H.cls), H.dd, H.cls, H.label, pop, H.side);
 }
-/* the label rides all the way into the box it's sent to, then a copy settles on the line */
-async function travel(P: Live, my: number, dd: string, cls: string, label: string, side: string | null) {
-  const p = path(P, dd, cls + " draw");
-  const c = chip(P, dd, cls, label, 0, false, side);
-  const opts: KeyframeAnimationOptions = { duration: study.reduceMotion() ? 10 : 950, easing: "ease-in-out", fill: "forwards" };
-  p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], opts);
-  await c.animate([{ offsetDistance: "0%", opacity: 1 }, { offsetDistance: "88%", opacity: 1, offset: 0.88 }, { offsetDistance: "100%", opacity: 0 }], opts).finished.catch(() => {});
-  c.remove();
-  if (my !== P.run) return;
-  p.setAttribute("class", cls); p.setAttribute("marker-end", `url(#m-${P.id}-${cls})`);
-  dock(P, p, dd, cls, label, true, side);
+const wire = (P: Live, W: Wire) => { half(P, { w: W, res: false }, false); half(P, { w: W, res: true }, false); };
+/* the half on its way, p of the way: its line draws itself behind a chip that rides into the box it's sent to */
+function flyAt(P: Live, key: string, h: Half | undefined, p: number) {
+  if (P.shown.fly !== key || !h) { P.fly?.path.remove(); P.fly?.chip.remove(); P.fly = null; P.shown.fly = ""; }
+  if (!h) return;
+  if (!P.fly) {
+    const H = halfOf(P, h);
+    P.fly = { path: path(P, H.dd, H.cls + " draw", undefined, ".moving"), chip: chip(P, H.dd, H.cls + " moving", H.label, 0, false, H.side) };
+    P.shown.fly = key;
+  }
+  const u = ease(p);
+  P.fly.path.style.strokeDashoffset = String(1 - u);
+  P.fly.chip.style.offsetDistance = u * 100 + "%";
+  P.fly.chip.style.opacity = String(u < 0.88 ? 1 : clamp01((1 - u) / 0.12));
 }
 
-/* ---------- playing a step: its frames in order ---------- */
-async function play(P: Live, k: number) {
-  const my = ++P.run;
-  P.at = k; bar(P);
-  const step = P.steps[k];
+/* ---------- the step at time t ---------- */
+function drawAt(P: Live) {
+  const { segs, T } = P.track, t = Math.min(P.t, T);
+  const i = segs.findLastIndex((s) => s.t0 <= t), seg = segs[Math.max(0, i)];
+  const p = seg.dur ? clamp01((t - seg.t0) / seg.dur) : 1;
+  const f = P.steps[P.at].frames[seg.ctx.si], S = f.s!;
+  const typing = !seg.ctx.typed && f.type ? { id: f.type, n: seg.typing ? Math.round(p * typedLength(srcOf(S.n[f.type]))) : 0 } : undefined;
+  paint(P, S, seg.ctx, typing);
+  flyAt(P, `${P.at}:${i}:${P.gen}`, seg.fly, p);
+  const bar = one<HTMLInputElement>(".scrub", P.el);
+  bar.max = String(T); bar.value = String(t);
+  bar.style.setProperty("--at", `${T ? (t / T) * 100 : 100}%`);
+}
+/* forget what is drawn, so the next drawAt draws everything */
+function wipe(P: Live) {
+  P.drawn = {}; P.shown = blank();
+  one(".wires .still", P.el).innerHTML = "";
+  P.fly?.path.remove(); P.fly?.chip.remove(); P.fly = null;
+  P.stage.querySelectorAll(".packet").forEach((c) => c.remove());
+}
+
+/* ---------- playing ---------- */
+function go(P: Live, k: number) {
+  pause(P);
+  P.at = k; P.track = track(P.steps[k]); P.t = 0;
   one(".anim-head .n", P.el).textContent = String(k + 1).padStart(2, "0");
-  one(".anim-head .t", P.el).textContent = step.title;
-  P.state = null;
-  let first = true;
-  for (const f of step.frames) {
-    if (my !== P.run) return;
-    if (f.s) {
-      if (!first) { await sleep(120); if (my !== P.run) return; }
-      render(P, f.s, { anim: true, reveal: f.type ? { [f.type]: 0 } : {} });
-      if (first) { await sleep(500); if (my !== P.run) return; }
-      first = false;
-      if (f.type) await typeIn(P, my, f.type, f.s.n[f.type]);
-    }
-    else if (f.call) await call(P, my, f.call, f.hit);
-    else if (f.req) { const D = paths(P, f.req); await travel(P, my, D.req, "req", f.req.q, D.reqSide); await sleep(200); }
-    else if (f.res) { const D = paths(P, f.res); await travel(P, my, D.res, f.res.look, f.res.r, D.resSide); await sleep(120); }
-  }
+  one(".anim-head .t", P.el).textContent = P.steps[k].title;
+  bar(P);
+  drawAt(P);
+  play(P);
 }
-async function call(P: Live, my: number, W: Wire, hit?: [string, Look] | null) {
-  const D = paths(P, W);
-  await travel(P, my, D.req, "req", narrow() && W.qn ? W.qn : W.q, D.reqSide);
-  if (my !== P.run) return;
-  if (hit) { const [id, look] = hit; boxEl(P, id).innerHTML = boxHtml(look); boxEl(P, id).className = "box" + (look.files !== undefined ? " disk" : ""); }
-  await sleep(hit ? 650 : 250);
-  if (my !== P.run) return;
-  await travel(P, my, D.res, W.look, W.r, D.resSide);
-  await sleep(150);
+function play(P: Live) {
+  if (P.t >= P.track.T) P.t = 0;
+  if (study.reduceMotion()) { P.t = P.track.T; drawAt(P); button(P); return; }
+  P.playing = true; button(P);
+  let last = performance.now();
+  const tick = (now: number) => {
+    if (!P.playing) return;
+    P.t = Math.min(P.track.T, P.t + (now - last)); last = now;
+    drawAt(P);
+    if (P.t >= P.track.T) { P.playing = false; button(P); } else P.raf = requestAnimationFrame(tick);
+  };
+  P.raf = requestAnimationFrame(tick);
 }
-async function typeIn(P: Live, my: number, id: string, look: Look) {
-  const src = narrow() && look.narrow ? look.narrow : look.code || "";
-  const total = typedLength(src), by = Math.max(2, Math.round(total / 45));
-  for (let n = 0; n <= total; n += by) {
-    if (my !== P.run) return;
-    boxEl(P, id).innerHTML = boxHtml(look, { reveal: n });
-    await sleep(22);
-  }
-  if (my === P.run) boxEl(P, id).innerHTML = boxHtml(look);
+function pause(P: Live) { P.playing = false; cancelAnimationFrame(P.raf); button(P); }
+function button(P: Live) {
+  const b = one<HTMLButtonElement>(".play", P.el), end = P.t >= P.track.T;
+  b.textContent = P.playing ? "❚❚" : end ? "↺" : "▶";
+  b.setAttribute("aria-label", P.playing ? "Pause" : end ? "Play this step again" : "Play");
 }
 function bar(P: Live) {
   one<HTMLButtonElement>(".back", P.el).disabled = P.at === 0;
   one<HTMLButtonElement>(".next", P.el).disabled = P.at === P.steps.length - 1;
   const dots = one(".dots", P.el);
   dots.innerHTML = P.steps.map((_, k) => `<button class="dot${k < P.at ? " done" : ""}" type="button" aria-current="${k === P.at}" data-k="${k}" aria-label="step ${k + 1}"></button>`).join("");
-  dots.querySelectorAll<HTMLButtonElement>("button").forEach((b) => b.onclick = () => play(P, Number(b.dataset.k)));
+  dots.querySelectorAll<HTMLButtonElement>("button").forEach((b) => (b.onclick = () => go(P, Number(b.dataset.k))));
 }
-const lastState = (P: Live, k: number) => [...P.steps[k].frames].reverse().find((f) => f.s)!.s!;
 /* the scene's height never changes within a page: reserve the tallest step's say line, stage, table and takeaway */
 function reserve(P: Live) {
   const say = one(".say", P.el), parts = [P.stage, one(".ledger", P.el), one(".punch", P.el)];
@@ -340,17 +417,14 @@ function reserve(P: Live) {
   let sy = 0;
   for (const step of P.steps) for (const f of step.frames) if (f.s) { say.textContent = f.s.say || ""; sy = Math.max(sy, say.offsetHeight); }
   const tall = parts.map(() => 0);
-  for (let k = 0; k < P.steps.length; k++) {
-    P.state = null; render(P, lastState(P, k));
+  for (const step of P.steps) {
+    const { segs } = track(step), ctx = segs[segs.length - 1].ctx;
+    wipe(P); paint(P, step.frames[ctx.si].s!, ctx);
     parts.forEach((el, i) => { tall[i] = Math.max(tall[i], el.offsetHeight); });
   }
+  wipe(P);
   say.style.minHeight = sy + "px";
   parts.forEach((el, i) => { el.style.minHeight = tall[i] + "px"; });
-}
-/* stop whatever plays and draw the current step's end */
-function settle(P: Live) {
-  P.run++;
-  P.state = null; render(P, lastState(P, P.at));
 }
 
 /* ---------- the pages: a scene starts when its page opens and stops when it closes ---------- */
@@ -370,24 +444,28 @@ function start(api: StudyApi, SCENES: Record<string, Scene>) {
   const open1 = (pid: string) => {
     const hit = live.find((x) => x.page === pid)?.P ?? null;
     if (hit === open) return; // the same page again (a resize): the resize handler below has it
-    if (open) open.run++;
+    if (open) pause(open);
     open = hit;
     if (!hit) return;
-    fontsIn.then(() => { if (open !== hit) return; applyLayout(hit); reserve(hit); play(hit, 0); });
+    fontsIn.then(() => { if (open !== hit) return; applyLayout(hit); reserve(hit); go(hit, 0); });
   };
   api.REDRAW.add(open1);
   open1(api.currentId());
+  /* a new width: the boxes move at once, the wires come back once it settles (a phone's code may wrap anew, so the
+     step's typing takes a different time; t keeps its place) */
   addEventListener("resize", () => {
-    if (innerWidth === width || !open) return;
+    if (innerWidth === width || !open) return; // a phone's address bar showing or hiding changes only the height
     width = innerWidth;
     const P = open;
     P.stage.classList.add("resizing"); applyLayout(P);
     clearTimeout(timer);
     timer = window.setTimeout(() => {
       if (open !== P) return;
-      settle(P); applyLayout(P); reserve(P);
+      const q = P.track.T ? P.t / P.track.T : 1;
+      applyLayout(P); reserve(P);
+      P.track = track(P.steps[P.at]); P.t = q * P.track.T; P.gen++;
       P.stage.classList.remove("resizing");
-      play(P, P.at);
+      drawAt(P);
     }, 150);
   });
 }
