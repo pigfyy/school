@@ -6,9 +6,11 @@
    goes back and forth through the step, and the button by it plays, pauses and replays. A step's frames play in order:
      { s: state }                draw this state (a step's first frame is where it starts)
      { s, type: id }             draw it, then type in node id's added and changed lines
-     { call: wire, hit }         the request travels, the target shows hit (a node and its new look), the reply returns
-     { req: wire } / { res: wire }   one half of a call, for a call that makes another call in between
-   A state: n (each visible node's look), wires (calls that stay drawn), ledger (a table's rows), punch (the
+     { call: wire, hit }         the request travels, the boxes in hit change (a node and its new look, or a list of
+                                 them: the target, and a console it prints to), the reply returns
+     { req: wire, hit } / { res: wire, hit }   one half of a call, for a call that makes another call in between
+   A state: n (each visible node's look), wires (calls that stay drawn), sent (requests whose reply hasn't come back
+   yet, drawn without it, so a chain of calls can span steps), ledger (a table's rows), punch (the
    takeaway), say (one short line under the step's title; a step's say applies to every state that names none).
    Code lines may start with a mark: "+|" added, "-|" removed, "~|" changed, "!|" throws or breaks, "*|" the line a
    request just reached, "?|" missing, "^|" an invisible line that only holds space.
@@ -26,16 +28,18 @@ export type Look = {
 };
 export type Wire = { from: string; to: string; look: string; q: string; r: string; qn?: string; line?: number };
 export type Row = { text: string; cur: boolean; cells: (Tag | null)[] };
-export type State = { n: Record<string, Look>; wires?: Wire[]; ledger?: Row[]; punch?: string[] | null; say?: string };
-export type Frame = { s?: State; type?: string; call?: Wire; hit?: [string, Look] | null; req?: Wire; res?: Wire };
+export type State = { n: Record<string, Look>; wires?: Wire[]; sent?: Wire[]; ledger?: Row[]; punch?: string[] | null; say?: string };
+export type Hit = [string, Look];
+export type Frame = { s?: State; type?: string; call?: Wire; hit?: Hit | Hit[] | null; req?: Wire; res?: Wire };
 export type Step = { title: string; say?: string; frames: Frame[] };
 export type Grid = { cols: string; colGap?: string; rowGap?: string; at: Record<string, number[]> };
 export type Scene = { layout: Grid; phone: Grid; steps: Step[]; head?: string[]; cw?: string; pcols?: string };
 
 /* ---------- code: a small TypeScript highlighter, one line at a time ---------- */
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-const KW = new Set(["function", "return", "if", "else", "throw", "const", "for", "of", "new", "await", "private"]);
-const TY = new Set(["string", "number", "Response", "String", "StringBuilder"]);
+const KW = new Set(["function", "return", "if", "else", "throw", "const", "for", "of", "new", "await", "private", "public", "static",
+  "class", "interface", "implements", "void", "instanceof", "this", "null", "true", "false"]);
+const TY = new Set(["string", "number", "int", "boolean"]);
 const PAR = new Set(["user", "limit", "line", "lines", "path"]);
 function hl(line: string, plain = false) {
   if (plain) return esc(line);
@@ -49,7 +53,7 @@ function hl(line: string, plain = false) {
     else if (/^\d/.test(t)) c = "tk-num";
     else if (KW.has(t)) c = "tk-kw";
     else if (TY.has(t)) c = "tk-type";
-    else if (/^[A-Za-z_]/.test(t)) c = line[re.lastIndex] === "(" ? "tk-fn" : PAR.has(t) ? "tk-par" : "";
+    else if (/^[A-Za-z_]/.test(t)) c = line[re.lastIndex] === "(" && !/^[A-Z]/.test(t) ? "tk-fn" : /^[A-Z]/.test(t) ? "tk-type" : PAR.has(t) ? "tk-par" : "";
     out += c ? `<span class="${c}">${esc(t)}</span>` : esc(t);
   }
   return out;
@@ -93,9 +97,10 @@ function track(step: Step): Track {
   const segs: Seg[] = [];
   let t = 0, ctx: Ctx | null = null;
   const push = (dur: number, more: Partial<Seg> = {}) => { segs.push({ t0: t, dur, ctx: ctx!, ...more }); t += dur; };
-  const fly = (h: Half, after: number, hit?: [string, Look] | null) => {
+  const fly = (h: Half, after: number, hit?: Hit | Hit[] | null) => {
     push(FLY, { fly: h });
-    ctx = { ...ctx!, docked: [...ctx!.docked, h], hits: hit ? { ...ctx!.hits, [hit[0]]: hit[1] } : ctx!.hits };
+    const hits: Hit[] = !hit ? [] : typeof hit[0] === "string" ? [hit as Hit] : (hit as Hit[]);
+    ctx = { ...ctx!, docked: [...ctx!.docked, h], hits: { ...ctx!.hits, ...Object.fromEntries(hits) } };
     push(after);
   };
   step.frames.forEach((f, i) => {
@@ -106,8 +111,8 @@ function track(step: Step): Track {
       if (first) push(OPEN);
       if (f.type) { push(typeMs(f.s.n[f.type]), { typing: true }); ctx = { ...ctx, typed: true }; }
     } else if (f.call) { fly({ w: f.call, res: false }, f.hit ? 650 : 250, f.hit); fly({ w: f.call, res: true }, 150); }
-    else if (f.req) fly({ w: f.req, res: false }, 200);
-    else if (f.res) fly({ w: f.res, res: true }, 120);
+    else if (f.req) fly({ w: f.req, res: false }, f.hit ? 500 : 200, f.hit);
+    else if (f.res) fly({ w: f.res, res: true }, f.hit ? 500 : 120, f.hit);
   });
   if (segs[segs.length - 1].ctx !== ctx) push(END);
   return { segs, T: t };
@@ -219,11 +224,12 @@ function paint(P: Live, S: State, ctx: Ctx, reveal?: { id: string; n: number }) 
     P.drawn[id] = { key, look };
   }
   /* calls that stay drawn, and the halves that have arrived this state */
-  const halves = ctx.docked.map((h) => JSON.stringify(h)), wkey = JSON.stringify([S.wires || [], halves, P.gen]);
+  const halves = ctx.docked.map((h) => JSON.stringify(h)), wkey = JSON.stringify([S.wires || [], S.sent || [], halves, P.gen]);
   if (P.shown.wires !== wkey) {
     one(".wires .still", P.el).innerHTML = "";
     P.stage.querySelectorAll(".packet:not(.moving)").forEach((c) => c.remove());
     for (const W of S.wires || []) wire(P, W);
+    for (const W of S.sent || []) half(P, { w: W, res: false }, false);
     ctx.docked.forEach((h, i) => half(P, h, anim && !P.shown.halves.has(halves[i])));
     P.shown.wires = wkey; P.shown.halves = new Set(halves);
   }

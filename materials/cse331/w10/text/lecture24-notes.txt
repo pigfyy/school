@@ -1,0 +1,784 @@
+CSE 331: Design Patterns 3
+
+    Skip to main content
+
+        Toggle navigation
+
+        CSE 331: Software Design & Implementation
+
+            Home
+
+            Course Info
+
+            Staff
+
+            Topics
+
+            Resources
+
+            Calendar
+
+        26au
+
+          ) is generated at
+               build time by script/toc.py and injected as this nav's last child;
+               Bootstrap's scrollspy then highlights it. `data-toggle="toc"` is now
+               only a CSS styling hook (see nav[data-toggle=toc] rules in main.css).
+               `data-toc-skip` keeps the "Contents" label out of the generated TOC. -->
+
+            Contents
+
+          A screen and a pager, as decorators
+The observer
+What javac checks about an observer
+An expression is a tree
+Asking each node its class
+Can overloading choose the case?
+The visitor
+What javac checks about a visitor
+Walking the queue with for
+What javac checks about an iterator
+Today's patterns
+Further reading
+
+        CSE 331: Design Patterns 3
+
+lecture
+
+Course motto: Your job is to deliver code that you know works.
+
+Lecture 20 defined a design pattern as a solution to a
+design problem that comes up again and again, written down so that
+others can reuse it. Each pattern has four parts: a name, the
+problem it solves, the solution, and its consequences, both what
+it gains and what it costs. Of each pattern, we ask:
+
+What does javac check for us, once we use the pattern?
+
+What does javac leave for us to check, and how much code do we
+  have to read to check it?
+
+Design Patterns sorts its patterns into three kinds.
+Lecture 20 met creational patterns, about making objects.
+Lecture 21 met structural patterns, about how objects are
+put together from other objects. Today's patterns are
+behavioral: they are about how objects divide up work and talk
+to each other. We meet three of them: the observer, the visitor,
+and the iterator.
+
+Two of those names have other meanings in this course. Homework 3
+called a method that reads an ADT's state an observer. And
+Lectures 22 and 23 called a person using a site a visitor.
+Today both words name patterns.
+
+A screen and a pager, as decorators
+
+Office hours has a screen at the front of the room. After each
+change to the help queue, the screen shows who is waiting. The
+course also has a pager, which tells a student when they reach the
+front. So each join and each next has more to do.
+
+Lecture 21's LoggingQueue did one more thing on
+each join and next, as a decorator: a wrapper of any HelpQueue.
+The screen and the pager can each be a decorator too. Here is
+ScreenQueue's join:
+
+ScreenQueue.java
+15
+16
+17
+18    public void join(String netid) {
+        inner.join(netid);
+        System.out.println("screen: " + inner.waiting());
+    }
+
+PagerQueue is the same shape, and pages the student at the front
+when the front changes. Decorators stack, so
+new PagerQueue(new ScreenQueue(new ListQueue())) would do both,
+and a room with no pager leaves PagerQueue out. Neither the queue
+nor the other decorator refers to the screen or the pager.
+
+A decorator has a cost, which Lecture 21's notes give: only code
+that holds the wrapper gets what it adds. Suppose the door gets
+its queue at 1:30, and a TA turns the pager on at 2:00. Rewrapped
+wraps the pager on after the door has its queue:
+
+Rewrapped.java
+ 4
+ 5
+ 6
+ 7
+ 8
+ 9
+10        HelpQueue queue = new ScreenQueue(new ListQueue());
+        HelpQueue door = queue;
+        // The pager is turned on after the door got its queue.
+        queue = new PagerQueue(queue);
+        door.join("ada");
+        door.join("bob");
+        queue.next();
+
+Ada joins first, so she reaches the front first. Is ada paged?
+
+$ java Rewrapped
+screen: [ada]
+screen: [ada, bob]
+screen: [bob]
+pager: bob, you're next
+
+Ada was never paged. Line 7 made a new object, a PagerQueue around
+the ScreenQueue, and put it in queue. But door still refers to
+the ScreenQueue, so the door's joins on lines 8 and 9 never reach
+the PagerQueue. To turn the pager on, every part of the program
+that holds the queue has to swap its reference for the new
+wrapper. A part of the program that already holds the queue never
+sees a wrapper added later.
+
+The observer
+
+Recall how the browser runs our code. The guestbook's
+app.js set the Post button's onclick to our function post,
+and the browser called it on each click. The browser never named
+post. Homework 4 hands the browser its handlers with
+addEventListener, and a page may add several handlers for one
+event. The browser calls each one, and names none of them.
+
+The help queue can do the same. It declares an interface for
+anything that wants to hear of a change:
+
+QueueObserver.java
+2
+3
+4
+5public interface QueueObserver {
+    /** Called after each change to queue. */
+    void changed(HelpQueue queue);
+}
+
+ObservedQueue wraps any HelpQueue, as the decorators did. It also
+keeps a list of QueueObservers, empty at the start:
+
+ObservedQueue.java
+ 5
+ 6
+ 7
+ 8
+ 9
+10
+11
+12public class ObservedQueue implements HelpQueue {
+    private HelpQueue inner;
+    private List<QueueObserver> observers =
+        new ArrayList<QueueObserver>();
+
+    public ObservedQueue(HelpQueue inner) {
+        this.inner = inner;
+    }
+
+register adds one QueueObserver to the list. After each change,
+the queue tells every QueueObserver on the list:
+
+ObservedQueue.java
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35    public void register(QueueObserver o) {
+        observers.add(o);
+    }
+
+    private void tell() {
+        for (QueueObserver o : observers) {
+            o.changed(this);
+        }
+    }
+
+    public int size() {
+        return inner.size();
+    }
+
+    public void join(String netid) {
+        inner.join(netid);
+        tell();
+    }
+
+next calls tell the same way, after inner.next(). Screen
+and Pager each say implements QueueObserver, and each reads the
+queue it is handed:
+
+Screen.java
+2
+3
+4
+5
+6public class Screen implements QueueObserver {
+    public void changed(HelpQueue queue) {
+        System.out.println("screen: " + queue.waiting());
+    }
+}
+
+Pager pages the student at the front when the front changes. Hour
+is Rewrapped again, on ObservedQueue. The pager is registered after
+the door has its queue:
+
+Hour.java
+ 4
+ 5
+ 6
+ 7
+ 8
+ 9
+10
+11        ObservedQueue queue = new ObservedQueue(new ListQueue());
+        queue.register(new Screen());
+        HelpQueue door = queue;
+        // The pager is registered after the door got its queue.
+        queue.register(new Pager());
+        door.join("ada");
+        door.join("bob");
+        queue.next();
+
+Before you read the run, write down what Hour prints. Is ada paged
+this time?
+
+$ java Hour
+screen: [ada]
+pager: ada, you're next
+screen: [ada, bob]
+screen: [bob]
+pager: bob, you're next
+
+Ada was paged. door and queue refer to one ObservedQueue, and
+line 8 added the pager to that object's list. So the door's joins
+reached the pager, though the door never changed. Nothing in
+ObservedQueue.java names Screen or Pager, either. A count of the
+students helped would be one more class that implements
+QueueObserver, and one more call of register.
+
+Definition: observer
+
+An observer is an object registered with another object,
+the subject, to be told of each change to the subject.
+The subject calls each registered observer through one
+interface, which every observer implements.
+
+ObservedQueue is the subject, and Screen and Pager are
+observers. By Lecture 21's definition, ObservedQueue is a
+decorator too: it wraps any HelpQueue and adds to what each
+change does. What makes it a subject is its list, which changes
+while the program runs.
+
+The pattern. In its four parts:1
+
+Name: observer. Screen and Pager are two.
+
+Problem: other objects need to hear of each change to an
+  object, and which objects they are changes while the program
+  runs.
+
+Solution: an interface for observers; the subject keeps a
+  list of objects that implement it, and calls each after every
+  change.
+
+Gains: an observer can be registered while the program runs,
+  and every holder of the subject reaches it. The subject depends
+  only on its interface, so a new observer changes nothing in it.
+
+Costs: what happens after a change is decided by calls of
+  register, which may be anywhere in the program. So no one
+  place says it.
+
+What javac checks about an observer
+
+Suppose a copy of ObservedQueue swaps lines 33 and 34, so that
+join tells its observers before the student joins. Will javac
+accept the copy? What will Hour print?
+
+$ javac ObservedQueue.java
+
+$ java Hour
+screen: []
+screen: [ada]
+pager: ada, you're next
+screen: [bob]
+pager: bob, you're next
+
+javac accepted the copy. And the screen was a step behind on
+every join. When ada joined, the screen showed nobody waiting.
+When bob joined, it showed only ada.
+
+Now the two questions. javac checks one thing for us: each
+object passed to register is a QueueObserver.
+
+javac does not check when the subject tells. The copy breaks
+changed's promise, called after each change, which is a
+comment, and javac reads no comment. Nor does javac check what
+each observer does. To be sure of both, we read every method of
+the subject that changes it, and each observer.
+
+An expression is a tree
+
+tell never names Screen. It calls o.changed(this), and Java
+picks the method from o's class when the program runs. The next
+pattern makes that same kind of call twice.
+
+It needs a structure with several kinds of thing in it, and a
+help queue holds one kind: students, named by NetID. So the next
+example is different. When javac reads a line like
+y = 2 * x + 1;, it does not keep the expression as text. It
+builds a tree, with + at the root, since the addition happens
+last of all:
+
+Each node is one of four kinds: a number, a variable, an
+addition, or a multiplication. Here is that tree in Java, with an
+interface Expr and a class for each kind:
+
+Tree.java
+6        Expr e = new Add(new Mul(new Num(2), new Var("x")), new Num(1));
+
+Expr is an interface with no methods yet, so any class that says
+implements Expr is a node. Here are Expr and Add, whole, from
+tree/:
+
+tree/Expr.java
+2
+3public interface Expr {
+}
+
+tree/Add.java
+2
+3
+4
+5
+6
+7
+8
+9public class Add implements Expr {
+    public final Expr left;
+    public final Expr right;
+
+    public Add(Expr left, Expr right) {
+        this.left = left;
+        this.right = right;
+    }
+
+A Mul is the same, for *. A Num holds an int named value,
+and a Var holds a String named name. The nodes' fields are
+public, which exposes nothing: each field is final, and every node
+is immutable, so no client can change a node through them.
+
+A compiler does many jobs on such trees: it checks their types,
+prints them, and finds their values when it can. We take two
+jobs: writing an expression out, and finding its value.
+
+Asking each node its class
+
+The first way to write a job is one method with a case for each
+kind of node. Chain asks each node its class with instanceof:
+
+Chain.java
+ 3
+ 4
+ 5
+ 6
+ 7
+ 8
+ 9
+10
+11
+12
+13
+14    static String show(Expr e) {
+        if (e instanceof Num n) {
+            return String.valueOf(n.value);
+        } else if (e instanceof Var v) {
+            return v.name;
+        } else if (e instanceof Add a) {
+            return "(" + show(a.left) + " + " + show(a.right) + ")";
+        } else if (e instanceof Mul m) {
+            return "(" + show(m.left) + " * " + show(m.right) + ")";
+        }
+        throw new IllegalArgumentException("not a kind we know");
+    }
+
+On our tree, Chain prints ((2 * x) + 1). Now suppose the
+course adds a fifth kind of node, Sub, for subtraction. Will
+javac accept Chain unchanged? What does Chain do with x - 1?
+
+$ java Later
+Exception in thread "main" java.lang.IllegalArgumentException: not a kind we know
+    at Chain.show(Chain.java:13)
+    at Later.main(Later.java:5)
+
+javac accepted Chain, and line 13 threw. Nothing told us that
+Chain had a case to add. A compiler has many jobs like show,
+so a new kind of node means finding every one of them, by
+searching.
+
+Can overloading choose the case?
+
+Lecture 16 met overloading: two methods with one
+name and different parameter types. Overload has one show for
+each kind of node, so no method asks a node its class:
+
+Overload.java
+11
+12
+13    static String show(Add a) {
+        return "(" + show(a.left) + " + " + show(a.right) + ")";
+    }
+
+Will javac accept it?
+
+$ javac Overload.java
+Overload.java:12: error: no suitable method found for show(Expr)
+        return "(" + show(a.left) + " + " + show(a.right) + ")";
+                     ^
+    method Overload.show(Num) is not applicable
+      (argument mismatch; Expr cannot be converted to Num)
+    method Overload.show(Var) is not applicable
+      (argument mismatch; Expr cannot be converted to Var)
+    method Overload.show(Add) is not applicable
+      (argument mismatch; Expr cannot be converted to Add)
+    method Overload.show(Mul) is not applicable
+      (argument mismatch; Expr cannot be converted to Mul)
+Overload.java:12: error: no suitable method found for show(Expr)
+        return "(" + show(a.left) + " + " + show(a.right) + ")";
+                                            ^
+    method Overload.show(Num) is not applicable
+      (argument mismatch; Expr cannot be converted to Num)
+    method Overload.show(Var) is not applicable
+      (argument mismatch; Expr cannot be converted to Var)
+    method Overload.show(Add) is not applicable
+      (argument mismatch; Expr cannot be converted to Add)
+    method Overload.show(Mul) is not applicable
+      (argument mismatch; Expr cannot be converted to Mul)
+Overload.java:16: error: no suitable method found for show(Expr)
+        return "(" + show(m.left) + " * " + show(m.right) + ")";
+                     ^
+    method Overload.show(Num) is not applicable
+      (argument mismatch; Expr cannot be converted to Num)
+    method Overload.show(Var) is not applicable
+      (argument mismatch; Expr cannot be converted to Var)
+    method Overload.show(Add) is not applicable
+      (argument mismatch; Expr cannot be converted to Add)
+    method Overload.show(Mul) is not applicable
+      (argument mismatch; Expr cannot be converted to Mul)
+Overload.java:16: error: no suitable method found for show(Expr)
+        return "(" + show(m.left) + " * " + show(m.right) + ")";
+                                            ^
+    method Overload.show(Num) is not applicable
+      (argument mismatch; Expr cannot be converted to Num)
+    method Overload.show(Var) is not applicable
+      (argument mismatch; Expr cannot be converted to Var)
+    method Overload.show(Add) is not applicable
+      (argument mismatch; Expr cannot be converted to Add)
+    method Overload.show(Mul) is not applicable
+      (argument mismatch; Expr cannot be converted to Mul)
+4 errors
+
+javac refuses line 12. An overload is chosen when the program
+compiles, from the argument's declared type, and a.left is
+declared an Expr. No show takes an Expr. The choice we need is
+made when the program runs, from the node's class. That is
+dynamic dispatch, and Java does it only for the
+object before the dot.
+
+The visitor
+
+So let's put the node before the dot. The plan has two parts: a
+job becomes an object with a method for each kind of node, and
+each node calls the job's method for its own kind.
+
+Why not the plainest design, a method show declared in Expr and
+written in each node class? It too gets javac's help: a class
+that says implements Expr has to write each of Expr's methods,
+so javac would refuse a Sub without show. But each new job
+then edits every node class. A compiler has many jobs, so it
+wants each job in one class, and the node classes left alone.
+That is what the visitor gives.
+
+A job is a class that implements ExprVisitor. ExprVisitor has a
+type parameter, R, as Lecture 17's classes did: R is the
+type of what the job returns.
+
+ExprVisitor.java
+ 2
+ 3
+ 4
+ 5
+ 6
+ 7
+ 8
+ 9
+10public interface ExprVisitor<R> {
+    R visitNum(Num n);
+
+    R visitVar(Var v);
+
+    R visitAdd(Add a);
+
+    R visitMul(Mul m);
+}
+
+Now Expr gains one method, accept, which takes a job, and each
+kind of node writes it. The <R> before its return type makes
+accept a generic method, as in Lecture 17: R is whatever the
+job it is handed returns. visitor/ holds tree/'s nodes, each with
+accept added and nothing else changed:
+
+visitor/Expr.java
+2
+3
+4
+5public interface Expr {
+    /** @return what v's method for this node's kind returns */
+    <R> R accept(ExprVisitor<R> v);
+}
+
+Each node's accept calls the job's method for that node's kind,
+passing the node itself as this. Here is Add's:
+
+visitor/Add.java
+11
+12
+13    public <R> R accept(ExprVisitor<R> v) {
+        return v.visitAdd(this);
+    }
+
+Show writes an expression out. Show implements
+ExprVisitor<String>, so for Show, R is String. Its visitAdd
+asks each side of the Add to accept the same visitor. Here this
+is the Show, not a node:
+
+Show.java
+11
+12
+13
+14    public String visitAdd(Add a) {
+        return "(" + a.left.accept(this) + " + "
+            + a.right.accept(this) + ")";
+    }
+
+How does a.left.accept(this) find the right method? First,
+a.left is a Mul when the program runs, so dynamic dispatch
+picks Mul's accept. Then Mul's accept calls v.visitMul,
+and dynamic dispatch picks Show's visitMul. Two dispatches, one
+on the node and one on the visitor, find the method for this kind
+and this job. Eval finds a value the same way, with each
+variable's value in a Map. Tree shows the expression, then finds
+its value with x at 5:
+
+$ java Tree
+((2 * x) + 1)
+11
+
+Definition: visitor
+
+A visitor is an object that does one job on a structure,
+with a method for each kind of element. Each element's
+accept method calls the visitor's method for its own kind.
+
+The pattern. In its four parts:2
+
+Name: visitor. Show and Eval are two.
+
+Problem: many jobs on a structure whose kinds of element
+  rarely change.
+
+Solution: an interface with a method for each kind, and an
+  accept in each kind that calls its own method.
+
+Gains: a new job is one new class, and no element's class
+  changes.
+
+Costs: a new kind of element changes every visitor. And each
+  element has to show visitors its fields.
+
+What javac checks about a visitor
+
+Back to Sub. With the visitor, ExprVisitor gains a fifth method,
+visitSub. Will javac accept Show and Eval unchanged?
+
+$ javac *.java
+Eval.java:4: error: Eval is not abstract and does not override abstract method visitSub(Sub) in ExprVisitor
+public class Eval implements ExprVisitor<Integer> {
+       ^
+Show.java:2: error: Show is not abstract and does not override abstract method visitSub(Sub) in ExprVisitor
+public class Show implements ExprVisitor<String> {
+       ^
+2 errors
+
+javac refuses both, by name. Chain left us to search for every
+job. Once the new kind's method is in ExprVisitor, javac lists
+every visitor that lacks it.4
+
+Now the two questions. javac checks two things for us:
+
+Every visitor has every method that ExprVisitor declares.
+
+An accept that passes this to another kind's method is
+  refused. If Add's accept called v.visitMul(this), javac
+  would refuse it, since an Add is not a Mul.
+
+javac does not check that each new kind adds its method to
+ExprVisitor: a new kind whose accept returns null compiles.
+Nor does javac check that a visitor visits every child. If
+Show's visitAdd wrote a.left twice, and never a.right, it
+would compile. Nor does javac check what each method computes.
+So we read each visitor, one method for each kind.
+
+Walking the queue with for
+
+Back to the help queue. waiting returns a new list, a copy of
+the whole queue, at every call. Could a TA walk the queue itself
+with for, as we walk a List? Walk.java is a client that walks
+its queue with for. Suppose a copy of it holds a plain HelpQueue,
+HelpQueue queue = new ListQueue();, on its line 4:
+
+$ javac Walk.java
+Walk.java:7: error: for-each not applicable to expression type
+        for (String netid : queue) {
+                            ^
+  required: array or java.lang.Iterable
+  found:    HelpQueue
+1 error
+
+for walks only an array or an Iterable. An Iterable's method
+iterator returns an Iterator: an object with
+hasNext and next, which hands out the elements one at a time.
+WalkQueue is ListQueue with implements Iterable<String> and
+one more method:
+
+WalkQueue.java
+34
+35
+36
+37    public Iterator<String> iterator() {
+        // Read-only, so no client can change the queue through it.
+        return Collections.unmodifiableList(queue).iterator();
+    }
+
+$ java Walk
+waiting: ada
+waiting: bob
+
+Definition: iterator
+
+An iterator is an object that hands out a collection's
+elements one at a time, without showing how the collection is
+stored.
+
+The pattern. In its four parts:3
+
+Name: iterator. WalkQueue's is one.
+
+Problem: clients need each element of a collection, and the
+  collection's representation is hidden.
+
+Solution: the collection hands out an object with hasNext
+  and next.
+
+Gains: for works on any Iterable, and the representation
+  stays hidden.
+
+Costs: a walk that changes the collection, or a collection
+  that changes during a walk, is a bug javac does not see.
+
+What javac checks about an iterator
+
+A help queue already has a method next, with the very type that
+Iterator's next has. So why not make the queue its own iterator?
+SelfQueue is ListQueue with two more methods: iterator returns
+this, and hasNext returns whether anyone is waiting. Will
+javac accept it? What does Look print?
+
+Look.java
+ 4
+ 5
+ 6
+ 7
+ 8
+ 9
+10        SelfQueue queue = new SelfQueue();
+        queue.join("ada");
+        queue.join("bob");
+        for (String netid : queue) {
+            System.out.println("waiting: " + netid);
+        }
+        System.out.println(queue.size() + " waiting");
+
+$ java Look
+waiting: ada
+waiting: bob
+0 waiting
+
+javac accepted SelfQueue, and looking at the queue emptied it.
+The two next methods have one type and different
+specifications. HelpQueue's next removes the student at the
+front. Iterator's next returns the next element of the walk.
+Neither specification says whether a walk changes the queue. So
+WalkQueue's own specification of iterator would have to promise
+it, and today only a comment hints at it.
+
+Now the two questions. javac checks that for gets an
+Iterable, and that iterator, hasNext, and next have their
+types. javac does not check that a walk leaves the collection
+as it was. So we read each class's iterator, and the body of
+each loop that walks a collection.
+
+Today's patterns
+
+Both patterns hand the choice of which code runs to a call through
+an interface. javac checks the interface, and here is what it
+leaves to us:
+
+Observer, ObservedQueue with Screen and Pager. javac
+  checks that each observer is a QueueObserver. It does not check
+  that the subject finishes its change before it tells. We read each
+  method that changes the subject, and each observer.
+
+Visitor, Show and Eval. javac checks that every visitor
+  has each method of ExprVisitor. It does not check that a new
+  kind adds its method, or that a visitor visits every child. We
+  read each visitor.
+
+Iterator, WalkQueue's. javac checks that for gets an
+  Iterable. It does not check that a walk leaves the collection
+  unchanged. We read each iterator, and each loop.
+
+Further reading
+
+The catalog. Erich Gamma, Richard Helm, Ralph Johnson, and
+  John Vlissides, Design Patterns: Elements of Reusable
+  Object-Oriented Software (1995): Iterator, Observer, and Visitor,
+  in chapter 5.
+
+Gamma, Helm, Johnson, and Vlissides, Design
+Patterns (1995), Observer, pages 293 to 303. ↩
+
+The same, Visitor, pages 331 to 344. ↩
+
+The same, Iterator, pages 257 to 271. ↩
+
+Java 21 gave the language a second way to get this
+check, which this course does not use. An interface declared
+sealed lists every class that may implement it, and javac
+refuses a switch over such an interface that has no case for
+one of them: "the switch expression does not cover all possible
+input values" (measured on JDK 25). ↩
+
+    UW Site Use Agreement

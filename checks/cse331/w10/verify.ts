@@ -12,7 +12,7 @@
 // Usage: bun checks/cse331/w10/verify.ts                 (java 21; uses javac, else `java -m jdk.compiler`)
 //        bun checks/cse331/w10/verify.ts --dump <program>  prints the traced run, row by row, to write its steps
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, rmSync, copyFileSync } from "node:fs";
+import { mkdtempSync, writeFileSync, mkdirSync, readFileSync, readdirSync, rmSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -131,7 +131,10 @@ const SOURCES: Record<string, string[]> = {};
 const notesOf = (f: string) => (SOURCES[f] ||= mat(f).split("\n"));
 // [page, data-file, notes file, the notes line the listing's last number is glued to]
 const L23 = "text/lecture23-notes.txt";
-const LISTINGS: [string, string, string, number][] = ([[139, "oldmain"], [170, "config"], [224, "ci"], [246, "cish"], [307, "deployjob"], [334, "loopback"], [454, "proxy"], [487, "deploysh"], [709, "log"], [764, "health"], [845, "percentile"], [1002, "books"], [1045, "stateless"], [1171, "test"], [1199, "add"], [1262, "text"], [1287, "faster"]] as [number, string][]).map(([L, f]) => ["l23-code", `l23-${f}`, L23, L]);
+const L24N = "text/lecture24-notes.txt";
+const L24_LISTINGS: [number, string][] = [[90, "screenjoin"], [113, "rewrapped"], [153, "observer"], [169, "observed1"], [199, "observed2"], [227, "screen"], [245, "hour"],
+  [350, "tree"], [358, "treeexpr"], [369, "treeadd"], [404, "chain"], [440, "overload"], [527, "exprvisitor"], [547, "visitorexpr"], [558, "visitoradd"], [571, "show"], [670, "walkqueue"], [716, "look"]];
+const LISTINGS: [string, string, string, number][] = ([[139, "oldmain"], [170, "config"], [224, "ci"], [246, "cish"], [307, "deployjob"], [334, "loopback"], [454, "proxy"], [487, "deploysh"], [709, "log"], [764, "health"], [845, "percentile"], [1002, "books"], [1045, "stateless"], [1171, "test"], [1199, "add"], [1262, "text"], [1287, "faster"]] as [number, string][]).map(([L, f]) => ["l23-code", `l23-${f}`, L23, L] as [string, string, string, number]).concat(L24_LISTINGS.map(([L, f]) => ["l24-code", `l24-${f}`, L24N, L]));
 if (!DUMP) {
   for (const [page, file, src, L] of LISTINGS) sameListing(page, file, notesListing(notesOf(src), L));
   console.log(`listings: ${counts.listings || 0} checks on the code pages`);
@@ -406,6 +409,155 @@ const flat = (t: string) => t.replace(/\s+/g, " ").trim();
   keyIs("cse331-w10-l23-qc-sharedlost", "no");
   says("Neither BookTest nor the cmp check ever saves an empty book.");
   for (const t of ["ci", "health", "copies", "refactor"]) keyIs(`cse331-w10-l23-trap-${t}.p`, "sometimes");
+}
+
+/* ---------------------------------------------------------------- 5b. Lecture 24: its programs, scenes and keys
+   The lecture's classes are in java/l24/ (queue/, tree/, visitor/, iter/), written from the notes. Each run is checked
+   against what the notes print, and each line a scene prints against a run. The classes a page adds (pre[data-l24];
+   main's statements in pre[data-l24-main]) are compiled with the lecture's, and each key is the run's answer. */
+if (!DUMP) {
+  const flat24 = flat(mat(L24N));
+  const says24 = (t: string) => ok("l24", flat24.includes(flat(t)), `the Lecture 24 notes say: ${t}`);
+  const printed = (cmd: string, out: string[]) => says24(`$ ${cmd} ${out.join(" ")}`);
+  const scenes = readFileSync(join(root, "site/cse331/w10/scenes.ts"), "utf8");
+  const shown = (what: string, out: string[]) => { for (const l of out) ok("l24", scenes.includes(l), `the ${what} scene shows ${l}`); };
+  const pageCode = (attr: string, key: string) => {
+    const all = [...new Set([...html.matchAll(new RegExp(`<pre class="code" data-not-lecture ${attr}="${key}">([\\s\\S]*?)</pre>`, "g"))].map((m) => ent(m[1])))];
+    ok("l24", all.length === 1, `${attr}=${key}: ${all.length} different texts on the pages`);
+    return all[0] ?? "";
+  };
+  const mainClass = (body: string) => `import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n${body.split("\n").map((l) => `        ${l}`).join("\n")}\n    }\n}\n`;
+  const indent = (t: string) => t.split("\n").map((l) => (l ? `    ${l}` : l)).join("\n");
+  /** the lecture's classes in subs, each changed by edit (an empty text leaves the file out), and extra files (a
+      page shows a class without its imports: each gets java.util's) */
+  const l24 = (subs: string[], extra: Record<string, string> = {}, edit: (name: string, text: string) => string = (_, t) => t) => {
+    const dir = fresh(), names: string[] = [];
+    for (const sub of subs) for (const f of readdirSync(join(here, "java/l24", sub))) {
+      const text = edit(f.replace(/\.java$/, ""), readFileSync(join(here, "java/l24", sub, f), "utf8"));
+      if (!text) continue;
+      writeFileSync(join(dir, f), text); names.push(f);
+    }
+    for (const [n, t] of Object.entries(extra)) { writeFileSync(join(dir, `${n}.java`), t.startsWith("import") ? t : `import java.util.*;\n\n${t}`); if (!names.includes(`${n}.java`)) names.push(`${n}.java`); }
+    const r = javac(dir, names);
+    const run = (cls: string) => { const x = spawnSync("java", ["-cp", dir, cls], { encoding: "utf8" }); return { out: lines(x.stdout), err: x.stderr }; };
+    return { ok: r.status === 0, err: r.stderr, run };
+  };
+  const swap = (text: string, a: string, b: string) => { ok("l24", text.includes(a), `an edit finds: ${a.trim()}`); return text.replace(a, b); };
+  const only = (name: string, f: (t: string) => string) => (n: string, t: string) => (n === name ? f(t) : t);
+
+  // the observer: Rewrapped, Hour, a copy that tells first
+  const q = l24(["queue"]);
+  ok("l24", q.ok, `the queue classes compile: ${q.err}`);
+  const rw = q.run("Rewrapped").out, hour = q.run("Hour").out;
+  printed("java Rewrapped", rw); printed("java Hour", hour);
+  shown("rewrap", rw); shown("observer", hour);
+  keyIs("cse331-w10-l24-qc-guess-paged", yn(rw.includes("pager: ada, you're next")));
+  says24("A part of the program that already holds the queue never sees a wrapper added later.");
+  const WRAP = "        queue = new PagerQueue(queue);\n";
+  const moved = l24(["queue"], {}, only("Rewrapped", (t) => swap(swap(t, "        HelpQueue door = queue;\n", ""), WRAP, `${WRAP}        HelpQueue door = queue;\n`))).run("Rewrapped").out;
+  const reset = l24(["queue"], {}, only("Rewrapped", (t) => swap(t, WRAP, `${WRAP}        queue = door;\n`))).run("Rewrapped").out;
+  ok("l24", moved.includes("pager: ada, you're next") && !reset.some((l) => l.startsWith("pager:")), `moving door pages ada (${moved}); queue = door pages nobody (${reset})`);
+  keyIs("cse331-w10-l24-qc-moveline", moved.includes("pager: ada, you're next") ? "door" : "?");
+  const counter = pageCode("data-l24", "Counter");
+  const late = l24(["queue"], { Counter: counter }, only("Hour", (t) => swap(swap(t, '        door.join("ada");\n', '        door.join("ada");\n        Counter counter = new Counter();\n        queue.register(counter);\n'),
+    "        queue.next();\n", "        queue.next();\n        System.out.println(counter.count);\n"))).run("Hour").out;
+  keyIs("cse331-w10-l24-qc-latecounter", late.at(-1));
+  ok("l24", flat(mat("text/lecture24-slides-pdf.txt")).includes("@effects o is told of each change from now on"), "register's spec, as the slides print it");
+  const tellFirst = (both: boolean) => l24(["queue"], {}, only("ObservedQueue", (t) => {
+    const x = swap(t, "        inner.join(netid);\n        tell();\n", "        tell();\n        inner.join(netid);\n");
+    return both ? swap(x, "        String netid = inner.next();\n        tell();\n", "        tell();\n        String netid = inner.next();\n") : x;
+  }));
+  const tf = tellFirst(false);
+  ok("l24", tf.ok, "javac accepts the copy that tells first");
+  const tfOut = tf.run("Hour").out;
+  printed("java Hour", tfOut); shown("tellfirst", tfOut.filter((l) => l.startsWith("screen:")).slice(0, 2));
+  keyIs("cse331-w10-l24-qc-behind", tellFirst(true).run("Hour").out.filter((l) => l.startsWith("screen:")).at(-1) === "screen: [ada, bob]" ? "adabob" : "?");
+  // practice 1 and 2
+  const counts24 = l24(["queue"], { Counter: counter, Main: mainClass(pageCode("data-l24-main", "Counts")) }).run("Main").out[0]?.split(" ") ?? [];
+  keyIs("cse331-w10-l24-p-counts.early", counts24[0]);
+  keyIs("cse331-w10-l24-p-counts.late", counts24[1]);
+  const wrapped = l24(["queue"], { CountQueue: pageCode("data-l24", "CountQueue"), Main: mainClass(pageCode("data-l24-main", "Wrapped")) }).run("Main").out[0];
+  const registered = l24(["queue"], { Counter: counter, Main: mainClass(pageCode("data-l24-main", "Registered")) }).run("Main").out[0];
+  keyIs("cse331-w10-l24-p-wrapreg.wrapped", wrapped);
+  keyIs("cse331-w10-l24-p-wrapreg.registered", registered);
+  keyIs("cse331-w10-l24-p-wrapreg.which", Number(registered) === 3 && Number(wrapped) < 3 ? "observer" : "?");
+  keyIs("cse331-w10-l24-trap-told.p", late.at(-1) === "2" && hour.length === 5 ? "sometimes" : "?");
+  keyIs("cse331-w10-l24-trap-wrap.p", rw.includes("pager: ada, you're next") ? "?" : "never");
+
+  // the visitor: the chain, Sub, overloading
+  const noOverload = (n: string, t: string) => (n === "Overload" ? "" : t);
+  const tr = l24(["tree"], {}, noOverload);
+  ok("l24", tr.ok, `the tree classes compile: ${tr.err}`);
+  shown("chain", tr.run("ChainTree").out.slice(0, 1));
+  const later = tr.run("Later");
+  ok("l24", /IllegalArgumentException: not a kind we know/.test(later.err), `Later throws: ${later.err}`);
+  says24('Exception in thread "main" java.lang.IllegalArgumentException: not a kind we know at Chain.show(Chain.java:13)');
+  const evalSub = l24(["tree"], { EvalSub: 'import java.util.*;\n\npublic class EvalSub {\n    public static void main(String[] args) {\n        System.out.println(Chain.eval(new Sub(new Var("x"), new Num(1)), Map.of("x", 5)));\n    }\n}\n' }, noOverload);
+  ok("l24", evalSub.ok, "eval on a Sub compiles");
+  keyIs("cse331-w10-l24-qc-subwho", /IllegalArgumentException/.test(evalSub.run("EvalSub").err) ? "run" : "?");
+  const ov = l24(["tree"]);
+  const ovMsg = /Overload\.java:\d+: error: ([^\n]*)/.exec(ov.err)?.[1];
+  ok("l24", !ov.ok && ovMsg === "no suitable method found for show(Expr)", `javac refuses Overload: ${ovMsg}`);
+  says24(`Overload.java:12: error: ${ovMsg}`);
+  const withExpr = l24(["tree"], { Picks: "public class Picks {\n    public static void main(String[] args) {\n        System.out.println(Overload.show(new Add(new Num(2), new Num(1))));\n    }\n}\n" },
+    only("Overload", (t) => t.replace(/}\s*$/, `\n${indent(pageCode("data-l24", "ShowExpr"))}\n}\n`)));
+  ok("l24", withExpr.ok, `Overload with show(Expr) compiles: ${withExpr.err}`);
+  const picked = withExpr.run("Picks").out[0];
+  keyIs("cse331-w10-l24-qc-picks", picked === "(? + ?)" ? "marks" : picked === "(2 + 1)" ? "nums" : "?");
+
+  // the visitor itself
+  const vi = l24(["visitor"]);
+  ok("l24", vi.ok, `the visitor classes compile: ${vi.err}`);
+  const tree = vi.run("Tree").out;
+  printed("java Tree", tree); shown("dispatch", tree.slice(0, 1));
+  const counted = l24(["visitor"], {}, (n, t) => (/^(Add|Mul|Num|Var)$/.test(n) ? swap(t, "        return v.visit", "        Tree.accepts++;\n        return v.visit")
+    : n === "Tree" ? swap(swap(t, "public class Tree {\n", "public class Tree {\n    static int accepts = 0;\n\n"), "        System.out.println(e.accept(new Eval", "        System.out.println(accepts);\n        System.out.println(e.accept(new Eval") : t)).run("Tree").out;
+  keyIs("cse331-w10-l24-qc-accepts", counted[1]);
+  const SUB = readFileSync(join(here, "java/l24/visitor/Add.java"), "utf8").replaceAll("Add", "Sub");
+  const withVisitSub = only("ExprVisitor", (t) => swap(t, "    R visitMul(Mul m);\n", "    R visitMul(Mul m);\n\n    R visitSub(Sub s);\n"));
+  const subbed = l24(["visitor"], { Sub: SUB }, withVisitSub);
+  const subErrs = [...subbed.err.matchAll(/error: (\w+) is not abstract and does not override abstract method visitSub\(Sub\) in ExprVisitor/g)].map((m) => m[1]).sort();
+  ok("l24", JSON.stringify(subErrs) === '["Eval","Show"]', `javac names Eval and Show: ${subErrs}`);
+  for (const c of subErrs) ok("l24", scenes.includes(`error: ${c} is not abstract and does not override abstract method visitSub(Sub) in ExprVisitor`), `the newkind scene quotes javac on ${c}`);
+  says24("Eval.java:4: error: Eval is not abstract and does not override abstract method visitSub(Sub) in ExprVisitor");
+  const ofTree = (cls: string) => `public class Run${cls} {\n    public static void main(String[] args) {\n        Expr e = new Add(new Mul(new Num(2), new Var("x")), new Num(1));\n        System.out.println(e.accept(new ${cls}()));\n    }\n}\n`;
+  const COUNT = "public class Count implements ExprVisitor<Integer> {\n    public Integer visitNum(Num n) {\n        return 1;\n    }\n\n    public Integer visitVar(Var v) {\n        return 1;\n    }\n\n    public Integer visitAdd(Add a) {\n        return 1 + a.left.accept(this) + a.right.accept(this);\n    }\n\n    public Integer visitMul(Mul m) {\n        return 1 + m.left.accept(this) + m.right.accept(this);\n    }\n}\n";
+  const job = l24(["visitor"], { Count: COUNT, RunCount: ofTree("Count") });
+  keyIs("cse331-w10-l24-qc-newjob", job.ok && job.run("RunCount").out[0] === "5" ? "one" : "?");
+  const twice = l24(["visitor"], {}, only("Show", (t) => swap(t, '            + a.right.accept(this) + ")";', '            + a.left.accept(this) + ")";')));
+  ok("l24", twice.ok, "javac accepts a visitAdd that reads a.left twice");
+  shown("skipchild", twice.run("Tree").out);
+  const et = l24(["visitor"], {}, only("Eval", (t) => swap(t, "    public Integer visitAdd(Add a) {\n        return a.left.accept(this) + a.right.accept(this);\n    }\n", `${indent(pageCode("data-l24", "EvalTwice"))}\n`)));
+  keyIs("cse331-w10-l24-qc-evaltwice", et.ok ? et.run("Tree").out[1] : "refuse");
+  const nullKind = l24(["visitor"], { Neg: "public class Neg implements Expr {\n    public <R> R accept(ExprVisitor<R> v) {\n        return null;\n    }\n}\n" });
+  ok("l24", nullKind.ok, "a new kind whose accept returns null compiles");
+  says24("javac does not check that each new kind adds its method to ExprVisitor: a new kind whose accept returns null compiles.");
+  keyIs("cse331-w10-l24-trap-newkind.p", nullKind.ok && subErrs.length === 2 ? "sometimes" : "?");
+  // practice 3 and 4
+  const pc = l24(["visitor"], { Count: pageCode("data-l24", "Count"), RunCount: ofTree("Count") });
+  keyIs("cse331-w10-l24-p-count.compiles", yn(pc.ok));
+  keyIs("cse331-w10-l24-p-count.value", pc.run("RunCount").out[0]);
+  const pcSub = l24(["visitor"], { Count: pageCode("data-l24", "Count"), Sub: SUB }, withVisitSub);
+  keyIs("cse331-w10-l24-p-count.sub", yn(!/Count is not abstract/.test(pcSub.err)));
+  const KIND = 'public class Kind implements ExprVisitor<String> {\n    public String visitNum(Num n) {\n        return "a Num";\n    }\n\n    public String visitVar(Var v) {\n        return "a Var";\n    }\n\n    public String visitAdd(Add a) {\n        return "an Add";\n    }\n\n    public String visitMul(Mul m) {\n        return "a Mul";\n    }\n}\n';
+  const nm = l24(["visitor"], { Kind: KIND, Names: pageCode("data-l24", "Names"), Main: mainClass(pageCode("data-l24-main", "NamesMain")) });
+  ok("l24", nm.ok, `Names compiles: ${nm.err}`);
+  const nmOut = nm.run("Main").out, opt = (l: string | undefined) => (l === "an Expr" ? "expr" : l === "a Num" ? "num" : "?");
+  keyIs("cse331-w10-l24-p-names.first", opt(nmOut[0]));
+  keyIs("cse331-w10-l24-p-names.second", opt(nmOut[1]));
+  keyIs("cse331-w10-l24-p-names.third", opt(nmOut[2]));
+
+  // the iterator
+  const it = l24(["iter"]);
+  ok("l24", it.ok, `the iterator classes compile: ${it.err}`);
+  const look = it.run("Look").out, walk = it.run("Walk").out;
+  printed("java Look", look); shown("selfwalk", [...look, ...walk]);
+  says24(`$ java Walk ${walk.slice(0, 2).join(" ")}`);
+  ok("l24", walk[2] === "2 waiting", `Walk ends ${walk[2]}`);
+  const again = l24(["iter"], {}, only("Look", (t) => swap(t, '        System.out.println(queue.size() + " waiting");\n', '        System.out.println("again:");\n        for (String netid : queue) {\n            System.out.println("waiting: " + netid);\n        }\n'))).run("Look").out;
+  keyIs("cse331-w10-l24-qc-walkagain", again.at(-1) === "again:" ? "nothing" : "?");
+  keyIs("cse331-w10-l24-trap-walk.p", look.at(-1) === "0 waiting" && walk.at(-1) === "2 waiting" ? "sometimes" : "?");
+  console.log(`l24: ${counts.l24 || 0} checks of Lecture 24's runs and scenes`);
 }
 
 /* ---------------------------------------------------------------- 6. feedback, coverage, the pages' rules */

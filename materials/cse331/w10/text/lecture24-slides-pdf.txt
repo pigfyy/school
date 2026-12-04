@@ -1,0 +1,500 @@
+Design Patterns 3
+CSE 331: Software Design and Implementation, Autumn 2026
+Your job is to deliver code that you know works.
+
+
+
+
+                                                           1
+TODO
+ Homework 4: due Friday, December 4, 11:59pm
+ Project: due Friday, December 11, 11:59pm
+
+
+
+
+                                               2
+Recall: design pattern
+ A design pattern: a recurring problem's solution, written down
+ Four parts: name, problem, solution, gains and costs
+ Of each pattern:
+   What does javac check for us?
+   What is left to us, and how much do we read to check it?
+
+
+
+
+                                                                  3
+Three kinds of pattern
+   Creational                       Structural     Behavioral
+
+       static factory method           adapter        observer
+       Factory Method                  decorator      visitor
+       singleton                       proxy
+       interning
+       builder
+November 18   November 20   today
+
+                                                                 4
+A screen, as a decorator
+                                                             Sheet: block B
+
+
+
+     4   public class ScreenQueue implements HelpQueue {
+     5       private HelpQueue inner;
+     6
+     7      public ScreenQueue(HelpQueue inner) {
+     8          this.inner = inner;
+     9      }
+            ...
+    15      public void join(String netid) {
+    16          inner.join(netid);
+    17          System.out.println("screen: " + inner.waiting());
+    18      }
+
+
+
+                                                                              5
+A pager, as a decorator
+                                                                Sheet: block C
+
+
+
+  4   public class PagerQueue implements HelpQueue {
+  5       private HelpQueue inner;
+  6       private String front = null;
+          ...
+ 12       private void page() {
+ 13           List<String> waiting = inner.waiting();
+ 14           if (!waiting.isEmpty() && !waiting.get(0).equals(front)) {
+ 15               front = waiting.get(0);
+ 16               System.out.println("pager: " + front + ", you're next");
+ 17           }
+ 18       }
+
+
+ join and next call page() after the change
+                                                                                 6
+Is ada paged?
+                                                                               Sheet: block D
+
+
+
+
+ 4   HelpQueue queue = new ScreenQueue(new ListQueue());
+ 5   HelpQueue door = queue;                                   $ java Rewrapped
+ 6   // The pager is turned on after the door got its queue.   screen: [ada]
+ 7   queue = new PagerQueue(queue);                            screen: [ada, bob]
+ 8   door.join("ada");                                         screen: [bob]
+ 9   door.join("bob");                                         pager: bob, you're next
+10   queue.next();
+
+
+ door still holds the ScreenQueue
+ Who hears of a change is fixed where the queue is wrapped
+
+
+
+                                                                                                7
+An interface for anyone who cares
+                                                                Sheet: block E
+
+
+
+            2   public interface QueueObserver {
+            3       /** Called after each change to queue. */
+            4       void changed(HelpQueue queue);
+            5   }
+
+
+ Recall Homework 4: addEventListener hands the browser a handler
+   the browser calls each handler, and names none of them
+
+
+
+
+                                                                                 8
+The queue keeps a list
+                                                             Sheet: block F
+
+
+
+       5   public class ObservedQueue implements HelpQueue {
+       6       private HelpQueue inner;
+       7       private List<QueueObserver> observers =
+       8           new ArrayList<QueueObserver>();
+               ...
+      14       /**
+      15        * @modifies this
+      16        * @effects o is told of each change from now on
+      17        */
+      18       public void register(QueueObserver o) {
+      19           observers.add(o);
+      20       }
+
+
+                                                                              9
+... and tells it
+                                                             Sheet: blocks F, G
+
+
+
+              22   private void tell() {
+              23       for (QueueObserver o : observers) {
+              24           o.changed(this);
+              25       }
+              26   }
+                       ...
+              32   public void join(String netid) {
+              33       inner.join(netid);
+              34       tell();
+              35   }
+
+
+ Screen, Pager: each changed is a decorator's added lines
+
+                                                                                  10
+Is ada paged now?
+                                                                               Sheet: block H
+
+
+
+
+ 4   ObservedQueue queue = new ObservedQueue(new ListQueue());
+ 5   queue.register(new Screen());                               $ java Hour
+ 6   HelpQueue door = queue;                                     screen: [ada]
+ 7   // The pager is registered after the door got its queue.    pager: ada, you're next
+ 8   queue.register(new Pager());                                screen: [ada, bob]
+ 9   door.join("ada");                                           screen: [bob]
+10   door.join("bob");                                           pager: bob, you're next
+11   queue.next();
+
+
+ door and queue are one object; the pager is on that object's list
+
+
+
+
+                                                                                                11
+The pattern: observer
+ An observer is registered with a subject and told of each change
+ Name: observer. Screen and Pager are two
+ Problem: who needs each change varies as the program runs
+ Solution: an interface; a list of observers; tell each after a change
+ Gains: register any time; every holder of the subject reaches it
+ Costs: what follows a change is set by register calls, anywhere
+
+
+                                                                         12
+Half sheet, question 1
+                                                          Sheet: block F
+
+
+
+A copy of ObservedQueue calls tell() before inner.join.
+Will the compiler accept it?
+How would you know it is wrong?
+
+
+
+
+                                                                           13
+Will javac accept it told first?
+                                                                      Sheet: block F
+
+
+
+
+ 32   public void join(String netid) {
+ 33       inner.join(netid);             $ javac ObservedQueue.java
+ 33       tell();                        $ java Hour
+ 34       tell();                        screen: []
+ 34       inner.join(netid);             screen: [ada]
+ 35   }                                  pager: ada, you're next
+                                         screen: [bob]
+                                         pager: bob, you're next
+
+
+
+
+                                                                                       14
+What javac checks about an observer
+ Checked: each observer is a QueueObserver
+ Not checked: that the subject finishes its change first
+   changed's promise is a comment, and javac reads none
+ Not checked: what each observer does
+ We read: each method that changes the subject; each observer
+
+
+
+
+                                                                15
+An expression is a tree
+   6   Expr e = new Add(new Mul(new Num(2), new Var("x")), new Num(1));
+
+
+
+                                                   Four kinds of node:
+                                 Add
+                                 +
+                  left                 right
+
+                 Mul                      Num        Num, Var, Add, Mul
+                 *                             1
+          left           right                     Two jobs:
+         Num              Var
+          2                x                         show it; evaluate it
+
+
+
+                                                                            16
+The classes
+                                                                               Sheet: block I
+
+
+
+
+       2   public interface Expr {    2   public class Add implements Expr {
+       3   }                          3       public final Expr left;
+                                      4       public final Expr right;
+                                      5
+                                      6       public Add(Expr left, Expr right) {
+                                      7           this.left = left;
+                                      8           this.right = right;
+                                      9       }
+                                     10   }
+
+
+ Mul is the same, for *
+ Num holds an int value; Var, a String name
+
+
+                                                                                                17
+Asking each node its class
+                                                               Sheet: block J
+
+
+
+   3   static String show(Expr e) {
+   4       if (e instanceof Num n) {
+   5           return String.valueOf(n.value);
+   6       } else if (e instanceof Var v) {
+   7           return v.name;
+   8       } else if (e instanceof Add a) {
+   9           return "(" + show(a.left) + " + " + show(a.right) + ")";
+  10       } else if (e instanceof Mul m) {
+  11           return "(" + show(m.left) + " * " + show(m.right) + ")";
+  12       }
+  13       throw new IllegalArgumentException("not a kind we know");
+  14   }
+
+
+                                                                                18
+A second job, a second chain
+                                                             Not on the sheet
+
+
+
+    5   static int eval(Expr e, Map<String, Integer> values) {
+    6       if (e instanceof Num n) {
+    7           return n.value;
+    8       } else if (e instanceof Var v) {
+    9           return values.get(v.name);
+   10       } else if (e instanceof Add a) {
+   11           return eval(a.left, values) + eval(a.right, values);
+   12       } else if (e instanceof Mul m) {
+   13           return eval(m.left, values) * eval(m.right, values);
+   14       }
+   15       throw new IllegalArgumentException("not a kind we know");
+   16   }
+
+
+                                                                                19
+A fifth kind of node: Sub
+                                                                Sheet: block J
+
+
+
+              4   Expr e = new Sub(new Var("x"), new Num(1));
+
+
+ Sub is the same as Add, for -
+
+$ javac *.java
+$ java Later
+Exception in thread "main"
+    java.lang.IllegalArgumentException: not a kind we know
+    at Chain.show(Chain.java:13)
+    at Later.main(Later.java:5)
+
+ Not checked: that each chain has a case for every kind
+                                                                                 20
+Can overloading choose the case?
+                                                                Sheet: block K
+
+
+
+     11   static String show(Add a) {
+     12       return "(" + show(a.left) + " + " + show(a.right) + ")";
+     13   }
+
+
+$ javac Overload.java
+Overload.java:12: error: no suitable method
+    found for show(Expr)
+⋮
+
+ An overload is chosen at compile time, by declared type
+ Dispatch picks by class only for the object before the dot
+                                                                                 21
+A job: a method per kind
+                                                           Sheet: block M
+
+
+
+                   2   public interface ExprVisitor<R> {
+                   3       R visitNum(Num n);
+                   4
+                   5       R visitVar(Var v);
+                   6
+                   7       R visitAdd(Add a);
+                   8
+                   9       R visitMul(Mul m);
+                  10   }
+
+
+ R: what the job returns
+ Why not show() in each node? Each new job edits every node
+                                                                            22
+Put the node before the dot
+                                                                Sheet: block N
+
+
+
+    2   public interface Expr {
+    3       /** @return what v's method for this node's kind returns */
+    4       <R> R accept(ExprVisitor<R> v);
+    5   }
+
+               11   public <R> R accept(ExprVisitor<R> v) {
+               12       return v.visitAdd(this);
+               13   }
+
+
+ Each node class gains accept, calling its own kind's method
+
+
+                                                                                 23
+A job is a visitor
+                                                               Sheet: block O
+
+
+
+          2   public class Show implements ExprVisitor<String> {
+                  ...
+         11       public String visitAdd(Add a) {
+         12           return "(" + a.left.accept(this) + " + "
+         13               + a.right.accept(this) + ")";
+         14       }
+
+
+ Eval is the same shape, returning an Integer
+
+
+
+
+                                                                                24
+What does Tree print?
+                                                                Sheet: block L
+
+
+
+    6   Expr e = new Add(new Mul(new Num(2), new Var("x")), new Num(1));
+    7   System.out.println(e.accept(new Show()));
+    8   System.out.println(e.accept(new Eval(Map.of("x", 5))));
+
+
+$ java Tree
+((2 * x) + 1)
+11
+
+ Two dispatches: on the node, then on the visitor
+
+
+                                                                                 25
+The pattern: visitor
+ A visitor does one job, with a method for each kind of node
+ Name: visitor. Show and Eval are two
+ Problem: many jobs on a few kinds of node
+ Solution: a method per kind in an interface; accept calls it
+ Gains: a new job is one class; no node changes
+ Costs: a new kind changes every visitor
+
+
+                                                                26
+Half sheet, question 2
+A new kind of node, Sub, adds visitSub to ExprVisitor.
+Which classes does the compiler make us change?
+What mistake in them can it still not catch?
+
+
+
+
+                                                         27
+A fifth kind, with a visitor
+                          11   R visitSub(Sub s);
+
+
+$ javac *.java
+Eval.java:4: error: Eval is not abstract and does not
+    override abstract method visitSub(Sub) in ExprVisitor
+Show.java:2: error: Show is not abstract and does not
+    override abstract method visitSub(Sub) in ExprVisitor
+⋮
+
+
+
+
+                                                            28
+What javac checks about a visitor
+ Checked: every visitor has each method of ExprVisitor
+ Not checked: that a visitor visits every child
+ We read: each visitor, one method per kind
+
+
+
+
+                                                         29
+Today's patterns
+ Both: a call through an interface picks the code
+ observer: javac checks each is a QueueObserver
+   not that the subject finishes its change first
+ visitor: javac checks each method of ExprVisitor
+   not that a visitor visits every child
+ iterator, a third behavioral pattern: in today's notes
+
+
+                                                          30
+Three kinds of pattern
+   Creational                       Structural     Behavioral
+
+       static factory method           adapter        observer
+       Factory Method                  decorator      visitor
+       singleton                       proxy
+       interning
+       builder
+November 18   November 20   today
+
+                                                                 31
+Coming up
+ Friday: usability; Homework 4 due, 11:59pm
+ Next week: floating point, Dafny, and a victory lap
+   Tuesday's section: exam review
+   project due Friday, December 11, 11:59pm
+ Final exam: Tuesday, December 15, 12:30
+ Hand in your half sheet at the door
+
+
+                                                       32
+

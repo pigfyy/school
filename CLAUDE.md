@@ -25,8 +25,9 @@ site/                       the website's sources, in TypeScript: pages name the
     grader.ts               every answer type (exact math, Big-O, output, yes/no, …); see the header for types
     store.ts                saved answers: localStorage + PUT/GET /api/state/<course>/<week>; the rail's sign-in line
     content.ts, api.ts      types only: content shapes several weeks' sims share, and the API as the browser sees it
-    anim.ts, anim.css       animated scenes (tabs calling servers over wires, step by step); a week's scenes.ts builds
-                            them and its week.ts calls Anim.start (CSE 331 weeks 9 and 10)
+    anim.ts, anim.css       animated scenes (boxes calling each other over wires, step by step, with a slider through
+                            each step); a week's scenes.ts builds them and its week.ts calls Anim.start (CSE 331 weeks
+                            9 and 10)
     board.ts, board.css     animated pictures of arrays, trees and timelines in the same frame: values fly between
                             boxes; a week's scenes.ts builds them and week.ts calls Board.start (CSE 332 week 8)
     base.css fonts/ katex/  house style (CSE 332 week 2 purple), Fraunces/Public Sans/JetBrains Mono, KaTeX

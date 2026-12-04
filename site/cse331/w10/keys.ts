@@ -8,6 +8,8 @@ import type { AnswerSpec, Misconception } from "../../core/grader.ts";
 const m = (when: string, kind: string, message: string): Misconception => ({ when, kind, message });
 const choice = (answer: string, misconceptions: Misconception[] = []): AnswerSpec => ({ type: "choice", answer, misconceptions });
 const yesno = (answer: string, misconceptions: Misconception[] = []): AnswerSpec => ({ type: "yesno", answer, misconceptions });
+const int = (answer: string, misconceptions: Misconception[] = []): AnswerSpec => ({ type: "int", answer, misconceptions });
+const said = (n: string, message: string) => m(n, `said-${n}`, message);
 const no = (message: string) => [m("no", "said-no", message)];
 const yes = (message: string) => [m("yes", "said-yes", message)];
 const trap = (answer: string, others: Record<string, string>) => choice(answer, Object.entries(others).map(([w, msg]) => m(w, `trap-${w}`, msg)));
@@ -75,5 +77,69 @@ export const keys: Keys = {
   "cse331-w10-l23-trap-health.p": trap("sometimes", { always: "A full disk still gets 200, and the claim can change a minute later.", never: "Usually a 200 does come before a saved post." }),
   "cse331-w10-l23-trap-copies.p": trap("sometimes", { always: "What if each copy keeps its own copy of the book in memory?", never: "Stateless copies, posts sent one at a time: is anything lost?" }),
   "cse331-w10-l23-trap-refactor.p": trap("sometimes", { always: "What does String.join(\"\\n\", messages) + \"\\n\" return for no messages, and what do the tests try?", never: "A StringBuilder in text() returns the same string for every list." }),
+
+  /* ================================================================ Lecture 24 */
+  "cse331-w10-l24-qc-guess-paged": yesno("no", yes("door holds the ScreenQueue. Does any call through door reach the PagerQueue?")),
+  // the observer
+  "cse331-w10-l24-qc-moveline": choice("door", [
+    m("assign", "rewrap-assign", "Then queue holds the ScreenQueue again. Does anything still hold the PagerQueue?"),
+    m("none", "rewrap-next", "PagerQueue's join pages too, after the change. Which calls reach it?"),
+  ]),
+  "cse331-w10-l24-qc-latecounter": int("2", [
+    said("3", "register's promise: told of each change from now on. Was ada's join before it, or after?"),
+    said("0", "door and queue hold one ObservedQueue. Whose list is the Counter on?"),
+  ]),
+  "cse331-w10-l24-qc-behind": choice("adabob", [
+    m("bob", "tellfirst-after", "This copy tells before inner.next(). Who is still waiting at that moment?"),
+    m("ada", "tellfirst-join", "Both joins have finished before next starts. Who is waiting then?"),
+  ]),
+  // the visitor
+  "cse331-w10-l24-qc-subwho": choice("run", [
+    m("javac", "chain-javac", "Every instanceof in eval still compiles. What would javac object to?"),
+    m("never", "chain-zero", "Read eval's last line. What does it do with a kind it doesn't know?"),
+  ]),
+  "cse331-w10-l24-qc-picks": choice("marks", [
+    m("nums", "overload-runtime", "javac chose the show for a.left as it compiled. What is a.left declared as?"),
+    m("one", "overload-arg", "This argument is declared an Add. Which show takes an Add?"),
+  ]),
+  "cse331-w10-l24-qc-accepts": int("5", [
+    said("2", "Num and Var nodes have accept too, and visitMul calls theirs. Count every node."),
+    said("1", "visitAdd calls a.left.accept(this). Is that an accept?"),
+  ]),
+  "cse331-w10-l24-qc-newjob": choice("one", [
+    m("nodes", "visitor-nodes", "Each node's accept takes any ExprVisitor. Does a new visitor need a new accept?"),
+    m("visitors", "visitor-kind", "That's the cost of a new kind. Count is a new job: does ExprVisitor gain a method?"),
+  ]),
+  "cse331-w10-l24-qc-evaltwice": choice("20", [
+    m("11", "eval-right", "a.right is never accepted. What is a.left's value, twice?"),
+    m("refuse", "eval-javac", "Every method of ExprVisitor is still there. What would javac object to?"),
+  ]),
+  // the iterator
+  "cse331-w10-l24-qc-walkagain": choice("nothing", [
+    m("same", "walk-again", "The first walk called HelpQueue's next twice. What is left in the queue?"),
+    m("throws", "walk-throws", "for calls hasNext first. What does it return for an empty queue?"),
+  ]),
+  // practice
+  "cse331-w10-l24-p-counts.early": int("3", [said("2", "early was registered before ada joined. Count every change after that.")]),
+  "cse331-w10-l24-p-counts.late": int("2", [
+    said("1", "late is on the list twice. How many times does tell call it for one change?"),
+    said("3", "late was registered after both joins. Which changes come after?"),
+  ]),
+  "cse331-w10-l24-p-wrapreg.wrapped": int("2", [said("3", "door holds the ListQueue itself. Does ada's join pass through the CountQueue?")]),
+  "cse331-w10-l24-p-wrapreg.registered": int("3", [said("2", "door and queue hold one ObservedQueue. Does ada's join reach the counter?")]),
+  "cse331-w10-l24-p-wrapreg.which": choice("observer", [
+    m("decorator", "wrap-reach", "In the first program, was ada's join through door counted?"),
+    m("both", "wrap-both", "Compare the two counts. Did both reach door's join?"),
+  ]),
+  "cse331-w10-l24-p-count.compiles": yesno("yes", no("javac checks that Count has each method ExprVisitor declares. Is one missing?")),
+  "cse331-w10-l24-p-count.value": int("4", [said("5", "Follow visitMul: which child does it never accept?")]),
+  "cse331-w10-l24-p-count.sub": yesno("no", yes("ExprVisitor now declares visitSub. Does Count write it?")),
+  "cse331-w10-l24-p-names.first": choice("expr", [m("num", "names-dispatch", "An overload is chosen as javac compiles. What is e declared as?")]),
+  "cse331-w10-l24-p-names.second": choice("num", [m("expr", "names-decl", "n is declared a Num. Which name takes a Num?")]),
+  "cse331-w10-l24-p-names.third": choice("num", [m("expr", "names-visit", "e.accept is chosen as it runs, by the object's class. Which accept runs?")]),
+  "cse331-w10-l24-trap-told.p": trap("sometimes", { always: "What about the changes before its register?", never: "Registered before a change, is it told of it?" }),
+  "cse331-w10-l24-trap-wrap.p": trap("never", { always: "In Rewrapped, did door's joins reach the PagerQueue?", sometimes: "Wrapping makes a new object. What does the old reference still name?" }),
+  "cse331-w10-l24-trap-newkind.p": trap("sometimes", { always: "What if the new kind's accept returns null, and ExprVisitor never gains its method?", never: "With visitSub in ExprVisitor, what did javac say about Eval and Show?" }),
+  "cse331-w10-l24-trap-walk.p": trap("sometimes", { always: "What did walking a SelfQueue do to it?", never: "Did WalkQueue's walk change the queue?" }),
 };
 (globalThis.WEEK ||= {}).keys = keys;

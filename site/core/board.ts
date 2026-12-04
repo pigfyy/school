@@ -1,5 +1,5 @@
 /* Board scenes (window.Board): pictures that move, for arrays, trees and timelines. Shares the look of core/anim.ts
-   (anim.css: the numbered step title, one line under it, the takeaway, the bar and dots); the picture is one SVG.
+   (anim.css: the numbered step title, one line under it, the takeaway, the bar, dots and slider); the picture is one SVG.
    A week's scenes file builds each scene as a function of the width, (narrow) => Board, so text stays readable on a
    phone; its week.ts calls Board.start(api, scenes), and each div.scene[data-scene=<id>] on a page plays scenes[id].
    The page links core/anim.css and core/board.css.
