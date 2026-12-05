@@ -1,0 +1,624 @@
+<!doctype html>
+<!--
+  CSE 332 (26au) · Week 9 (Mon Nov 23 – Fri Nov 27, Thanksgiving week). Built with the course-teaching-site skill from
+  week 8's page. Sources (materials/cse332/w09/): Lecture 21 Synchronization 1: Locks (slides), calendar. No lecture on
+  Wed Nov 25; no section this week. Each lesson page is one animated picture drawn from sim.ts's scheduler;
+  checks/cse332/w09/verify.ts replays every scene and checks every computed answer against every schedule.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSE 332 week 9</title>
+<link rel="stylesheet" href="../../core/fonts.css">
+<link rel="stylesheet" href="../../core/base.css">
+<link rel="stylesheet" href="../../core/katex/katex.min.css">
+<link rel="stylesheet" href="../../core/anim.css">
+<link rel="stylesheet" href="../../core/board.css">
+<link rel="stylesheet" href="week.css">
+<link rel="icon" href="../../favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="../../favicon.png" sizes="512x512">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png" sizes="180x180">
+</head>
+<body data-course="cse332" data-week="w09">
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+
+<nav class="rail" aria-label="Week 9 modules">
+  <div class="rail-top">
+    <a class="brand" href="#home"><span class="brand-kicker">CSE 332 · week 9</span>Locks<small>interleavings · mutual exclusion · synchronized</small></a>
+    <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
+  </div>
+  <div class="rail-body" id="rail-body">
+    <div>
+      <h2>Lecture 21: Locks <span class="today" data-date="2026-11-23">Mon Nov 23</span></h2>
+      <ol class="modules">
+        <li><a href="#l21-code" target="_blank" rel="noopener">Lecture 21 code ↗</a></li>
+        <li><a href="#l21-goals">What this lecture is for</a></li>
+        <li><a href="#l21-queue">Two threads, one queue</a></li>
+        <li><a href="#l21-bank">Two withdrawals, one balance</a></li>
+        <li><a href="#l21-lock">A lock: one thread at a time</a></li>
+        <li><a href="#l21-reentrant">A lock its holder can take again</a></li>
+        <li><a href="#l21-sync">synchronized</a></li>
+        <li><a href="#l21-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>No class</h2>
+      <ul class="later-list">
+        <li><span>Wed Nov 25</span><em>no lecture</em></li>
+        <li><span>Thu Nov 26 · Thanksgiving</span><em>no section</em></li>
+        <li><span>Fri Nov 27 · Native American Heritage Day</span><em>no class</em></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Due</h2>
+      <ul class="later-list">
+        <li><span>Mon Nov 23 · EX9 MSTs</span><em><a href="https://courses.cs.washington.edu/courses/cse332/26au/tasks.html" target="_blank" rel="noopener">tasks page</a></em></li>
+        <li><span>Mon Nov 30 · EX10 ForkJoin</span><em><a href="https://courses.cs.washington.edu/courses/cse332/26au/tasks.html" target="_blank" rel="noopener">tasks page</a></em></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Reference</h2>
+      <ul class="plain-links">
+        <li><a href="#home">Week overview</a></li>
+        <li><a href="#readings">Readings</a></li>
+        <li><a href="#cheatsheet">Cheat sheet</a></li>
+      </ul>
+    </div>
+    <p class="rail-foot"><kbd>←</kbd> <kbd>→</kbd> modules · <kbd>N</kbd> next step · <kbd>H</kbd> next hint</p>
+  </div>
+</nav>
+
+<main id="main">
+
+<!-- ================================================================ HOME -->
+<section class="page" id="home" data-title="Week overview">
+  <div class="hero">
+    <p class="kicker">Lecture 21 · <span data-date="2026-11-23" data-plain>Mon Nov 23</span></p>
+    <h1>Two withdrawals, <em>one</em> balance</h1>
+    <p class="lede question">An account holds 150. One thread withdraws 100 while another withdraws 75. Each method is correct on its own. How can both succeed, and the balance still read 50?</p>
+  </div>
+  <div class="prose">
+    <p>Threads share the heap, and the scheduler can pause a thread between any two steps. <a href="#l21-bank">Two withdrawals, one balance</a> plays the order that loses an update; <a href="#l21-lock">A lock</a> shows how to let only one thread in at a time.</p>
+  </div>
+
+  <h2>This week</h2>
+  <div class="week">
+    <a href="#l21-goals" class="day"><strong>Mon, Nov 23</strong><span class="tag-today" data-date="2026-11-23">Today</span><span>Lecture 21: Synchronization 1 (Locks)</span><span>Interleavings, mutual exclusion, the lock ADT, re-entrant locks, synchronized. Grossman 6.</span></a>
+    <div class="day later"><span class="when">Wed, Nov 25</span><strong>No lecture</strong><span>Thanksgiving week.</span></div>
+    <div class="day later"><span class="when">Thu–Fri, Nov 26–27</span><strong>No section, no class</strong><span>Thanksgiving Day and Native American Heritage Day.</span></div>
+  </div>
+
+  <h2>Due</h2>
+  <div class="table-wrap">
+  <table class="plain due">
+    <tr><th>Mon Nov 23</th><td>EX9 MSTs</td></tr>
+    <tr><th>Mon Nov 30</th><td>EX10 ForkJoin</td></tr>
+  </table>
+  </div>
+  <p class="note">Exercises are graded work, so this site lists their dates only.</p>
+
+  <h2>How to use this site</h2>
+  <div class="prose">
+    <ul>
+      <li>Each lesson page is one animated picture. Press Next for the next step; drag the bar under the picture to go back and forth inside a step.</li>
+      <li>Thread 1 is blue and thread 2 is orange. A lit line is where that thread is; a red line is where it waits or threw.</li>
+      <li>Each practice page ends with traps: almost-true statements to call always, sometimes or never.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ L21: GOALS -->
+<section class="page" id="l21-goals" data-title="What Lecture 21 is for">
+  <p class="where">Lecture 21 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span> · Locks</p>
+  <a class="code-tab" href="#l21-code" target="_blank" rel="noopener">Open the Lecture 21 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>What this lecture is for</h1>
+  <p class="lede">When threads share an object and the scheduler can pause any of them at any moment, how do you make one method run without another thread getting in the middle?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>Interleaving.</strong> The order in which two threads' steps happen. A thread can be paused between any two lines, or inside one.</li>
+    <li><strong>Mutual exclusion.</strong> While one thread is in a critical section, every other thread that wants in must wait.</li>
+    <li><strong>The lock ADT.</strong> <code>acquire</code> takes a free lock and marks it held in one step that can't be split; <code>release</code> frees it.</li>
+    <li><strong>Re-entrant locks.</strong> The holder can acquire again; the lock counts the layers.</li>
+    <li><strong>synchronized.</strong> Java's re-entrant lock on any object, released at <code>}</code> however the block ends.</li>
+  </ul>
+
+  <div class="check" data-id="cse332-w9-l21-qc-guess">
+    <p>Guess first (<a href="#l21-bank">Two withdrawals, one balance</a> answers it): an account holds 150. Thread 1 calls <code>withdraw(100)</code> and thread 2 calls <code>withdraw(75)</code>, each reading the balance, testing it, then writing it. Can both calls succeed?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w9-l21-qc-guess"> Yes, if both read 150 before either writes<span class="why" hidden>Right: both tests see 150, both pass, and the last write wins. 175 is paid out of 150.</span></label>
+      <label><input type="radio" name="cse332-w9-l21-qc-guess"> No: whichever runs second sees too little and throws<span class="why" hidden>That's true when one call finishes before the other starts. But the second thread can read the balance before the first one writes.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#l21-queue">Two threads, one queue</a></li>
+    <li><a href="#l21-bank">Two withdrawals, one balance</a></li>
+    <li><a href="#l21-lock">A lock: one thread at a time</a></li>
+    <li><a href="#l21-reentrant">A lock its holder can take again</a></li>
+    <li><a href="#l21-sync">synchronized</a></li>
+  </ol>
+  <p class="line">Then <a href="#l21-practice">Lecture 21 practice</a>.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L21: QUEUE -->
+<section class="page" id="l21-queue" data-title="Two threads, one queue">
+  <p class="where">Lecture 21 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l21-code" target="_blank" rel="noopener">Open the Lecture 21 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Two threads, one queue</h1>
+  <div class="scene" data-scene="queue"></div>
+
+  <div class="check" data-id="cse332-w9-l21-qc-q21">
+    <p>Quick check: the same empty queue, but thread 2 runs all of <code>enqueue(2)</code> before thread 1 begins <code>enqueue(1)</code>. What does the queue hold, front to back?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w9-l21-qc-q21"> 2, then 1<span class="why" hidden>Right: thread 1 finds back pointing at node 2, so it takes the else branch and links node 1 after it.</span></label>
+      <label><input type="radio" name="cse332-w9-l21-qc-q21"> 1 only<span class="why" hidden>Node 2 is lost only when thread 1 tests back == null before thread 2 sets back.</span></label>
+      <label><input type="radio" name="cse332-w9-l21-qc-q21"> 1, then 2<span class="why" hidden>The queue keeps the order of the enqueues. Thread 2's ran first.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w9-l21-qc-qwhere">
+    <p>Quick check: node 2 was lost because thread 1 was paused between which two of its steps?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w9-l21-qc-qwhere"> Testing <code>back == null</code> and <code>back = new Node(x)</code><span class="why" hidden>Right: thread 1 decided "empty", then acted on that decision after thread 2 had made it false.</span></label>
+      <label><input type="radio" name="cse332-w9-l21-qc-qwhere"> <code>back = new Node(x)</code> and <code>front = back</code><span class="why" hidden>By then the damage is done: back already points past node 2. The stale decision came earlier.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L21: BANK -->
+<section class="page" id="l21-bank" data-title="Two withdrawals, one balance">
+  <p class="where">Lecture 21 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l21-code" target="_blank" rel="noopener">Open the Lecture 21 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Two withdrawals, one balance</h1>
+  <div class="scene" data-scene="bank"></div>
+
+  <div class="check" data-id="cse332-w9-l21-qc-200" data-grader="exact" data-answer="80" data-miscon='{"30":"one-at-a-time","150":"first-writer"}'>
+    <p>Quick check: the version with <code>b</code>. The balance is 200; thread 1 calls <code>withdraw(50)</code> and thread 2 calls <code>withdraw(120)</code>. Both read 200 before either writes, and thread 2 writes last. What is the balance at the end?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w9-l21-qc-neg">
+    <p>Quick check: the version without <code>b</code>, which tests <code>amount &gt; getBalance()</code> and then calls <code>setBalance(getBalance() - amount)</code>. The balance is 150 and both threads call <code>withdraw(100)</code>. Can the balance end below 0?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w9-l21-qc-neg"> Yes: both tests can see 150 before either writes<span class="why" hidden>Right: then 150 − 100 = 50, and the second write reads 50: 50 − 100 = −50.</span></label>
+      <label><input type="radio" name="cse332-w9-l21-qc-neg"> No: the test runs right before the write<span class="why" hidden>"Right before" is still two steps. The other thread can run between them.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L21: LOCK -->
+<section class="page" id="l21-lock" data-title="A lock: one thread at a time">
+  <p class="where">Lecture 21 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l21-code" target="_blank" rel="noopener">Open the Lecture 21 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>A lock: one thread at a time</h1>
+  <div class="scene" data-scene="lock"></div>
+
+  <div class="check" data-id="cse332-w9-l21-qc-fin">
+    <p>Quick check: the try / finally version. The balance is 150 and a thread calls <code>withdraw(500)</code>, which throws. Is <code>lk</code> held after the call?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w9-l21-qc-fin"> No: finally released it<span class="why" hidden>Right: the finally block runs when the exception leaves the try block.</span></label>
+      <label><input type="radio" name="cse332-w9-l21-qc-fin"> Yes: the throw skipped the release<span class="why" hidden>That's the version without finally. A finally block runs however the try block ends.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w9-l21-qc-close">
+    <p>Quick check: closeAccount now also does <code>lk.acquire()</code> first and releases in finally. Can it still run between withdraw's read and write?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w9-l21-qc-close"> No: it waits until withdraw releases lk<span class="why" hidden>Right: both methods take the same lock, so their critical sections can't overlap.</span></label>
+      <label><input type="radio" name="cse332-w9-l21-qc-close"> Yes: it's a different method<span class="why" hidden>A lock doesn't care which method takes it. Whoever holds lk shuts out every other acquire of lk.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L21: REENTRANT -->
+<section class="page" id="l21-reentrant" data-title="A lock its holder can take again">
+  <p class="where">Lecture 21 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l21-code" target="_blank" rel="noopener">Open the Lecture 21 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>A lock its holder can take again</h1>
+  <div class="scene" data-scene="reentrant"></div>
+
+  <div class="check" data-id="cse332-w9-l21-qc-depth" data-grader="exact" data-answer="2" data-miscon='{"3":"count-from-1"}'>
+    <p>Quick check: synchronized <code>f()</code> calls synchronized <code>g()</code> on the same object, and <code>g()</code> calls synchronized <code>h()</code> on it too. With the lecture's count (0 when the lock is first taken), what is the count while <code>h</code> runs?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w9-l21-qc-other">
+    <p>Quick check: thread 1 holds a re-entrant lock with count 1. Thread 2 calls acquire on it. What happens?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w9-l21-qc-other"> Thread 2 waits until the count is back to 0 and thread 1 releases<span class="why" hidden>Right: re-entrant only lets the holder in again. Everyone else still waits.</span></label>
+      <label><input type="radio" name="cse332-w9-l21-qc-other"> Thread 2 gets in and the count goes to 2<span class="why" hidden>Only the thread that holds the lock can add a layer.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L21: SYNC -->
+<section class="page" id="l21-sync" data-title="synchronized">
+  <p class="where">Lecture 21 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l21-code" target="_blank" rel="noopener">Open the Lecture 21 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>synchronized</h1>
+  <div class="scene" data-scene="sync"></div>
+
+  <div class="check" data-id="cse332-w9-l21-qc-two">
+    <p>Quick check: <code>withdraw</code> is a synchronized method. Thread 1 calls <code>a.withdraw(10)</code> while thread 2 calls <code>b.withdraw(10)</code> on a different account. Does thread 2 wait for thread 1?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w9-l21-qc-two"> No: each account is its own lock<span class="why" hidden>Right: a synchronized method locks this, and a and b are different objects.</span></label>
+      <label><input type="radio" name="cse332-w9-l21-qc-two"> Yes: only one thread can be in withdraw at a time<span class="why" hidden>synchronized locks the object, not the method. Two objects, two locks.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w9-l21-qc-int">
+    <p>Quick check: which of these does not compile as a lock?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w9-l21-qc-int"> <code>synchronized (balance) { … }</code> where balance is an <code>int</code><span class="why" hidden>Right: only objects can be locks. An int is a primitive.</span></label>
+      <label><input type="radio" name="cse332-w9-l21-qc-int"> <code>synchronized (lk) { … }</code> where lk is a <code>new Object()</code><span class="why" hidden>Any object can serve as a lock, even a plain Object.</span></label>
+      <label><input type="radio" name="cse332-w9-l21-qc-int"> <code>synchronized (this) { … }</code><span class="why" hidden>this is an object, so it can be a lock. A synchronized method uses exactly this one.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L21: PRACTICE -->
+<section class="page" id="l21-practice" data-title="Lecture 21 practice">
+  <p class="where">Lecture 21 · <span class="today-chip" data-date="2026-11-23">Mon Nov 23</span></p>
+  <a class="code-tab" href="#l21-code" target="_blank" rel="noopener">Open the Lecture 21 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Lecture 21 practice</h1>
+  <div class="prose"><p>Small made-up runs of the lecture's code, then traps. In each, a thread can be paused between any two of its steps. Each part checks on its own.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Interleavings</h2>
+  <p class="note">Lesson: <a href="#l21-bank">Two withdrawals, one balance</a></p>
+  <article class="task" data-id="cse332-w9-l21-orders" data-part-checks>
+    <h2>1. Every order of two withdrawals</h2>
+    <p class="prompt">The balance is 200. Thread 1 calls <code>withdraw(50)</code> and thread 2 calls <code>withdraw(120)</code>, no lock. Each runs these steps, and may be paused between any two:</p>
+    <pre class="code">int withdraw(int amount) {
+  int b = getBalance();          // step 1: read
+  if (amount &gt; b)                // step 2: test
+    throw new WithdrawTooLargeException();
+  setBalance(b - amount);        // step 3: write
+  return amount;
+}</pre>
+    <div class="answer-spec" data-part="seq" data-grader="exact" data-answer="30" data-label="the final balance when thread 1 runs whole, then thread 2"></div>
+    <div class="answer-spec" data-part="max" data-grader="exact" data-answer="150" data-miscon='{"200":"no-write"}' data-label="the largest final balance any order gives"></div>
+    <div class="answer-spec" data-part="n" data-grader="exact" data-answer="3" data-label="how many different final balances are possible"></div>
+    <ol class="hints">
+      <li>Either one read comes after the other thread's write (then the result is as if one ran first), or both reads see 200.</li>
+      <li>When both read 200, the balance ends as whichever thread wrote last left it.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>One after the other, in either order: \(200 - 50 = 150\), then \(150 - 120 = 30\); or \(200 - 120 = 80\), then \(80 - 50 = 30\).</li>
+      <li>Both read 200, thread 1 writes last: \(200 - 50 = 150\). Thread 2 writes last: \(200 - 120 = 80\).</li>
+      <li class="answer">30; 150; three balances: 30, 80 and 150.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w9-l21-count" data-part-checks>
+    <h2>2. Two counters, two increments each</h2>
+    <p class="prompt"><code>count</code> starts at 0. Two threads each run this twice, with no lock:</p>
+    <pre class="code">int x = count;   // read
+count = x + 1;   // write</pre>
+    <div class="answer-spec" data-part="max" data-grader="exact" data-answer="4" data-label="the largest final count"></div>
+    <div class="answer-spec" data-part="min" data-grader="exact" data-answer="2" data-miscon='{"4":"no-overlap","1":"all-lost"}' data-label="the smallest final count"></div>
+    <ol class="hints">
+      <li>An increment is lost when the other thread writes between its read and its write.</li>
+      <li>A thread's second read comes after its own first write. Can its first write still be undone later?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>No overlap: every increment lands, 4.</li>
+      <li>Smallest: T1 reads 0. T2 increments twice: 2. T1 writes 1. T2 reads 1. T1 reads 1, writes 2. T2 writes 2. Count 2.</li>
+      <li>It can't be 1: the last write is a second increment, and that thread's second read saw at least its own first write, 1.</li>
+      <li class="answer">4; 2.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Locks</h2>
+  <p class="note">Lesson: <a href="#l21-lock">A lock: one thread at a time</a></p>
+  <article class="task" data-id="cse332-w9-l21-busy" data-part-checks>
+    <h2>3. The busy flag</h2>
+    <p class="prompt">The lecture's first attempt at mutual exclusion, with <code>busy</code> starting false:</p>
+    <pre class="code">int withdraw(int amount) {
+  while (busy) { /* wait until not busy */ }
+  busy = true;
+  int b = getBalance();
+  if (amount &gt; b)
+    throw new WithdrawTooLargeException();
+  setBalance(b - amount);
+  busy = false;
+  return amount;
+}</pre>
+    <div class="answer-spec" data-part="both" data-grader="yesno" data-answer="yes" data-label="Can two threads both be between busy = true and busy = false at once?"></div>
+    <div class="answer-spec" data-part="why" data-grader="choice" data-answer="split" data-options="split:Another thread can run between the while test and busy = true|spin:A thread spinning in the while loop never stops|flag:busy is a Boolean object, not a boolean" data-label="Why"></div>
+    <ol class="hints"><li>Both threads can test busy while it is still false.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>T1 tests busy: false. T2 tests busy: false. T1 sets busy = true; T2 sets busy = true. Both are inside.</li>
+      <li class="answer">Yes. Testing and setting are two steps, and a lock's acquire makes them one.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w9-l21-throw" data-part-checks>
+    <h2>4. A lock that is never released</h2>
+    <p class="prompt">The balance is 150, <code>lk</code> is free. Thread 1 calls <code>withdraw(500)</code>; later thread 2 calls <code>withdraw(10)</code>.</p>
+    <pre class="code">int withdraw(int amount) {
+  lk.acquire();
+  int b = getBalance();
+  if (amount &gt; b)
+    throw new WithdrawTooLargeException();
+  setBalance(b - amount);
+  lk.release();
+  return amount;
+}</pre>
+    <div class="answer-spec" data-part="held" data-grader="yesno" data-answer="yes" data-label="Is lk held after thread 1's call ends?"></div>
+    <div class="answer-spec" data-part="t2" data-grader="choice" data-answer="forever" data-options="forever:It waits forever at lk.acquire()|ok:It withdraws 10|throws:It throws" data-label="What happens to thread 2?"></div>
+    <div class="answer-spec" data-part="fix" data-grader="choice" data-answer="finally" data-options="finally:Wrap the body in try and release in finally|before:Release before the test|twice:Call release in the catch of every caller" data-label="The lecture's fix"></div>
+    <ol class="hints"><li>An exception leaves the method at once, skipping every line after the throw.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>500 &gt; 150, so thread 1 throws before <code>lk.release()</code>. lk stays held by a thread that has finished.</li>
+      <li>Thread 2's acquire finds lk held and waits; nobody will ever release it.</li>
+      <li class="answer">Yes; it waits forever; try { … } finally { lk.release(); }.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Re-entrant locks and synchronized</h2>
+  <p class="note">Lessons: <a href="#l21-reentrant">A lock its holder can take again</a> · <a href="#l21-sync">synchronized</a></p>
+  <article class="task" data-id="cse332-w9-l21-layers" data-part-checks>
+    <h2>5. Count the layers</h2>
+    <p class="prompt">One thread calls <code>t.a()</code>; nobody else uses <code>t</code>. Every method is synchronized, so each takes the lock on <code>t</code>. The lecture's count is 0 when the lock goes from free to held.</p>
+    <pre class="code">class Tally {
+  synchronized void a() { b(); c(); }
+  synchronized void b() { }
+  synchronized void c() { b(); }
+}</pre>
+    <div class="answer-spec" data-part="inb" data-grader="exact" data-answer="1" data-miscon='{"2":"count-from-1"}' data-label="the count while a's call to b runs"></div>
+    <div class="answer-spec" data-part="inner" data-grader="exact" data-answer="2" data-miscon='{"3":"count-calls"}' data-label="the count while c's call to b runs"></div>
+    <div class="answer-spec" data-part="after" data-grader="choice" data-answer="free" data-options="free:Free|held:Held, count 0|held1:Held, count 1" data-label="The lock after a returns"></div>
+    <ol class="hints"><li>Each synchronized call adds 1 as it starts and takes 1 off as it returns; a release at 0 frees the lock.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>a takes the lock: count 0. a calls b: count 1. b returns: 0.</li>
+      <li>a calls c: 1. c calls b: 2. b returns: 1; c returns: 0.</li>
+      <li class="answer">1; 2; free (a's release at count 0 frees it).</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w9-l21-same" data-part-checks>
+    <h2>6. Which lock?</h2>
+    <p class="prompt">In <code>class Account</code>, which object does each of these lock? (a is an Account.)</p>
+    <pre class="code">synchronized void deposit(int x) { … }      // version 1
+void deposit(int x) { synchronized (this) { … } }   // version 2
+void deposit(int x) { synchronized (lk) { … } }     // version 3: lk is a field, new Object()</pre>
+    <div class="answer-spec" data-part="v1" data-grader="choice" data-answer="a" data-options="a:a itself|lk:a's lk object|class:The Account class" data-label="a.deposit(5), version 1"></div>
+    <div class="answer-spec" data-part="v2" data-grader="choice" data-answer="a" data-options="a:a itself|lk:a's lk object|class:The Account class" data-label="a.deposit(5), version 2"></div>
+    <div class="answer-spec" data-part="v3" data-grader="choice" data-answer="lk" data-options="a:a itself|lk:a's lk object|class:The Account class" data-label="a.deposit(5), version 3"></div>
+    <ol class="hints"><li>A synchronized method is synchronized (this) around its body.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Versions 1 and 2 are the same thing: they lock the account the method was called on.</li>
+      <li class="answer">a; a; a's lk.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements. Each one hides a condition.</p>
+  <article class="task" data-id="cse332-w9-l21-trap-reads" data-part-checks data-compact>
+    <h2>Two threads reading the same field at the same moment can corrupt it.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="never" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never: a read changes nothing. Trouble needs at least one write.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w9-l21-trap-stale" data-part-checks data-compact>
+    <h2>In the version with <code>b</code>, if both withdrawals read the balance before either writes, the final balance shows only one of them.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: each write is its own read minus its own amount, so the last write erases the other. (If one test fails, that one never writes, and only one shows anyway.)</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w9-l21-trap-holder" data-part-checks data-compact>
+    <h2>A thread that holds a re-entrant lock waits when it acquires that lock again.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="never" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never: the holder's acquire only adds 1 to the count. A plain (non-re-entrant) lock would wait forever.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w9-l21-trap-lock" data-part-checks data-compact>
+    <h2>Putting <code>lk.acquire()</code> and <code>lk.release()</code> around withdraw's body stops every lost update on the balance.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: only if every method that touches balance takes lk too. An unlocked closeAccount still runs between withdraw's read and write.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ READINGS -->
+<section class="page" id="readings" data-title="Readings">
+  <h1>Readings</h1>
+  <div class="prose"><p>The reading for the concurrency lectures is Dan Grossman's notes, <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/sophomoricParallelismAndConcurrency.pdf" target="_blank" rel="noopener">A Sophomoric Introduction to Shared-Memory Parallelism and Concurrency</a>.</p></div>
+  <div class="table-wrap">
+  <table class="plain">
+    <tr><th>Mon Nov 23 · Synchronization 1 (Locks)</th><td>Grossman 6. <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/slides/cse332-26au-lec21-Concurrency-1.pdf" target="_blank" rel="noopener">Slides (pdf)</a></td></tr>
+  </table>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ CHEAT SHEET -->
+<section class="page" id="cheatsheet" data-title="Cheat sheet">
+  <h1>Cheat sheet</h1>
+  <div class="cheat">
+    <section>
+      <h3>Shared memory</h3>
+      <p>Each thread has its own call stack, program counter and locals. Objects on the heap and static fields are shared. An interleaving is the order the threads' steps happen in; a thread can be paused between any two steps.</p>
+    </section>
+    <section>
+      <h3>Mutual exclusion</h3>
+      <p>A critical section is code only one thread may be in at a time. A flag you test and then set doesn't work: another thread runs between the test and the set.</p>
+    </section>
+    <section>
+      <h3>The lock ADT</h3>
+      <p>new: not held. acquire: if not held, mark held (one step that can't be split); if held, wait. release: mark not held. Release in <code>finally</code>, so a throw can't skip it.</p>
+    </section>
+    <section>
+      <h3>Re-entrant</h3>
+      <p>Remembers its holder and a count (0 when first taken). The holder's acquire adds 1 and doesn't wait; release takes 1 off, and at 0 frees the lock. Java: <code>ReentrantLock</code>, <code>lock()</code> / <code>unlock()</code>.</p>
+    </section>
+    <section>
+      <h3>synchronized</h3>
+      <p><code>synchronized (obj) { … }</code>: take obj's re-entrant lock at {, release at }, however it ends. Any object, no primitives. A synchronized method = <code>synchronized (this)</code> around its body.</p>
+    </section>
+    <section>
+      <h3>Which lock</h3>
+      <p>Every method that reads or writes a shared field must take the same lock. One lock per bank account: the account itself.</p>
+    </section>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L21: CODE -->
+<section class="page" id="l21-code" data-title="Lecture 21 code">
+  <p class="where">Lecture 21 · reference</p>
+  <h1>Lecture 21 code</h1>
+  <div class="prose"><p>The lecture's code in order: <a href="#l21c-queue">the shared queue</a> · <a href="#l21c-bank">BankAccount</a> · <a href="#l21c-busy">the busy flag</a> · <a href="#l21c-lock">with a lock</a> · <a href="#l21c-re">ReentrantLock</a> · <a href="#l21c-sync">synchronized</a>. (Small typos fixed: <code>–</code> is <code>-</code>.)</p></div>
+  <h2 id="l21c-queue">A linked queue's enqueue</h2>
+  <pre class="code listing" data-file="enqueue">enqueue(x) {
+  if (back == null) {
+    back = new Node(x);
+    front = back;
+  }
+  else {
+    back.next = new Node(x);
+    back = back.next;
+  }
+}</pre>
+  <h2 id="l21c-bank">BankAccount, correct with one thread</h2>
+  <pre class="code listing" data-file="BankAccount">class BankAccount {
+  private int balance = 0;
+  int getBalance() { return balance; }
+  void setBalance(int x) { balance = x; }
+  int withdraw(int amount) {
+    int b = getBalance();
+    if (amount &gt; b)
+      throw new WithdrawTooLargeException();
+    setBalance(b - amount);
+    return amount; }
+  // other operations like deposit, etc.
+}</pre>
+  <pre class="code listing" data-file="withdraw-no-b">int withdraw(int amount) {   // without the variable b: no better
+  if (amount &gt; getBalance())
+    throw new WithdrawTooLargeException();
+  setBalance(getBalance() - amount);
+  return amount; }</pre>
+  <h2 id="l21c-busy">The busy flag (doesn't work)</h2>
+  <pre class="code listing" data-file="busy">private Boolean busy = false;
+int withdraw(int amount) {
+  while (busy) { /* wait until not busy */ }
+  busy = true;
+  int b = getBalance();
+  if (amount &gt; b)
+    throw new WithdrawTooLargeException();
+  setBalance(b - amount);
+  busy = false;
+  return amount; }</pre>
+  <h2 id="l21c-lock">With a lock (the lecture's Lock ADT, not Java syntax)</h2>
+  <pre class="code listing" data-file="Lock">private Lock lk = new Lock();
+int withdraw(int amount) {   // almost correct: a throw skips release
+  lk.acquire();
+  int b = getBalance();
+  if (amount &gt; b)
+    throw new WithdrawTooLargeException();
+  setBalance(b - amount);
+  lk.release();
+  return amount; }
+
+int withdraw(int amount) {   // correct
+  try {
+    lk.acquire();
+    int b = getBalance();
+    if (amount &gt; b)
+      throw new WithdrawTooLargeException();
+    setBalance(b - amount);
+    return amount; }
+  finally { lk.release(); } }
+
+int closeAccount() {         // takes no lock: still interleaves with withdraw
+  int b = getBalance();
+  setBalance(0);
+  return b; }</pre>
+  <h2 id="l21c-re">Java's ReentrantLock</h2>
+  <pre class="code listing" data-file="ReentrantLock">import java.util.concurrent.locks.ReentrantLock;
+class BankAccount {
+  private int balance = 0;
+  private ReentrantLock lk = new ReentrantLock();
+  int setBalance(int x) {
+    try {
+      lk.lock();
+      balance = x; }
+    finally { lk.unlock(); } }
+  void withdraw(int amount) {
+    try {
+      lk.lock();
+      int b = getBalance();
+      if (amount &gt; b)
+        throw new WithdrawTooLargeException();
+      setBalance(b - amount); }
+    finally { lk.unlock(); } } }</pre>
+  <h2 id="l21c-sync">synchronized</h2>
+  <pre class="code listing" data-file="sync1">class BankAccount {   // version 1: a lock object
+  private int balance = 0;
+  private Object lk = new Object();
+  int getBalance() {
+    synchronized (lk) { return balance; } }
+  void setBalance(int x) {
+    synchronized (lk) { balance = x; } }
+  void withdraw(int amount) {
+    synchronized (lk) {
+      int b = getBalance();
+      if (amount &gt; b)
+        throw new Exception();
+      setBalance(b - amount); } }
+  // deposit would also use synchronized(lk)
+}</pre>
+  <pre class="code listing" data-file="sync-final">class BankAccount {   // final: synchronized methods (= synchronized (this))
+  private int balance = 0;
+  synchronized int getBalance() { return balance; }
+  synchronized void setBalance(int x) { balance = x; }
+  synchronized void withdraw(int amount) {
+    int b = getBalance();
+    if (amount &gt; b)
+      throw new WithdrawTooLargeException();
+    setBalance(b - amount); }
+  // other operations like deposit (which would use synchronized)
+}</pre>
+  <nav class="pager"></nav>
+</section>
+
+</main>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="../../core/katex/katex.min.js"></script>
+<script src="../../core/katex/contrib/auto-render.min.js"></script>
+<script src="../../courses.ts"></script>
+<script src="../../core/grader.ts"></script>
+<script src="../../core/store.ts"></script>
+<script src="sim.ts"></script>
+<script src="lanes.ts"></script>
+<script src="../../core/board.ts"></script>
+<script src="scenes.ts"></script>
+<script src="week.ts"></script>
+<script src="../../core/app.ts"></script>
+</body>
+</html>
