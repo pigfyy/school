@@ -412,15 +412,12 @@ const flat = (t: string) => t.replace(/\s+/g, " ").trim();
 }
 
 /* ---------------------------------------------------------------- 5b. Lecture 24: its programs, scenes and keys
-   The lecture's classes are in java/l24/ (queue/, tree/, visitor/, iter/), written from the notes. Each run is checked
-   against what the notes print, and each line a scene prints against a run. The classes a page adds (pre[data-l24];
-   main's statements in pre[data-l24-main]) are compiled with the lecture's, and each key is the run's answer. */
+   The pages teach on small made-up programs, whose classes are in java/l24/ (likes/, chain/, visit/, inbox/). Each
+   line a scene prints is checked against a run. The classes a page adds (pre[data-l24]; main's statements in
+   pre[data-l24-main]) are compiled with them, and each key is the run's answer. */
 if (!DUMP) {
-  const flat24 = flat(mat(L24N));
-  const says24 = (t: string) => ok("l24", flat24.includes(flat(t)), `the Lecture 24 notes say: ${t}`);
-  const printed = (cmd: string, out: string[]) => says24(`$ ${cmd} ${out.join(" ")}`);
   const scenes = readFileSync(join(root, "site/cse331/w10/scenes.ts"), "utf8");
-  const shown = (what: string, out: string[]) => { for (const l of out) ok("l24", scenes.includes(l), `the ${what} scene shows ${l}`); };
+  const shown = (what: string, out: string[]) => { for (const l of out) ok("l24", scenes.includes(`"${l}"`), `the ${what} scene shows ${l}`); };
   const pageCode = (attr: string, key: string) => {
     const all = [...new Set([...html.matchAll(new RegExp(`<pre class="code" data-not-lecture ${attr}="${key}">([\\s\\S]*?)</pre>`, "g"))].map((m) => ent(m[1])))];
     ok("l24", all.length === 1, `${attr}=${key}: ${all.length} different texts on the pages`);
@@ -428,11 +425,11 @@ if (!DUMP) {
   };
   const mainClass = (body: string) => `import java.util.*;\n\npublic class Main {\n    public static void main(String[] args) {\n${body.split("\n").map((l) => `        ${l}`).join("\n")}\n    }\n}\n`;
   const indent = (t: string) => t.split("\n").map((l) => (l ? `    ${l}` : l)).join("\n");
-  /** the lecture's classes in subs, each changed by edit (an empty text leaves the file out), and extra files (a
-      page shows a class without its imports: each gets java.util's) */
-  const l24 = (subs: string[], extra: Record<string, string> = {}, edit: (name: string, text: string) => string = (_, t) => t) => {
+  /** the classes in sub, each changed by edit (an empty text leaves the file out), and extra files (a page shows a
+      class without its imports: each gets java.util's) */
+  const l24 = (sub: string, extra: Record<string, string> = {}, edit: (name: string, text: string) => string = (_, t) => t) => {
     const dir = fresh(), names: string[] = [];
-    for (const sub of subs) for (const f of readdirSync(join(here, "java/l24", sub))) {
+    for (const f of readdirSync(join(here, "java/l24", sub))) {
       const text = edit(f.replace(/\.java$/, ""), readFileSync(join(here, "java/l24", sub, f), "utf8"));
       if (!text) continue;
       writeFileSync(join(dir, f), text); names.push(f);
@@ -444,119 +441,153 @@ if (!DUMP) {
   };
   const swap = (text: string, a: string, b: string) => { ok("l24", text.includes(a), `an edit finds: ${a.trim()}`); return text.replace(a, b); };
   const only = (name: string, f: (t: string) => string) => (n: string, t: string) => (n === name ? f(t) : t);
+  const edits = (fs: Record<string, (t: string) => string>) => (n: string, t: string) => (fs[n] ? fs[n](t) : t);
+  const runMain = (sub: string, body: string, extra: Record<string, string> = {}, edit?: (n: string, t: string) => string) => {
+    const b = l24(sub, { ...extra, Main: mainClass(body) }, edit);
+    ok("l24", b.ok, `a program on ${sub} compiles: ${b.err}`);
+    return b.run("Main").out;
+  };
 
-  // the observer: Rewrapped, Hour, a copy that tells first
-  const q = l24(["queue"]);
-  ok("l24", q.ok, `the queue classes compile: ${q.err}`);
-  const rw = q.run("Rewrapped").out, hour = q.run("Hour").out;
-  printed("java Rewrapped", rw); printed("java Hour", hour);
-  shown("rewrap", rw); shown("observer", hour);
-  keyIs("cse331-w10-l24-qc-guess-paged", yn(rw.includes("pager: ada, you're next")));
-  says24("A part of the program that already holds the queue never sees a wrapper added later.");
-  const WRAP = "        queue = new PagerQueue(queue);\n";
-  const moved = l24(["queue"], {}, only("Rewrapped", (t) => swap(swap(t, "        HelpQueue door = queue;\n", ""), WRAP, `${WRAP}        HelpQueue door = queue;\n`))).run("Rewrapped").out;
-  const reset = l24(["queue"], {}, only("Rewrapped", (t) => swap(t, WRAP, `${WRAP}        queue = door;\n`))).run("Rewrapped").out;
-  ok("l24", moved.includes("pager: ada, you're next") && !reset.some((l) => l.startsWith("pager:")), `moving door pages ada (${moved}); queue = door pages nobody (${reset})`);
-  keyIs("cse331-w10-l24-qc-moveline", moved.includes("pager: ada, you're next") ? "door" : "?");
+  // the observer: a wrapper added later, the list, a copy that tells first
+  const lk = l24("likes");
+  ok("l24", lk.ok, `the like classes compile: ${lk.err}`);
+  const later = lk.run("Later").out, post = lk.run("Post").out;
+  ok("l24", JSON.stringify(later) === '["likes: 1"]', `Later sends no email: ${later}`);
+  ok("l24", JSON.stringify(post) === '["badge: 1","email: like #1"]', `Post emails the author: ${post}`);
+  shown("rewrap", later); shown("observer", post);
+  const emailed = (out: string[]) => out.some((l) => l.startsWith("email:"));
+  keyIs("cse331-w10-l24-qc-guess-paged", yn(emailed(later)));
+  const MAKE = "        Button button = new Button(likes);\n", WRAP = "        likes = new EmailLikes(likes);\n", CLICK = "        button.click();\n";
+  const moved = l24("likes", {}, only("Later", (t) => swap(swap(t, MAKE, ""), WRAP, `${WRAP}${MAKE}`))).run("Later").out;
+  const again = l24("likes", {}, only("Later", (t) => swap(t, CLICK, `${WRAP}${CLICK}`))).run("Later").out;
+  ok("l24", emailed(moved) && !emailed(again), `making the button after the wrap emails (${moved}); wrapping twice doesn't (${again})`);
+  keyIs("cse331-w10-l24-qc-moveline", emailed(moved) && !emailed(again) ? "door" : "?");
   const counter = pageCode("data-l24", "Counter");
-  const late = l24(["queue"], { Counter: counter }, only("Hour", (t) => swap(swap(t, '        door.join("ada");\n', '        door.join("ada");\n        Counter counter = new Counter();\n        queue.register(counter);\n'),
-    "        queue.next();\n", "        queue.next();\n        System.out.println(counter.count);\n"))).run("Hour").out;
+  const late = l24("likes", { Counter: counter }, only("Post", (t) => swap(t, CLICK, `${CLICK}        Counter counter = new Counter();\n        likes.register(counter);\n${CLICK}${CLICK}        System.out.println(counter.seen);\n`))).run("Post").out;
   keyIs("cse331-w10-l24-qc-latecounter", late.at(-1));
-  ok("l24", flat(mat("text/lecture24-slides-pdf.txt")).includes("@effects o is told of each change from now on"), "register's spec, as the slides print it");
-  const tellFirst = (both: boolean) => l24(["queue"], {}, only("ObservedQueue", (t) => {
-    const x = swap(t, "        inner.join(netid);\n        tell();\n", "        tell();\n        inner.join(netid);\n");
-    return both ? swap(x, "        String netid = inner.next();\n        tell();\n", "        tell();\n        String netid = inner.next();\n") : x;
+  const tellFirst = (likes: number) => l24("likes", {}, edits({
+    ObservedLikes: (t) => swap(t, "        count++;\n        for (LikeObserver o : observers) {\n            o.changed(this);\n        }\n", "        for (LikeObserver o : observers) {\n            o.changed(this);\n        }\n        count++;\n"),
+    Twice: (t) => swap(t, "        likes.like();\n        likes.like();\n", "        likes.like();\n".repeat(likes)),
   }));
-  const tf = tellFirst(false);
+  const tf = tellFirst(2);
   ok("l24", tf.ok, "javac accepts the copy that tells first");
-  const tfOut = tf.run("Hour").out;
-  printed("java Hour", tfOut); shown("tellfirst", tfOut.filter((l) => l.startsWith("screen:")).slice(0, 2));
-  keyIs("cse331-w10-l24-qc-behind", tellFirst(true).run("Hour").out.filter((l) => l.startsWith("screen:")).at(-1) === "screen: [ada, bob]" ? "adabob" : "?");
+  const tfOut = tf.run("Twice").out;
+  ok("l24", JSON.stringify(tfOut) === '["badge: 0","badge: 1"]', `the copy's badge is a like behind: ${tfOut}`);
+  shown("tellfirst", tfOut);
+  ok("l24", JSON.stringify(lk.run("Twice").out) === '["badge: 1","badge: 2"]', "ObservedLikes itself counts, then tells");
+  keyIs("cse331-w10-l24-qc-behind", { "badge: 2": "two", "badge: 3": "three", "badge: 0": "zero" }[tellFirst(3).run("Twice").out.at(-1) ?? ""] ?? "?");
   // practice 1 and 2
-  const counts24 = l24(["queue"], { Counter: counter, Main: mainClass(pageCode("data-l24-main", "Counts")) }).run("Main").out[0]?.split(" ") ?? [];
+  const counts24 = runMain("likes", pageCode("data-l24-main", "Counts"), { Counter: counter })[0]?.split(" ") ?? [];
   keyIs("cse331-w10-l24-p-counts.early", counts24[0]);
   keyIs("cse331-w10-l24-p-counts.late", counts24[1]);
-  const wrapped = l24(["queue"], { CountQueue: pageCode("data-l24", "CountQueue"), Main: mainClass(pageCode("data-l24-main", "Wrapped")) }).run("Main").out[0];
-  const registered = l24(["queue"], { Counter: counter, Main: mainClass(pageCode("data-l24-main", "Registered")) }).run("Main").out[0];
+  const wrapped = runMain("likes", pageCode("data-l24-main", "Wrapped"), { CountLikes: pageCode("data-l24", "CountLikes") })[0];
+  const registered = runMain("likes", pageCode("data-l24-main", "Registered"), { Counter: counter })[0];
   keyIs("cse331-w10-l24-p-wrapreg.wrapped", wrapped);
   keyIs("cse331-w10-l24-p-wrapreg.registered", registered);
-  keyIs("cse331-w10-l24-p-wrapreg.which", Number(registered) === 3 && Number(wrapped) < 3 ? "observer" : "?");
-  keyIs("cse331-w10-l24-trap-told.p", late.at(-1) === "2" && hour.length === 5 ? "sometimes" : "?");
-  keyIs("cse331-w10-l24-trap-wrap.p", rw.includes("pager: ada, you're next") ? "?" : "never");
+  keyIs("cse331-w10-l24-p-wrapreg.which", Number(registered) === 3 && Number(wrapped) === 2 ? "observer" : "?");
+  keyIs("cse331-w10-l24-trap-told.p", counts24[1] === "2" && counts24[0] === "3" ? "sometimes" : "?");
+  keyIs("cse331-w10-l24-trap-wrap.p", emailed(later) ? "?" : "never");
 
-  // the visitor: the chain, Sub, overloading
-  const noOverload = (n: string, t: string) => (n === "Overload" ? "" : t);
-  const tr = l24(["tree"], {}, noOverload);
-  ok("l24", tr.ok, `the tree classes compile: ${tr.err}`);
-  shown("chain", tr.run("ChainTree").out.slice(0, 1));
-  const later = tr.run("Later");
-  ok("l24", /IllegalArgumentException: not a kind we know/.test(later.err), `Later throws: ${later.err}`);
-  says24('Exception in thread "main" java.lang.IllegalArgumentException: not a kind we know at Chain.show(Chain.java:13)');
-  const evalSub = l24(["tree"], { EvalSub: 'import java.util.*;\n\npublic class EvalSub {\n    public static void main(String[] args) {\n        System.out.println(Chain.eval(new Sub(new Var("x"), new Num(1)), Map.of("x", 5)));\n    }\n}\n' }, noOverload);
-  ok("l24", evalSub.ok, "eval on a Sub compiles");
-  keyIs("cse331-w10-l24-qc-subwho", /IllegalArgumentException/.test(evalSub.run("EvalSub").err) ? "run" : "?");
-  const ov = l24(["tree"]);
-  const ovMsg = /Overload\.java:\d+: error: ([^\n]*)/.exec(ov.err)?.[1];
-  ok("l24", !ov.ok && ovMsg === "no suitable method found for show(Expr)", `javac refuses Overload: ${ovMsg}`);
-  says24(`Overload.java:12: error: ${ovMsg}`);
-  const withExpr = l24(["tree"], { Picks: "public class Picks {\n    public static void main(String[] args) {\n        System.out.println(Overload.show(new Add(new Num(2), new Num(1))));\n    }\n}\n" },
-    only("Overload", (t) => t.replace(/}\s*$/, `\n${indent(pageCode("data-l24", "ShowExpr"))}\n}\n`)));
-  ok("l24", withExpr.ok, `Overload with show(Expr) compiles: ${withExpr.err}`);
-  const picked = withExpr.run("Picks").out[0];
-  keyIs("cse331-w10-l24-qc-picks", picked === "(? + ?)" ? "marks" : picked === "(2 + 1)" ? "nums" : "?");
+  // the visitor: the chain, Triangle, overloading
+  const noOverloads = (n: string, t: string) => (n === "Overloads" ? "" : t);
+  const ch = l24("chain", {}, noOverloads);
+  ok("l24", ch.ok, `the chain classes compile: ${ch.err}`);
+  const app = ch.run("App").out;
+  ok("l24", JSON.stringify(app) === '["4.0","3.14"]', `App prints the two areas: ${app}`);
+  shown("chain", app);
+  const tri = l24("chain", {}, (n, t) => (n === "Overloads" ? "" : n === "App" ? swap(t, "new Circle(1));", "new Circle(1),\n            new Triangle(4, 3));") : t));
+  ok("l24", tri.ok, "javac accepts area unchanged, with a Triangle in the list");
+  const triRun = tri.run("App");
+  ok("l24", JSON.stringify(triRun.out) === '["4.0","3.14"]' && /IllegalArgumentException: unknown shape/.test(triRun.err), `App throws at the Triangle: ${triRun.err}`);
+  shown("chain", ["  unknown shape"]);
+  const PERIM = '    static double perimeter(Shape s) {\n        if (s instanceof Square q) {\n            return 4 * q.side;\n        } else if (s instanceof Circle c) {\n            return 2 * 3.14 * c.r;\n        }\n        throw new IllegalArgumentException("unknown shape");\n    }\n\n';
+  const per = l24("chain", {}, (n, t) => (n === "Overloads" ? "" : n === "App" ? swap(swap(t, "    public static void main", `${PERIM}    public static void main`), "System.out.println(area(s));", "System.out.println(perimeter(s));") : t));
+  ok("l24", per.ok, "perimeter compiles");
+  const perTri = l24("chain", {}, (n, t) => (n === "Overloads" ? "" : n === "App" ? swap(swap(swap(t, "    public static void main", `${PERIM}    public static void main`), "System.out.println(area(s));", "System.out.println(perimeter(s));"), "new Circle(1));", "new Circle(1), new Triangle(4, 3));") : t));
+  ok("l24", perTri.ok, "perimeter compiles with a Triangle in the list");
+  keyIs("cse331-w10-l24-qc-subwho", /IllegalArgumentException/.test(perTri.run("App").err) ? "run" : "?");
+  const ov = l24("chain");
+  const ovMsg = /Overloads\.java:\d+: error: ([^\n]*)/.exec(ov.err)?.[1];
+  ok("l24", !ov.ok && ovMsg === "no suitable method found for area(Shape)", `javac refuses Overloads: ${ovMsg}`);
+  ok("l24", scenes.includes("no suitable method"), "the overload scene says no suitable method");
+  const withShape = l24("chain", {}, only("Overloads", (t) => swap(t, "    public static void main", `${indent(pageCode("data-l24", "AreaShape"))}\n\n    public static void main`)));
+  ok("l24", withShape.ok, `Overloads with area(Shape) compiles: ${withShape.err}`);
+  const picked = withShape.run("Overloads").out;
+  keyIs("cse331-w10-l24-qc-picks", JSON.stringify(picked) === '["0.0","0.0"]' ? "zeros" : JSON.stringify(picked) === '["4.0","3.14"]' ? "areas" : "?");
 
   // the visitor itself
-  const vi = l24(["visitor"]);
+  const vi = l24("visit");
   ok("l24", vi.ok, `the visitor classes compile: ${vi.err}`);
-  const tree = vi.run("Tree").out;
-  printed("java Tree", tree); shown("dispatch", tree.slice(0, 1));
-  const counted = l24(["visitor"], {}, (n, t) => (/^(Add|Mul|Num|Var)$/.test(n) ? swap(t, "        return v.visit", "        Tree.accepts++;\n        return v.visit")
-    : n === "Tree" ? swap(swap(t, "public class Tree {\n", "public class Tree {\n    static int accepts = 0;\n\n"), "        System.out.println(e.accept(new Eval", "        System.out.println(accepts);\n        System.out.println(e.accept(new Eval") : t)).run("Tree").out;
-  keyIs("cse331-w10-l24-qc-accepts", counted[1]);
-  const SUB = readFileSync(join(here, "java/l24/visitor/Add.java"), "utf8").replaceAll("Add", "Sub");
-  const withVisitSub = only("ExprVisitor", (t) => swap(t, "    R visitMul(Mul m);\n", "    R visitMul(Mul m);\n\n    R visitSub(Sub s);\n"));
-  const subbed = l24(["visitor"], { Sub: SUB }, withVisitSub);
-  const subErrs = [...subbed.err.matchAll(/error: (\w+) is not abstract and does not override abstract method visitSub\(Sub\) in ExprVisitor/g)].map((m) => m[1]).sort();
-  ok("l24", JSON.stringify(subErrs) === '["Eval","Show"]', `javac names Eval and Show: ${subErrs}`);
-  for (const c of subErrs) ok("l24", scenes.includes(`error: ${c} is not abstract and does not override abstract method visitSub(Sub) in ExprVisitor`), `the newkind scene quotes javac on ${c}`);
-  says24("Eval.java:4: error: Eval is not abstract and does not override abstract method visitSub(Sub) in ExprVisitor");
-  const ofTree = (cls: string) => `public class Run${cls} {\n    public static void main(String[] args) {\n        Expr e = new Add(new Mul(new Num(2), new Var("x")), new Num(1));\n        System.out.println(e.accept(new ${cls}()));\n    }\n}\n`;
-  const COUNT = "public class Count implements ExprVisitor<Integer> {\n    public Integer visitNum(Num n) {\n        return 1;\n    }\n\n    public Integer visitVar(Var v) {\n        return 1;\n    }\n\n    public Integer visitAdd(Add a) {\n        return 1 + a.left.accept(this) + a.right.accept(this);\n    }\n\n    public Integer visitMul(Mul m) {\n        return 1 + m.left.accept(this) + m.right.accept(this);\n    }\n}\n";
-  const job = l24(["visitor"], { Count: COUNT, RunCount: ofTree("Count") });
-  keyIs("cse331-w10-l24-qc-newjob", job.ok && job.run("RunCount").out[0] === "5" ? "one" : "?");
-  const twice = l24(["visitor"], {}, only("Show", (t) => swap(t, '            + a.right.accept(this) + ")";', '            + a.left.accept(this) + ")";')));
-  ok("l24", twice.ok, "javac accepts a visitAdd that reads a.left twice");
-  shown("skipchild", twice.run("Tree").out);
-  const et = l24(["visitor"], {}, only("Eval", (t) => swap(t, "    public Integer visitAdd(Add a) {\n        return a.left.accept(this) + a.right.accept(this);\n    }\n", `${indent(pageCode("data-l24", "EvalTwice"))}\n`)));
-  keyIs("cse331-w10-l24-qc-evaltwice", et.ok ? et.run("Tree").out[1] : "refuse");
-  const nullKind = l24(["visitor"], { Neg: "public class Neg implements Expr {\n    public <R> R accept(ExprVisitor<R> v) {\n        return null;\n    }\n}\n" });
+  const draw = vi.run("Draw").out;
+  ok("l24", draw[0] === "3.14", `Draw prints the Circle's area: ${draw}`);
+  shown("dispatch", draw.slice(0, 1));
+  const traced = l24("visit", { Main: mainClass("Shape s = new Square(2);\ns.accept(new Perimeter());") }, (n, t) =>
+    n === "Square" ? swap(t, "        return v.visitSquare(this);", '        System.out.println("Square.accept");\n        return v.visitSquare(this);')
+    : n === "Perimeter" ? swap(t, "        return 4 * q.side;", '        System.out.println("Perimeter.visitSquare");\n        return 4 * q.side;') : t).run("Main").out;
+  keyIs("cse331-w10-l24-qc-accepts", JSON.stringify(traced) === '["Square.accept","Perimeter.visitSquare"]' ? "both" : "?");
+  const TRI = "public class Triangle implements Shape {\n    public <R> R accept(ShapeVisitor<R> v) {\n        return v.visitTriangle(this);\n    }\n}\n";
+  const withVisitTri = only("ShapeVisitor", (t) => swap(t, "    R visitCircle(Circle c);\n", "    R visitCircle(Circle c);\n\n    R visitTriangle(Triangle t);\n"));
+  const trid = l24("visit", { Triangle: TRI }, withVisitTri);
+  const triErrs = [...trid.err.matchAll(/(\w+)\.java:(\d+): error: (\w+ is not abstract and does not override abstract method visitTriangle\(Triangle\) in ShapeVisitor)/g)];
+  ok("l24", JSON.stringify(triErrs.map((m) => m[1]).sort()) === '["Area","Perimeter"]', `javac names Area and Perimeter: ${trid.err}`);
+  for (const m of triErrs) ok("l24", m[3] === `${m[1]} is not abstract and does not override abstract method visitTriangle(Triangle) in ShapeVisitor` && m[2] === "1", `the newkind scene's err() says what javac says of ${m[1]}`);
+  ok("l24", scenes.includes('`${c}.java:1: error: ${c} is not abstract`, "  and does not override abstract method", "  visitTriangle(Triangle) in ShapeVisitor"'), "the newkind scene cuts javac's message as checked");
+  const NAME = 'public class Name implements ShapeVisitor<String> {\n    public String visitSquare(Square q) {\n        return "a square";\n    }\n\n    public String visitCircle(Circle c) {\n        return "a circle";\n    }\n}\n';
+  const job = l24("visit", { Name: NAME, Main: mainClass("System.out.println(new Circle(1).accept(new Name()));") });
+  keyIs("cse331-w10-l24-qc-newjob", job.ok && job.run("Main").out[0] === "a circle" ? "one" : "?");
+  const nullKind = l24("visit", { Triangle: "public class Triangle implements Shape {\n    public <R> R accept(ShapeVisitor<R> v) {\n        return null;\n    }\n}\n" });
   ok("l24", nullKind.ok, "a new kind whose accept returns null compiles");
-  says24("javac does not check that each new kind adds its method to ExprVisitor: a new kind whose accept returns null compiles.");
-  keyIs("cse331-w10-l24-trap-newkind.p", nullKind.ok && subErrs.length === 2 ? "sometimes" : "?");
+  keyIs("cse331-w10-l24-trap-newkind.p", nullKind.ok && triErrs.length === 2 ? "sometimes" : "?");
+
+  // a Group: the skipped child (each visitor gains visitGroup)
+  const GROUP = "public class Group implements Shape {\n    public final Shape first;\n    public final Shape second;\n\n    public Group(Shape first, Shape second) {\n        this.first = first;\n        this.second = second;\n    }\n\n    public <R> R accept(ShapeVisitor<R> v) {\n        return v.visitGroup(this);\n    }\n}\n";
+  const visitGroup = (body: string) => (t: string) => t.replace(/}\s*$/, `\n    public Double visitGroup(Group g) {\n        return ${body};\n    }\n}\n`);
+  const grouped = (area: string, perimeter: string, more: Record<string, (t: string) => string> = {}) => edits({
+    ShapeVisitor: (t) => swap(t, "    R visitCircle(Circle c);\n", "    R visitCircle(Circle c);\n\n    R visitGroup(Group g);\n"),
+    Area: visitGroup(area), Perimeter: visitGroup(perimeter), ...more,
+  });
+  const RIGHT = "g.first.accept(this) + g.second.accept(this)";
+  const PIC = "Shape pic = new Group(new Square(2), new Circle(1));";
+  const skip = l24("visit", { Group: GROUP, Main: mainClass(`${PIC}\nSystem.out.println(pic.accept(new Area()));`) }, grouped("g.first.accept(this)\n            + g.first.accept(this)", RIGHT));
+  ok("l24", skip.ok, `javac accepts a visitGroup that reads g.first twice: ${skip.err}`);
+  const skipOut = skip.run("Main").out;
+  ok("l24", skipOut[0] === "8.0", `the copy prints 8.0: ${skipOut}`);
+  shown("skipchild", skipOut);
+  const right = l24("visit", { Group: GROUP, Main: mainClass(`${PIC}\nSystem.out.println(pic.accept(new Area()));`) }, grouped(RIGHT, RIGHT)).run("Main").out;
+  ok("l24", Math.abs(Number(right[0]) - 7.14) < 1e-9, `the right visitGroup gives 4.0 + 3.14: ${right}`);
+  const pt = l24("visit", { Group: GROUP, Main: mainClass(`${PIC}\nSystem.out.println(pic.accept(new Perimeter()));`) }, grouped(RIGHT, "PAGE", {
+    Perimeter: (t) => t.replace(/}\s*$/, `\n${indent(pageCode("data-l24", "PerimeterTwice"))}\n}\n`),
+  }));
+  keyIs("cse331-w10-l24-qc-evaltwice", pt.ok ? (pt.run("Main").out[0] === "16.0" ? "16" : "?") : "refuse");
   // practice 3 and 4
-  const pc = l24(["visitor"], { Count: pageCode("data-l24", "Count"), RunCount: ofTree("Count") });
+  const COUNT = pageCode("data-l24", "Count");
+  const pc = l24("visit", { Group: GROUP, Count: COUNT, Main: mainClass(pageCode("data-l24-main", "CountMain")) }, grouped(RIGHT, RIGHT));
   keyIs("cse331-w10-l24-p-count.compiles", yn(pc.ok));
-  keyIs("cse331-w10-l24-p-count.value", pc.run("RunCount").out[0]);
-  const pcSub = l24(["visitor"], { Count: pageCode("data-l24", "Count"), Sub: SUB }, withVisitSub);
-  keyIs("cse331-w10-l24-p-count.sub", yn(!/Count is not abstract/.test(pcSub.err)));
-  const KIND = 'public class Kind implements ExprVisitor<String> {\n    public String visitNum(Num n) {\n        return "a Num";\n    }\n\n    public String visitVar(Var v) {\n        return "a Var";\n    }\n\n    public String visitAdd(Add a) {\n        return "an Add";\n    }\n\n    public String visitMul(Mul m) {\n        return "a Mul";\n    }\n}\n';
-  const nm = l24(["visitor"], { Kind: KIND, Names: pageCode("data-l24", "Names"), Main: mainClass(pageCode("data-l24-main", "NamesMain")) });
-  ok("l24", nm.ok, `Names compiles: ${nm.err}`);
-  const nmOut = nm.run("Main").out, opt = (l: string | undefined) => (l === "an Expr" ? "expr" : l === "a Num" ? "num" : "?");
+  keyIs("cse331-w10-l24-p-count.value", pc.run("Main").out[0]);
+  const fixed = l24("visit", { Group: GROUP, Count: COUNT.replace("g.first.accept(this) + 1", "g.first.accept(this) + g.second.accept(this)"), Main: mainClass(pageCode("data-l24-main", "CountMain")) }, grouped(RIGHT, RIGHT));
+  ok("l24", fixed.run("Main").out[0] === "3", "the picture has 3 Squares and Circles");
+  const pcTri = l24("visit", { Group: GROUP, Count: COUNT, Triangle: TRI }, grouped(RIGHT, RIGHT, { ShapeVisitor: (t) => swap(t, "    R visitCircle(Circle c);\n", "    R visitCircle(Circle c);\n\n    R visitGroup(Group g);\n\n    R visitTriangle(Triangle t);\n") }));
+  keyIs("cse331-w10-l24-p-count.sub", yn(!/Count is not abstract/.test(pcTri.err)));
+  const KIND = 'public class Kind implements ShapeVisitor<String> {\n    public String visitSquare(Square q) {\n        return "a square";\n    }\n\n    public String visitCircle(Circle c) {\n        return "a circle";\n    }\n}\n';
+  const nmOut = runMain("visit", pageCode("data-l24-main", "NamesMain"), { Kind: KIND, Names: pageCode("data-l24", "Names") });
+  const opt = (l: string | undefined) => (l === "a shape" ? "shape" : l === "a square" ? "square" : "?");
   keyIs("cse331-w10-l24-p-names.first", opt(nmOut[0]));
   keyIs("cse331-w10-l24-p-names.second", opt(nmOut[1]));
   keyIs("cse331-w10-l24-p-names.third", opt(nmOut[2]));
 
   // the iterator
-  const it = l24(["iter"]);
-  ok("l24", it.ok, `the iterator classes compile: ${it.err}`);
-  const look = it.run("Look").out, walk = it.run("Walk").out;
-  printed("java Look", look); shown("selfwalk", [...look, ...walk]);
-  says24(`$ java Walk ${walk.slice(0, 2).join(" ")}`);
-  ok("l24", walk[2] === "2 waiting", `Walk ends ${walk[2]}`);
-  const again = l24(["iter"], {}, only("Look", (t) => swap(t, '        System.out.println(queue.size() + " waiting");\n', '        System.out.println("again:");\n        for (String netid : queue) {\n            System.out.println("waiting: " + netid);\n        }\n'))).run("Look").out;
-  keyIs("cse331-w10-l24-qc-walkagain", again.at(-1) === "again:" ? "nothing" : "?");
-  keyIs("cse331-w10-l24-trap-walk.p", look.at(-1) === "0 waiting" && walk.at(-1) === "2 waiting" ? "sometimes" : "?");
+  const ib = l24("inbox");
+  ok("l24", ib.ok, `the inbox classes compile: ${ib.err}`);
+  const preview = ib.run("Preview").out;
+  ok("l24", preview.at(-1) === "0 unread", `the preview empties the inbox: ${preview}`);
+  const VIEWED = "        // read-only: a walk can't take anything out\n        return Collections.unmodifiableList(unread).iterator();";
+  ok("l24", scenes.includes(VIEWED.replace(/\n {8}/g, "\\n    ").trim()), "the scene shows the fixed iterator as verify runs it");
+  const viewed = l24("inbox", {}, only("Inbox", (t) => swap(t, "        return this;\n    }\n}", `${VIEWED}\n    }\n}`))).run("Preview").out;
+  ok("l24", viewed.at(-1) === "2 unread", `the fixed Inbox leaves 2 unread: ${viewed}`);
+  shown("selfwalk", [...preview, ...viewed]);
+  const twice = l24("inbox", {}, only("Preview", (t) => swap(t, '        System.out.println(inbox.size() + " unread");\n', '        System.out.println("again:");\n        for (String m : inbox) {\n            System.out.println("preview: " + m);\n        }\n'))).run("Preview").out;
+  keyIs("cse331-w10-l24-qc-walkagain", twice.at(-1) === "again:" ? "nothing" : "?");
+  keyIs("cse331-w10-l24-trap-walk.p", preview.at(-1) === "0 unread" && viewed.at(-1) === "2 unread" ? "sometimes" : "?");
   console.log(`l24: ${counts.l24 || 0} checks of Lecture 24's runs and scenes`);
 }
 

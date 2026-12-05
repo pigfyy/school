@@ -39,7 +39,7 @@ export type Scene = { layout: Grid; phone: Grid; steps: Step[]; head?: string[];
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
 const KW = new Set(["function", "return", "if", "else", "throw", "const", "for", "of", "new", "await", "private", "public", "static",
   "class", "interface", "implements", "void", "instanceof", "this", "null", "true", "false"]);
-const TY = new Set(["string", "number", "int", "boolean"]);
+const TY = new Set(["string", "number", "int", "double", "boolean"]);
 const PAR = new Set(["user", "limit", "line", "lines", "path"]);
 function hl(line: string, plain = false) {
   if (plain) return esc(line);

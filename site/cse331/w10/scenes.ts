@@ -1,8 +1,9 @@
 /* CSE 331 week 10: Lectures 23 and 24's animated scenes (window.W10Scenes), one per idea page, drawn by core/anim.ts.
    Lecture 23's follow the slides: deploying (CI/CD, where an app runs, the gap, blue/green, rollback), operating (a
    silent failure, monitoring, scaling, statelessness) and maintaining (a bug from the field, a slow post). Lecture 24's
-   take its three behavioral patterns one idea at a time: the observer (why a decorator can't, the list, what javac
-   can't see), the visitor (a chain, overloading, two dispatches, the trade, what javac can't see), the iterator. */
+   take its three behavioral patterns one idea at a time, on small made-up programs: the observer (why a decorator
+   can't, the list, what javac can't see), the visitor (a chain, overloading, two dispatches, the trade, what javac
+   can't see), the iterator. */
 import type { Frame, Hit, Look, Row, Scene, Step, Tag } from "../../core/anim.ts";
 
 const { w, mark, added } = window.Anim;
@@ -399,8 +400,10 @@ const postTab: Look = { name: "Ada's tab", page: "", call: 'post("hello")\ngetBo
 }
 
 /* ================================================================ Lecture 24: behavioral patterns
-   Objects are boxes: a dark box is code, a light one an object's fields. Tags under a box name the variables that hold
-   it. A wire is a method call, its reply the value returned ("done" for void). The console shows what is printed. */
+   Small made-up programs, one idea each: a like button (observer), a drawing app's shapes (visitor), an inbox
+   (iterator). Their Java is in checks/cse331/w10/java/l24/, and verify.ts checks each printed line against a run.
+   A dark box is code, a light one an object's fields; tags under a box name the variables that hold it. A wire is a
+   method call, its reply the value returned ("done" for void). The console shows what is printed. */
 const con = (route: string, lines: string[], fresh = 0, rows = lines.length): Look => ({
   name: "Console", route,
   files: [...lines.map((l, i) => (i >= lines.length - fresh ? "+|" : "") + l), ...Array(Math.max(0, rows - lines.length)).fill("^|")].join("\n"),
@@ -409,246 +412,226 @@ const con = (route: string, lines: string[], fresh = 0, rows = lines.length): Lo
 const at = (src: string, ...ns: number[]) => ns.reduce((t, n) => mark(t, n, "*|"), src);
 const held = (...names: string[]): Tag[] => names.map((n) => ["same", n]);
 
-/* A decorator is wrapped on later: code that already holds the queue never reaches it. */
+/* A decorator is wrapped on later: the button already holds the counter, so its clicks never reach the wrapper. */
 {
-  const RW = 'HelpQueue queue = new ScreenQueue(new ListQueue());\nHelpQueue door = queue;\n// The pager is turned on after the door got its queue.\nqueue = new PagerQueue(queue);\ndoor.join("ada");\ndoor.join("bob");\nqueue.next();';
-  const main = (...ns: number[]): Look => ({ name: "Rewrapped", route: "main", code: at(RW, ...ns) });
-  const scr = (list: string, tags: Tag[]): Look => ({ name: "ScreenQueue", route: "", files: `inner: ${list}`, tags });
-  const pg = (front: string, tags: Tag[], more: Partial<Look> = {}): Look => ({ name: "PagerQueue", route: "", files: `inner: the ScreenQueue\nfront: ${front}`, tags, ...more });
-  const out = (lines: string[], fresh = 1) => con("java Rewrapped", lines, fresh, 4);
-  const Wa = w("main", "scr", "ok", 'join("ada")', "done"), Wb = w("main", "scr", "ok", 'join("bob")', "done");
-  const Wn = w("main", "pg", "ok", "next()", '"ada"'), Wi = w("pg", "scr", "ok", "inner.next()", '"ada"');
-  const L1 = ["screen: [ada]"], L2 = [...L1, "screen: [ada, bob]"], L3 = [...L2, "screen: [bob]"], L4 = [...L3, "pager: bob, you're next"];
-  const PG = pg("null", held("queue")), SCR = (list: string) => scr(list, held("door"));
+  const LATER = 'Likes likes = new BasicLikes();\nButton button = new Button(likes);\n// later: email the author on each like\nlikes = new EmailLikes(likes);\nbutton.click();\nSystem.out.println("likes: " + likes.count());';
+  const main = (...ns: number[]): Look => ({ name: "main", route: "", code: at(LATER, ...ns) });
+  const btn: Look = { name: "Button", route: "", files: "keeps: the BasicLikes\nclick(): likes.like()" };
+  const basic = (n: number, tags: Tag[]): Look => ({ name: "BasicLikes", route: "", files: `count: ${n}`, tags });
+  const em = (tags: Tag[], more: Partial<Look> = {}): Look => ({ name: "EmailLikes", route: "a decorator", files: "inner: the BasicLikes\nlike(): pass on, email", tags, ...more });
+  const out = (lines: string[], fresh = 1) => con("", lines, fresh, 1);
+  const Wc = w("main", "btn", "ok", "click()", "done"), Wl = w("btn", "basic", "ok", "like()", "done");
+  const B0 = basic(0, held("button's")), EM = em([["new", "likes"]]);
   SCENES.rewrap = {
-    // door's calls go straight down to the ScreenQueue, queue's to the PagerQueue, and the PagerQueue's across to it
-    layout: { cols: "minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1fr)", colGap: "120px", rowGap: "3.2rem", at: { main: [1, 1, 2], con: [3, 1], pg: [1, 2], scr: [2, 2] } },
-    phone: { cols: "1fr 1fr", at: { main: [1, 1, 2], pg: [2, 2], scr: [1, 3], con: [2, 3] } },
+    layout: { cols: "minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1fr)", colGap: "90px", rowGap: "3.2rem", at: { main: [1, 1, 2], con: [3, 1], btn: [1, 2], basic: [2, 2], em: [3, 2] } },
+    phone: { cols: "1fr 1fr", at: { main: [1, 1, 2], btn: [1, 2], con: [2, 2], basic: [1, 3], em: [2, 3] } },
     steps: [
-      { title: "two names, one queue", say: "queue and door both hold one ScreenQueue. It wraps a ListQueue and prints the screen after each change.", frames: [
-        { s: { n: { main: main(0, 1), scr: scr("[]", held("door", "queue")), con: out([], 0) } } } ] },
-      { title: "the pager is turned on", say: "A new PagerQueue wraps the ScreenQueue, and queue now holds it. door still holds the ScreenQueue.", frames: [
-        { s: { n: { main: main(2, 3), scr: SCR("[]"), pg: { ...PG, enter: true, tags: [["new", "queue"]] }, con: out([], 0) } } } ] },
-      { title: "ada joins at the door", say: "door.join reaches the ScreenQueue, which prints the screen. Nothing calls the PagerQueue.", frames: [
-        { s: { n: { main: main(4), scr: SCR("[]"), pg: PG, con: out([], 0) } } },
-        { call: Wa, hit: [["scr", SCR("[ada]")], ["con", out(L1)]] },
-        { s: { n: { main: main(4), scr: SCR("[ada]"), pg: { ...PG, tags: [...held("queue"), ["warn", "not told"]] }, con: out(L1) }, wires: [Wa] } } ] },
-      { title: "bob joins", say: "The same for bob. Ada has been at the front since she joined, and nobody has paged her.", frames: [
-        { s: { n: { main: main(5), scr: SCR("[ada]"), pg: PG, con: out(L1, 0) } } },
-        { call: Wb, hit: [["scr", SCR("[ada, bob]")], ["con", out(L2)]] },
-        { s: { n: { main: main(5), scr: SCR("[ada, bob]"), pg: { ...PG, tags: [...held("queue"), ["warn", "not told"]] }, con: out(L2) }, wires: [Wb] } } ] },
-      { title: "the TA calls next", say: "queue.next() goes through the PagerQueue, which pages the new front: bob.", frames: [
-        { s: { n: { main: main(6), scr: SCR("[ada, bob]"), pg: PG, con: out(L2, 0) } } },
-        { req: Wn },
-        { req: Wi, hit: [["scr", SCR("[bob]")], ["con", out(L3)]] },
-        { res: Wi, hit: [["pg", pg("bob", held("queue"))], ["con", out(L4)]] },
-        { res: Wn },
-        { s: { n: { main: main(6), scr: SCR("[bob]"), pg: pg("bob", held("queue")), con: out(L4) }, wires: [Wn, Wi],
-               punch: ["Ada was never paged.", "door still holds the ScreenQueue. Code that already holds the queue never sees a wrapper added later."] } } ] },
+      { title: "the button keeps the counter", say: "A post's like button is handed the post's like counter, and keeps it. Each click calls like() on it.", frames: [
+        { s: { n: { main: main(0, 1), btn, basic: basic(0, held("likes", "button's")), con: out([], 0) } } } ] },
+      { title: "later: email the author", say: "EmailLikes wraps the counter: its like() passes the like on, then emails. likes now names it. The button still keeps the old counter.", frames: [
+        { s: { n: { main: main(2, 3), btn, basic: B0, em: { ...EM, enter: true }, con: out([], 0) } } } ] },
+      { title: "someone clicks", say: "The click goes to the counter the button kept. The count goes up, and no email is sent.", frames: [
+        { s: { n: { main: main(4), btn, basic: B0, em: EM, con: out([], 0) } } },
+        { req: Wc },
+        { req: Wl, hit: ["basic", basic(1, held("button's"))] },
+        { res: Wl },
+        { res: Wc },
+        { s: { n: { main: main(5), btn, basic: basic(1, held("button's")), em: em([["new", "likes"], ["warn", "never called"]]), con: out(["likes: 1"]) }, wires: [Wc, Wl],
+               punch: ["No email went out.", "The button kept the object it was handed. A wrapper made later never sees its calls."] } } ] },
     ],
   };
 }
 
-/* The observer: the subject keeps a list, and tells each observer after every change. */
+/* The observer: the counter keeps a list, so an observer registered later reaches every holder. */
 {
-  const HOUR = 'ObservedQueue queue = new ObservedQueue(new ListQueue());\nqueue.register(new Screen());\nHelpQueue door = queue;\n// The pager is registered after the door got its queue.\nqueue.register(new Pager());\ndoor.join("ada");\ndoor.join("bob");\nqueue.next();';
-  const OQ = "public void join(String netid) {\n    inner.join(netid);\n    tell();\n}\n\nprivate void tell() {\n    for (QueueObserver o : observers) {\n        o.changed(this);\n    }\n}";
-  const main = (...ns: number[]): Look => ({ name: "Hour", route: "main", code: at(HOUR, ...ns) });
-  const oq = (list: string, mark: number[] = [], more: Partial<Look> = {}): Look => ({ name: "ObservedQueue", route: "", code: at(OQ, ...mark), tags: [...held("door", "queue"), ["ok", `observers: ${list}`]], ...more });
-  const screen: Look = { name: "Screen", route: "a QueueObserver", files: "prints who is waiting" };
-  const pager: Look = { name: "Pager", route: "a QueueObserver", files: "pages the new front" };
-  const out = (lines: string[], fresh = 1) => con("java Hour", lines, fresh, 5);
-  const Wr = w("main", "oq", "ok", "register(pager)", "done"), Wj = w("main", "oq", "ok", 'join("ada")', "done");
-  const Ws = w("oq", "scr", "ok", "changed(this)", "done", { qn: "changed" }), Wp = w("oq", "pg", "ok", "changed(this)", "done", { qn: "changed" });
-  const ONE = "[Screen]", TWO = "[Screen, Pager]";
-  const L1 = ["screen: [ada]"], L2 = [...L1, "pager: ada, you're next"], ALL = [...L2, "screen: [ada, bob]", "screen: [bob]", "pager: bob, you're next"];
-  const row = (text: string, a: Tag, b: Tag): Row => ({ text, cur: false, cells: [a, b] });
-  const ROWS = [row('door.join("ada")', ["bad", "screen only"], ["ok", "screen, pager"]), row('door.join("bob")', ["same", "screen only"], ["same", "screen only"]), row("queue.next()", ["ok", "screen, pager"], ["ok", "screen, pager"])];
+  const POST = 'ObservedLikes likes = new ObservedLikes();\nlikes.register(new Badge());\nButton button = new Button(likes);\n// later: email the author on each like\nlikes.register(new Email());\nbutton.click();';
+  const LIKE = "public void like() {\n    count++;\n    for (LikeObserver o : observers) {\n        o.changed(this);\n    }\n}";
+  const main = (...ns: number[]): Look => ({ name: "main", route: "", code: at(POST, ...ns) });
+  const ol = (n: number, list: string, lit: number[] = []): Look => ({ name: "ObservedLikes", route: "", code: at(LIKE, ...lit), tags: [["same", `count: ${n}`], ["ok", `observers: ${list}`]] });
+  const btn: Look = { name: "Button", route: "", files: "keeps the\nObservedLikes" };
+  const badge: Look = { name: "Badge", route: "a LikeObserver", files: "prints the count" };
+  const email: Look = { name: "Email", route: "a LikeObserver", files: "emails the author" };
+  const out = (lines: string[], fresh = 1) => con("", lines, fresh, 2);
+  const Wr = w("main", "ol", "ok", "register(email)", "done"), Wc = w("main", "btn", "ok", "click()", "done"), Wl = w("btn", "ol", "ok", "like()", "done");
+  const Wb = w("ol", "badge", "ok", "changed", "done"), We = w("ol", "email", "ok", "changed", "done");
+  const ONE = "[Badge]", TWO = "[Badge, Email]", L = ["badge: 1", "email: like #1"];
   SCENES.observer = {
-    layout: { cols: "minmax(0, 1.5fr) minmax(0, .7fr)", colGap: "150px", rowGap: "3.2rem", at: { main: [1, 1], con: [2, 1], oq: [1, 2, 1, 2], scr: [2, 2], pg: [2, 3] } },
-    phone: { cols: "1fr 1fr", at: { main: [1, 1, 2], oq: [1, 2, 2], scr: [1, 3], pg: [2, 3], con: [1, 4, 2] } },
-    head: ["decorator", "observer"], cw: "8rem",
+    layout: { cols: "minmax(0, .55fr) minmax(0, 1.6fr) minmax(0, .8fr)", colGap: "100px", rowGap: "3.2rem", at: { main: [1, 1, 2], con: [3, 1], btn: [1, 2], ol: [2, 2, 1, 2], badge: [3, 2], email: [3, 3] } },
+    phone: { cols: "minmax(0, .75fr) minmax(0, 1.25fr)", at: { main: [1, 1, 2], btn: [1, 2], ol: [1, 3, 2], badge: [1, 4], email: [2, 4], con: [1, 5, 2] } },
     steps: [
-      { title: "the subject keeps a list", say: "ObservedQueue wraps a ListQueue and keeps a list of observers, now just the Screen. door and queue hold this one object.", frames: [
-        { s: { n: { main: main(0, 1, 2), oq: oq(ONE), scr: screen, con: out([], 0) } } } ] },
-      { title: "register the pager, later", say: "The pager is registered after the door got its queue. It goes on the list of the object door holds too.", frames: [
-        { s: { n: { main: main(3, 4), oq: oq(ONE), scr: screen, con: out([], 0) } } },
-        { call: Wr, hit: [["oq", oq(TWO)], ["pg", { ...pager, enter: true }]] },
-        { s: { n: { main: main(3, 4), oq: oq(TWO), scr: screen, pg: pager, con: out([], 0) }, wires: [Wr] } } ] },
-      { title: "ada joins at the door", say: "join changes the queue, then tells every observer on the list. The pager hears of ada, though door never changed.", frames: [
-        { s: { n: { main: main(5), oq: oq(TWO), scr: screen, pg: pager, con: out([], 0) } } },
-        { req: Wj, hit: ["oq", oq(TWO, [1, 2])] },
-        { call: Ws, hit: [["oq", oq(TWO, [7])], ["con", out(L1)]] },
-        { call: Wp, hit: ["con", out(L2)] },
-        { res: Wj },
-        { s: { n: { main: main(5), oq: oq(TWO), scr: screen, pg: pager, con: out(L2, 2) }, wires: [Wj, Ws, Wp] } } ] },
-      { title: "the decorator and the observer", say: "The whole run, beside Rewrapped's. Only ada's join differs: the observer reached the pager through door.", frames: [
-        { s: { n: { main: main(6, 7), oq: oq(TWO), scr: screen, pg: pager, con: out(ALL, 3) }, ledger: ROWS.slice(0, 1) } },
-        { s: { n: { main: main(6, 7), oq: oq(TWO), scr: screen, pg: pager, con: out(ALL, 3) }, ledger: ROWS,
-               punch: ["Register any time: every holder of the subject reaches the new observer.", "ObservedQueue names no Screen or Pager. The cost: what follows a change is set by register calls, anywhere in the program."] } } ] },
+      { title: "the counter keeps a list", say: "ObservedLikes keeps a list of observers, now just a Badge. Each like counts, then tells every observer on the list.", frames: [
+        { s: { n: { main: main(0, 1, 2), btn, ol: ol(0, ONE), badge, con: out([], 0) } } } ] },
+      { title: "later: register the email", say: "Registering adds Email to the list of the very object the button keeps.", frames: [
+        { s: { n: { main: main(3, 4), btn, ol: ol(0, ONE), badge, con: out([], 0) } } },
+        { call: Wr, hit: [["ol", ol(0, TWO)], ["email", { ...email, enter: true }]] },
+        { s: { n: { main: main(3, 4), btn, ol: ol(0, TWO), badge, email, con: out([], 0) }, wires: [Wr] } } ] },
+      { title: "someone clicks", say: "The like counts, then tells each observer on the list. The author gets the email.", frames: [
+        { s: { n: { main: main(5), btn, ol: ol(0, TWO), badge, email, con: out([], 0) } } },
+        { req: Wc },
+        { req: Wl, hit: ["ol", ol(1, TWO, [1])] },
+        { call: Wb, hit: [["ol", ol(1, TWO, [3])], ["con", out(L.slice(0, 1))]] },
+        { call: We, hit: ["con", out(L)] },
+        { res: Wl },
+        { res: Wc },
+        { s: { n: { main: main(5), btn, ol: ol(1, TWO), badge, email, con: out(L, 2) }, wires: [Wc, Wl, Wb, We],
+               punch: ["The email goes out: the list lives in the object the button holds.", "Observer: register any time, and the subject tells each one after a change. The cost: what a like sets off is decided by register calls, anywhere."] } } ] },
     ],
   };
 }
 
-/* javac can't check when the subject tells: a copy that tells first compiles, and the screen falls a step behind. */
+/* javac can't check when the subject tells: a copy that tells first compiles, and the badge falls a like behind. */
 {
-  const BAD = "public void join(String netid) {\n~|    tell();\n~|    inner.join(netid);\n}";
-  const main = (n: number): Look => ({ name: "Hour", route: "main", code: at('door.join("ada");\ndoor.join("bob");', n) });
-  const oq = (list: string, mark: number[] = [], more: Tag[] = []): Look => ({ name: "ObservedQueue", route: "a copy", code: at(BAD, ...mark), tags: [["same", `waiting: ${list}`], ...more] });
-  const screen: Look = { name: "Screen", route: "a QueueObserver", files: "prints who is waiting" };
-  const out = (lines: string[], fresh = 1) => con("the screen's lines", lines, fresh, 2);
-  const Wa = w("main", "oq", "ok", 'join("ada")', "done"), Wb = w("main", "oq", "ok", 'join("bob")', "done");
-  const Sa = w("oq", "scr", "ok", "changed(this)", "done"), Sb = w("oq", "scr", "ok", "changed(this)", "done");
-  const javacOk: Tag = ["ok", "javac: compiles"];
+  const TWICE = "ObservedLikes likes = new ObservedLikes();\nlikes.register(new Badge());\nlikes.like();\nlikes.like();";
+  const BAD = "public void like() {\n    for (LikeObserver o : observers) {\n        o.changed(this);\n    }\n~|    count++;\n}";
+  const main = (n: number): Look => ({ name: "main", route: "", code: at(TWICE, n) });
+  const ol = (n: number, lit: number[] = [], more: Tag[] = []): Look => ({ name: "ObservedLikes", route: "a copy", code: at(BAD, ...lit), tags: [["same", `count: ${n}`], ...more] });
+  const badge: Look = { name: "Badge", route: "a LikeObserver", files: 'println("badge: " + likes.count())' };
+  const out = (lines: string[], fresh = 1) => con("", lines, fresh, 2);
+  const Wa = w("main", "ol", "ok", "like()", "done"), Wb = w("main", "ol", "ok", "like()", "done");
+  const Sa = w("ol", "badge", "ok", "changed(this)", "done", { qn: "changed" }), Sb = w("ol", "badge", "ok", "changed(this)", "done", { qn: "changed" });
+  const L1 = ["badge: 0"], L2 = [...L1, "badge: 1"];
   SCENES.tellfirst = {
-    layout: { cols: "minmax(0, 1.2fr) minmax(0, .9fr)", colGap: "150px", rowGap: "3.2rem", at: { main: [1, 1], con: [2, 1], oq: [1, 2], scr: [2, 2] } },
-    phone: { cols: "1fr 1fr", at: { main: [1, 1, 2], oq: [1, 2, 2], scr: [1, 3], con: [2, 3] } },
+    layout: { cols: "minmax(0, 1.2fr) minmax(0, .9fr)", colGap: "150px", rowGap: "3.2rem", at: { main: [1, 1], con: [2, 1], ol: [1, 2], badge: [2, 2] } },
+    phone: { cols: "1fr 1fr", at: { main: [1, 1, 2], ol: [1, 2, 2], badge: [1, 3], con: [2, 3] } },
     steps: [
-      { title: "a copy tells first", say: "A copy of ObservedQueue calls tell() before inner.join. javac accepts it: every observer is still a QueueObserver.", frames: [
-        { s: { n: { main: main(-1), oq: oq("[]", [], [javacOk]), scr: screen, con: out([], 0) } } } ] },
-      { title: "ada joins", say: "The screen is told before the change, so it shows the queue as it was: nobody waiting.", frames: [
-        { s: { n: { main: main(0), oq: oq("[]"), scr: screen, con: out([], 0) } } },
-        { req: Wa, hit: ["oq", oq("[]", [1])] },
-        { call: Sa, hit: ["con", out(["screen: []"])] },
-        { res: Wa, hit: ["oq", oq("[ada]", [2])] },
-        { s: { n: { main: main(0), oq: oq("[ada]"), scr: screen, con: out(["screen: []"]) }, wires: [Wa, Sa] } } ] },
-      { title: "bob joins", say: "When bob joins, the screen shows only ada. It is one change behind, every time.", frames: [
-        { s: { n: { main: main(1), oq: oq("[ada]"), scr: screen, con: out(["screen: []"], 0) } } },
-        { req: Wb, hit: ["oq", oq("[ada]", [1])] },
-        { call: Sb, hit: ["con", out(["screen: []", "screen: [ada]"])] },
-        { res: Wb, hit: ["oq", oq("[ada, bob]", [2])] },
-        { s: { n: { main: main(1), oq: oq("[ada, bob]"), scr: screen, con: out(["screen: []", "screen: [ada]"]) }, wires: [Wb, Sb],
-               punch: ["javac checks that each observer is a QueueObserver, not when the subject tells.", "\"Called after each change\" is a comment. We read every method that changes the subject, and each observer."] } } ] },
+      { title: "a copy tells first", say: "A copy of ObservedLikes tells its observers, then counts. javac accepts it.", frames: [
+        { s: { n: { main: main(-1), ol: ol(0, [], [["ok", "javac: compiles"]]), badge, con: out([], 0) } } } ] },
+      { title: "the first like", say: "The badge is told before the count goes up, so it prints 0.", frames: [
+        { s: { n: { main: main(2), ol: ol(0), badge, con: out([], 0) } } },
+        { req: Wa, hit: ["ol", ol(0, [1, 2])] },
+        { call: Sa, hit: ["con", out(L1)] },
+        { res: Wa, hit: ["ol", ol(1, [4])] },
+        { s: { n: { main: main(2), ol: ol(1), badge, con: out(L1) }, wires: [Wa, Sa] } } ] },
+      { title: "the second like", say: "After two likes, the badge prints 1. It is one like behind, every time.", frames: [
+        { s: { n: { main: main(3), ol: ol(1), badge, con: out(L1, 0) } } },
+        { req: Wb, hit: ["ol", ol(1, [1, 2])] },
+        { call: Sb, hit: ["con", out(L2)] },
+        { res: Wb, hit: ["ol", ol(2, [4])] },
+        { s: { n: { main: main(3), ol: ol(2), badge, con: out(L2) }, wires: [Wb, Sb],
+               punch: ["javac checks that each observer is a LikeObserver, not when the subject tells.", "\"Called after each change\" is only a comment. We read each method that changes the subject."] } } ] },
     ],
   };
 }
 
-/* An expression is a tree; one job written as an instanceof chain misses a new kind until it runs. */
-const TREE = 'Expr e = new Add(new Mul(new Num(2), new Var("x")),\n    new Num(1));';
+/* One job written as an instanceof chain: a new kind of shape compiles, and throws when it runs. */
 {
-  const CHAIN = 'static String show(Expr e) {\n    if (e instanceof Num n) {\n        return String.valueOf(n.value);\n    } else if (e instanceof Var v) {\n        return v.name;\n    } else if (e instanceof Add a) {\n        return "(" + show(a.left) + " + " + show(a.right) + ")";\n    } else if (e instanceof Mul m) {\n        return "(" + show(m.left) + " * " + show(m.right) + ")";\n    }\n    throw new IllegalArgumentException("not a kind we know");\n}';
-  const PRINT = "System.out.println(Chain.show(e));";
-  const SUB = 'Expr e = new Sub(new Var("x"), new Num(1));';
+  const AREA = 'static double area(Shape s) {\n    if (s instanceof Square q) {\n        return q.side * q.side;\n    } else if (s instanceof Circle c) {\n        return 3.14 * c.r * c.r;\n    }\n    throw new IllegalArgumentException("unknown shape");\n}';
+  const LIST = "List<Shape> shapes = List.of(\n    new Square(2), new Circle(1));\n^|\nfor (Shape s : shapes) {\n    System.out.println(area(s));\n}";
+  const TRI = LIST.replace("    new Square(2), new Circle(1));\n^|", "~|    new Square(2), new Circle(1),\n+|    new Triangle(4, 3));");
   const main = (src: string, tags: Tag[] = [], more: Partial<Look> = {}): Look => ({ name: "main", route: "", code: src, tags, ...more });
-  const chain = (src = CHAIN): Look => ({ name: "Chain", route: "show: one job", code: src });
-  const out = (lines: string[], fresh = 1) => con("", lines, fresh, 4);
-  const Wt = w("main", "ch", "ok", "show(e)", '"((2 * x) + 1)"'), Wx = w("main", "ch", "bad", "show(e)", "throws");
-  const THROWN = ['Exception in thread "main"', "  IllegalArgumentException:", "  not a kind we know", "  at Chain.show(Chain.java:13)"];
-  const tree = `${TREE}\n${PRINT}`, sub = `~|${SUB}\n^|\n${PRINT}`;
+  const area = (src = AREA): Look => ({ name: "area", route: "one job", code: src });
+  const out = (lines: string[], fresh = 1) => con("", lines, fresh, 5);
+  const Wq = w("main", "ar", "ok", "area(square)", "4.0"), Wc = w("main", "ar", "ok", "area(circle)", "3.14"), Wt = w("main", "ar", "bad", "area(triangle)", "throws");
+  const THROWN = ['Exception in thread "main"', "  IllegalArgumentException:", "  unknown shape"];
+  const two = ["4.0", "3.14"], all = [...two, ...THROWN];
+  const thrown = AREA.replace("    throw", "!|    throw");
   SCENES.chain = {
-    layout: { cols: "minmax(0, 1.25fr) minmax(0, .9fr)", colGap: "80px", rowGap: "3.2rem", at: { main: [1, 1], con: [2, 1], ch: [1, 2, 2] } },
-    phone: { cols: "1fr", at: { main: [1, 1], ch: [1, 2], con: [1, 3] } },
+    layout: { cols: "minmax(0, 1.25fr) minmax(0, .9fr)", colGap: "80px", rowGap: "3.2rem", at: { main: [1, 1], con: [2, 1], ar: [1, 2, 2] } },
+    phone: { cols: "1fr", at: { main: [1, 1], ar: [1, 2], con: [1, 3] } },
     steps: [
-      { title: "an expression is a tree", say: "javac keeps 2 * x + 1 as a tree, with + at the root. Its nodes come in four kinds: Num, Var, Add, Mul.", frames: [
-        { s: { n: { main: main(at(tree, 0, 1)), ch: chain(), con: out([], 0) } } } ] },
-      { title: "one job: a case for each kind", say: "Chain's show asks each node its class with instanceof, and calls itself on the children.", frames: [
-        { s: { n: { main: main(at(tree, 2)), ch: chain(), con: out([], 0) } } },
-        { call: Wt, hit: [["ch", chain(at(CHAIN, 5, 6))], ["con", out(["((2 * x) + 1)"])]] },
-        { s: { n: { main: main(at(tree, 2)), ch: chain(), con: out(["((2 * x) + 1)"]) }, wires: [Wt] } } ] },
-      { title: "a fifth kind: Sub", say: "The course adds Sub, for subtraction. javac accepts Chain unchanged.", frames: [
-        { s: { n: { main: main(sub, [["ok", "javac: compiles"]]), ch: chain(), con: out([], 0) } } } ] },
-      { title: "Sub matches no case", say: "A Sub is none of the four kinds, so show falls through to its throw.", frames: [
-        { s: { n: { main: main(sub), ch: chain(), con: out([], 0) } } },
-        { call: Wx, hit: [["ch", chain(CHAIN.replace("    throw", "!|    throw"))], ["con", out(THROWN, 4)]] },
-        { s: { n: { main: main(sub, [], { bad: true }), ch: chain(CHAIN.replace("    throw", "!|    throw")), con: out(THROWN, 4) }, wires: [Wx],
-               punch: ["javac never said Chain needed a case for Sub.", "A compiler has many jobs like show. A new kind means finding each one, by searching."] } } ] },
+      { title: "one job, a case for each kind", say: "A drawing app keeps Squares and Circles. Its area asks each shape its class with instanceof, one case per kind.", frames: [
+        { s: { n: { main: main(at(LIST, 4)), ar: area(), con: out([], 0) } } },
+        { call: Wq, hit: [["ar", area(at(AREA, 1, 2))], ["con", out(two.slice(0, 1))]] },
+        { call: Wc, hit: [["ar", area(at(AREA, 3, 4))], ["con", out(two)]] },
+        { s: { n: { main: main(at(LIST, 4)), ar: area(), con: out(two, 2) }, wires: [Wq, Wc] } } ] },
+      { title: "a new kind: Triangle", say: "Someone adds Triangle and puts one in the list. javac accepts area unchanged.", frames: [
+        { s: { n: { main: main(TRI, [["ok", "javac: compiles"]]), ar: area(), con: out([], 0) } }, type: "main" } ] },
+      { title: "Triangle matches no case", say: "A Triangle is neither a Square nor a Circle, so area reaches its throw.", frames: [
+        { s: { n: { main: main(at(TRI, 4)), ar: area(), con: out(two, 0) } } },
+        { call: Wt, hit: [["ar", area(thrown)], ["con", out(all, 3)]] },
+        { s: { n: { main: main(at(TRI, 4), [], { bad: true }), ar: area(thrown), con: out(all, 3) }, wires: [Wt],
+               punch: ["javac never said area needed a case for Triangle.", "Each job written this way has to be found and fixed by hand. A miss shows up only when it runs."] } } ] },
     ],
   };
 }
 
 /* Overloading can't choose the case: javac picks an overload from the declared type. */
 {
-  const OV = 'static String show(Num n) {\n    return String.valueOf(n.value);\n}\nstatic String show(Var v) {\n    return v.name;\n}\nstatic String show(Add a) {\n    return "(" + show(a.left) + " + " + show(a.right) + ")";\n}\nstatic String show(Mul m) {\n    return "(" + show(m.left) + " * " + show(m.right) + ")";\n}';
-  const ov = (src = OV): Look => ({ name: "Overload", route: "one show per kind", code: src });
-  const CANDS = ["show(Num)", "show(Var)", "show(Add)", "show(Mul)"];
-  const jv = (checked: boolean): Look => ({ name: "javac", route: "show(a.left): a.left is an Expr", files: CANDS.map((c) => (checked ? "?|" : "") + `${c}  ${checked ? `an Expr isn't a ${c.slice(5, 8)}` : ""}`).join("\n") });
-  const Wq = w("ov", "jv", "bad", "show(Expr)?", "no suitable method");
-  const bad = OV.replace('    return "(" + show(a.left) + " + "', '!|    return "(" + show(a.left) + " + "');
+  const OV = "static double area(Square q) {\n    return q.side * q.side;\n}\nstatic double area(Circle c) {\n    return 3.14 * c.r * c.r;\n}\n\nfor (Shape s : shapes) {\n    System.out.println(area(s));\n}";
+  const ov = (src = OV): Look => ({ name: "Overloads", route: "one area per kind", code: src });
+  const jv = (checked: boolean): Look => ({ name: "javac", route: "area(s): s is declared a Shape", files: ["area(Square)", "area(Circle)"].map((c) => (checked ? "?|" : "") + `${c}  ${checked ? `a Shape isn't a ${c.slice(5, -1)}` : ""}`).join("\n") });
+  const Wq = w("ov", "jv", "bad", "area(Shape)?", "no suitable method");
+  const bad = OV.replace("    System.out.println(area(s));", "!|    System.out.println(area(s));");
   const row = (text: string, a: Tag, b: Tag): Row => ({ text, cur: false, cells: [a, b] });
+  const R1 = row("area(s)", ["warn", "as javac compiles"], ["bad", "declared type: Shape"]), R2 = row("s.accept(v)", ["ok", "as it runs"], ["ok", "its class: Circle"]);
   SCENES.overload = {
     layout: { cols: "minmax(0, 1fr)", rowGap: "3.2rem", at: { ov: [1, 1], jv: [1, 2] } },
     phone: { cols: "1fr", at: { ov: [1, 1], jv: [1, 2] } },
-    head: ["chosen", "by"], cw: "10rem",
+    head: ["picked", "by"], cw: "10rem",
     steps: [
-      { title: "one show per kind", say: "Overload has a show for each kind of node, so nothing asks a node its class.", frames: [
+      { title: "one area per kind", say: "Drop the instanceof chain: write an area for Squares and an area for Circles, and let Java pick.", frames: [
         { s: { n: { ov: ov(), jv: jv(false) } } } ] },
-      { title: "javac must pick a show for a.left", say: "javac picks an overload as it compiles, from the declared type. a.left is declared an Expr, and no show takes an Expr.", frames: [
+      { title: "javac must pick one for s", say: "javac picks an overload as it compiles, from the declared type. s is declared a Shape, and no area takes a Shape.", frames: [
         { s: { n: { ov: ov(bad), jv: jv(false) } } },
         { call: Wq, hit: ["jv", jv(true)] },
         { s: { n: { ov: ov(bad), jv: jv(true) }, wires: [Wq] } } ] },
-      { title: "only the object before the dot", say: "The choice we need depends on the node's class, known only as it runs. Java makes that choice for one object: the one before the dot.", frames: [
-        { s: { n: { ov: ov(bad), jv: jv(true) }, ledger: [row("show(a.left)", ["warn", "as javac compiles"], ["bad", "declared type: Expr"])] } },
-        { s: { n: { ov: ov(bad), jv: jv(true) }, ledger: [row("show(a.left)", ["warn", "as javac compiles"], ["bad", "declared type: Expr"]), row("a.left.accept(v)", ["ok", "as it runs"], ["ok", "its class: Mul"])],
-               punch: ["An overload is chosen at compile time, by declared type.", "Only the object before the dot is chosen as the program runs, by its class."] } } ] },
+      { title: "only the object before the dot", say: "Which shape s holds is known only as it runs. Java picks by that only for the object before the dot.", frames: [
+        { s: { n: { ov: ov(bad), jv: jv(true) }, ledger: [R1] } },
+        { s: { n: { ov: ov(bad), jv: jv(true) }, ledger: [R1, R2],
+               punch: ["An overload is picked at compile time, by declared type.", "A method is picked as it runs only by the class of the object before the dot. The visitor uses that."] } } ] },
     ],
   };
 }
 
-/* The visitor: put the node before the dot. Two dispatches find the method for this kind and this job. */
+/* The visitor: put the shape before the dot. Two dispatches find the method for this kind and this job. */
 {
-  const main = (more: Partial<Look> = {}): Look => ({ name: "Tree", route: "main, e is the Add", code: "*|System.out.println(e.accept(new Show()));", ...more });
-  const node = (kind: string, lit = false, tags: Tag[] = []): Look => ({ name: kind, route: "accept", code: `${lit ? "*|" : ""}return v.visit${kind}(this);`, tags });
-  const visit = (kind: string, a: string, op: string, lit = false, tags: Tag[] = []): Look => ({
-    name: "Show", route: `visit${kind}`, code: `${lit ? "*|" : ""}return "(" + ${a}.left.accept(this) + " ${op} "\n${lit ? "*|" : ""}    + ${a}.right.accept(this) + ")";`, tags });
-  const out = (lines: string[], fresh = 1) => con("java Tree", lines, fresh, 1);
-  const W1 = w("main", "add", "ok", "accept(show)", '"((2 * x) + 1)"'), W2 = w("add", "sva", "ok", "visitAdd(this)", '"((2 * x) + 1)"');
-  const W3 = w("sva", "mul", "ok", "a.left.accept(this)", '"(2 * x)"', { qn: "accept(this)" }), W4 = w("mul", "svm", "ok", "visitMul(this)", '"(2 * x)"');
-  const kids: Tag = ["same", 'm.left, m.right: "2", "x"'], right: Tag = ["same", 'a.right: "1"'];
-  const base = { main: main(), add: node("Add"), sva: visit("Add", "a", "+"), con: out([], 0) };
+  const main = (lit: boolean, more: Partial<Look> = {}): Look => ({ name: "main", route: "", code: `Shape s = new Circle(1);\n${lit ? "*|" : ""}System.out.println(s.accept(new Area()));`, ...more });
+  const shape = (kind: string, lit = false, more: Partial<Look> = {}): Look => ({ name: kind, route: "accept", code: `${lit ? "*|" : ""}return v.visit${kind}(this);`, ...more });
+  const AREA = "public Double visitSquare(Square q) {\n    return q.side * q.side;\n}\npublic Double visitCircle(Circle c) {\n    return 3.14 * c.r * c.r;\n}";
+  const area = (...lit: number[]): Look => ({ name: "Area", route: "a ShapeVisitor: one job", code: at(AREA, ...lit) });
+  const out = (lines: string[], fresh = 1) => con("", lines, fresh, 1);
+  const W1 = w("main", "ci", "ok", "accept(area)", "3.14"), W2 = w("ci", "ar", "ok", "visitCircle(this)", "3.14");
+  const base = { main: main(false), sq: shape("Square", false, { off: true }), ci: shape("Circle"), ar: area(), con: out([], 0) };
   SCENES.dispatch = {
-    layout: { cols: "minmax(0, 1fr) minmax(0, .55fr)", colGap: "60px", rowGap: "3rem", at: { main: [1, 1], con: [2, 1], add: [1, 2], sva: [1, 3], mul: [1, 4], svm: [1, 5] } },
-    phone: { cols: "1fr", at: { main: [1, 1], add: [1, 2], sva: [1, 3], mul: [1, 4], svm: [1, 5], con: [1, 6] } },
+    layout: { cols: "minmax(0, 1fr) minmax(0, 1fr) minmax(0, .6fr)", colGap: "60px", rowGap: "3.2rem", at: { main: [1, 1, 2], con: [3, 1], sq: [1, 2], ci: [2, 2], ar: [2, 3, 2] } },
+    phone: { cols: "1fr 1fr", at: { main: [1, 1, 2], ci: [1, 2], sq: [2, 2], ar: [1, 3, 2], con: [1, 4, 2] } },
     steps: [
-      { title: "dispatch 1: on the node", say: "A job is a visitor, with a method per kind. e is an Add, so e.accept runs Add's accept.", frames: [
-        { s: { n: { ...base } } },
-        { req: W1, hit: ["add", node("Add", true)] } ] },
-      { title: "dispatch 2: on the visitor", say: "Add's accept calls v.visitAdd(this). v is a Show, so Show's visitAdd runs: this kind, this job.", frames: [
-        { s: { n: { ...base, add: node("Add", true) }, sent: [W1] } },
-        { req: W2, hit: ["sva", visit("Add", "a", "+", true)] } ] },
-      { title: "the left child, the same two", say: "visitAdd asks a.left to accept this same Show. a.left is a Mul: Mul's accept, then Show's visitMul.", frames: [
-        { s: { n: { ...base, add: node("Add", true), sva: visit("Add", "a", "+", true), mul: node("Mul"), svm: visit("Mul", "m", "*") }, sent: [W1, W2] } },
-        { req: W3, hit: ["mul", node("Mul", true)] },
-        { req: W4, hit: ["svm", visit("Mul", "m", "*", true, [kids])] },
-        { res: W4 },
-        { res: W3 } ] },
-      { title: "back up the tree", say: "a.right, a Num, gives \"1\" the same way. Each method returns its string to the one that called it.", frames: [
-        { s: { n: { ...base, add: node("Add", true), sva: visit("Add", "a", "+", true, [right]), mul: node("Mul"), svm: visit("Mul", "m", "*", false, [kids]) }, sent: [W1, W2], wires: [W3, W4] } },
+      { title: "a job is a visitor", say: "A job is a class with one method per kind: Area has visitSquare and visitCircle. Each shape class gets an accept.", frames: [
+        { s: { n: { ...base, sq: shape("Square") } } } ] },
+      { title: "dispatch 1: on the shape", say: "s is declared a Shape but holds a Circle, so s.accept runs Circle's accept.", frames: [
+        { s: { n: { ...base, main: main(true) } } },
+        { req: W1, hit: ["ci", shape("Circle", true)] } ] },
+      { title: "dispatch 2: on the visitor", say: "Circle's accept calls v.visitCircle(this). v is an Area, so Area's visitCircle runs: this kind, this job.", frames: [
+        { s: { n: { ...base, main: main(true), ci: shape("Circle", true) }, sent: [W1] } },
+        { req: W2, hit: ["ar", area(3, 4)] },
         { res: W2 },
-        { res: W1, hit: ["con", out(["((2 * x) + 1)"])] },
-        { s: { n: { ...base, add: node("Add"), sva: visit("Add", "a", "+", false, [right]), mul: node("Mul"), svm: visit("Mul", "m", "*", false, [kids]), con: out(["((2 * x) + 1)"]) }, wires: [W1, W2, W3, W4],
-               punch: ["Two dispatches find the method: one on the node, one on the visitor.", "Each picks by the class of the object before the dot, as the program runs."] } } ] },
+        { res: W1, hit: ["con", out(["3.14"])] },
+        { s: { n: { ...base, con: out(["3.14"]) }, wires: [W1, W2],
+               punch: ["Two dispatches find the method: the shape's class picks accept, the visitor's class picks the job.", "No instanceof, no overload: each call picks by the object before the dot."] } } ] },
     ],
   };
 }
 
 /* A new kind against a new job: what each design costs, and what javac finds. */
 {
-  const EV = "public interface ExprVisitor<R> {\n    R visitNum(Num n);\n    R visitVar(Var v);\n    R visitAdd(Add a);\n    R visitMul(Mul m);\n    R visitSub(Sub s);\n}";
-  const ev = (typed: boolean): Look => ({ name: "ExprVisitor", route: "", code: EV.replace("    R visitSub", typed ? "+|    R visitSub" : "^|    R visitSub") });
-  const ERRS = "$ javac *.java\nEval.java:4: error: Eval is not abstract and does not override abstract method visitSub(Sub) in ExprVisitor\nShow.java:2: error: Show is not abstract and does not override abstract method visitSub(Sub) in ExprVisitor\n2 errors";
-  const jv = (shown: boolean): Look => ({ name: "Terminal", route: "", files: shown ? ERRS.split("\n").map((l, i) => (i === 1 || i === 2 ? "!|" : "") + l).join("\n") : ERRS.split("\n").map((l) => "^|" + l).join("\n") });
+  const SV = "public interface ShapeVisitor<R> {\n    R visitSquare(Square q);\n    R visitCircle(Circle c);\n    R visitTriangle(Triangle t);\n}";
+  const sv = (typed: boolean): Look => ({ name: "ShapeVisitor", route: "", code: SV.replace("    R visitTriangle", typed ? "+|    R visitTriangle" : "^|    R visitTriangle") });
+  // javac's two errors, each cut into three lines to fit a phone
+  const err = (c: string) => [`${c}.java:1: error: ${c} is not abstract`, "  and does not override abstract method", "  visitTriangle(Triangle) in ShapeVisitor"];
+  const ERRS = ["$ javac *.java", ...err("Area"), ...err("Perimeter"), "2 errors"];
+  const jv = (shown: boolean): Look => ({ name: "Terminal", route: "", files: ERRS.map((l, i) => (shown ? (i >= 1 && i <= 6 ? "!|" : "") : "^|") + l).join("\n") });
   const R = (text: string, a: Tag, b: Tag): Row => ({ text, cur: false, cells: [a, b] });
   const ROWS = [
     R("instanceof chains", ["ok", "one new method"], ["bad", "throws as it runs"]),
-    R("show in each node", ["warn", "edits every node"], ["ok", "javac makes Sub write each"]),
+    R("area in each shape", ["warn", "edits every shape"], ["ok", "javac makes Triangle write each"]),
     R("visitor", ["ok", "one new class"], ["warn", "javac names each visitor"]),
   ];
   const cur = (rows: Row[]) => rows.map((r, i) => ({ ...r, cur: i === rows.length - 1 }));
   SCENES.newkind = {
-    layout: { cols: "minmax(0, 1fr)", at: { ev: [1, 1], jv: [1, 2] } },
-    phone: { cols: "1fr", at: { ev: [1, 1], jv: [1, 2] } },
-    head: ["a new job", "a new kind (Sub)"], cw: "11.5rem",
+    layout: { cols: "minmax(0, 1fr)", at: { sv: [1, 1], jv: [1, 2] } },
+    phone: { cols: "1fr", at: { sv: [1, 1], jv: [1, 2] } },
+    head: ["a new job", "a new kind (Triangle)"], cw: "11.5rem",
     steps: [
-      { title: "Sub, with a visitor", say: "Add visitSub to ExprVisitor, and javac names every visitor that lacks it, by name.", frames: [
-        { s: { n: { ev: ev(true), jv: jv(false) } }, type: "ev" },
-        { s: { n: { ev: ev(true), jv: jv(true) } } } ] },
-      { title: "the other two designs", say: "Chain's instanceof chains, and the plainest design: a show method declared in Expr, written in each node class.", frames: [
-        { s: { n: { ev: ev(true), jv: jv(true) }, ledger: cur(ROWS.slice(0, 1)) } },
-        { s: { n: { ev: ev(true), jv: jv(true) }, ledger: cur(ROWS.slice(0, 2)) } } ] },
-      { title: "the visitor's trade", say: "A visitor makes a new job one class, and no node changes. A new kind changes every visitor, and javac lists them.", frames: [
-        { s: { n: { ev: ev(true), jv: jv(true) }, ledger: cur(ROWS.slice(0, 2)) } },
-        { s: { n: { ev: ev(true), jv: jv(true) }, ledger: cur(ROWS) } },
-        { s: { n: { ev: ev(true), jv: jv(true) }, ledger: cur(ROWS),
+      { title: "Triangle, with a visitor", say: "The app has two visitors, Area and Perimeter. Add Triangle, and visitTriangle to ShapeVisitor: javac names each visitor that lacks it.", frames: [
+        { s: { n: { sv: sv(true), jv: jv(false) } }, type: "sv" },
+        { s: { n: { sv: sv(true), jv: jv(true) } } } ] },
+      { title: "the other two designs", say: "The instanceof chain, and the plainest design: an area method declared in Shape and written in each shape class.", frames: [
+        { s: { n: { sv: sv(true), jv: jv(true) }, ledger: cur(ROWS.slice(0, 1)) } },
+        { s: { n: { sv: sv(true), jv: jv(true) }, ledger: cur(ROWS.slice(0, 2)) } } ] },
+      { title: "the visitor's trade", say: "A visitor makes a new job one class, and no shape changes. A new kind changes every visitor, and javac lists them.", frames: [
+        { s: { n: { sv: sv(true), jv: jv(true) }, ledger: cur(ROWS.slice(0, 2)) } },
+        { s: { n: { sv: sv(true), jv: jv(true) }, ledger: cur(ROWS) } },
+        { s: { n: { sv: sv(true), jv: jv(true) }, ledger: cur(ROWS),
                punch: ["A visitor suits many jobs on kinds that rarely change.", "A new job is one class. A new kind changes every visitor, and javac names each one."] } } ] },
     ],
   };
@@ -656,64 +639,64 @@ const TREE = 'Expr e = new Add(new Mul(new Num(2), new Var("x")),\n    new Num(1
 
 /* What javac leaves to us in a visitor: it checks the methods exist, not that each visits every child. */
 {
-  const RUN = `${TREE}\nSystem.out.println(e.accept(new Show()));\nSystem.out.println(e.accept(new Eval(Map.of("x", 5))));`;
-  const main = (src: string, more: Partial<Look> = {}): Look => ({ name: "Tree", route: "main", code: src, ...more });
-  const BAD = 'public String visitAdd(Add a) {\n    return "(" + a.left.accept(this) + " + "\n~|        + a.left.accept(this) + ")";\n}';
-  const sva = (tags: Tag[] = []): Look => ({ name: "Show", route: "a copy's visitAdd", code: BAD, tags });
-  const out = (lines: string[], fresh = 1) => con("java Tree", lines, fresh, 2);
-  const W = w("main", "sva", "bad", "e.accept(new Show())", '"((2 * x) + (2 * x))"', { qn: "accept(show)" });
+  const RUN = "Shape pic = new Group(new Square(2), new Circle(1));\nSystem.out.println(pic.accept(new Area()));";
+  const main = (src: string): Look => ({ name: "main", route: "", code: src });
+  const BAD = "public Double visitGroup(Group g) {\n    return g.first.accept(this)\n~|        + g.first.accept(this);\n}";
+  const grp = (tags: Tag[] = []): Look => ({ name: "Area", route: "a copy's visitGroup", code: BAD, tags });
+  const out = (lines: string[], fresh = 1) => con("", lines, fresh, 1);
+  const W = w("main", "grp", "bad", "pic.accept(new Area())", "8.0", { qn: "accept(area)" });
   SCENES.skipchild = {
-    layout: { cols: "minmax(0, 1.4fr) minmax(0, .8fr)", colGap: "80px", rowGap: "3.2rem", at: { main: [1, 1], con: [2, 1], sva: [1, 2] } },
-    phone: { cols: "1fr", at: { main: [1, 1], sva: [1, 2], con: [1, 3] } },
+    layout: { cols: "minmax(0, 1.4fr) minmax(0, .8fr)", colGap: "80px", rowGap: "3.2rem", at: { main: [1, 1], con: [2, 1], grp: [1, 2] } },
+    phone: { cols: "1fr", at: { main: [1, 1], grp: [1, 2], con: [1, 3] } },
     steps: [
-      { title: "a visitAdd that skips a child", say: "A copy of Show's visitAdd writes a.left twice and never a.right. javac accepts it.", frames: [
-        { s: { n: { main: main(RUN), sva: sva([["ok", "javac: compiles"]]), con: out([], 0) } } } ] },
-      { title: "run it", say: "Show prints 2 * x where the 1 should be. Eval, a different visitor, still finds 11.", frames: [
-        { s: { n: { main: main(at(RUN, 2)), sva: sva(), con: out([], 0) } } },
-        { call: W, hit: ["con", out(["((2 * x) + (2 * x))"])] },
-        { s: { n: { main: main(at(RUN, 3)), sva: sva(), con: out(["((2 * x) + (2 * x))", "11"], 1) }, wires: [W],
-               punch: ["javac checks that every visitor has each visit method, not that it visits every child.", "So we read each visitor, one method for each kind."] } } ] },
+      { title: "a visitGroup that skips a child", say: "A Group is two shapes drawn as one, so its area is both areas added. This copy of Area adds the first one twice. javac accepts it.", frames: [
+        { s: { n: { main: main(RUN), grp: grp([["ok", "javac: compiles"]]), con: out([], 0) } } } ] },
+      { title: "run it", say: "The Square's 4.0 is counted twice, and the Circle never. It should be 4.0 + 3.14.", frames: [
+        { s: { n: { main: main(at(RUN, 1)), grp: grp(), con: out([], 0) } } },
+        { call: W, hit: ["con", out(["8.0"])] },
+        { s: { n: { main: main(at(RUN, 1)), grp: grp(), con: out(["8.0"]) }, wires: [W],
+               punch: ["javac checks that every visitor has each visit method, not that it visits every child.", "So we read each visitor, one method per kind."] } } ] },
     ],
   };
 }
 
-/* The iterator: for walks any Iterable. A queue that is its own iterator empties itself as it is walked. */
+/* The iterator: for walks any Iterable. An inbox that is its own iterator empties itself as it is walked. */
 {
-  const LOOK = 'SelfQueue queue = new SelfQueue();\nqueue.join("ada");\nqueue.join("bob");\nfor (String netid : queue) {\n    System.out.println("waiting: " + netid);\n}\nSystem.out.println(queue.size() + " waiting");';
-  const SELF = "public Iterator<String> iterator() {\n    return this;\n}\npublic boolean hasNext() {\n    return !queue.isEmpty();\n}\npublic String next() {\n    return queue.remove(0);\n}";
-  const WALK = "public Iterator<String> iterator() {\n    // Read-only, so no client can change the queue through it.\n    return Collections.unmodifiableList(queue).iterator();\n}";
-  const main = (...ns: number[]): Look => ({ name: "Look", route: "main", code: at(LOOK, ...ns) });
-  const walkMain = (...ns: number[]): Look => ({ name: "Walk", route: "main", code: at(LOOK.replace("SelfQueue queue = new SelfQueue();", "WalkQueue queue = new WalkQueue();"), ...ns) });
-  const sq = (list: string, ...ns: number[]): Look => ({ name: "SelfQueue", route: "its own iterator", code: at(SELF, ...ns), tags: [["same", `queue: ${list}`]] });
-  const wq = (more: Partial<Look> = {}): Look => ({ name: "WalkQueue", route: "an iterator of its own", code: WALK, tags: [["same", "queue: [ada, bob]"]], ...more });
-  const out = (lines: string[], fresh = 1) => con("java Look", lines, fresh, 3);
-  const C = (q: string, r: string, look = "ok") => w("main", "q", look, q, r);
-  const It = C("iterator()", "this"), H1 = C("hasNext()", "true"), N1 = C("next()", '"ada"'), N2 = C("next()", '"bob"'), H3 = C("hasNext()", "false"), Sz = C("size()", "0", "bad");
+  const MAIN = 'Inbox inbox = new Inbox();\ninbox.add("hi");\ninbox.add("lunch?");\nfor (String m : inbox) {\n    System.out.println("preview: " + m);\n}\nSystem.out.println(inbox.size() + " unread");';
+  const SELF = "public Iterator<String> iterator() {\n    return this;\n}\npublic boolean hasNext() {\n    return !unread.isEmpty();\n}\n/** Reads the oldest message, which takes it out. */\npublic String next() {\n    return unread.remove(0);\n}";
+  const VIEW = "public Iterator<String> iterator() {\n    // read-only: a walk can't take anything out\n    return Collections.unmodifiableList(unread).iterator();\n}";
+  const main = (...ns: number[]): Look => ({ name: "main", route: "", code: at(MAIN, ...ns) });
+  const q = (list: string, ...ns: number[]): Look => ({ name: "Inbox", route: "its own iterator", code: at(SELF, ...ns), tags: [["same", `unread: ${list}`]] });
+  const wq = (more: Partial<Look> = {}): Look => ({ name: "Inbox", route: "fixed: an iterator of its own", code: VIEW, tags: [["same", "unread: [hi, lunch?]"]], ...more });
+  const out = (lines: string[], fresh = 1) => con("", lines, fresh, 3);
+  const C = (call: string, r: string, look = "ok") => w("main", "q", look, call, r);
+  const It = C("iterator()", "this"), H1 = C("hasNext()", "true"), N1 = C("next()", '"hi"'), N2 = C("next()", '"lunch?"'), H3 = C("hasNext()", "false"), Sz = C("size()", "0", "bad");
   const Iw = w("main", "wq", "ok", "iterator()", "an Iterator");
-  const A = ["waiting: ada"], B = [...A, "waiting: bob"], Z = [...B, "0 waiting"];
+  const A = ["preview: hi"], B = [...A, "preview: lunch?"], Z = [...B, "0 unread"], FIXED = [...B, "2 unread"];
   const call = (W: typeof It, n: Record<string, Look>, after: Record<string, Look>, hit: Hit[] = []): Frame[] => [
     { s: { n } }, { call: W, hit }, { s: { n: after, wires: [W] } }];
+  const FULL = "[hi, lunch?]";
   SCENES.selfwalk = {
-    // WalkQueue takes SelfQueue's place in the same cell, so the row keeps the taller one's height
+    // the fixed Inbox takes the first one's place in the same cell, so the row keeps the taller one's height
     layout: { cols: "minmax(0, 1.25fr) minmax(0, .85fr)", colGap: "80px", rowGap: "3.2rem", at: { main: [1, 1], con: [2, 1], q: [1, 2, 2], wq: [1, 2, 2] } },
     phone: { cols: "1fr", at: { main: [1, 1], q: [1, 2], wq: [1, 2], con: [1, 3] } },
     steps: [
-      { title: "for asks for an iterator", say: "for walks any Iterable: it asks for an iterator, then calls hasNext and next. SelfQueue hands back itself.", frames:
-        call(It, { main: main(3), q: sq("[ada, bob]"), con: out([], 0) }, { main: main(3), q: sq("[ada, bob]", 1), con: out([], 0) }, [["q", sq("[ada, bob]", 1)]]) },
-      { title: "next() is the queue's next", say: "SelfQueue has one next: HelpQueue's, which removes the student at the front.", frames: [
-        ...call(H1, { main: main(3), q: sq("[ada, bob]"), con: out([], 0) }, { main: main(3), q: sq("[ada, bob]", 4), con: out([], 0) }, [["q", sq("[ada, bob]", 4)]]),
-        ...call(N1, { main: main(3), q: sq("[ada, bob]"), con: out([], 0) }, { main: main(4), q: sq("[bob]", 7), con: out(A) }, [["q", sq("[bob]", 7)], ["con", out(A)]]) ] },
-      { title: "the walk empties the queue", say: "bob comes out the same way. Then hasNext is false, and the queue it walked is empty.", frames: [
-        ...call(N2, { main: main(3), q: sq("[bob]"), con: out(A, 0) }, { main: main(4), q: sq("[]", 7), con: out(B) }, [["q", sq("[]", 7)], ["con", out(B)]]),
-        ...call(H3, { main: main(3), q: sq("[]"), con: out(B, 0) }, { main: main(3), q: sq("[]", 4), con: out(B, 0) }, [["q", sq("[]", 4)]]),
-        { s: { n: { main: main(6), q: sq("[]"), con: out(B, 0) } } },
+      { title: "for asks for an iterator", say: "Inbox already had next(): it reads the oldest message, which takes it out. To use for, Inbox was made its own iterator.", frames:
+        call(It, { main: main(3), q: q(FULL), con: out([], 0) }, { main: main(3), q: q(FULL, 1), con: out([], 0) }, [["q", q(FULL, 1)]]) },
+      { title: "next() is the inbox's next", say: "for calls hasNext, then next. Inbox has one next: the one that takes the message out.", frames: [
+        ...call(H1, { main: main(3), q: q(FULL), con: out([], 0) }, { main: main(3), q: q(FULL, 4), con: out([], 0) }, [["q", q(FULL, 4)]]),
+        ...call(N1, { main: main(3), q: q(FULL), con: out([], 0) }, { main: main(4), q: q("[lunch?]", 8), con: out(A) }, [["q", q("[lunch?]", 8)], ["con", out(A)]]) ] },
+      { title: "the preview empties the inbox", say: "lunch? comes out the same way. Then hasNext is false, and nothing is left unread.", frames: [
+        ...call(N2, { main: main(3), q: q("[lunch?]"), con: out(A, 0) }, { main: main(4), q: q("[]", 8), con: out(B) }, [["q", q("[]", 8)], ["con", out(B)]]),
+        ...call(H3, { main: main(3), q: q("[]"), con: out(B, 0) }, { main: main(3), q: q("[]", 4), con: out(B, 0) }, [["q", q("[]", 4)]]),
+        { s: { n: { main: main(6), q: q("[]"), con: out(B, 0) } } },
         { call: Sz, hit: ["con", out(Z)] },
-        { s: { n: { main: main(6), q: sq("[]"), con: out(Z) }, wires: [Sz], punch: ["Looking at the queue emptied it."] } } ] },
-      { title: "an iterator of its own", say: "WalkQueue's iterator walks a read-only view of its list, so the walk leaves the queue as it was.", frames: [
-        { s: { n: { main: walkMain(3), wq: wq({ enter: true }), con: { ...out([], 0), route: "java Walk" } } } },
-        { call: Iw, hit: [["wq", wq({ code: at(WALK, 2) })], ["con", { ...out(["waiting: ada", "waiting: bob", "2 waiting"], 3), route: "java Walk" }]] },
-        { s: { n: { main: walkMain(6), wq: wq(), con: { ...out(["waiting: ada", "waiting: bob", "2 waiting"], 3), route: "java Walk" } }, wires: [Iw],
-               punch: ["HelpQueue's next and Iterator's next share a type, not a specification.", "javac checks that for gets an Iterable. We read each iterator, and each loop, for whether the walk changes the collection."] } } ] },
+        { s: { n: { main: main(6), q: q("[]"), con: out(Z) }, wires: [Sz], punch: ["Previewing the inbox emptied it."] } } ] },
+      { title: "an iterator of its own", say: "A fixed Inbox hands out an iterator over a read-only view of its list. The same loop leaves 2 unread.", frames: [
+        { s: { n: { main: main(3), wq: wq({ enter: true }), con: out([], 0) } } },
+        { call: Iw, hit: [["wq", wq({ code: at(VIEW, 2) })], ["con", out(FIXED, 3)]] },
+        { s: { n: { main: main(6), wq: wq(), con: out(FIXED, 3) }, wires: [Iw],
+               punch: ["Inbox's next and Iterator's next share a name and a type, not a specification.", "javac checks that for gets an Iterable. We read each iterator for whether a walk changes what it walks."] } } ] },
     ],
   };
 }

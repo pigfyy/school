@@ -79,67 +79,67 @@ export const keys: Keys = {
   "cse331-w10-l23-trap-refactor.p": trap("sometimes", { always: "What does String.join(\"\\n\", messages) + \"\\n\" return for no messages, and what do the tests try?", never: "A StringBuilder in text() returns the same string for every list." }),
 
   /* ================================================================ Lecture 24 */
-  "cse331-w10-l24-qc-guess-paged": yesno("no", yes("door holds the ScreenQueue. Does any call through door reach the PagerQueue?")),
+  "cse331-w10-l24-qc-guess-paged": yesno("no", yes("The button keeps the BasicLikes it was handed. Does its click pass through the EmailLikes?")),
   // the observer
   "cse331-w10-l24-qc-moveline": choice("door", [
-    m("assign", "rewrap-assign", "Then queue holds the ScreenQueue again. Does anything still hold the PagerQueue?"),
-    m("none", "rewrap-next", "PagerQueue's join pages too, after the change. Which calls reach it?"),
+    m("assign", "rewrap-assign", "Each new EmailLikes is a new object. Which object does the button call?"),
+    m("none", "rewrap-next", "EmailLikes's like() emails after passing the like on. Which calls reach it?"),
   ]),
   "cse331-w10-l24-qc-latecounter": int("2", [
-    said("3", "register's promise: told of each change from now on. Was ada's join before it, or after?"),
-    said("0", "door and queue hold one ObservedQueue. Whose list is the Counter on?"),
+    said("3", "register's promise: told of each change from now on. Was the first click before it, or after?"),
+    said("0", "The button and likes hold one ObservedLikes. Whose list is the Counter on?"),
   ]),
-  "cse331-w10-l24-qc-behind": choice("adabob", [
-    m("bob", "tellfirst-after", "This copy tells before inner.next(). Who is still waiting at that moment?"),
-    m("ada", "tellfirst-join", "Both joins have finished before next starts. Who is waiting then?"),
+  "cse331-w10-l24-qc-behind": choice("two", [
+    m("three", "tellfirst-after", "This copy tells before count++. What is the count at that moment, on the third like?"),
+    m("zero", "tellfirst-zero", "Only the first like is told 0. What has count reached before the third like starts?"),
   ]),
   // the visitor
   "cse331-w10-l24-qc-subwho": choice("run", [
-    m("javac", "chain-javac", "Every instanceof in eval still compiles. What would javac object to?"),
-    m("never", "chain-zero", "Read eval's last line. What does it do with a kind it doesn't know?"),
+    m("javac", "chain-javac", "Every instanceof in perimeter still compiles. What would javac object to?"),
+    m("never", "chain-zero", "Read the chain's last line. What does it do with a kind it doesn't know?"),
   ]),
-  "cse331-w10-l24-qc-picks": choice("marks", [
-    m("nums", "overload-runtime", "javac chose the show for a.left as it compiled. What is a.left declared as?"),
-    m("one", "overload-arg", "This argument is declared an Add. Which show takes an Add?"),
+  "cse331-w10-l24-qc-picks": choice("zeros", [
+    m("areas", "overload-runtime", "javac picked the area for area(s) as it compiled. What is s declared as?"),
+    m("refuse", "overload-arg", "Only area(Shape) takes a Shape, and s is declared a Shape. Is there a choice to make?"),
   ]),
-  "cse331-w10-l24-qc-accepts": int("5", [
-    said("2", "Num and Var nodes have accept too, and visitMul calls theirs. Count every node."),
-    said("1", "visitAdd calls a.left.accept(this). Is that an accept?"),
+  "cse331-w10-l24-qc-accepts": choice("both", [
+    m("reverse", "dispatch-order", "main calls s.accept. Which method calls visitSquare?"),
+    m("one", "dispatch-javac", "s is declared a Shape. How would javac know to pick visitSquare?"),
   ]),
   "cse331-w10-l24-qc-newjob": choice("one", [
-    m("nodes", "visitor-nodes", "Each node's accept takes any ExprVisitor. Does a new visitor need a new accept?"),
-    m("visitors", "visitor-kind", "That's the cost of a new kind. Count is a new job: does ExprVisitor gain a method?"),
+    m("nodes", "visitor-nodes", "Each shape's accept takes any ShapeVisitor. Does a new visitor need a new accept?"),
+    m("visitors", "visitor-kind", "That's the cost of a new kind. Name is a new job: does ShapeVisitor gain a method?"),
   ]),
-  "cse331-w10-l24-qc-evaltwice": choice("20", [
-    m("11", "eval-right", "a.right is never accepted. What is a.left's value, twice?"),
-    m("refuse", "eval-javac", "Every method of ExprVisitor is still there. What would javac object to?"),
+  "cse331-w10-l24-qc-evaltwice": choice("16", [
+    m("sum", "eval-right", "g.second is never accepted. What is g.first's perimeter, twice?"),
+    m("refuse", "eval-javac", "Every method of ShapeVisitor is still there. What would javac object to?"),
   ]),
   // the iterator
   "cse331-w10-l24-qc-walkagain": choice("nothing", [
-    m("same", "walk-again", "The first walk called HelpQueue's next twice. What is left in the queue?"),
-    m("throws", "walk-throws", "for calls hasNext first. What does it return for an empty queue?"),
+    m("same", "walk-again", "The first loop called Inbox's next twice. What is left unread?"),
+    m("throws", "walk-throws", "for calls hasNext first. What does it return for an empty inbox?"),
   ]),
   // practice
-  "cse331-w10-l24-p-counts.early": int("3", [said("2", "early was registered before ada joined. Count every change after that.")]),
+  "cse331-w10-l24-p-counts.early": int("3", [said("2", "early was registered before the first like. Count every like after that.")]),
   "cse331-w10-l24-p-counts.late": int("2", [
-    said("1", "late is on the list twice. How many times does tell call it for one change?"),
-    said("3", "late was registered after both joins. Which changes come after?"),
+    said("1", "late is on the list twice. How many times does the loop call it for one like?"),
+    said("3", "late was registered after two likes. Which likes come after?"),
   ]),
-  "cse331-w10-l24-p-wrapreg.wrapped": int("2", [said("3", "door holds the ListQueue itself. Does ada's join pass through the CountQueue?")]),
-  "cse331-w10-l24-p-wrapreg.registered": int("3", [said("2", "door and queue hold one ObservedQueue. Does ada's join reach the counter?")]),
+  "cse331-w10-l24-p-wrapreg.wrapped": int("2", [said("3", "The button keeps the BasicLikes itself. Does its click pass through the CountLikes?")]),
+  "cse331-w10-l24-p-wrapreg.registered": int("3", [said("2", "The button and likes hold one ObservedLikes. Does the click reach the counter?")]),
   "cse331-w10-l24-p-wrapreg.which": choice("observer", [
-    m("decorator", "wrap-reach", "In the first program, was ada's join through door counted?"),
-    m("both", "wrap-both", "Compare the two counts. Did both reach door's join?"),
+    m("decorator", "wrap-reach", "In the first program, was the button's click counted?"),
+    m("both", "wrap-both", "Compare the two counts. Did both count the click?"),
   ]),
-  "cse331-w10-l24-p-count.compiles": yesno("yes", no("javac checks that Count has each method ExprVisitor declares. Is one missing?")),
-  "cse331-w10-l24-p-count.value": int("4", [said("5", "Follow visitMul: which child does it never accept?")]),
-  "cse331-w10-l24-p-count.sub": yesno("no", yes("ExprVisitor now declares visitSub. Does Count write it?")),
-  "cse331-w10-l24-p-names.first": choice("expr", [m("num", "names-dispatch", "An overload is chosen as javac compiles. What is e declared as?")]),
-  "cse331-w10-l24-p-names.second": choice("num", [m("expr", "names-decl", "n is declared a Num. Which name takes a Num?")]),
-  "cse331-w10-l24-p-names.third": choice("num", [m("expr", "names-visit", "e.accept is chosen as it runs, by the object's class. Which accept runs?")]),
-  "cse331-w10-l24-trap-told.p": trap("sometimes", { always: "What about the changes before its register?", never: "Registered before a change, is it told of it?" }),
-  "cse331-w10-l24-trap-wrap.p": trap("never", { always: "In Rewrapped, did door's joins reach the PagerQueue?", sometimes: "Wrapping makes a new object. What does the old reference still name?" }),
-  "cse331-w10-l24-trap-newkind.p": trap("sometimes", { always: "What if the new kind's accept returns null, and ExprVisitor never gains its method?", never: "With visitSub in ExprVisitor, what did javac say about Eval and Show?" }),
-  "cse331-w10-l24-trap-walk.p": trap("sometimes", { always: "What did walking a SelfQueue do to it?", never: "Did WalkQueue's walk change the queue?" }),
+  "cse331-w10-l24-p-count.compiles": yesno("yes", no("javac checks that Count has each method ShapeVisitor declares. Is one missing?")),
+  "cse331-w10-l24-p-count.value": int("2", [said("3", "Follow visitGroup: does it ever accept g.second?")]),
+  "cse331-w10-l24-p-count.sub": yesno("no", yes("ShapeVisitor now declares visitTriangle. Does Count write it?")),
+  "cse331-w10-l24-p-names.first": choice("shape", [m("square", "names-dispatch", "An overload is picked as javac compiles. What is s declared as?")]),
+  "cse331-w10-l24-p-names.second": choice("square", [m("shape", "names-decl", "q is declared a Square. Which name takes a Square?")]),
+  "cse331-w10-l24-p-names.third": choice("square", [m("shape", "names-visit", "s.accept is picked as it runs, by the object's class. Which accept runs?")]),
+  "cse331-w10-l24-trap-told.p": trap("sometimes", { always: "What about the likes before its register?", never: "Registered before a like, is it told of it?" }),
+  "cse331-w10-l24-trap-wrap.p": trap("never", { always: "Did the button's click reach EmailLikes?", sometimes: "Wrapping makes a new object. What does the old reference still name?" }),
+  "cse331-w10-l24-trap-newkind.p": trap("sometimes", { always: "What if Triangle's accept returns null, and ShapeVisitor never gains its method?", never: "With visitTriangle in ShapeVisitor, what did javac say about Area and Perimeter?" }),
+  "cse331-w10-l24-trap-walk.p": trap("sometimes", { always: "What did the preview do to the first Inbox?", never: "Did the fixed Inbox's walk change it?" }),
 };
 (globalThis.WEEK ||= {}).keys = keys;

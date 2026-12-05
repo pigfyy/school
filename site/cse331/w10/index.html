@@ -602,30 +602,29 @@ otherwise:
   <a class="code-tab" href="#l24-code" target="_blank" rel="noopener">Open the Lecture 24 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>What this lecture is for</h1>
   <p class="lede">Lecture 21's decorators added to what a call does by wrapping an object. Today's three patterns are behavioral: in each, a call through an interface decides which code runs. Of each we ask what javac checks for us, and what is left for us to read.</p>
+  <p>These pages use small made-up programs: a like button, a drawing app's shapes, an inbox. The lecture's own examples, a help queue and an expression tree, are on the code page.</p>
 
   <h2>What to come out knowing</h2>
   <ul class="takeaways">
-    <li><strong>Observer.</strong> A subject keeps a list of observers and tells each one after every change. An observer can be registered at any time, and every holder of the subject reaches it, which a decorator wrapped on later can't do. javac checks that each is a <code>QueueObserver</code>, not that the subject tells after it changes.</li>
-    <li><strong>Visitor.</strong> A job is a class with a method for each kind of node, and each node's <code>accept</code> calls its own kind's method. Two dispatches, on the node and then on the visitor, find the code. A new job is one class; a new kind changes every visitor, and javac names each. javac doesn't check that a visitor visits every child.</li>
+    <li><strong>Observer.</strong> A subject keeps a list of observers and tells each one after every change. An observer can be registered at any time, and every holder of the subject reaches it, which a decorator wrapped on later can't do. javac checks that each observer has the interface's type, not that the subject tells after it changes.</li>
+    <li><strong>Visitor.</strong> A job is a class with a method for each kind, and each kind's <code>accept</code> calls its own method. Two dispatches, on the object and then on the visitor, find the code. A new job is one class; a new kind changes every visitor, and javac names each. javac doesn't check that a visitor visits every child.</li>
     <li><strong>Iterator.</strong> <code>for</code> walks any <code>Iterable</code> with <code>hasNext</code> and <code>next</code>. javac checks the types, not that the walk leaves the collection as it was.</li>
   </ul>
 
   <div class="check" data-id="cse331-w10-l24-qc-guess-paged">
-    <p>Guess first. A <code>ScreenQueue</code> prints who is waiting after each change. A <code>PagerQueue</code> pages the student at the front whenever the front changes. Each wraps any <code>HelpQueue</code>.</p>
-    <pre class="code" data-not-lecture>HelpQueue queue = new ScreenQueue(new ListQueue());
-HelpQueue door = queue;
-queue = new PagerQueue(queue);
-door.join("ada");
-door.join("bob");
-queue.next();</pre>
-    <p>Ada joins first, so she reaches the front first. Is ada ever paged? <a href="#l24-rewrap">A decorator wrapped on later misses old holders</a> answers it.</p>
+    <p>Guess first. A post's like button is handed the post's like counter and keeps it; each click calls <code>like()</code> on it. Later the counter is wrapped in <code>EmailLikes</code>, a decorator whose <code>like()</code> passes the like on, then emails the author.</p>
+    <pre class="code" data-not-lecture>Likes likes = new BasicLikes();
+Button button = new Button(likes);
+likes = new EmailLikes(likes);
+button.click();</pre>
+    <p>Does the author get an email? <a href="#l24-rewrap">A wrapper added later misses the button</a> answers it.</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="yes or no"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
 
   <h2>Pages</h2>
   <ol class="goals">
-    <li><a href="#l24-rewrap">A decorator wrapped on later misses old holders</a></li>
+    <li><a href="#l24-rewrap">A wrapper added later misses the button</a></li>
     <li><a href="#l24-observer">The observer: the subject keeps a list</a></li>
     <li><a href="#l24-tellfirst">javac can't check when the subject tells</a></li>
     <li><a href="#l24-chain">A case for each kind misses a new kind until it runs</a></li>
@@ -633,7 +632,7 @@ queue.next();</pre>
     <li><a href="#l24-dispatch">The visitor: two dispatches find the method</a></li>
     <li><a href="#l24-newkind">A new job is one class; a new kind changes every visitor</a></li>
     <li><a href="#l24-skipchild">javac can't check that a visitor visits every child</a></li>
-    <li><a href="#l24-iterator">The iterator: a walk that empties the queue</a></li>
+    <li><a href="#l24-iterator">The iterator: a preview that empties the inbox</a></li>
   </ol>
   <p class="line">Then <a href="#l24-practice">Lecture 24 practice</a>.</p>
   <nav class="pager"></nav>
@@ -643,14 +642,14 @@ queue.next();</pre>
 <section class="page" id="l24-rewrap" data-title="Wrapping it later">
   <p class="where">Lecture 24 · <span class="today-chip" data-date="2026-12-02">Wed Dec 2</span></p>
   <a class="code-tab" href="#l24-code" target="_blank" rel="noopener">Open the Lecture 24 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>A decorator wrapped on later misses old holders</h1>
+  <h1>A wrapper added later misses the button</h1>
   <div class="anim" data-anim="rewrap"></div>
   <div class="check" data-id="cse331-w10-l24-qc-moveline">
-    <p>Quick check: which one change to Rewrapped gets ada paged?</p>
+    <p>Quick check: which one change to this program gets the author emailed?</p>
     <div class="opts">
-      <label data-option="door"><input type="radio" name="cse331-w10-l24-qc-moveline"> Move <code>HelpQueue door = queue;</code> to just after <code>queue = new PagerQueue(queue);</code></label>
-      <label data-option="assign"><input type="radio" name="cse331-w10-l24-qc-moveline"> Add <code>queue = door;</code> just after <code>queue = new PagerQueue(queue);</code></label>
-      <label data-option="none"><input type="radio" name="cse331-w10-l24-qc-moveline"> None: a pager pages only on <code>next()</code></label>
+      <label data-option="door"><input type="radio" name="cse331-w10-l24-qc-moveline"> Move <code>Button button = new Button(likes);</code> to just after <code>likes = new EmailLikes(likes);</code></label>
+      <label data-option="assign"><input type="radio" name="cse331-w10-l24-qc-moveline"> Add <code>likes = new EmailLikes(likes);</code> a second time, just before <code>button.click();</code></label>
+      <label data-option="none"><input type="radio" name="cse331-w10-l24-qc-moveline"> None: <code>EmailLikes</code> emails only when <code>count()</code> is called</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -666,14 +665,14 @@ queue.next();</pre>
   <div class="anim" data-anim="observer"></div>
   <div class="check" data-id="cse331-w10-l24-qc-latecounter">
     <p>Quick check: a third observer counts the changes it is told of.</p>
-    <pre class="code" data-not-lecture data-l24="Counter">public class Counter implements QueueObserver {
-    public int count = 0;
+    <pre class="code" data-not-lecture data-l24="Counter">public class Counter implements LikeObserver {
+    public int seen = 0;
 
-    public void changed(HelpQueue queue) {
-        count++;
+    public void changed(Likes likes) {
+        seen++;
     }
 }</pre>
-    <p>In Hour, a <code>Counter</code> is registered with <code>queue</code> just after <code>door.join("ada");</code>. After <code>queue.next();</code>, what is its <code>count</code>?</p>
+    <p>A <code>Counter</code> is registered with <code>likes</code> just after the click. Then the button is clicked twice more. What is the Counter's <code>seen</code>?</p>
     <div class="row"><input type="text" aria-label="Your answer" placeholder="a whole number"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
@@ -687,11 +686,11 @@ queue.next();</pre>
   <h1>javac can't check when the subject tells</h1>
   <div class="anim" data-anim="tellfirst"></div>
   <div class="check" data-id="cse331-w10-l24-qc-behind">
-    <p>Quick check: suppose the copy's <code>next</code> also tells first, before <code>inner.next()</code>. Hour runs <code>door.join("ada")</code>, <code>door.join("bob")</code>, then <code>queue.next()</code>. What does the screen show for the <code>next</code>?</p>
+    <p>Quick check: with the copy that tells first, <code>likes.like()</code> runs three times. What does the badge print last?</p>
     <div class="opts">
-      <label data-option="adabob"><input type="radio" name="cse331-w10-l24-qc-behind"> <code>screen: [ada, bob]</code></label>
-      <label data-option="bob"><input type="radio" name="cse331-w10-l24-qc-behind"> <code>screen: [bob]</code></label>
-      <label data-option="ada"><input type="radio" name="cse331-w10-l24-qc-behind"> <code>screen: [ada]</code></label>
+      <label data-option="two"><input type="radio" name="cse331-w10-l24-qc-behind"> <code>badge: 2</code></label>
+      <label data-option="three"><input type="radio" name="cse331-w10-l24-qc-behind"> <code>badge: 3</code></label>
+      <label data-option="zero"><input type="radio" name="cse331-w10-l24-qc-behind"> <code>badge: 0</code></label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -706,11 +705,11 @@ queue.next();</pre>
   <h1>A case for each kind misses a new kind until it runs</h1>
   <div class="anim" data-anim="chain"></div>
   <div class="check" data-id="cse331-w10-l24-qc-subwho">
-    <p>Quick check: Chain also has an <code>eval</code>, the same shape as <code>show</code>. Sub is added, and nothing else changes. What first tells us that <code>eval</code> needs a case for Sub?</p>
+    <p>Quick check: the app also has a <code>perimeter</code>, the same instanceof chain as <code>area</code>. Triangle is added, and nothing else changes. What first tells us that <code>perimeter</code> needs a case for Triangle?</p>
     <div class="opts">
-      <label data-option="run"><input type="radio" name="cse331-w10-l24-qc-subwho"> A run, when <code>eval</code> meets a Sub and throws</label>
-      <label data-option="javac"><input type="radio" name="cse331-w10-l24-qc-subwho"> javac, when Chain is compiled</label>
-      <label data-option="never"><input type="radio" name="cse331-w10-l24-qc-subwho"> Nothing: <code>eval</code> returns 0 for a kind it doesn't know</label>
+      <label data-option="run"><input type="radio" name="cse331-w10-l24-qc-subwho"> A run, when <code>perimeter</code> meets a Triangle and throws</label>
+      <label data-option="javac"><input type="radio" name="cse331-w10-l24-qc-subwho"> javac, when the app is compiled</label>
+      <label data-option="never"><input type="radio" name="cse331-w10-l24-qc-subwho"> Nothing: <code>perimeter</code> returns 0 for a kind it doesn't know</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -725,15 +724,15 @@ queue.next();</pre>
   <h1>Overloading can't choose the case</h1>
   <div class="anim" data-anim="overload"></div>
   <div class="check" data-id="cse331-w10-l24-qc-picks">
-    <p>Quick check: Overload gains a fifth <code>show</code>, and now javac accepts it.</p>
-    <pre class="code" data-not-lecture data-l24="ShowExpr">static String show(Expr e) {
-    return "?";
+    <p>Quick check: Overloads gains a third <code>area</code>, and now javac accepts it.</p>
+    <pre class="code" data-not-lecture data-l24="AreaShape">static double area(Shape s) {
+    return 0;
 }</pre>
-    <p>What does <code>show(new Add(new Num(2), new Num(1)))</code> return?</p>
+    <p>The list holds <code>new Square(2)</code> and <code>new Circle(1)</code>. What does the loop print?</p>
     <div class="opts">
-      <label data-option="marks"><input type="radio" name="cse331-w10-l24-qc-picks"> <code>"(? + ?)"</code></label>
-      <label data-option="nums"><input type="radio" name="cse331-w10-l24-qc-picks"> <code>"(2 + 1)"</code></label>
-      <label data-option="one"><input type="radio" name="cse331-w10-l24-qc-picks"> <code>"?"</code></label>
+      <label data-option="zeros"><input type="radio" name="cse331-w10-l24-qc-picks"> <code>0.0</code>, then <code>0.0</code></label>
+      <label data-option="areas"><input type="radio" name="cse331-w10-l24-qc-picks"> <code>4.0</code>, then <code>3.14</code></label>
+      <label data-option="refuse"><input type="radio" name="cse331-w10-l24-qc-picks"> Nothing: javac refuses, since two areas fit a Square</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -748,8 +747,13 @@ queue.next();</pre>
   <h1>The visitor: two dispatches find the method</h1>
   <div class="anim" data-anim="dispatch"></div>
   <div class="check" data-id="cse331-w10-l24-qc-accepts">
-    <p>Quick check: <code>e.accept(new Show())</code> on the tree of <code>2 * x + 1</code>, which has five nodes. How many times does an <code>accept</code> method run, in all?</p>
-    <div class="row"><input type="text" aria-label="Your answer" placeholder="a whole number"><button class="btn primary">Check</button></div>
+    <p>Quick check: <code>Perimeter</code> is a second visitor, a second job. After <code>Shape s = new Square(2);</code>, which methods does <code>s.accept(new Perimeter())</code> run, in order?</p>
+    <div class="opts">
+      <label data-option="both"><input type="radio" name="cse331-w10-l24-qc-accepts"> Square's <code>accept</code>, then Perimeter's <code>visitSquare</code></label>
+      <label data-option="reverse"><input type="radio" name="cse331-w10-l24-qc-accepts"> Perimeter's <code>visitSquare</code>, then Square's <code>accept</code></label>
+      <label data-option="one"><input type="radio" name="cse331-w10-l24-qc-accepts"> Only Perimeter's <code>visitSquare</code>, picked by javac</label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
   </div>
   <nav class="pager"></nav>
@@ -762,11 +766,11 @@ queue.next();</pre>
   <h1>A new job is one class; a new kind changes every visitor</h1>
   <div class="anim" data-anim="newkind"></div>
   <div class="check" data-id="cse331-w10-l24-qc-newjob">
-    <p>Quick check: a new job, Count, returns how many nodes a tree has. Written as a visitor, before Sub was added, which classes change?</p>
+    <p>Quick check: a new job, <code>Name</code>, returns <code>"a square"</code> or <code>"a circle"</code>. Written as a visitor, before Triangle was added, which classes change?</p>
     <div class="opts">
-      <label data-option="one"><input type="radio" name="cse331-w10-l24-qc-newjob"> Only the new class, <code>Count</code></label>
-      <label data-option="nodes"><input type="radio" name="cse331-w10-l24-qc-newjob"> <code>Count</code>, and every node class</label>
-      <label data-option="visitors"><input type="radio" name="cse331-w10-l24-qc-newjob"> <code>ExprVisitor</code>, and every visitor</label>
+      <label data-option="one"><input type="radio" name="cse331-w10-l24-qc-newjob"> Only the new class, <code>Name</code></label>
+      <label data-option="nodes"><input type="radio" name="cse331-w10-l24-qc-newjob"> <code>Name</code>, and every shape class</label>
+      <label data-option="visitors"><input type="radio" name="cse331-w10-l24-qc-newjob"> <code>ShapeVisitor</code>, and every visitor</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -781,14 +785,14 @@ queue.next();</pre>
   <h1>javac can't check that a visitor visits every child</h1>
   <div class="anim" data-anim="skipchild"></div>
   <div class="check" data-id="cse331-w10-l24-qc-evaltwice">
-    <p>Quick check: a copy of Eval makes the same slip in its <code>visitAdd</code>.</p>
-    <pre class="code" data-not-lecture data-l24="EvalTwice">public Integer visitAdd(Add a) {
-    return a.left.accept(this) + a.left.accept(this);
+    <p>Quick check: a copy of Perimeter makes the same slip in its <code>visitGroup</code>.</p>
+    <pre class="code" data-not-lecture data-l24="PerimeterTwice">public Double visitGroup(Group g) {
+    return g.first.accept(this) + g.first.accept(this);
 }</pre>
-    <p>What does Tree's second line print, with <code>x</code> at 5?</p>
+    <p>A Square of side 2 has perimeter 8.0, and a Circle of radius 1, 6.28. What does <code>pic.accept(new Perimeter())</code> return?</p>
     <div class="opts">
-      <label data-option="20"><input type="radio" name="cse331-w10-l24-qc-evaltwice"> <code>20</code></label>
-      <label data-option="11"><input type="radio" name="cse331-w10-l24-qc-evaltwice"> <code>11</code></label>
+      <label data-option="16"><input type="radio" name="cse331-w10-l24-qc-evaltwice"> <code>16.0</code></label>
+      <label data-option="sum"><input type="radio" name="cse331-w10-l24-qc-evaltwice"> 8.0 + 6.28</label>
       <label data-option="refuse"><input type="radio" name="cse331-w10-l24-qc-evaltwice"> Nothing: javac refuses the copy</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
@@ -801,14 +805,14 @@ queue.next();</pre>
 <section class="page" id="l24-iterator" data-title="The iterator">
   <p class="where">Lecture 24 · <span class="today-chip" data-date="2026-12-02">Wed Dec 2</span></p>
   <a class="code-tab" href="#l24-code" target="_blank" rel="noopener">Open the Lecture 24 code in a new tab <span aria-hidden="true">↗</span></a>
-  <h1>The iterator: a walk that empties the queue</h1>
+  <h1>The iterator: a preview that empties the inbox</h1>
   <div class="anim" data-anim="selfwalk"></div>
   <div class="check" data-id="cse331-w10-l24-qc-walkagain">
-    <p>Quick check: Look walks its SelfQueue a second time, with the same loop, right after the first. What does the second loop print?</p>
+    <p>Quick check: the program previews the first Inbox a second time, with the same loop, right after the first. What does the second loop print?</p>
     <div class="opts">
       <label data-option="nothing"><input type="radio" name="cse331-w10-l24-qc-walkagain"> Nothing</label>
-      <label data-option="same"><input type="radio" name="cse331-w10-l24-qc-walkagain"> <code>waiting: ada</code> and <code>waiting: bob</code> again</label>
-      <label data-option="throws"><input type="radio" name="cse331-w10-l24-qc-walkagain"> An exception: the queue is empty</label>
+      <label data-option="same"><input type="radio" name="cse331-w10-l24-qc-walkagain"> <code>preview: hi</code> and <code>preview: lunch?</code> again</label>
+      <label data-option="throws"><input type="radio" name="cse331-w10-l24-qc-walkagain"> An exception: the inbox is empty</label>
     </div>
     <div class="row"><button class="btn primary">Check</button></div>
     <p class="feedback" role="status"></p>
@@ -821,7 +825,7 @@ queue.next();</pre>
   <p class="where">Lecture 24 · <span class="today-chip" data-date="2026-12-02">Wed Dec 2</span></p>
   <a class="code-tab" href="#l24-code" target="_blank" rel="noopener">Open the Lecture 24 code in a new tab <span aria-hidden="true">↗</span></a>
   <h1>Lecture 24 practice</h1>
-  <div class="prose"><p>Small made-up programs on the lecture's classes, one idea each. <code>HelpQueue</code>, <code>ListQueue</code>, <code>ObservedQueue</code> and the expression nodes are the lecture's. Every answer was checked by compiling and running the code.</p></div>
+  <div class="prose"><p>Small programs on the lesson pages' classes: <code>Likes</code>, <code>BasicLikes</code>, <code>ObservedLikes</code> and <code>Button</code> from the like button, the shapes and their visitors from the drawing app. Every answer was checked by compiling and running the code.</p></div>
   <div data-progress-bar></div>
 
   <h2 class="practice-group">The observer</h2>
@@ -829,92 +833,82 @@ queue.next();</pre>
   <article class="task side" data-id="cse331-w10-l24-p-counts" data-part-checks>
     <h2>1. Told from now on</h2>
     <p class="prompt"><code>register</code>'s specification says: <em>@effects o is told of each change from now on</em>. Each <code>Counter</code> counts the changes it is told of.</p>
-    <pre class="code" data-not-lecture data-l24="Counter">public class Counter implements QueueObserver {
-    public int count = 0;
+    <pre class="code" data-not-lecture data-l24="Counter">public class Counter implements LikeObserver {
+    public int seen = 0;
 
-    public void changed(HelpQueue queue) {
-        count++;
+    public void changed(Likes likes) {
+        seen++;
     }
 }</pre>
-    <pre class="code" data-not-lecture data-l24-main="Counts">ObservedQueue q = new ObservedQueue(new ListQueue());
+    <pre class="code" data-not-lecture data-l24-main="Counts">ObservedLikes likes = new ObservedLikes();
 Counter early = new Counter();
 Counter late = new Counter();
-q.register(early);
-q.join("ada");
-q.join("bob");
-q.register(late);
-q.register(late);
-q.next();
-System.out.println(early.count + " " + late.count);</pre>
-    <div class="answer-spec" data-part="early" data-type="int" data-label="What is <code>early.count</code>?"></div>
-    <div class="answer-spec" data-part="late" data-type="int" data-label="What is <code>late.count</code>?"></div>
+likes.register(early);
+likes.like();
+likes.like();
+likes.register(late);
+likes.register(late);
+likes.like();
+System.out.println(early.seen + " " + late.seen);</pre>
+    <div class="answer-spec" data-part="early" data-type="int" data-label="What is <code>early.seen</code>?"></div>
+    <div class="answer-spec" data-part="late" data-type="int" data-label="What is <code>late.seen</code>?"></div>
     <ol class="hints">
-      <li>Which changes come after each <code>register</code>?</li>
+      <li>Which likes come after each <code>register</code>?</li>
       <li><code>observers</code> is a List. What does a second <code>add</code> of the same object do to it?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>early</code> is on the list before every change: two joins and a next, so 3.</li>
-      <li><code>late</code> is registered after both joins, so only the next reaches it. It is on the list twice, so <code>tell</code> calls it twice for that one change.</li>
+      <li><code>early</code> is on the list before every like: 3.</li>
+      <li><code>late</code> is registered after the first two likes, so only the third reaches it. It is on the list twice, so the loop calls it twice for that one like.</li>
       <li class="answer">3 and 2. The program prints <code>3 2</code>.</li>
     </ol></div></div>
   </article>
 
   <article class="task side" data-id="cse331-w10-l24-p-wrapreg" data-part-checks>
     <h2>2. Wrap it, or register it</h2>
-    <p class="prompt">Two ways to count the changes to a queue that the door got first. <code>CountQueue</code> is a decorator; <code>Counter</code> is the observer from problem 1.</p>
-    <pre class="code" data-not-lecture data-l24="CountQueue">public class CountQueue implements HelpQueue {
-    private HelpQueue inner;
-    public int count = 0;
+    <p class="prompt">Two ways to count the likes on a counter the button got first. <code>CountLikes</code> is a decorator; <code>Counter</code> is the observer from problem 1.</p>
+    <pre class="code" data-not-lecture data-l24="CountLikes">public class CountLikes implements Likes {
+    private Likes inner;
+    public int seen = 0;
 
-    public CountQueue(HelpQueue inner) {
+    public CountLikes(Likes inner) {
         this.inner = inner;
     }
 
-    public int size() {
-        return inner.size();
+    public void like() {
+        inner.like();
+        seen++;
     }
 
-    public void join(String netid) {
-        inner.join(netid);
-        count++;
-    }
-
-    public String next() {
-        String netid = inner.next();
-        count++;
-        return netid;
-    }
-
-    public List&lt;String&gt; waiting() {
-        return inner.waiting();
+    public int count() {
+        return inner.count();
     }
 }</pre>
-    <pre class="code" data-not-lecture data-l24-main="Wrapped">HelpQueue queue = new ListQueue();
-HelpQueue door = queue;
-CountQueue counted = new CountQueue(queue);
-queue = counted;
-door.join("ada");
-queue.join("bob");
-queue.next();
-System.out.println(counted.count);</pre>
-    <pre class="code" data-not-lecture data-l24-main="Registered">ObservedQueue queue = new ObservedQueue(new ListQueue());
-HelpQueue door = queue;
+    <pre class="code" data-not-lecture data-l24-main="Wrapped">Likes likes = new BasicLikes();
+Button button = new Button(likes);
+CountLikes counted = new CountLikes(likes);
+likes = counted;
+button.click();
+likes.like();
+likes.like();
+System.out.println(counted.seen);</pre>
+    <pre class="code" data-not-lecture data-l24-main="Registered">ObservedLikes likes = new ObservedLikes();
+Button button = new Button(likes);
 Counter counter = new Counter();
-queue.register(counter);
-door.join("ada");
-queue.join("bob");
-queue.next();
-System.out.println(counter.count);</pre>
+likes.register(counter);
+button.click();
+likes.like();
+likes.like();
+System.out.println(counter.seen);</pre>
     <div class="answer-spec" data-part="wrapped" data-type="int" data-label="What does the first program print?"></div>
     <div class="answer-spec" data-part="registered" data-type="int" data-label="What does the second program print?"></div>
-    <div class="answer-spec" data-part="which" data-options="observer:The observer|decorator:The decorator|both:Both" data-label="Which design reaches code that got the queue before the counting began?"></div>
+    <div class="answer-spec" data-part="which" data-options="observer:The observer|decorator:The decorator|both:Both" data-label="Which design counts the click on the button?"></div>
     <ol class="hints">
-      <li>In each program, which object does <code>door</code> hold?</li>
+      <li>In each program, which object does the button keep?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>In the first, <code>door</code> holds the ListQueue itself. Ada's join never passes through the CountQueue, so only bob's join and the next count: 2.</li>
-      <li>In the second, <code>door</code> and <code>queue</code> hold one ObservedQueue, and the counter is on its list. All three changes reach it: 3.</li>
-      <li>The observer reaches every holder of the subject, including code that got it first.</li>
+      <li>In the first, the button keeps the BasicLikes itself. The click never passes through the CountLikes, so only the two <code>likes.like()</code> calls count: 2.</li>
+      <li>In the second, the button and <code>likes</code> hold one ObservedLikes, and the counter is on its list. All three likes reach it: 3.</li>
+      <li>The observer reaches every holder of the subject, including the button that got it first.</li>
       <li class="answer">2; 3; the observer.</li>
     </ol></div></div>
   </article>
@@ -923,66 +917,65 @@ System.out.println(counter.count);</pre>
   <p class="note">Lesson: <a href="#l24-dispatch">The visitor: two dispatches find the method</a></p>
   <article class="task side" data-id="cse331-w10-l24-p-count" data-part-checks>
     <h2>3. A visitor that counts</h2>
-    <p class="prompt">A new job, written as a visitor on the lecture's four kinds of node. It is meant to count a tree's nodes. <code>e</code> is the tree of <code>2 * x + 1</code>.</p>
-    <pre class="code" data-not-lecture data-l24="Count">public class Count implements ExprVisitor&lt;Integer&gt; {
-    public Integer visitNum(Num n) {
+    <p class="prompt">The shapes are Square, Circle and Group, the Group from <a href="#l24-skipchild">the skipped-child page</a>: it holds two shapes, <code>first</code> and <code>second</code>, and either can be a Group. <code>Count</code> is a new job, meant to count the Squares and Circles in a picture.</p>
+    <pre class="code" data-not-lecture data-l24="Count">public class Count implements ShapeVisitor&lt;Integer&gt; {
+    public Integer visitSquare(Square q) {
         return 1;
     }
 
-    public Integer visitVar(Var v) {
+    public Integer visitCircle(Circle c) {
         return 1;
     }
 
-    public Integer visitAdd(Add a) {
-        return 1 + a.left.accept(this) + a.right.accept(this);
-    }
-
-    public Integer visitMul(Mul m) {
-        return 1 + m.left.accept(this);
+    public Integer visitGroup(Group g) {
+        return g.first.accept(this) + 1;
     }
 }</pre>
+    <pre class="code" data-not-lecture data-l24-main="CountMain">Shape pic = new Group(new Square(1),
+    new Group(new Circle(1), new Square(3)));
+System.out.println(pic.accept(new Count()));</pre>
     <div class="answer-spec" data-part="compiles" data-label="Does javac accept <code>Count</code>?"></div>
-    <div class="answer-spec" data-part="value" data-type="int" data-label="What does <code>e.accept(new Count())</code> return?"></div>
-    <div class="answer-spec" data-part="sub" data-label="Sub is then added, with <code>visitSub</code> in <code>ExprVisitor</code>. Does <code>Count</code> compile unchanged?"></div>
+    <div class="answer-spec" data-part="value" data-type="int" data-label="What does the program print?"></div>
+    <div class="answer-spec" data-part="sub" data-label="Triangle is then added, with <code>visitTriangle</code> in <code>ShapeVisitor</code>. Does <code>Count</code> compile unchanged?"></div>
     <ol class="hints">
-      <li>Count each node <code>Count</code> actually visits. Which child does <code>visitMul</code> never accept?</li>
+      <li><code>visitGroup</code> counts its second shape as 1. What if the second shape is itself a Group?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li><code>Count</code> has every method <code>ExprVisitor</code> declares, so javac accepts it. That <code>visitMul</code> skips <code>m.right</code> is the slip javac can't see.</li>
-      <li>The Add counts 1, the Mul 1 plus its left child, the Num 2, 1, and the Num 1 on the right, 1. The Var <code>x</code> is never visited: 4, not 5.</li>
-      <li>With <code>visitSub</code> in <code>ExprVisitor</code>, javac refuses <code>Count</code>: it doesn't override <code>visitSub(Sub)</code>.</li>
-      <li class="answer">Yes; 4; no.</li>
+      <li><code>Count</code> has every method <code>ShapeVisitor</code> declares, so javac accepts it. That <code>visitGroup</code> never visits <code>g.second</code> is the slip javac can't see.</li>
+      <li>The outer Group visits its first shape, the Square: 1. Its second shape, a Group of two, is counted as 1 without a visit: 2, not 3.</li>
+      <li>With <code>visitTriangle</code> in <code>ShapeVisitor</code>, javac refuses <code>Count</code>: it doesn't override <code>visitTriangle(Triangle)</code>.</li>
+      <li class="answer">Yes; 2; no.</li>
     </ol></div></div>
   </article>
 
   <article class="task side" data-id="cse331-w10-l24-p-names" data-part-checks>
-    <h2>4. Chosen as it compiles, or as it runs</h2>
-    <p class="prompt"><code>Names</code> has two overloads of <code>name</code>. <code>Kind</code> is a visitor whose <code>visitNum</code> returns <code>"a Num"</code>, <code>visitVar</code> <code>"a Var"</code>, <code>visitAdd</code> <code>"an Add"</code> and <code>visitMul</code> <code>"a Mul"</code>.</p>
+    <h2>4. Picked as it compiles, or as it runs</h2>
+    <p class="prompt"><code>Names</code> has two overloads of <code>name</code>. <code>Kind</code> is a visitor whose <code>visitSquare</code> returns <code>"a square"</code> and <code>visitCircle</code> <code>"a circle"</code>.</p>
     <pre class="code" data-not-lecture data-l24="Names">public class Names {
-    static String name(Expr e) {
-        return "an Expr";
+    static String name(Shape s) {
+        return "a shape";
     }
 
-    static String name(Num n) {
-        return "a Num";
+    static String name(Square q) {
+        return "a square";
     }
 }</pre>
-    <pre class="code" data-not-lecture data-l24-main="NamesMain">Expr e = new Num(1);
-Num n = new Num(2);
-System.out.println(Names.name(e));
-System.out.println(Names.name(n));
-System.out.println(e.accept(new Kind()));</pre>
-    <div class="answer-spec" data-part="first" data-options="expr:an Expr|num:a Num" data-label="The first line prints"></div>
-    <div class="answer-spec" data-part="second" data-options="expr:an Expr|num:a Num" data-label="The second line prints"></div>
-    <div class="answer-spec" data-part="third" data-options="expr:an Expr|num:a Num" data-label="The third line prints"></div>
+    <pre class="code" data-not-lecture data-l24-main="NamesMain">Shape s = new Square(1);
+Square q = new Square(2);
+System.out.println(Names.name(s));
+System.out.println(Names.name(q));
+System.out.println(s.accept(new Kind()));</pre>
+    <div class="answer-spec" data-part="first" data-options="shape:a shape|square:a square" data-label="The first line prints"></div>
+    <div class="answer-spec" data-part="second" data-options="shape:a shape|square:a square" data-label="The second line prints"></div>
+    <div class="answer-spec" data-part="third" data-options="shape:a shape|square:a square" data-label="The third line prints"></div>
     <ol class="hints">
       <li>For each call, is the choice made from a declared type, or from the class of the object before the dot?</li>
     </ol>
     <div class="solution"><div class="steps"><ol>
-      <li>javac picks an overload from the argument's declared type. <code>e</code> is declared an <code>Expr</code>, so <code>name(Expr)</code>: an Expr, though the object is a Num.</li>
-      <li><code>n</code> is declared a <code>Num</code>, so <code>name(Num)</code>: a Num.</li>
-      <li><code>e.accept</code> is chosen as the program runs, from the class of <code>e</code>'s object: Num's accept calls <code>visitNum</code>: a Num.</li>
-      <li class="answer">an Expr; a Num; a Num.</li>
+      <li>javac picks an overload from the argument's declared type. <code>s</code> is declared a <code>Shape</code>, so <code>name(Shape)</code>: a shape, though the object is a Square.</li>
+      <li><code>q</code> is declared a <code>Square</code>, so <code>name(Square)</code>: a square.</li>
+      <li><code>s.accept</code> is picked as the program runs, from the class of <code>s</code>'s object: Square's accept calls <code>visitSquare</code>: a square.</li>
+      <li class="answer">a shape; a square; a square.</li>
     </ol></div></div>
   </article>
 
@@ -991,22 +984,22 @@ System.out.println(e.accept(new Kind()));</pre>
   <article class="task" data-id="cse331-w10-l24-trap-told" data-part-checks data-compact>
     <h2>An object registered as an observer is told of every change to its subject.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. It is told of each change from its <code>register</code> on, never of the ones before: a Counter registered after ada joined never hears of her join.</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. It is told of each change from its <code>register</code> on, never of the ones before: a Counter registered after two likes never hears of them.</li></ol></div></div>
   </article>
   <article class="task" data-id="cse331-w10-l24-trap-wrap" data-part-checks data-compact>
-    <h2>Code that got a queue before a decorator was wrapped around it reaches the decorator.</h2>
+    <h2>Code that got an object before a decorator was wrapped around it reaches the decorator.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Never. Wrapping makes a new object; the old reference still names the inner one. In Rewrapped, <code>door</code>'s joins never reached the PagerQueue.</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never. Wrapping makes a new object; the old reference still names the inner one. The button's click never reached EmailLikes.</li></ol></div></div>
   </article>
   <article class="task" data-id="cse331-w10-l24-trap-newkind" data-part-checks data-compact>
-    <h2>With a visitor, adding a new kind of node makes javac name every class that needs a change.</h2>
+    <h2>With a visitor, adding a new kind makes javac name every class that needs a change.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. Once the new kind's method is in <code>ExprVisitor</code>, javac names every visitor that lacks it. But javac doesn't check that it was added: a new kind whose <code>accept</code> returns <code>null</code> compiles, and javac names nothing.</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. Once the new kind's method is in <code>ShapeVisitor</code>, javac names every visitor that lacks it. But javac doesn't check that it was added: a Triangle whose <code>accept</code> returns <code>null</code> compiles, and javac names nothing.</li></ol></div></div>
   </article>
   <article class="task" data-id="cse331-w10-l24-trap-walk" data-part-checks data-compact>
     <h2>A <code>for</code> loop over a collection leaves the collection as it was.</h2>
     <div class="answer-spec" data-part="p" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
-    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. WalkQueue's read-only iterator leaves the queue as it was. SelfQueue is its own iterator, and its <code>next</code> is HelpQueue's, so walking it empties it. javac checks only that <code>for</code> gets an <code>Iterable</code>.</li></ol></div></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes. The fixed Inbox's read-only iterator leaves it as it was. The first Inbox is its own iterator, and its <code>next</code> takes each message out, so previewing it empties it. javac checks only that <code>for</code> gets an <code>Iterable</code>.</li></ol></div></div>
   </article>
   <nav class="pager"></nav>
 </section>
@@ -1038,15 +1031,15 @@ System.out.println(e.accept(new Kind()));</pre>
     </section>
     <section>
       <h3>Observer</h3>
-      <p>The subject keeps a list of observers (one interface) and calls each after every change; <code>register</code> adds one, told of each change from then on. Every holder of the subject reaches it, unlike a decorator wrapped on later. Cost: what follows a change is set by register calls anywhere. javac checks each is a <code>QueueObserver</code>, not that the subject tells after it changes.</p>
+      <p>The subject keeps a list of observers (one interface) and calls each after every change; <code>register</code> adds one, told of each change from then on. Every holder of the subject reaches it, unlike a decorator wrapped on later. Cost: what follows a change is set by register calls anywhere. javac checks each is a <code>LikeObserver</code>, not that the subject tells after it changes.</p>
     </section>
     <section>
       <h3>Visitor</h3>
-      <p>A job is a class with <code>visitX</code> for each kind; each node's <code>accept(v)</code> calls <code>v.visitX(this)</code>. Two dispatches: on the node, then on the visitor. An overload can't do it: it is picked at compile time by declared type. New job: one class. New kind: every visitor changes, and javac names each once the method is in the interface. Not checked: that each child is visited.</p>
+      <p>A job is a class with <code>visitX</code> for each kind; each kind's <code>accept(v)</code> calls <code>v.visitX(this)</code>. Two dispatches: on the object, then on the visitor. An overload can't do it: it is picked at compile time by declared type. New job: one class. New kind: every visitor changes, and javac names each once the method is in the interface. Not checked: that each child is visited.</p>
     </section>
     <section>
       <h3>Iterator</h3>
-      <p><code>for</code> walks an array or an <code>Iterable</code>, whose <code>iterator()</code> hands out <code>hasNext</code> and <code>next</code>. Same type is not same specification: a queue that is its own iterator empties itself. javac checks the types, not that a walk leaves the collection as it was.</p>
+      <p><code>for</code> walks an array or an <code>Iterable</code>, whose <code>iterator()</code> hands out <code>hasNext</code> and <code>next</code>. Same type is not same specification: an inbox that is its own iterator, whose <code>next</code> takes a message out, empties itself when walked. javac checks the types, not that a walk leaves the collection as it was.</p>
     </section>
   </div>
   <nav class="pager"></nav>
