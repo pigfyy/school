@@ -43,6 +43,22 @@ const scanRef = (arr: number[], op: ScanOp, d: ScanDir) => {
   return arr.map((_, i) => (d === "left" ? arr.slice(0, i + 1) : arr.slice(i)).reduce(f, id));
 };
 const outside = (arr: number[], lo: number, hi: number, op: ScanOp, d: ScanDir) => (d === "left" ? arr.slice(0, lo) : arr.slice(hi)).reduce((a, b) => (op === "sum" ? a + b : Math.min(a, b)), op === "sum" ? 0 : Infinity);
+// the lecture's graph of a ForkJoin sum of n items (n a power of 2, halved to single items): a divide node per inner
+// node, a base case per item, a combine node per inner node; work counts the nodes, span is the longest path (brute force)
+function fjGraph(n: number) {
+  const edges: [string, string][] = [];
+  const go = (lo: number, hi: number): [string, string] => { // returns [entry, exit]
+    if (hi - lo === 1) return [`b${lo}`, `b${lo}`];
+    const mid = (lo + hi) / 2, l = go(lo, mid), r = go(mid, hi), d = `d${lo}_${hi}`, c = `c${lo}_${hi}`;
+    edges.push([d, l[0]], [d, r[0]], [l[1], c], [r[1], c]);
+    return [d, c];
+  };
+  const [start] = go(0, n), nodes = new Set(edges.flat());
+  const longest = (id: string): number => 1 + Math.max(0, ...edges.filter(([a]) => a === id).map(([, b]) => longest(b)));
+  return { work: nodes.size, span: longest(start), divide: [...nodes].filter((x) => x[0] === "d").length };
+}
+const amdahl = (S10: number, P: number) => 10 * P / (S10 * P + (10 - S10)); // S = S10 / 10
+const ss = (xs: number[]) => xs.slice().sort((a, b) => a - b);
 const N = (t: string) => (t === "∞" ? Infinity : Number(t.replace("−", "-")));
 function checkSay(say: string, where: string) {
   arithmetic(say, where);
@@ -148,6 +164,7 @@ function fits(s: Shape, w: number, h: number, where: string) {
 }
 const v = (sh: Record<string, Shape>, id: string) => { const s = sh[id]; return s && (s.t === "cell" || s.t === "text") ? s.v ?? "" : ""; };
 const vals = (sh: Record<string, Shape>, p: string) => Object.keys(sh).filter((id) => new RegExp(`^${p}\\d+$`).test(id)).sort((a, b) => Number(a.slice(p.length)) - Number(b.slice(p.length))).map((id) => Number(v(sh, id).replace("−", "-")));
+const S8 = allPaths(Sim.DAGS.s8);
 for (const [name, build] of Object.entries(Scenes)) for (const narrow of [false, true]) {
   const b = build(narrow), where = `scene ${name}${narrow ? " (phone)" : ""}`;
   let before: Record<string, Shape> = {};
@@ -185,9 +202,33 @@ for (const [name, build] of Object.entries(Scenes)) for (const narrow of [false,
     const input = vals(end(3), "in");
     ok(sp(vals(end(3), "o")) === sp(input.filter((x) => x > 9)) && J["pack.lec"] === sp(vals(end(3), "o")), `${where}: the output is the items over 9, as the lecture's parallelPack gives`);
   }
+  if (name === "lt7") ok(v(end(3), "n0") === J["lt7.2"] && vals(end(3), "a").filter((x) => x < 7).length === Number(J["lt7.2"]), `${where}: the top returns 2, as the official LessThan7 does`);
+  if (name === "combine") {
+    const par = (xs: number[]) => xs.filter((x) => x % 2 === 0).length % 2 === 0;
+    ok(v(end(0), "cE") === J["parity.ex"] && J["parity.ex"] === String(par(vals(end(0), "a"))), `${where}: Parity on [1, 7, 4, 3, 6] is true, as the official solution says`);
+    const a2 = vals(end(1), "a"), [l2, r2] = [a2.slice(0, a2.length / 2), a2.slice(a2.length / 2)];
+    ok(v(end(1), "cA") === String(par(l2) && par(r2)) && v(end(1), "cE") === String(par(a2)) && v(end(1), "cA") !== v(end(1), "cE"), `${where}: && gives ${par(l2) && par(r2)}, == gives the true answer ${par(a2)}`);
+    ok(v(end(3), "w2") === J["ss.ex"] && J["ss.ex"] === String(ss(vals(end(3), "a"))[1]), `${where}: the second smallest is 2, as the official SecondSmallest returns`);
+  }
+  if (name === "variants") {
+    const input = vals(end(0), "in");
+    ok(sp(vals(end(0), "o")) === sp(scanRef(input, "sum", "left")) && sp(vals(end(1), "o")) === sp(scanRef(input, "sum", "right")) && sp(vals(end(2), "o")) === sp(scanRef(input, "min", "left")), `${where}: prefix sum, suffix sum and prefix min outputs`);
+  }
+  if (name === "taskgraph") {
+    ok(v(end(1), "wk") === String(S8.work) && v(end(2), "sp") === String(S8.span), `${where}: work ${S8.work} and span ${S8.span}, by brute force`);
+    ok(sp([0, 1, 2, 3].map((i) => v(end(3), `ax${i}`))) === sp([1, 4, 8, Infinity].map((P) => `${Number((P === Infinity ? 5 : amdahl(2, P)).toFixed(2))}×`)), `${where}: Amdahl at S = 0.2: 1, 2.5, 3.33, 5`);
+  }
+  if (name === "fjdag") {
+    const g = fjGraph(8), all = Object.keys(end(2)).filter((id) => /^[dbc]\d+$/.test(id)), lit = all.filter((id) => (end(2)[id] as { tone?: string }).tone === "right");
+    ok(all.length === g.work && lit.length === g.span, `${where}: ${g.work} nodes of work, a longest path of ${g.span}`);
+  }
+  if (name === "speedup") {
+    ok([1, 2, 3, 6, 12].every((P, i) => v(end(0), `ax${i}`).replace("≈ ", "").startsWith(`${Math.round(33 + 67 / P)} s`)), `${where}: the lecture's T_P = 33 + 67/P: 100, 67, 55, 44, 39`);
+    ok(1 / (0.0061 + 0.9939 / 256) >= 100 && 1 / (0.0062 + 0.9938 / 256) < 100 && v(end(2), "ax2").endsWith("100×"), `${where}: 256 processors give 100× only when S ≤ 0.0061`);
+  }
 }
 
-// work and span: every path from a source to a sink, brute force
+// work and span: every path from a source to a sink, brute force (a function declaration, so the scene checks above can use it)
 function allPaths(dag: Dag) {
   const out = (id: string) => dag.edges.filter(([a]) => a === id).map(([, b]) => b);
   const sources = dag.nodes.filter((n) => !dag.edges.some(([, b]) => b === n.id)).map((n) => n.id);
@@ -201,7 +242,7 @@ for (const m of html.matchAll(/<div class="dag" data-dag="([^"]+)"/g)) {
   const dag = Sim.DAGS[m[1]], ws = Sim.workSpan(dag), ref = allPaths(dag);
   ok(dag && ws.work === ref.work && ws.span === ref.span && ref.w(ws.path) === ws.span, `task graph ${m[1]}: work ${ws.work}, span ${ws.span} along ${ws.path.join(" → ")}`);
 }
-const S8 = allPaths(Sim.DAGS.s8), P8 = allPaths(Sim.DAGS.p8);
+const P8 = allPaths(Sim.DAGS.p8);
 ok(S8.work === 13 && S8.span === 7, "Section 8 problem 3d: work 13, span 7 (official)");
 ok(sp(S8.paths.map(S8.w).sort((a, b) => a - b)) === "4 4 7 7", "problem 3d's chains weigh 7, 7, 4, 4 (T1 T2 T5, T1 T3 T5, T1 T3 T6, T1 T4 T7)");
 ok(sp(P8.paths.map((p) => `${p.join("")}:${P8.w(p)}`).sort()) === sp(["ABDG:7", "ABEG:11", "ACEG:9", "ACFG:6"]), "the made-up graph's chains: ABEG 11, ACEG 9, ABDG 7, ACFG 6");
@@ -211,7 +252,6 @@ ok(sp(P8.paths.map((p) => `${p.join("")}:${P8.w(p)}`).sort()) === sp(["ABDG:7", 
 }
 
 /* ---------------------------------------------------------------- Amdahl's law, in exact fractions (tenths) */
-const amdahl = (S10: number, P: number) => 10 * P / (S10 * P + (10 - S10)); // S = S10 / 10
 ok(amdahl(2, 4) === 2.5 && Math.abs(amdahl(2, 8) - 10 / 3) < 1e-12 && Math.abs(amdahl(2, 1e9) - 5) < 1e-6, "Amdahl, S = 0.2: 2.5 with 4, 10/3 with 8, toward 5");
 ok(amdahl(2, 1e12) < 6 && amdahl(0, 8) === 2 * amdahl(0, 4) && amdahl(2, 8) < 2 * amdahl(2, 4), "no speedup of 6 at S = 0.2; doubling P doubles only at S = 0");
 
@@ -225,7 +265,6 @@ const q10 = Sim.quarters([3, 1, 4, 1, 5, 9, 2, 6, 5, 3]).at(-1)!.lanes;
 const dc16 = (spawn: "one" | "both") => Sim.forkJoin(Array.from({ length: 16 }, (_, i) => i + 1), { cutoff: 3, base: "lt", spawn });
 const p4 = Sim.forkJoin([6, 1, 3, 8, 2, 7, 5, 4], { cutoff: 2, base: "le", spawn: "one" });
 const assocSame = (f: (a: number, b: number) => number) => [[8, 3, 2, 1], [8, 0, 0, 0], [1, 2, 3, 4], [5, -2, 7, 0]].every(([a, b, c, d]) => f(f(f(a, b), c), d) === f(f(a, b), f(c, d)));
-const ss = (xs: number[]) => xs.slice().sort((a, b) => a - b);
 const EXPECT: Record<string, string> = {
   "cse332-w8-l18-qc-k": String(Math.floor(8 / 3)),
   "cse332-w8-l18-qc-cut3": String(Sim.forkJoin([3, 1, 4, 1, 5, 9, 2, 6], { cutoff: 3, base: "lt", spawn: "one" }).threads),
@@ -303,6 +342,24 @@ const EXPECT: Record<string, string> = {
   "cse332-w8-s8-trap-double.p": "sometimes",
   "cse332-w8-s8-trap-six.p": "never",
   "cse332-w8-s8-trap-le.p": "always",
+  "cse332-w8-l20-qc-work16": String(fjGraph(16).work),
+  "cse332-w8-l20-qc-span16": String(fjGraph(16).span),
+  "cse332-w8-l20-qc-quarter": String(1 / 0.25),
+  "cse332-w8-l20-qc-t3": String(25 + 75 / 3),
+  "cse332-w8-l20-dag32.divide": String(fjGraph(32).divide),
+  "cse332-w8-l20-dag32.work": String(fjGraph(32).work),
+  "cse332-w8-l20-dag32.span": String(fjGraph(32).span),
+  "cse332-w8-l20-bounds.par": String(1200 / 30),
+  "cse332-w8-l20-bounds.t8": String(Math.max(1200 / 8, 30)),
+  "cse332-w8-l20-bounds.t100": String(Math.max(1200 / 100, 30)),
+  "cse332-w8-l20-quarter.t5": String(25 + 75 / 5),
+  "cse332-w8-l20-quarter.s5": String(100 / (25 + 75 / 5)),
+  "cse332-w8-l20-quarter.max": String(1 / 0.25),
+  "cse332-w8-l20-future.s": Math.abs((64 / 50 - 1) / 63 - 0.0044) < 0.0001 ? "b" : "?",
+  "cse332-w8-l20-future.s1": [32, 39, 64].map((x) => Math.abs(x - 1 / (0.01 + 0.99 / 64))).indexOf(Math.min(...[32, 39, 64].map((x) => Math.abs(x - 1 / (0.01 + 0.99 / 64))))) === 1 ? "b" : "?",
+  "cse332-w8-l20-trap-below.p": "never",
+  "cse332-w8-l20-trap-halves.p": "sometimes",
+  "cse332-w8-l20-trap-par.p": "always",
 };
 const { keys, mcs } = pageKeys(html, weekTs, EXPECT);
 
@@ -343,6 +400,14 @@ const { keys, mcs } = pageKeys(html, weekTs, EXPECT);
   ok(sp(s8Pack.bits) === "0 1 1 0 1 0 1 1" && s8Pack.out[1] === -8, "worksheet 2: bits as in the hint; output[1] is −8 (the misconception for output[2])");
   ok([8, 9].includes(allPaths(Sim.DAGS.p8).paths.map(P8.w).sort((a, b) => b - a)[1]) || P8.paths.map(P8.w).includes(9), "the made-up graph has a chain of 9 (misconception)");
   ok(amdahl(2, 4) === 2.5 && 1 / (0.2 + 0.8) === 1 && 4 * 1 === 4, "misconception 4: dividing everything by P");
+}
+
+{ // Lecture 20
+  ok(fjGraph(8).work === 22 && fjGraph(8).span === 7 && fjGraph(32).work === 94 && fjGraph(32).span === 11, "ForkJoin sum graphs: 8 items 22 nodes, span 7; 32 items 94, span 11");
+  const Smax = (64 / 50 - 1) / 63;
+  ok(Math.abs(Smax - 4 / 900) < 1e-12 && Math.abs(1 / (Smax + (1 - Smax) / 64) - 50) < 1e-9, "64 processors, 50×: S = 0.28/63 = 4/900 ≈ 0.0044");
+  ok(Math.abs((256 / 100 - 1) / 255 - 0.006118) < 1e-6, "the lecture's 256 processors, 100×: S ≤ 0.0061");
+  ok(fjGraph(16).work - 15 === 31 && fjGraph(16).span === 9, "misconceptions: 31 leaves out the combines");
 }
 
 console.log(`verify-answers: ${pass} passed, ${fail} failed (${keys} auto-graded answer keys, ${mcs} multiple-choice items)`);

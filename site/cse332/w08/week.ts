@@ -1,10 +1,7 @@
-/* CSE 332 w08: the pictures and steppers drawn from sim.ts (Cse332ParSim), the lectures' animated scenes (scenes.ts,
-   played by core/board.ts: <div class="scene" data-scene="prefix">), and misconception feedback.
-     <div class="fj-step" data-arr=".." data-cutoff="2" data-base="le" data-spawn="one" [data-kind="lt7"]>
-                                                                       a fork-join tree, one level per press, with its code
-     <div class="fj-pic" (same) [data-at="3"] [data-say] [data-code]>  one step of it, still (default: the end)
-     <div class="pp-step" data-arr=".." data-variants="sum left|sum right|min left">
-                                                                       the two-pass prefix tree, one level per press
+/* CSE 332 w08: the still pictures drawn from sim.ts (Cse332ParSim) for the practice pages, the lessons' animated scenes
+   (scenes.ts, played by core/board.ts: <div class="scene" data-scene="prefix">), and misconception feedback.
+     <div class="fj-pic" data-arr=".." data-cutoff="2" data-base="le" data-spawn="one" [data-kind="lt7"] [data-at="3"] [data-say]>
+                                                                       a fork-join tree at one step (default: the end)
      <div class="pp-pic" data-arr=".." data-op="sum" data-dir="left" [data-at] [data-say] [data-name="leftSum"]>
                                                                        data-name: the lecture's leftSum for Section's fromLeft
      <div class="pk-pic" data-arr=".." data-test="> 9" [data-at] [data-say]>   pack: bits, bitsum, output
@@ -38,44 +35,23 @@ week.messages = {
   "amdahl-p": "With P processors only the parallel part is divided by P. The sequential 20% stays whole.",
   "amdahl-limit": "With unlimited processors the parallel part takes no time, so the speedup is 1/S.",
   "count-target": "Count only the items equal to the target, in that range.",
+  "no-combine": "That counts the divide nodes and the base cases. Each join adds a combine node too.",
+  "leaves-only": "That's only the base cases. Count the divide and combine nodes as well.",
+  "half-path": "That's one way along the path. It goes down through the divide levels, through a base case, and back up through the combines.",
+  "inverse": "That's S itself. The most speedup is 1 / S.",
+  "all-parallel": "That divides the whole program by P. Only the parallel part shrinks; the sequential part stays.",
+  "span-only": "That's the span bound. With 8 processors the work law, T₁ / P, is the larger bound.",
+  "work-only": "That's T₁ / P. The span is larger here, and no number of processors beats it.",
   "second-from-one-side": "The second smallest may come from the other half: compare all four values.",
 };
 
 type El = HTMLElement;
 week.widgets = function (api: StudyApi) {
-  const { $$, el, renderMath } = api;
+  const { $$, el } = api;
   const Sim = window.Cse332ParSim;
   const nums = (s: string | undefined) => (s || "").trim().split(/[\s,]+/).filter(Boolean).map(Number);
   const show = Sim.show;
 
-  // the shared stepper chrome: Back / Next, a count, the narration; optional code beside it
-  function stepper(box: El, n: number, view: El, paint: (k: number) => { say: string; line?: number[] }, code?: string[]) {
-    const back = el("button", { class: "btn", type: "button", text: "← Back" });
-    const next = el("button", { class: "btn primary", type: "button", text: "Next step →" });
-    const count = el("span", { class: "note" });
-    const say = el("p", { class: "step-say", role: "status" });
-    const pre = code ? el("pre", { class: "code ps-code" }) : null;
-    box.append(el("div", { class: `ps-stepper${pre ? "" : " solo"}` },
-      el("div", { class: "ps-main" }, view, el("div", { class: "controls" }, back, next, count), say),
-      pre ? el("div", { class: "ps-side" }, pre) : null));
-    let k = 0;
-    const draw = () => {
-      const r = paint(k), hl = new Set(r.line || []);
-      if (pre && code) {
-        pre.replaceChildren(...code.map((ln, i) => el("div", { class: `ln${hl.has(i) ? " hl" : ""}` }, el("span", { class: "no", text: String(i + 1) }), el("span", { class: "src", text: ln }))));
-        const first = pre.querySelector<El>(".hl");
-        if (first && getComputedStyle(pre).maxHeight !== "none") pre.scrollTop = Math.max(0, first.offsetTop - pre.offsetTop - first.offsetHeight);
-      }
-      say.textContent = r.say;
-      back.disabled = k === 0;
-      next.disabled = k === n - 1;
-      count.textContent = k === 0 ? "Press Next step." : k === n - 1 ? "Done." : `Step ${k} of ${n - 1}.`;
-    };
-    back.addEventListener("click", () => { if (k > 0) { k--; draw(); } });
-    next.addEventListener("click", () => { if (k < n - 1) { k++; draw(); } });
-    draw();
-    return { reset: () => { k = 0; draw(); } };
-  }
   const cellsRow = (label: string, xs: (number | null | string)[], role: (i: number) => string = () => "", idx = false) =>
     el("div", { class: "ps-row" }, el("span", { class: "ps-lab", text: label }),
       el("div", { class: "ps-cells", style: `--n: ${xs.length}` }, ...xs.map((x, i) => el("div", { class: `ps-cell ${x == null ? "slot" : ""} ${role(i)}`.trim() },
@@ -99,10 +75,6 @@ week.widgets = function (api: StudyApi) {
     tree.setAttribute("aria-label", run.tasks.map((t) => `[${t.lo}, ${t.hi}) in thread T${t.thread}: ${st.state[t.id].s}${st.state[t.id].v == null ? "" : `, returned ${st.state[t.id].v}`}`).join("; "));
     view.replaceChildren(tree, cellsRow("arr", run.arr, () => "", true));
   }
-  $$(".fj-step").forEach((box) => {
-    const run = fjOf(box), view = el("div", { class: "fj-view" });
-    stepper(box, run.steps.length, view, (k) => { drawFj(view, run, k); return run.steps[k]; }, run.code);
-  });
   $$(".fj-pic").forEach((box) => {
     const run = fjOf(box), at = box.dataset.at ? Number(box.dataset.at) : run.steps.length - 1;
     if (!run.steps[at]) throw new Error(`fork-join picture has no step ${at}`);
@@ -128,26 +100,7 @@ week.widgets = function (api: StudyApi) {
       el("p", { class: "pp-key" }, el("span", { class: "k-v", text: `${nm.v} (pass 1, up)` }), el("span", { class: "k-f", text: `${nm.f} (pass 2, down)` })),
       tree, cellsRow("input", run.arr, () => "", true), cellsRow("output", st.out, () => (st.pass === 3 ? "new" : "")));
   }
-  const scanOf = (box: El, v?: string) => {
-    const [op, dir] = (v || `${box.dataset.op || "sum"} ${box.dataset.dir || "left"}`).split(" ");
-    return Sim.scan(nums(box.dataset.arr), op as ScanOp, dir as ScanDir);
-  };
-  const LABEL: Record<string, string> = { "sum left": "prefix sum", "sum right": "suffix sum", "min left": "prefix min" };
-  $$(".pp-step").forEach((box) => {
-    const variants = (box.dataset.variants || "sum left").split("|");
-    let run = scanOf(box, variants[0]);
-    const view = el("div", { class: "pp-view" });
-    if (variants.length > 1) {
-      const chips = el("div", { class: "choice-btns" });
-      box.append(chips);
-      variants.forEach((v, i) => {
-        const c = el("button", { class: "chip", type: "button", text: LABEL[v] || v, "aria-pressed": String(i === 0) });
-        c.addEventListener("click", () => { run = scanOf(box, v); [...chips.children].forEach((x) => x.setAttribute("aria-pressed", String(x === c))); ctl.reset(); });
-        chips.append(c);
-      });
-    }
-    const ctl = stepper(box, run.steps.length, view, (k) => { drawScan(view, run, k); return run.steps[k]; });
-  });
+  const scanOf = (box: El) => Sim.scan(nums(box.dataset.arr), (box.dataset.op || "sum") as ScanOp, (box.dataset.dir || "left") as ScanDir);
   $$(".pp-pic").forEach((box) => {
     const run = scanOf(box), at = box.dataset.at ? Number(box.dataset.at) : run.steps.length - 1;
     if (!run.steps[at]) throw new Error(`prefix picture has no step ${at}`);
@@ -211,7 +164,6 @@ week.widgets = function (api: StudyApi) {
     box.replaceChildren(svg);
   });
 
-  $$(".ps-stepper").forEach((n) => renderMath(n));
   Board.start(api, window.Cse332W8Boards);
 };
 

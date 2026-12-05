@@ -3,8 +3,7 @@
   CSE 332 (26au) · Week 8 (Mon Nov 16 – Fri Nov 20). Built with the course-teaching-site skill from week 7's page.
   Sources (materials/cse332/w08/): Lecture 18 ForkJoin and Lecture 19 Parallel Prefix (slides), Section 8 (ForkJoin
   slides, starter and solution code; Parallel Prefix slides, worksheet and official solutions), Grossman's notes
-  (the assigned reading), calendar, tasks. Lecture 20 (Fri Nov 20, Analysis and Amdahl's Law) had no posted materials;
-  Section 8's work, span and Amdahl problems are taught here from the section's own definitions.
+  (the assigned reading), calendar, tasks; Lecture 20 Analysis and Amdahl's Law (slides, posted later, added Dec 4).
   Every picture and stepper comes from sim.ts; every computed answer is rechecked by checks/cse332/w08/verify.ts,
   which also runs the Java on these pages. Every stateful element has a stable data-id.
 -->
@@ -29,7 +28,7 @@
 
 <nav class="rail" aria-label="Week 8 modules">
   <div class="rail-top">
-    <a class="brand" href="#home"><span class="brand-kicker">CSE 332 · week 8</span>Parallelism<small>threads · ForkJoin · reduce, map, prefix, pack</small></a>
+    <a class="brand" href="#home"><span class="brand-kicker">CSE 332 · week 8</span>Parallelism<small>threads · ForkJoin · reduce, map, prefix, pack · work, span, Amdahl</small></a>
     <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
   </div>
   <div class="rail-body" id="rail-body">
@@ -69,10 +68,13 @@
       </ol>
     </div>
     <div>
-      <h2>Coming up</h2>
-      <ul class="later-list">
-        <li><span>Fri Nov 20 · Lecture 20: Analysis and Amdahl's Law</span><em>materials not posted yet</em></li>
-      </ul>
+      <h2>Lecture 20: Analysis and Amdahl's Law <span class="today" data-date="2026-11-20">Fri Nov 20</span></h2>
+      <ol class="modules">
+        <li><a href="#l20-goals">What this lecture is for</a></li>
+        <li><a href="#l20-workspan">Work and span</a></li>
+        <li><a href="#l20-amdahl">Amdahl's law</a></li>
+        <li><a href="#l20-practice">Practice</a></li>
+      </ol>
     </div>
     <div>
       <h2>Due</h2>
@@ -114,7 +116,7 @@
     <a href="#l18-goals" class="day"><strong>Mon, Nov 16</strong><span class="tag-today" data-date="2026-11-16">Today</span><span>Lecture 18: ForkJoin</span><span>Threads, start and join, divide and conquer with a sequential cutoff, and Java's ForkJoin library. Grossman 2.1–3.4.</span></a>
     <a href="#l19-goals" class="day"><strong>Wed, Nov 18</strong><span class="tag-today" data-date="2026-11-18">Today</span><span>Lecture 19: Parallel Prefix</span><span>Reduce, map, the two-pass prefix sum, and pack. Grossman 3.5–3.6, 5.1–5.2.</span></a>
     <a href="#s8-goals" class="day"><strong>Thu, Nov 19</strong><span class="tag-today" data-date="2026-11-19">Today</span><span>Section 8: Writing parallel programs</span><span>ForkJoin from scratch, harder combine steps, prefix variants, pack, work and span, Amdahl's law.</span></a>
-    <div class="day later"><span class="when">Fri, Nov 20</span><strong>Lecture 20: Analysis and Amdahl's Law</strong><span>Grossman 4. Materials not posted yet.</span></div>
+    <a href="#l20-goals" class="day"><strong>Fri, Nov 20</strong><span class="tag-today" data-date="2026-11-20">Today</span><span>Lecture 20: Analysis and Amdahl's Law</span><span>Work, span and the DAG of a ForkJoin run; speedup, parallelism and Amdahl's law. Grossman 4.</span></a>
   </div>
 
   <h2>Due</h2>
@@ -650,15 +652,14 @@ left.fork(); right.compute(); left.join();</pre>
 <section class="page" id="s8-goals" data-title="What Section 8 is for">
   <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-19">Thu Nov 19</span> · Writing parallel programs</p>
   <h1>What this section is for</h1>
-  <p class="lede">You've seen ForkJoin sum an array. Can you write a new one from a blank file, and bend the prefix tree to new jobs? And how much faster can more processors make it?</p>
+  <p class="lede">Write a ForkJoin task from a blank file, bend the prefix tree to new jobs, and measure how much more processors can help.</p>
 
   <h2>What to come out knowing</h2>
   <ul class="takeaways">
-    <li><strong>The recipe.</strong> Base case, split at mid, fork left, compute right, join left, combine; invoke from a pool.</li>
-    <li><strong>The combine is the design.</strong> Sometimes a task must return more than the answer (Parity's evenness, SecondSmallest's two values).</li>
-    <li><strong>Prefix variants.</strong> Suffix flips which child adds its sibling; min swaps + for min and 0 for ∞.</li>
-    <li><strong>Work and span.</strong> Work: time on 1 processor, all the tasks added up. Span: time with unlimited processors, the heaviest chain.</li>
-    <li><strong>Amdahl's law.</strong> If a fraction \(S\) must run sequentially, the speedup on \(P\) processors is at most \(\frac{1}{S + (1 - S)/P}\), never more than \(1/S\).</li>
+    <li><strong>The recipe.</strong> Base case, split at mid, fork left, compute right, join left, combine.</li>
+    <li><strong>The combine is the design.</strong> A task may return more than the answer: Parity compares two booleans, SecondSmallest returns a pair.</li>
+    <li><strong>Prefix variants.</strong> Suffix: the left child adds its sibling. Min: min for +, ∞ for 0.</li>
+    <li><strong>Work, span, Amdahl.</strong> Work adds every task; span is the heaviest chain; a sequential fraction \(S\) caps the speedup at \(1/S\).</li>
   </ul>
 
   <div class="check" data-id="cse332-w8-s8-qc-guess">
@@ -678,7 +679,7 @@ left.fork(); right.compute(); left.join();</pre>
     <li><a href="#s8-scan">Suffix and min: same tree, new rules</a></li>
     <li><a href="#s8-work">Work, span and Amdahl's law</a></li>
   </ol>
-  <p class="line">Then <a href="#s8-practice">Section 8 practice</a>. ForkJoin is <a href="#l18-forkjoin">Lecture 18</a>; the prefix tree is <a href="#l19-prefix">Lecture 19</a>.</p>
+  <p class="line">Then <a href="#s8-practice">Section 8 practice</a>. ForkJoin is <a href="#l18-forkjoin">Lecture 18</a>; the prefix tree is <a href="#l19-prefix">Lecture 19</a>; <a href="#l20-goals">Lecture 20</a> covers work, span and Amdahl's law.</p>
   <nav class="pager"></nav>
 </section>
 
@@ -686,21 +687,7 @@ left.fork(); right.compute(); left.join();</pre>
 <section class="page" id="s8-recipe" data-title="The ForkJoin recipe">
   <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-19">Thu Nov 19</span></p>
   <h1>The ForkJoin recipe</h1>
-
-  <div class="example">
-    <p class="example-head">Worked example: LessThan7, the section's first exercise</p>
-    <p class="example-q">Count the items under 7 in arr = [21, 7, 6, 8, 17, 1] (the answer is 2), with \(O(n)\) work and \(O(\log n)\) span. Here is the section's solution's <code>compute</code>, run with <code>CUTOFF = 2</code>:</p>
-    <div class="fj-step" data-arr="21 7 6 8 17 1" data-cutoff="2" data-base="le" data-spawn="one" data-kind="lt7"></div>
-  </div>
-  <div class="rule">
-    <p><strong>The recipe.</strong> Every exercise in the section's starter code fills in the same three places:</p>
-    <ol>
-      <li><strong>Base case</strong>: <code>hi - lo &lt;= CUTOFF</code>, a plain loop over <code>[lo, hi)</code> (here: count items under 7).</li>
-      <li><strong>Recursive case</strong>: <code>mid = lo + (hi - lo) / 2</code>; two tasks for <code>[lo, mid)</code> and <code>[mid, hi)</code>; <code>left.fork()</code>, <code>right.compute()</code>, <code>left.join()</code>, in that order.</li>
-      <li><strong>Combine</strong>: here <code>leftResult + rightResult</code>. Then the top method sets the cutoff and calls <code>POOL.invoke(new LessThan7Task(arr, 0, arr.length))</code>.</li>
-    </ol>
-  </div>
-  <p class="note">The base case's range can be uneven: 6 items split 3 and 3, and 3 splits 1 and 2.</p>
+  <div class="scene" data-scene="lt7"></div>
 
   <div class="check" data-id="cse332-w8-s8-qc-mid">
     <p>Quick check: the section writes <code>mid = lo + (hi - lo) / 2</code>. For lo = 3, hi = 6, what is mid, and is it the same as <code>(lo + hi) / 2</code>?</p>
@@ -724,36 +711,7 @@ left.fork(); right.compute(); left.join();</pre>
 <section class="page" id="s8-combine" data-title="When combining is the hard part">
   <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-19">Thu Nov 19</span></p>
   <h1>When combining is the hard part</h1>
-
-  <div class="example">
-    <p class="example-head">Worked example: Parity</p>
-    <p class="example-q">parity(arr) is true when arr has an even number of even numbers: [1, 7, 4, 3, 6] → true (two evens). Each half reports true or false for itself. How do you combine two of those into the answer for the whole range?</p>
-    <div class="steps">
-      <ol>
-        <li data-ask="What does each half's boolean mean?">true: that half has an even count of evens. false: an odd count.</li>
-        <li data-ask="When is the total count even?">even + even and odd + odd are even; even + odd is odd. So the whole is true exactly when the halves agree.</li>
-        <li data-ask="So what's the combine?"><code>return (leftResult &amp;&amp; rightResult) || (!leftResult &amp;&amp; !rightResult);</code> which is <code>leftResult == rightResult</code>.</li>
-      </ol>
-    </div>
-  </div>
-  <div class="pair">
-    <div><h3>Combine with <code>&amp;&amp;</code></h3><p>[2, 1, 4, 3]: [2, 1] has one even (false), [4, 3] has one even (false).</p><p><code>false &amp;&amp; false</code> = false.</p><p class="verdict no">Wrong: 2 and 4 are two evens.</p></div>
-    <div><h3>Combine with <code>==</code></h3><p>Same halves: false and false.</p><p><code>false == false</code> = true.</p><p class="verdict yes">Right: odd + odd is even.</p></div>
-  </div>
-
-  <h2>Returning more than the answer</h2>
-  <div class="example">
-    <p class="example-head">Worked example: SecondSmallest</p>
-    <p class="example-q">Find the second smallest of distinct ints. If each half only returned its own second smallest, could you combine them? Left [5, 1, 7] gives 5; right [3, 2, 9] gives 3.</p>
-    <div class="steps">
-      <ol>
-        <li data-ask="Is the answer 3 or 5?">Neither: the whole array's two smallest are 1 and 2, so the answer is 2, a value neither half reported.</li>
-        <li data-ask="What should each half return instead?">Its two smallest, in a small object: <code>class TwoSmallest { int smallest, secondSmallest; }</code>. Left gives (1, 5), right gives (2, 3).</li>
-        <li data-ask="And the combine?">The two smallest of the four values 1, 2, 5, 3: (1, 2). The section's solution runs its sequential loop on those four. <code>parallelSecondSmallest</code> returns <code>result.secondSmallest</code>: 2.</li>
-      </ol>
-    </div>
-  </div>
-  <div class="rule"><p><strong>The rule.</strong> A task returns whatever the combine needs, which may be more than the final answer: a boolean for evenness, a pair for second smallest. Fill the base case's pair with <code>Integer.MAX_VALUE</code> so a range of one item still works. A task that writes results into an array instead (PowMod replaces each <code>arr[i]</code> with \(arr[i]^p \bmod m\)) is a <code>RecursiveAction</code> with nothing to combine.</p></div>
+  <div class="scene" data-scene="combine"></div>
 
   <div class="check" data-id="cse332-w8-s8-qc-parity">
     <p>Quick check: the left half's parity is true and the right half's is false. The whole range is?</p>
@@ -776,22 +734,7 @@ left.fork(); right.compute(); left.join();</pre>
 <section class="page" id="s8-scan" data-title="Suffix and min: same tree, new rules">
   <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-19">Thu Nov 19</span></p>
   <h1>Suffix and min: same tree, new rules</h1>
-
-  <div class="example">
-    <p class="example-head">Worked example: worksheet problems 0a, 0b and 1</p>
-    <p class="example-q">On input = [8, 9, 6, 3, 2, 5, 7, 4] with no sequential cutoff: the prefix sum, the suffix sum output[i] = input[i] + … + input[n − 1], and the prefix min output[i] = min(input[0], …, input[i]). What changes in the tree each time? Pick one and step through.</p>
-    <div class="pp-step" data-arr="8 9 6 3 2 5 7 4" data-variants="sum left|sum right|min left"></div>
-  </div>
-  <div class="table-wrap"><table class="vals ops">
-    <thead><tr><th></th><th>prefix sum</th><th>suffix sum</th><th>prefix min</th></tr></thead>
-    <tr><th>leaf</th><td>sum = input[i]</td><td>sum = input[i]</td><td>min = input[i]</td></tr>
-    <tr><th>parent</th><td>left.sum + right.sum</td><td>left.sum + right.sum</td><td>min(left.min, right.min)</td></tr>
-    <tr><th>root</th><td>fromLeft = 0</td><td>fromRight = 0</td><td>fromLeft = ∞ (nothing yet)</td></tr>
-    <tr><th>left child</th><td>p.fromLeft</td><td>p.fromRight + p.right.sum</td><td>p.fromLeft</td></tr>
-    <tr><th>right child</th><td>p.fromLeft + p.left.sum</td><td>p.fromRight</td><td>min(p.fromLeft, p.left.min)</td></tr>
-    <tr><th>output[i]</th><td>fromLeft + input[i]</td><td>fromRight + input[i]</td><td>min(fromLeft, input[i])</td></tr>
-  </table></div>
-  <div class="rule"><p><strong>The rule.</strong> Suffix mirrors prefix: now the <em>left</em> child is the one that adds its sibling, because the sibling's items lie to its right. Min swaps + for min, and the start 0 for something no item beats, ∞ (the official answers write the root's as blank). Any associative operation works the same way.</p></div>
+  <div class="scene" data-scene="variants"></div>
 
   <div class="check" data-id="cse332-w8-s8-qc-suffroot" data-grader="exact" data-answer="18" data-miscon='{"0":"parent-only","26":"with-self"}'>
     <p>Quick check: in the suffix tree, what is fromRight of [0, 4)? (Its sibling [4, 8) holds 2, 5, 7, 4.)</p>
@@ -813,45 +756,9 @@ left.fork(); right.compute(); left.join();</pre>
 
 <!-- ================================================================ S8: WORK -->
 <section class="page" id="s8-work" data-title="Work, span and Amdahl's law">
-  <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-19">Thu Nov 19</span> · Lecture 20 (Fri Nov 20) covers this; its materials are not posted yet.</p>
+  <p class="where">Section 8 · <span class="today-chip" data-date="2026-11-19">Thu Nov 19</span></p>
   <h1>Work, span and Amdahl's law</h1>
-
-  <div class="words">
-    <div class="word">
-      <h3>Work</h3>
-      <p>The running time on one processor: add up the work of every task.</p>
-    </div>
-    <div class="word">
-      <h3>Span</h3>
-      <p>The running time with unlimited processors: the heaviest chain of tasks that must run one after another.</p>
-    </div>
-  </div>
-
-  <div class="example">
-    <p class="example-head">Worked example: worksheet problem 3d</p>
-    <p class="example-q">Each box is a task and how long it takes; an arrow means the first must finish before the second starts. What are the work and the span?</p>
-    <div class="dag" data-dag="s8"></div>
-    <div class="steps">
-      <ol>
-        <li data-ask="Work?">Every task, one processor: \(1 + 2 + 2 + 2 + 4 + 1 + 1 = 13\).</li>
-        <li data-ask="Span?">Try each chain from T1 to a bottom task: T1 → T2 → T5 is \(1 + 2 + 4 = 7\) (so is T1 → T3 → T5); T1 → T3 → T6 is \(1 + 2 + 1 = 4\); T1 → T4 → T7 is \(1 + 2 + 1 = 4\). The heaviest is 7.<div class="dag" data-dag="s8" data-hl></div></li>
-        <li data-ask="Do more processors change them?">Neither. Work is fixed at one processor and span at unlimited ones; the real time on \(P\) processors lies between \(\text{span}\) and \(\text{work}\).</li>
-      </ol>
-    </div>
-  </div>
-
-  <h2>Amdahl's law</h2>
-  <div class="example">
-    <p class="example-head">Worked example: worksheet problem 3e</p>
-    <p class="example-q">20% of a program's work must run sequentially; the rest splits perfectly. What's the best speedup with 4 processors? With 8?</p>
-    <div class="steps board"><ol>
-      <li><span class="lab">law</span><span class="mth">\(\dfrac{T_1}{T_P} \le \dfrac{1}{S + \frac{1 - S}{P}}\)</span><span class="note">\(S\) = sequential fraction</span></li>
-      <li><span class="lab">P = 4</span><span class="mth">\(\dfrac{1}{0.2 + \frac{0.8}{4}} = \dfrac{1}{0.4} = 2.5\)</span><span class="note"></span></li>
-      <li><span class="lab">P = 8</span><span class="mth">\(\dfrac{1}{0.2 + \frac{0.8}{8}} = \dfrac{1}{0.3} = 3.33\ldots\)</span><span class="note"></span></li>
-      <li><span class="lab">compare</span><span class="mth">4 more processors add only \(0.83\)</span><span class="note">diminishing returns</span></li>
-    </ol></div>
-  </div>
-  <div class="rule"><p><strong>The rule.</strong> Speedup on \(P\) processors is \(T_1 / T_P\). With sequential fraction \(S\) it is at most \(\frac{1}{S + (1 - S)/P}\), and never more than \(\frac{1}{S}\) however large \(P\) grows. <em>If</em> \(S = 0\), \(P\) processors could give \(P\) times.</p></div>
+  <div class="scene" data-scene="taskgraph"></div>
 
   <div class="check" data-id="cse332-w8-s8-qc-inf" data-grader="exact" data-answer="5" data-miscon='{"2.5":"amdahl-limit"}'>
     <p>Quick check: same program, unlimited processors. What's the best speedup?</p>
@@ -1025,6 +932,181 @@ left.fork(); right.compute(); left.join();</pre>
   <nav class="pager"></nav>
 </section>
 
+<!-- ================================================================ L20: GOALS -->
+<section class="page" id="l20-goals" data-title="What Lecture 20 is for">
+  <p class="where">Lecture 20 · <span class="today-chip" data-date="2026-11-20">Fri Nov 20</span> · Analysis and Amdahl's Law</p>
+  <h1>What this lecture is for</h1>
+  <p class="lede">How fast is a ForkJoin program on P processors, without knowing P in advance? And why do more processors help less and less?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>The graph.</strong> A run is a DAG: nodes are pieces of work, arrows say what must finish first. fork splits a node in two; join merges two.</li>
+    <li><strong>Work and span.</strong> \(T_1\): every node, one processor. \(T_\infty\): the longest path. A ForkJoin sum is \(\Theta(n)\) work and \(\Theta(\log n)\) span.</li>
+    <li><strong>The bounds.</strong> \(T_P \ge T_1 / P\) (work law) and \(T_P \ge T_\infty\). ForkJoin gives \(T_P \in O(T_1 / P + T_\infty)\), the best possible.</li>
+    <li><strong>Speedup and parallelism.</strong> Speedup is \(T_1 / T_P\); parallelism, \(T_1 / T_\infty\), is the most speedup there can be.</li>
+    <li><strong>Amdahl's law.</strong> If a fraction \(S\) must run in order, speedup \(\le \frac{1}{S + (1 - S)/P}\), never more than \(1/S\).</li>
+  </ul>
+
+  <div class="check" data-id="cse332-w8-l20-qc-guess">
+    <p>Guess first (<a href="#l20-workspan">Work and span</a> answers it): a program's work is 1000 s and its span 10 s. Can 1000 processors run it in 1 s?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-l20-qc-guess"> No: never under 10 s<span class="why" hidden>Right: the span is the longest chain that must run in order. No number of processors beats it.</span></label>
+      <label><input type="radio" name="cse332-w8-l20-qc-guess"> Yes: 1000 s / 1000 processors<span class="why" hidden>That's the work law's bound alone. The 10 s chain must still run one step after another.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#l20-workspan">Work and span</a></li>
+    <li><a href="#l20-amdahl">Amdahl's law</a></li>
+  </ol>
+  <p class="line">Then <a href="#l20-practice">Lecture 20 practice</a>. The lecture opens by finishing pack, which is on <a href="#l19-pack">Lecture 19's page</a>; <a href="#s8-work">Section 8</a> works the same ideas on a task graph.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L20: WORK AND SPAN -->
+<section class="page" id="l20-workspan" data-title="Work and span">
+  <p class="where">Lecture 20 · <span class="today-chip" data-date="2026-11-20">Fri Nov 20</span></p>
+  <h1>Work and span</h1>
+  <div class="scene" data-scene="fjdag"></div>
+
+  <div class="check" data-id="cse332-w8-l20-qc-work16" data-grader="exact" data-answer="46" data-miscon='{"31":"no-combine","16":"leaves-only"}'>
+    <p>Quick check: the same graph for a sum of 16 items. How many nodes does it have (its work)?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w8-l20-qc-span16" data-grader="exact" data-answer="9" data-miscon='{"4":"half-path","5":"half-path"}'>
+    <p>Quick check: and its span, in nodes?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w8-l20-qc-bound">
+    <p>Quick check: \(T_1 = 1000\) and \(T_\infty = 10\). Which time on 4 processors is impossible?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w8-l20-qc-bound"> \(T_4 = 200\)<span class="why" hidden>Right: 4 processors do at most \(4 \cdot 200 = 800\) units of work in 200 s, short of 1000. That breaks the work law, \(P \cdot T_P \ge T_1\).</span></label>
+      <label><input type="radio" name="cse332-w8-l20-qc-bound"> \(T_4 = 260\)<span class="why" hidden>Possible: it's at least \(1000 / 4 = 250\) and at least 10.</span></label>
+      <label><input type="radio" name="cse332-w8-l20-qc-bound"> \(T_4 = 400\)<span class="why" hidden>Possible, just slow: an uneven split of the work can leave processors idle.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L20: AMDAHL -->
+<section class="page" id="l20-amdahl" data-title="Amdahl's law">
+  <p class="where">Lecture 20 · <span class="today-chip" data-date="2026-11-20">Fri Nov 20</span></p>
+  <h1>Amdahl's law</h1>
+  <div class="scene" data-scene="speedup"></div>
+
+  <div class="check" data-id="cse332-w8-l20-qc-quarter" data-grader="exact" data-answer="4" data-miscon='{"0.25":"inverse","3":"amdahl-p"}'>
+    <p>Quick check (the lecture's example 2): 3/4 of a program is parallel and 1/4 is not. What is the most speedup any number of processors can give?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w8-l20-qc-t3" data-grader="exact" data-answer="50" data-miscon='{"100/3":"all-parallel","33":"all-parallel"}'>
+    <p>Quick check: same program, \(T_1 = 100\) s. How many seconds on 3 processors, at best?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L20: PRACTICE -->
+<section class="page" id="l20-practice" data-title="Lecture 20 practice">
+  <p class="where">Lecture 20 · <span class="today-chip" data-date="2026-11-20">Fri Nov 20</span></p>
+  <h1>Lecture 20 practice</h1>
+  <div class="prose"><p>The lecture's measures on new numbers, then traps. Each part checks on its own.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Work and span</h2>
+  <p class="note">Lesson: <a href="#l20-workspan">Work and span</a></p>
+  <article class="task" data-id="cse332-w8-l20-dag32" data-part-checks>
+    <h2>1. A ForkJoin sum of 32 items</h2>
+    <p class="prompt">Draw the lecture's graph for a ForkJoin sum of 32 items, halving down to single items: divide nodes, one base case per item, combine nodes. Each node is one unit of work.</p>
+    <div class="answer-spec" data-part="divide" data-grader="exact" data-answer="31" data-miscon='{"32":"leaves-only","16":"half-path"}' data-label="divide nodes"></div>
+    <div class="answer-spec" data-part="work" data-grader="exact" data-answer="94" data-miscon='{"63":"no-combine","32":"leaves-only"}' data-label="work, \(T_1\), in nodes"></div>
+    <div class="answer-spec" data-part="span" data-grader="exact" data-answer="11" data-miscon='{"5":"half-path","6":"half-path"}' data-label="span, \(T_\infty\), in nodes"></div>
+    <ol class="hints">
+      <li>A tree of halves over 32 items has 32 leaves and 31 inner nodes, over \(\log_2 32 = 5\) levels.</li>
+      <li>The longest path goes down 5 divide levels, through one base case, and back up 5 combine levels.</li>
+    </ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">divide</span><span class="mth">\(16 + 8 + 4 + 2 + 1 = 31\)</span><span class="note">one per inner node</span></li>
+      <li><span class="lab">work</span><span class="mth">\(31 + 32 + 31 = 94\)</span><span class="note">\(\Theta(n)\)</span></li>
+      <li><span class="lab">span</span><span class="mth">\(5 + 1 + 5 = 11\)</span><span class="note">\(\Theta(\log n)\)</span></li>
+      <li class="wide answer">31; 94; 11.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w8-l20-bounds" data-part-checks>
+    <h2>2. What the bounds allow</h2>
+    <p class="prompt">A program has work \(T_1 = 1200\) and span \(T_\infty = 30\).</p>
+    <div class="answer-spec" data-part="par" data-grader="exact" data-answer="40" data-label="its parallelism, \(T_1 / T_\infty\)"></div>
+    <div class="answer-spec" data-part="t8" data-grader="exact" data-answer="150" data-miscon='{"30":"span-only"}' data-label="the smallest \(T_8\) can possibly be"></div>
+    <div class="answer-spec" data-part="t100" data-grader="exact" data-answer="30" data-miscon='{"12":"work-only"}' data-label="the smallest \(T_{100}\) can possibly be"></div>
+    <ol class="hints"><li>\(T_P\) is at least \(T_1 / P\) and at least \(T_\infty\): take the larger.</li></ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">parallelism</span><span class="mth">\(1200 / 30 = 40\)</span><span class="note">the most speedup possible</span></li>
+      <li><span class="lab">P = 8</span><span class="mth">\(\max(1200 / 8, 30) = \max(150, 30) = 150\)</span><span class="note">work law binds</span></li>
+      <li><span class="lab">P = 100</span><span class="mth">\(\max(1200 / 100, 30) = \max(12, 30) = 30\)</span><span class="note">span binds</span></li>
+      <li class="wide answer">40; 150; 30.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Amdahl's law</h2>
+  <p class="note">Lesson: <a href="#l20-amdahl">Amdahl's law</a></p>
+  <article class="task" data-id="cse332-w8-l20-quarter" data-part-checks>
+    <h2>3. A quarter runs in order (the lecture's example 2)</h2>
+    <p class="prompt">\(T_1 = 100\) s, and 1/4 of the program can't be parallelized. Assume perfect speedup on the rest: \(T_P = 25 + 75/P\).</p>
+    <div class="answer-spec" data-part="t5" data-grader="exact" data-answer="40" data-miscon='{"20":"all-parallel"}' data-label="\(T_5\), in seconds"></div>
+    <div class="answer-spec" data-part="s5" data-grader="exact" data-answer="2.5" data-miscon='{"5":"amdahl-p"}' data-label="speedup on 5 processors"></div>
+    <div class="answer-spec" data-part="max" data-grader="exact" data-answer="4" data-miscon='{"0.25":"inverse"}' data-label="the most speedup, unlimited processors"></div>
+    <ol class="hints"><li>Only the 75 s part is divided by \(P\).</li></ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">\(T_5\)</span><span class="mth">\(25 + 75/5 = 25 + 15 = 40\)</span><span class="note">seconds</span></li>
+      <li><span class="lab">speedup</span><span class="mth">\(100 / 40 = 2.5\)</span><span class="note"></span></li>
+      <li><span class="lab">limit</span><span class="mth">\(1 / S = 1 / 0.25 = 4\)</span><span class="note">\(T_\infty = 25\) s</span></li>
+      <li class="wide answer">40; 2.5; 4.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w8-l20-future" data-part-checks>
+    <h2>4. The future, with 64 processors</h2>
+    <p class="prompt">You get 64 processors in place of a faster one. How much of the program must run in parallel for a speedup of 50?</p>
+    <div class="answer-spec" data-part="s" data-grader="choice" data-answer="b" data-options="a:about 0.02 (2%)|b:about 0.0044 (0.44%)|c:about 0.016 (1.6%)" data-label="the largest sequential fraction \(S\)"></div>
+    <div class="answer-spec" data-part="s1" data-grader="choice" data-answer="b" data-options="a:about 32|b:about 39|c:about 64" data-label="the speedup if \(S = 0.01\)"></div>
+    <ol class="hints"><li>Solve \(\frac{1}{S + (1 - S)/64} \ge 50\): multiply out to \(64S + 1 - S \le 64/50\).</li></ol>
+    <div class="solution"><div class="steps board"><ol>
+      <li><span class="lab">need</span><span class="mth">\(S + \frac{1 - S}{64} \le \frac{1}{50} = 0.02\)</span><span class="note"></span></li>
+      <li><span class="lab">times 64</span><span class="mth">\(63S + 1 \le 1.28\), so \(S \le 0.28 / 63 \approx 0.0044\)</span><span class="note">99.56% parallel</span></li>
+      <li><span class="lab">S = 0.01</span><span class="mth">\(1 / (0.01 + 0.99/64) \approx 1 / 0.0255 \approx 39.3\)</span><span class="note">1% in order costs a fifth of the speedup</span></li>
+      <li class="wide answer">about 0.0044; about 39.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements. Each one hides a condition.</p>
+  <article class="task" data-id="cse332-w8-l20-trap-below" data-part-checks data-compact>
+    <h2>\(T_P\) can be smaller than \(T_1 / P\).</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="never" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never: \(P\) processors do at most \(P\) things at once, so in time \(T_P\) they do at most \(P \cdot T_P\) work, and all \(T_1\) must get done (the work law).</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w8-l20-trap-halves" data-part-checks data-compact>
+    <h2>Doubling the processors halves \(T_P\).</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: only while \(T_1 / P\) dominates and nothing must run in order. Once \(P\) nears the parallelism \(T_1 / T_\infty\), the span takes over; with \(S &gt; 0\), the sequential part never halves.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w8-l20-trap-par" data-part-checks data-compact>
+    <h2>No number of processors beats a speedup of \(T_1 / T_\infty\).</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: \(T_P \ge T_\infty\) for every \(P\), so \(T_1 / T_P \le T_1 / T_\infty\). That ceiling is the parallelism.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
 <!-- ================================================================ READINGS -->
 <section class="page" id="readings" data-title="Readings">
   <h1>Readings</h1>
@@ -1034,7 +1116,7 @@ left.fork(); right.compute(); left.join();</pre>
     <tr><th>Mon Nov 16 · ForkJoin</th><td>Grossman 2.1–3.4. <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/slides/cse332-26au-lec18-ForkJoin.pdf" target="_blank" rel="noopener">Slides (pdf)</a></td></tr>
     <tr><th>Wed Nov 18 · Parallel Prefix</th><td>Grossman 3.5–3.6, 5.1–5.2. <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/slides/cse332-26au-lec19-ParallelPrefix.pdf" target="_blank" rel="noopener">Slides (pdf)</a></td></tr>
     <tr><th>Thu Nov 19 · Section 8</th><td><a href="https://courses.cs.washington.edu/courses/cse332/26au/files/section/Section08-ForkJoin.pdf" target="_blank" rel="noopener">ForkJoin slides</a> · <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/section/ForkJoin_StarterCode.zip" target="_blank" rel="noopener">starter code</a> · <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/section/solution_code.zip" target="_blank" rel="noopener">solution code</a> · <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/section/Section08-ParallelPrefix.pdf" target="_blank" rel="noopener">Parallel Prefix slides</a> · <a href="https://docs.google.com/document/d/1e7xwzlcCY6t_c_8-MuEOikAL5X3sx01W/edit" target="_blank" rel="noopener">worksheet</a> · <a href="https://docs.google.com/document/d/1boMFg2CuGRW33dc9m3w7fCZm0kvJaduW/edit" target="_blank" rel="noopener">solutions</a></td></tr>
-    <tr><th>Fri Nov 20 · Analysis and Amdahl's Law</th><td>Grossman 4. Slides not posted yet.</td></tr>
+    <tr><th>Fri Nov 20 · Analysis and Amdahl's Law</th><td>Grossman 4. <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/slides/cse332-26au-lec20-Analysis-Amdahls.pdf" target="_blank" rel="noopener">Slides (pdf)</a></td></tr>
   </table>
   </div>
   <nav class="pager"></nav>
@@ -1067,7 +1149,7 @@ left.fork(); right.compute(); left.join();</pre>
     </section>
     <section>
       <h3>Work, span, Amdahl</h3>
-      <p>Work: 1 processor, add every task. Span: unlimited processors, heaviest chain. Speedup \(\le \frac{1}{S + (1 - S)/P} &lt; \frac{1}{S}\).</p>
+      <p>Work \(T_1\): 1 processor, add every node. Span \(T_\infty\): unlimited processors, longest path. \(T_P \ge \max(T_1/P, T_\infty)\); ForkJoin: \(T_P \in O(T_1/P + T_\infty)\). Speedup \(T_1/T_P\); parallelism \(T_1/T_\infty\). Amdahl: speedup \(\le \frac{1}{S + (1 - S)/P} &lt; \frac{1}{S}\).</p>
     </section>
   </div>
   <nav class="pager"></nav>
