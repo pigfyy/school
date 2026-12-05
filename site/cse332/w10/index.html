@@ -1,0 +1,1390 @@
+<!doctype html>
+<!--
+  CSE 332 (26au) · Week 10 (Mon Nov 30 – Fri Dec 4). Built with the course-teaching-site skill from week 9's page.
+  Sources (materials/cse332/w10/): Lecture 22 Race Conditions, Lecture 23 Deadlock & Wisdom, Lecture 24 P, NP,
+  NP-Complete (slides), Section 9 Concurrency (slides, worksheet, official solutions), calendar. Lecture 24's slides
+  stop at the class NP (no reductions or NP-completeness yet; that is Lecture 25 on Mon Dec 7).
+  Each lesson page is one animated picture: the concurrency ones are runs of week 9's scheduler (../w09/sim.ts) over
+  this week's programs (sim.ts); checks/cse332/w10/verify.ts explores every schedule and every subset for each answer.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CSE 332 week 10</title>
+<link rel="stylesheet" href="../../core/fonts.css">
+<link rel="stylesheet" href="../../core/base.css">
+<link rel="stylesheet" href="../../core/katex/katex.min.css">
+<link rel="stylesheet" href="../../core/anim.css">
+<link rel="stylesheet" href="../../core/board.css">
+<link rel="stylesheet" href="week.css">
+<link rel="icon" href="../../favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" type="image/png" href="../../favicon.png" sizes="512x512">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png" sizes="180x180">
+</head>
+<body data-course="cse332" data-week="w10">
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell">
+
+<nav class="rail" aria-label="Week 10 modules">
+  <div class="rail-top">
+    <a class="brand" href="#home"><span class="brand-kicker">CSE 332 · week 10</span>Races, deadlock; P and NP<small>data races · bad interleavings · deadlock · P ⊆ NP</small></a>
+    <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
+  </div>
+  <div class="rail-body" id="rail-body">
+    <div>
+      <h2>Lecture 22: Race conditions <span class="today" data-date="2026-11-30">Mon Nov 30</span></h2>
+      <ol class="modules">
+        <li><a href="#l22-code" target="_blank" rel="noopener">Lecture 22 code ↗</a></li>
+        <li><a href="#l22-goals">What this lecture is for</a></li>
+        <li><a href="#l22-terms">Data race or bad interleaving</a></li>
+        <li><a href="#l22-peek">peek: every call locked, still wrong</a></li>
+        <li><a href="#l22-peekrace">peek without the lock</a></li>
+        <li><a href="#l22-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Lecture 23: Deadlock <span class="today" data-date="2026-12-02">Wed Dec 2</span></h2>
+      <ol class="modules">
+        <li><a href="#l23-code" target="_blank" rel="noopener">Lecture 23 code ↗</a></li>
+        <li><a href="#l23-goals">What this lecture is for</a></li>
+        <li><a href="#l23-deadlock">Two transfers, stuck</a></li>
+        <li><a href="#l23-fixes">Three ways out</a></li>
+        <li><a href="#l23-memory">Local, immutable, or locked</a></li>
+        <li><a href="#l23-grain">One lock or many</a></li>
+        <li><a href="#l23-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Section 9: Concurrency <span class="today" data-date="2026-12-03">Thu Dec 3</span></h2>
+      <ol class="modules">
+        <li><a href="#s9-goals">What this section is for</a></li>
+        <li><a href="#s9-profile">UserProfile: ids and friends</a></li>
+        <li><a href="#s9-bubble">BubbleTea: a check, then a push</a></li>
+        <li><a href="#s9-phone">PhoneMonitor: two locks</a></li>
+        <li><a href="#s9-time">TimeMachine: which fields race</a></li>
+        <li><a href="#s9-work">Work, span and Amdahl, again</a></li>
+        <li><a href="#s9-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Lecture 24: P and NP <span class="today" data-date="2026-12-04">Fri Dec 4</span></h2>
+      <ol class="modules">
+        <li><a href="#l24-goals">What this lecture is for</a></li>
+        <li><a href="#l24-growth">Polynomial or exponential</a></li>
+        <li><a href="#l24-euler">Euler paths: count odd degrees</a></li>
+        <li><a href="#l24-hamilton">Hamiltonian paths: easy to check</a></li>
+        <li><a href="#l24-classes">P, NP and EXP</a></li>
+        <li><a href="#l24-indset">Independent set, vertex cover</a></li>
+        <li><a href="#l24-practice">Practice</a></li>
+      </ol>
+    </div>
+    <div>
+      <h2>Coming up</h2>
+      <ul class="later-list">
+        <li><span>Mon Dec 7 · Lecture 25: P, NP, NP-Complete 2</span><em>materials not posted yet</em></li>
+        <li><span>Thu Dec 17 · Final exam</span><em>12:30–2:20</em></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Due</h2>
+      <ul class="later-list">
+        <li><span>Mon Nov 30 · EX10 ForkJoin</span><em><a href="https://courses.cs.washington.edu/courses/cse332/26au/tasks.html" target="_blank" rel="noopener">tasks page</a></em></li>
+        <li><span>Mon Dec 7 · EX11 Concurrency</span><em><a href="https://courses.cs.washington.edu/courses/cse332/26au/tasks.html" target="_blank" rel="noopener">tasks page</a></em></li>
+        <li><span>Fri Dec 11 · EX12 P and NP</span><em><a href="https://courses.cs.washington.edu/courses/cse332/26au/tasks.html" target="_blank" rel="noopener">tasks page</a></em></li>
+      </ul>
+    </div>
+    <div>
+      <h2>Reference</h2>
+      <ul class="plain-links">
+        <li><a href="#home">Week overview</a></li>
+        <li><a href="#readings">Readings</a></li>
+        <li><a href="#cheatsheet">Cheat sheet</a></li>
+      </ul>
+    </div>
+    <p class="rail-foot"><kbd>←</kbd> <kbd>→</kbd> modules · <kbd>N</kbd> next step · <kbd>H</kbd> next hint</p>
+  </div>
+</nav>
+
+<main id="main">
+
+<!-- ================================================================ HOME -->
+<section class="page" id="home" data-title="Week overview">
+  <div class="hero">
+    <p class="kicker">Lectures 22–24 · Section 9</p>
+    <h1>Every method locked, <em>still</em> wrong</h1>
+    <p class="lede question">A stack's push, pop and isEmpty are all synchronized. peek just calls pop, then push. Another thread pushes x and never pops, then asks isEmpty(). How can the answer be true?</p>
+  </div>
+  <div class="prose">
+    <p>Locks stop two threads touching a field at once, but not another thread running between two locked calls. <a href="#l22-peek">peek: every call locked, still wrong</a> plays it. Then locks taken in two orders that wait on each other forever (<a href="#l23-deadlock">Two transfers, stuck</a>), and on Friday, problems whose answers are easy to check but, as far as anyone knows, hard to find (<a href="#l24-hamilton">Hamiltonian paths</a>).</p>
+  </div>
+
+  <h2>This week</h2>
+  <div class="week">
+    <a href="#l22-goals" class="day"><strong>Mon, Nov 30</strong><span class="tag-today" data-date="2026-11-30">Today</span><span>Lecture 22: Synchronization 2 (Race Conditions)</span><span>Race conditions, data races, bad interleavings, the stack's peek. Grossman 7.1.</span></a>
+    <a href="#l23-goals" class="day"><strong>Wed, Dec 2</strong><span class="tag-today" data-date="2026-12-02">Today</span><span>Lecture 23: Synchronization 3 (Deadlock &amp; Wisdom)</span><span>Deadlock and three fixes, the three kinds of memory, lock granularity. Grossman 8 and 9.</span></a>
+    <a href="#s9-goals" class="day"><strong>Thu, Dec 3</strong><span class="tag-today" data-date="2026-12-03">Today</span><span>Section 9: Concurrency</span><span>Finding data races, bad interleavings and deadlocks in four classes; work, span and Amdahl.</span></a>
+    <a href="#l24-goals" class="day"><strong>Fri, Dec 4</strong><span class="tag-today" data-date="2026-12-04">Today</span><span>Lecture 24: P, NP, NP-Complete</span><span>Tractability, Euler and Hamiltonian paths, the classes P, NP and EXP. Weiss 9.6.3 and 9.7.</span></a>
+  </div>
+
+  <h2>Due</h2>
+  <div class="table-wrap">
+  <table class="plain due">
+    <tr><th>Mon Nov 30</th><td>EX10 ForkJoin</td></tr>
+    <tr><th>Mon Dec 7</th><td>EX11 Concurrency</td></tr>
+    <tr><th>Fri Dec 11</th><td>EX12 P and NP (no P/NP on the final)</td></tr>
+  </table>
+  </div>
+  <p class="note">Exercises are graded work, so this site lists their dates only.</p>
+
+  <h2>How to use this site</h2>
+  <div class="prose">
+    <ul>
+      <li>Each lesson page is one animated picture. Press Next for the next step; drag the bar under the picture to go back and forth inside a step.</li>
+      <li>Thread 1 is blue and thread 2 is orange. A lit line is where that thread is; a red line is where it waits, threw, or is about to race.</li>
+      <li>Each practice page ends with traps: almost-true statements to call always, sometimes or never.</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ L22: GOALS -->
+<section class="page" id="l22-goals" data-title="What Lecture 22 is for">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span> · Race conditions</p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>What this lecture is for</h1>
+  <p class="lede">"Race condition" covers two different bugs. What are they, and why can code where every access holds a lock still be wrong?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>Race condition.</strong> The result depends on how the threads are scheduled.</li>
+    <li><strong>Data race.</strong> Two threads can touch one variable at the same moment, at least one writing, with no lock between them.</li>
+    <li><strong>Bad interleaving.</strong> Any other race condition: every access is locked, but another thread sees a middle state.</li>
+    <li><strong>The fix for each.</strong> A data race: lock every access. A bad interleaving: make the critical section bigger.</li>
+  </ul>
+
+  <div class="check" data-id="cse332-w10-l22-qc-guess">
+    <p>Guess first (<a href="#l22-peek">peek: every call locked, still wrong</a> answers it): a stack's push, pop and isEmpty are all synchronized. Can code that only calls those three methods still get a wrong answer from two threads?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l22-qc-guess"> Yes<span class="why" hidden>Right: a thread can run between two locked calls and see the stack half-changed.</span></label>
+      <label><input type="radio" name="cse332-w10-l22-qc-guess"> No: every access is locked<span class="why" hidden>Each access is safe on its own. The gap between two calls isn't covered by any lock.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#l22-terms">Data race or bad interleaving</a></li>
+    <li><a href="#l22-peek">peek: every call locked, still wrong</a></li>
+    <li><a href="#l22-peekrace">peek without the lock</a></li>
+  </ol>
+  <p class="line">Then <a href="#l22-practice">Lecture 22 practice</a>.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: TERMS -->
+<section class="page" id="l22-terms" data-title="Data race or bad interleaving">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Data race or bad interleaving</h1>
+  <div class="scene" data-scene="terms"></div>
+
+  <div class="check" data-id="cse332-w10-l22-qc-ww">
+    <p>Quick check: with no locks, thread 1 runs <code>count = 5;</code> while thread 2 runs <code>count = 7;</code>. Is that a data race?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l22-qc-ww"> Yes: two writes can happen at once<span class="why" hidden>Right: write–write counts, as does write–read.</span></label>
+      <label><input type="radio" name="cse332-w10-l22-qc-ww"> No: neither reads count<span class="why" hidden>A data race needs one write and another access, read or write. Two writes qualify.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w10-l22-qc-rr">
+    <p>Quick check: two threads call an unsynchronized <code>int size() { return n; }</code> at the same time, and no thread ever changes <code>n</code>. Data race?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l22-qc-rr"> No: both only read<span class="why" hidden>Right: reads at the same moment change nothing.</span></label>
+      <label><input type="radio" name="cse332-w10-l22-qc-rr"> Yes: there is no lock<span class="why" hidden>A missing lock matters only if some thread writes.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: PEEK -->
+<section class="page" id="l22-peek" data-title="peek: every call locked, still wrong">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>peek: every call locked, still wrong</h1>
+  <div class="scene" data-scene="peek"></div>
+
+  <div class="check" data-id="cse332-w10-l22-qc-what">
+    <p>Quick check: pop and push are already synchronized. What does making <code>peek</code> synchronized add?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l22-qc-what"> No other thread can run a stack method between peek's pop and its push<span class="why" hidden>Right: one critical section around both calls, so nobody sees the stack without its top.</span></label>
+      <label><input type="radio" name="cse332-w10-l22-qc-what"> It removes a data race on the array<span class="why" hidden>There was no data race: every access was inside a synchronized pop or push.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w10-l22-qc-reent">
+    <p>Quick check: the synchronized peek holds the stack's lock and then calls the synchronized pop on the same stack. Why doesn't it wait forever?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l22-qc-reent"> Java's locks are re-entrant: the holder can take the lock again<span class="why" hidden>Right: the count goes up by one, and pop runs.</span></label>
+      <label><input type="radio" name="cse332-w10-l22-qc-reent"> pop releases peek's lock first<span class="why" hidden>pop can't release a lock it didn't take. The holder simply re-enters.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: PEEKRACE -->
+<section class="page" id="l22-peekrace" data-title="peek without the lock">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>peek without the lock</h1>
+  <div class="scene" data-scene="peekrace"></div>
+
+  <div class="check" data-id="cse332-w10-l22-qc-vals">
+    <p>Quick check: the stack holds x (end is 0). Thread 2 calls the synchronized <code>push(y)</code>, which does <code>array[++end] = y</code>, while thread 1 calls the unlocked <code>peek()</code>, which returns <code>array[end]</code>. Which can peek return?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l22-qc-vals"> x, null or y<span class="why" hidden>Right: before the push, between ++end and the store, or after it.</span></label>
+      <label><input type="radio" name="cse332-w10-l22-qc-vals"> x or y only<span class="why" hidden>peek can read between push's two steps, when end is 1 but array[1] is still empty.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: PRACTICE -->
+<section class="page" id="l22-practice" data-title="Lecture 22 practice">
+  <p class="where">Lecture 22 · <span class="today-chip" data-date="2026-11-30">Mon Nov 30</span></p>
+  <a class="code-tab" href="#l22-code" target="_blank" rel="noopener">Open the Lecture 22 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Lecture 22 practice</h1>
+  <div class="prose"><p>Small made-up snippets and the lecture's stack, then traps. Each part checks on its own.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Naming the bug</h2>
+  <p class="note">Lesson: <a href="#l22-terms">Data race or bad interleaving</a></p>
+  <article class="task" data-id="cse332-w10-l22-kind" data-part-checks>
+    <h2>1. Data race, bad interleaving, or neither?</h2>
+    <p class="prompt">Two threads run each snippet at the same time, on one shared object. <code>read()</code>, <code>write(v)</code> and <code>get()</code> are synchronized methods that read, set and read the field <code>count</code>.</p>
+    <pre class="code">// a
+count++;
+// b
+int x = read(); write(x + 1);
+// c
+int x = get();
+// d: inside the lecture's Stack, whose push and pop are synchronized
+E peek() { System.out.println(end); E ans = pop(); push(ans); return ans; }</pre>
+    <div class="answer-spec" data-part="a" data-grader="choice" data-answer="dr" data-options="dr:A data race|bad:A bad interleaving, no data race|none:Neither" data-label="snippet a"></div>
+    <div class="answer-spec" data-part="b" data-grader="choice" data-answer="bad" data-options="dr:A data race|bad:A bad interleaving, no data race|none:Neither" data-label="snippet b"></div>
+    <div class="answer-spec" data-part="c" data-grader="choice" data-answer="none" data-options="dr:A data race|bad:A bad interleaving, no data race|none:Neither" data-label="snippet c"></div>
+    <div class="answer-spec" data-part="d" data-grader="choice" data-answer="dr" data-options="dr:A data race|bad:A bad interleaving, no data race|none:Neither" data-label="snippet d"></div>
+    <ol class="hints">
+      <li>First: can two accesses to one field, one a write, happen with no shared lock? Then it's a data race.</li>
+      <li>If not: can the result still depend on the order? Then it's a bad interleaving.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>(a) count++ reads and writes count with no lock: a data race (and it can lose an update).</li>
+      <li>(b) Every access holds the lock, but read, read, write, write ends at 1 instead of 2: a bad interleaving.</li>
+      <li>(c) Only reads: neither.</li>
+      <li>(d) The println reads end with no lock while another thread's push or pop writes it: a data race (besides peek's bad interleavings).</li>
+      <li class="answer">a: data race; b: bad interleaving; c: neither; d: data race.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">The stack's peek</h2>
+  <p class="note">Lesson: <a href="#l22-peek">peek: every call locked, still wrong</a></p>
+  <article class="task" data-id="cse332-w10-l22-empty" data-part-checks>
+    <h2>2. peek and isEmpty</h2>
+    <p class="prompt">The stack starts empty. Its push, pop and isEmpty are synchronized; pop on an empty stack throws. Thread 1 runs <code>peek()</code>; thread 2 runs <code>push(x); boolean b = isEmpty();</code></p>
+    <pre class="code">E peek() {
+  E ans = pop();
+  push(ans);
+  return ans;
+}</pre>
+    <div class="answer-spec" data-part="t" data-grader="yesno" data-answer="yes" data-label="Can b be true?"></div>
+    <div class="answer-spec" data-part="throw" data-grader="yesno" data-answer="yes" data-label="Can peek throw?"></div>
+    <div class="answer-spec" data-part="sync" data-grader="yesno" data-answer="no" data-label="With peek made synchronized, can b be true?"></div>
+    <ol class="hints"><li>b is true only if isEmpty runs while x is out of the stack. When is it out?</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>push(x); peek's pop takes x; isEmpty() sees an empty stack: true.</li>
+      <li>If peek runs before push(x), pop finds the stack empty and throws.</li>
+      <li>Synchronized, peek's pop and push happen with no stack call between them, so isEmpty sees x.</li>
+      <li class="answer">Yes; yes; no.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w10-l22-lifo" data-part-checks>
+    <h2>3. peek and stack order</h2>
+    <p class="prompt">The same stack, starting empty. Thread 1 runs the unsynchronized <code>peek()</code> above; thread 2 runs:</p>
+    <pre class="code">push(x);
+push(y);
+System.out.println(pop());
+System.out.println(pop());</pre>
+    <div class="answer-spec" data-part="yx" data-grader="yesno" data-answer="yes" data-label="Can thread 2 print y, then x?"></div>
+    <div class="answer-spec" data-part="xy" data-grader="yesno" data-answer="yes" data-label="Can thread 2 print x, then y?"></div>
+    <div class="answer-spec" data-part="sync" data-grader="yesno" data-answer="no" data-label="With peek synchronized, can it print x, then y?"></div>
+    <ol class="hints"><li>Try: push(x), then peek's pop, then push(y), then peek's push.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>If peek runs whole before or after, the pops print y, then x.</li>
+      <li>push(x); peek pops x; push(y); peek pushes x on top of y. The pops print x, then y.</li>
+      <li>Synchronized, peek puts x back before push(y) can run, so y is always on top.</li>
+      <li class="answer">Yes; yes; no.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w10-l22-arr" data-part-checks>
+    <h2>4. Reading array[end] with no lock</h2>
+    <p class="prompt">The stack holds x, so <code>end</code> is 0. Thread 2 calls <code>push(y)</code>; thread 1 calls <code>peek()</code>.</p>
+    <pre class="code">synchronized void push(E val) { array[++end] = val; }  // ++end, then the store
+E peek() { return array[end]; }                         // no lock</pre>
+    <div class="answer-spec" data-part="n" data-grader="exact" data-answer="3" data-label="how many different values peek can return"></div>
+    <div class="answer-spec" data-part="null" data-grader="yesno" data-answer="yes" data-label="Can peek return null?"></div>
+    <ol class="hints"><li>peek can run before push, after it, or between its two steps.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Before: array[0] = x. Between: end is 1 but array[1] is empty: null. After: y.</li>
+      <li class="answer">3 (x, null, y); yes.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements. Each one hides a condition.</p>
+  <article class="task" data-id="cse332-w10-l22-trap-dr" data-part-checks data-compact>
+    <h2>A data race is a race condition.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: by the lecture's definitions, a data race is one kind of race condition; bad interleavings are the other.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w10-l22-trap-sync" data-part-checks data-compact>
+    <h2>If every method of a class is synchronized, the class has no race conditions.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: it has no data races on its own fields, but a caller doing pop then push (peek outside the class) still interleaves badly.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w10-l22-trap-rr" data-part-checks data-compact>
+    <h2>Two threads reading the same field at the same moment is a data race.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="never" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never: a data race needs a write.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w10-l22-trap-peek" data-part-checks data-compact>
+    <h2>Making push, pop and isEmpty synchronized makes peek (pop, then push) correct.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="never" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Never: they already were synchronized in the lecture's stack, and peek still exposed its middle state. peek itself must hold the lock.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L23: GOALS -->
+<section class="page" id="l23-goals" data-title="What Lecture 23 is for">
+  <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-12-02">Wed Dec 2</span> · Deadlock and wisdom</p>
+  <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>What this lecture is for</h1>
+  <p class="lede">When each thread needs two locks, how can they wait on each other forever, and how do you design locking so they can't?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>Deadlock.</strong> A cycle of threads, each waiting for a lock the next one holds.</li>
+    <li><strong>Its three conditions.</strong> Threads take several locks, hold them at the same time, in different orders. Break any one.</li>
+    <li><strong>Three kinds of memory.</strong> Thread-local, shared and immutable, shared and mutable. Only the last needs locks.</li>
+    <li><strong>Granularity.</strong> One lock for everything is simple; a lock per part allows more at once. Start coarse.</li>
+  </ul>
+
+  <div class="check" data-id="cse332-w10-l23-qc-guess">
+    <p>Guess first (<a href="#l23-deadlock">Two transfers, stuck</a> answers it): every BankAccount method is synchronized. One thread transfers from x to y while another transfers from y to x. Can both stop forever?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l23-qc-guess"> Yes<span class="why" hidden>Right: each can hold its own account's lock and wait for the other's.</span></label>
+      <label><input type="radio" name="cse332-w10-l23-qc-guess"> No: re-entrant locks never wait on themselves<span class="why" hidden>True, but here each thread waits on the other thread's lock, not its own.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#l23-deadlock">Two transfers, stuck</a></li>
+    <li><a href="#l23-fixes">Three ways out</a></li>
+    <li><a href="#l23-memory">Local, immutable, or locked</a></li>
+    <li><a href="#l23-grain">One lock or many</a></li>
+  </ol>
+  <p class="line">Then <a href="#l23-practice">Lecture 23 practice</a>.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L23: DEADLOCK -->
+<section class="page" id="l23-deadlock" data-title="Two transfers, stuck">
+  <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-12-02">Wed Dec 2</span></p>
+  <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Two transfers, stuck</h1>
+  <div class="scene" data-scene="deadlock"></div>
+
+  <div class="check" data-id="cse332-w10-l23-qc-same">
+    <p>Quick check: both threads call <code>x.transferTo(1, y)</code> (the same direction). Can they deadlock?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l23-qc-same"> No: both take lock x first<span class="why" hidden>Right: whoever gets x goes on to y; the other waits holding nothing. No cycle.</span></label>
+      <label><input type="radio" name="cse332-w10-l23-qc-same"> Yes: each holds a lock the other needs<span class="why" hidden>The second thread can't get x, so it holds nothing anyone needs.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L23: FIXES -->
+<section class="page" id="l23-fixes" data-title="Three ways out">
+  <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-12-02">Wed Dec 2</span></p>
+  <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Three ways out</h1>
+  <div class="scene" data-scene="fixes"></div>
+
+  <div class="check" data-id="cse332-w10-l23-qc-first">
+    <p>Quick check: fix 3, with <code>x.acctNum</code> = 7 and <code>y.acctNum</code> = 3. Which lock does <code>x.transferTo(1, y)</code> take first?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l23-qc-first"> y's<span class="why" hidden>Right: 3 &lt; 7, so the lower account, y, is locked first, even though x is this.</span></label>
+      <label><input type="radio" name="cse332-w10-l23-qc-first"> x's, because x is this<span class="why" hidden>The order comes from acctNum, not from which object is this.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w10-l23-qc-hash">
+    <p>Quick check: why can't fix 3 order the locks by each account's <code>hashCode()</code>, if two accounts may share a hash code?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l23-qc-hash"> Two accounts with the same value have no agreed first lock<span class="why" hidden>Right: the field must be unique (and comparable and unchanging), or two threads can still pick opposite orders.</span></label>
+      <label><input type="radio" name="cse332-w10-l23-qc-hash"> hashCode() is too slow<span class="why" hidden>Speed isn't the problem. Ties are.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L23: MEMORY -->
+<section class="page" id="l23-memory" data-title="Local, immutable, or locked">
+  <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-12-02">Wed Dec 2</span></p>
+  <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Local, immutable, or locked</h1>
+  <div class="scene" data-scene="memory"></div>
+
+  <div class="check" data-id="cse332-w10-l23-qc-final">
+    <p>Quick check: <code>final String[] names = new String[10];</code> is shared, and threads write <code>names[i] = …</code> into it. Which kind of memory is it?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l23-qc-final"> Shared and mutable: it needs a lock<span class="why" hidden>Right: final only stops names from pointing elsewhere. The array's cells still change.</span></label>
+      <label><input type="radio" name="cse332-w10-l23-qc-final"> Shared and immutable: it's final<span class="why" hidden>final fixes the reference, not the array's contents, which threads write.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L23: GRAIN -->
+<section class="page" id="l23-grain" data-title="One lock or many">
+  <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-12-02">Wed Dec 2</span></p>
+  <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>One lock or many</h1>
+  <div class="scene" data-scene="grain"></div>
+
+  <div class="check" data-id="cse332-w10-l23-qc-resize">
+    <p>Quick check: a separate-chaining hashtable must resize, moving every item to a bigger array. Which locking makes that easier?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l23-qc-resize"> One lock for the whole table<span class="why" hidden>Right: take the one lock and nothing else can touch any bucket.</span></label>
+      <label><input type="radio" name="cse332-w10-l23-qc-resize"> A lock per bucket<span class="why" hidden>Then resize has to take every bucket's lock, in an agreed order, before moving anything.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w10-l23-qc-print">
+    <p>Quick check: to print every item of a shared tree, which keeps the critical section small?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l23-qc-print"> Copy the items into a local array under the lock, then print it after releasing<span class="why" hidden>Right: the slow printing works on thread-local memory, with no lock held.</span></label>
+      <label><input type="radio" name="cse332-w10-l23-qc-print"> Hold the tree's lock while printing each item<span class="why" hidden>Printing is slow, and every other thread waits for it.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L23: PRACTICE -->
+<section class="page" id="l23-practice" data-title="Lecture 23 practice">
+  <p class="where">Lecture 23 · <span class="today-chip" data-date="2026-12-02">Wed Dec 2</span></p>
+  <a class="code-tab" href="#l23-code" target="_blank" rel="noopener">Open the Lecture 23 code in a new tab <span aria-hidden="true">↗</span></a>
+  <h1>Lecture 23 practice</h1>
+  <div class="prose"><p>Lock orders, the lecture's three fixes, and the design rules, then traps. Each part checks on its own.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Deadlock</h2>
+  <p class="note">Lesson: <a href="#l23-deadlock">Two transfers, stuck</a></p>
+  <article class="task" data-id="cse332-w10-l23-cycle" data-part-checks>
+    <h2>1. Can these threads deadlock?</h2>
+    <p class="prompt">Each thread takes its locks in the order shown (nesting <code>synchronized</code> blocks), does a little work, then releases them. A, B and C are three different objects.</p>
+    <pre class="code">// set a:  T1: A then B    T2: B then A
+// set b:  T1: A then B    T2: A then B
+// set c:  T1: A then B    T2: B then C    T3: C then A
+// set d:  T1: A then B    T2: B then C    T3: A then C</pre>
+    <div class="answer-spec" data-part="a" data-grader="yesno" data-answer="yes" data-label="set a"></div>
+    <div class="answer-spec" data-part="b" data-grader="yesno" data-answer="no" data-label="set b"></div>
+    <div class="answer-spec" data-part="c" data-grader="yesno" data-answer="yes" data-label="set c"></div>
+    <div class="answer-spec" data-part="d" data-grader="yesno" data-answer="no" data-label="set d"></div>
+    <ol class="hints"><li>Draw an arrow from each thread's first lock to its second. A deadlock needs those arrows to form a cycle.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>a: A → B and B → A: a cycle. b: everyone goes A → B: no cycle.</li>
+      <li>c: A → B → C → A: a cycle of three; each holds one and waits for the next. d: A → B, B → C, A → C: no cycle (every thread goes in the order A, B, C).</li>
+      <li class="answer">Yes; no; yes; no.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w10-l23-which" data-part-checks>
+    <h2>2. Which condition does each fix break?</h2>
+    <p class="prompt">Deadlock needs all three: threads take several locks; they hold them at the same time; they can take them in different orders. Here is what each of the lecture's fixes does to <code>x.transferTo(amt, y)</code>.</p>
+    <pre class="code">// fix 1: synchronized (BANK) { this.withdraw(amt); a.deposit(amt); }
+// fix 2: this.withdraw(amt); a.deposit(amt);       // no lock in transferTo itself
+// fix 3: lock the account with the lower acctNum, then the other</pre>
+    <div class="answer-spec" data-part="f1" data-grader="choice" data-answer="many" data-options="many:Several locks per thread|once:Held at the same time|order:Taken in different orders" data-label="fix 1"></div>
+    <div class="answer-spec" data-part="f2" data-grader="choice" data-answer="once" data-options="many:Several locks per thread|once:Held at the same time|order:Taken in different orders" data-label="fix 2"></div>
+    <div class="answer-spec" data-part="f3" data-grader="choice" data-answer="order" data-options="many:Several locks per thread|once:Held at the same time|order:Taken in different orders" data-label="fix 3"></div>
+    <ol class="hints"><li>Fix 1 still takes account locks inside BANK, but only one thread can be inside BANK.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Fix 1: one coarse lock covers all accounts, so in effect each transfer needs one lock.</li>
+      <li>Fix 2: withdraw locks this and releases it before deposit locks a: never two at once.</li>
+      <li>Fix 3: every thread takes the two locks in the same, agreed order.</li>
+      <li class="answer">Several locks; held at once; different orders.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w10-l23-order" data-part-checks>
+    <h2>3. Fix 3, traced</h2>
+    <p class="prompt"><code>x.acctNum</code> is 7 and <code>y.acctNum</code> is 3. Thread 1 calls <code>x.transferTo(1, y)</code>; thread 2 calls <code>y.transferTo(1, x)</code>.</p>
+    <pre class="code">void transferTo(int amt, BankAccount a) {
+  if (this.acctNum &lt; a.acctNum)
+    synchronized (this) { synchronized (a) { this.withdraw(amt); a.deposit(amt); }}
+  else
+    synchronized (a) { synchronized (this) { this.withdraw(amt); a.deposit(amt); }}
+}</pre>
+    <div class="answer-spec" data-part="t1" data-grader="choice" data-answer="y" data-options="x:x's lock|y:y's lock" data-label="Thread 1's first lock"></div>
+    <div class="answer-spec" data-part="t2" data-grader="choice" data-answer="y" data-options="x:x's lock|y:y's lock" data-label="Thread 2's first lock"></div>
+    <div class="answer-spec" data-part="dl" data-grader="yesno" data-answer="no" data-label="Can they deadlock?"></div>
+    <ol class="hints"><li>For each thread, compare this.acctNum with a.acctNum.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Thread 1: this is x (7), a is y (3); 7 &lt; 3 is false, so it locks a = y first.</li>
+      <li>Thread 2: this is y (3), a is x (7); 3 &lt; 7, so it locks this = y first.</li>
+      <li class="answer">y; y; no (whoever gets y first finishes; the other waits holding nothing).</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Designing the locking</h2>
+  <p class="note">Lessons: <a href="#l23-memory">Local, immutable, or locked</a> · <a href="#l23-grain">One lock or many</a></p>
+  <article class="task" data-id="cse332-w10-l23-kind" data-part-checks>
+    <h2>4. Which kind of memory?</h2>
+    <p class="prompt">A web server handles requests in many threads. Name the kind of memory for each.</p>
+    <div class="answer-spec" data-part="a" data-grader="choice" data-answer="local" data-options="local:Thread-local|imm:Shared and immutable|mut:Shared and mutable" data-label="a Random object each thread makes for itself"></div>
+    <div class="answer-spec" data-part="b" data-grader="choice" data-answer="imm" data-options="local:Thread-local|imm:Shared and immutable|mut:Shared and mutable" data-label="the site's name, a String every thread reads"></div>
+    <div class="answer-spec" data-part="c" data-grader="choice" data-answer="mut" data-options="local:Thread-local|imm:Shared and immutable|mut:Shared and mutable" data-label="a counter of requests every thread adds 1 to"></div>
+    <div class="answer-spec" data-part="d" data-grader="choice" data-answer="imm" data-options="local:Thread-local|imm:Shared and immutable|mut:Shared and mutable" data-label="a table loaded at startup that no thread ever changes"></div>
+    <ol class="hints"><li>Ask: does more than one thread see it? Does anyone ever write it after it's shared?</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Only the request counter is both shared and written, so only it needs a lock. Strings are immutable in Java.</li>
+      <li class="answer">Thread-local; shared immutable; shared mutable; shared immutable.</li>
+    </ol></div></div>
+  </article>
+
+  <article class="task" data-id="cse332-w10-l23-table" data-part-checks>
+    <h2>5. A hashtable's locks</h2>
+    <p class="prompt">A separate-chaining hashtable, with either one lock for the whole table (coarse) or one lock per bucket (fine).</p>
+    <div class="answer-spec" data-part="more" data-grader="choice" data-answer="fine" data-options="coarse:Coarse|fine:Fine" data-label="Which lets more inserts and lookups run at once?"></div>
+    <div class="answer-spec" data-part="resize" data-grader="choice" data-answer="coarse" data-options="coarse:Coarse|fine:Fine" data-label="Which makes resize easier?"></div>
+    <div class="answer-spec" data-part="count" data-grader="yesno" data-answer="yes" data-label="Fine locks, and each insert also does numElements++ with no other lock. Is that a data race?"></div>
+    <ol class="hints"><li>Two inserts into different buckets hold different locks. Does any lock cover numElements?</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Fine-grained: inserts into different buckets run at once. Coarse: resize just takes the one lock.</li>
+      <li>numElements is shared by all buckets, and two different bucket locks don't exclude each other: a data race. Giving it a lock makes every insert wait on that lock, undoing the benefit.</li>
+      <li class="answer">Fine; coarse; yes.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements. Each one hides a condition.</p>
+  <article class="task" data-id="cse332-w10-l23-trap-two" data-part-checks data-compact>
+    <h2>With Java's re-entrant locks, a deadlock needs at least two locks.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: with one lock, its holder never waits on itself, and any other thread only waits for the holder, who can finish.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w10-l23-trap-order" data-part-checks data-compact>
+    <h2>If every thread takes its locks in one agreed order, the threads can't deadlock.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: a cycle would need some thread to wait for a lock earlier in the order than one it holds.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w10-l23-trap-fine" data-part-checks data-compact>
+    <h2>Fine-grained locking makes a data structure faster than coarse-grained locking.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: only when threads mostly touch different parts. With one shared count, or one thread, the extra locks only cost time.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w10-l23-trap-imm" data-part-checks data-compact>
+    <h2>An object no thread ever writes after it is shared needs no lock.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: reads at the same moment are never data races, and with no writes nothing can change between them.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S9: GOALS -->
+<section class="page" id="s9-goals" data-title="What Section 9 is for">
+  <p class="where">Section 9 · <span class="today-chip" data-date="2026-12-03">Thu Dec 3</span> · Concurrency</p>
+  <h1>What this section is for</h1>
+  <p class="lede">Given a class that several threads share, can you find every data race, bad interleaving and deadlock in it, name a schedule that shows each, and fix it with the fewest locks?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>A concurrency error.</strong> Code has one if any schedule can lead to a race condition or a deadlock, even if most runs are fine.</li>
+    <li><strong>Read–write and write–write.</strong> Find every field two threads can touch at once with no common lock, one writing.</li>
+    <li><strong>Check, then act.</strong> A test and the action on it are two steps; another thread can run between them.</li>
+    <li><strong>Lock order.</strong> Two locks taken in opposite orders by two paths is a potential deadlock.</li>
+    <li><strong>Work, span, Amdahl.</strong> Review: work is the sum, span the heaviest chain; speedup \(\le \frac{1}{S + (1 - S)/P}\).</li>
+  </ul>
+
+  <div class="check" data-id="cse332-w10-s9-qc-guess">
+    <p>Guess first (<a href="#s9-profile">UserProfile: ids and friends</a> answers it): two threads each make a new profile, and the constructor runs <code>id = id_counter++;</code>, with no lock. Can the two profiles get the same id?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-s9-qc-guess"> Yes<span class="why" hidden>Right: id_counter++ reads, then writes. Both can read the same value.</span></label>
+      <label><input type="radio" name="cse332-w10-s9-qc-guess"> No: ++ is one operation<span class="why" hidden>It's one expression, but a read and a write: another thread can run between them.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#s9-profile">UserProfile: ids and friends</a></li>
+    <li><a href="#s9-bubble">BubbleTea: a check, then a push</a></li>
+    <li><a href="#s9-phone">PhoneMonitor: two locks</a></li>
+    <li><a href="#s9-time">TimeMachine: which fields race</a></li>
+    <li><a href="#s9-work">Work, span and Amdahl, again</a></li>
+  </ol>
+  <p class="line">Then <a href="#s9-practice">Section 9 practice</a>, the worksheet with its official answers.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S9: PROFILE -->
+<section class="page" id="s9-profile" data-title="UserProfile: ids and friends">
+  <p class="where">Section 9 · <span class="today-chip" data-date="2026-12-03">Thu Dec 3</span> · problem 1</p>
+  <h1>UserProfile: ids and friends</h1>
+  <div class="scene" data-scene="profile"></div>
+
+  <div class="check" data-id="cse332-w10-s9-qc-three" data-grader="exact" data-answer="6" data-miscon='{"8":"no-overlap","5":"no-write"}'>
+    <p>Quick check: three threads each run <code>id = id_counter++;</code> at once, with no lock, starting from <code>id_counter</code> = 5. What is the smallest value <code>id_counter</code> can end at?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w10-s9-qc-ctor">
+    <p>Quick check: would marking the constructor <code>synchronized</code> fix the id problem?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-s9-qc-ctor"> No: each constructor would lock its own new object, so nothing is shared<span class="why" hidden>Right: id_counter is static, so every constructor needs one shared lock, like a static id_counter_lock.</span></label>
+      <label><input type="radio" name="cse332-w10-s9-qc-ctor"> Yes: only one constructor could run at a time<span class="why" hidden>synchronized locks this, and every constructor has a different this.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S9: BUBBLE -->
+<section class="page" id="s9-bubble" data-title="BubbleTea: a check, then a push">
+  <p class="where">Section 9 · <span class="today-chip" data-date="2026-12-03">Thu Dec 3</span> · problem 2</p>
+  <h1>BubbleTea: a check, then a push</h1>
+  <div class="scene" data-scene="bubble"></div>
+
+  <div class="check" data-id="cse332-w10-s9-qc-cups" data-grader="exact" data-answer="9" data-miscon='{"8":"cap-holds"}'>
+    <p>Quick check: the drink holds 6 (the most is 8), and three threads each call <code>addLiquid("Tea")</code> at once. At most how many can it end up holding?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S9: PHONE -->
+<section class="page" id="s9-phone" data-title="PhoneMonitor: two locks">
+  <p class="where">Section 9 · <span class="today-chip" data-date="2026-12-03">Thu Dec 3</span> · problem 3</p>
+  <h1>PhoneMonitor: two locks</h1>
+  <div class="scene" data-scene="phone"></div>
+
+  <div class="check" data-id="cse332-w10-s9-qc-fix">
+    <p>Quick check: which change removes the data race on <code>phoneOn</code>?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-s9-qc-fix"> Read phoneOn inside the synchronized blocks, not before them<span class="why" hidden>Right: then every read and write of phoneOn holds accessesLock.</span></label>
+      <label><input type="radio" name="cse332-w10-s9-qc-fix"> Make checkLimits public<span class="why" hidden>That adds a deadlock and leaves the unlocked read where it was.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S9: TIME -->
+<section class="page" id="s9-time" data-title="TimeMachine: which fields race">
+  <p class="where">Section 9 · <span class="today-chip" data-date="2026-12-03">Thu Dec 3</span> · problem 4</p>
+  <h1>TimeMachine: which fields race</h1>
+  <div class="scene" data-scene="time"></div>
+
+  <div class="check" data-id="cse332-w10-s9-qc-energy" data-grader="exact" data-answer="-200" data-miscon='{"-100":"two-only","0":"no-overlap"}'>
+    <p>Quick check: energy is 100 and three threads each call <code>adjustEnergy(-100)</code> at once, with no locks:</p>
+    <pre class="code">void adjustEnergy(int charge) {
+  if (energy + charge &lt; 0) return;
+  energy = energy + charge;
+}</pre>
+    <p>What is the lowest energy can end at?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S9: WORK -->
+<section class="page" id="s9-work" data-title="Work, span and Amdahl, again">
+  <p class="where">Section 9 · <span class="today-chip" data-date="2026-12-03">Thu Dec 3</span> · problem 5</p>
+  <h1>Work, span and Amdahl, again</h1>
+  <div class="scene" data-scene="workspan"></div>
+
+  <div class="check" data-id="cse332-w10-s9-qc-t6" data-grader="exact" data-answer="8" data-miscon='{"7":"old-chain"}'>
+    <p>Quick check: in the same graph (T1 before T2, T3 and T4; T2 and T3 before T5; T3 before T6; T4 before T7; works T1 1, T2 2, T3 2, T4 2, T5 4, T6 1, T7 1), T6's work grows from 1 to 5. What is the span now?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ S9: PRACTICE -->
+<section class="page" id="s9-practice" data-title="Section 9 practice">
+  <p class="where">Section 9 · <span class="today-chip" data-date="2026-12-03">Thu Dec 3</span></p>
+  <h1>Section 9 practice</h1>
+  <div class="prose"><p>The section worksheet, with its official answers. For "which errors does it have", remember that a data race is also a race condition, and code has an error if any schedule can show it.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">1. User Profile</h2>
+  <p class="note">Lesson: <a href="#s9-profile">UserProfile: ids and friends</a></p>
+  <article class="task" data-id="cse332-w10-s9-p1" data-part-checks>
+    <h2>1. UserProfile</h2>
+    <p class="prompt">Each user's profile is protected by its own lock. Many threads use these objects.</p>
+    <pre class="code">class UserProfile {
+  static int id_counter;
+  int id;                          // unique for each account
+  int[] friends = new int[9999];   // horrible style
+  int numFriends;
+  UserProfile() {                  // constructor for new profiles
+    id = id_counter++;
+    numFriends = 0;
+  }
+  synchronized void makeFriends(UserProfile newFriend) {
+    synchronized (newFriend) {
+      if (numFriends == friends.length
+          || newFriend.numFriends == newFriend.friends.length)
+        throw new TooManyFriendsException();
+      friends[numFriends++] = newFriend.id;
+      newFriend.friends[newFriend.numFriends++] = id;
+    }
+  }
+}</pre>
+    <div class="answer-spec" data-part="ctor" data-grader="choice" data-answer="dr" data-options="dr:A data race on id_counter|dl:A potential deadlock|none:No error" data-label="The constructor's error"></div>
+    <div class="answer-spec" data-part="ctorfix" data-grader="choice" data-answer="static" data-options="static:Guard id_counter++ with one shared (static) lock|sync:Make the constructor synchronized|vol:Read id_counter twice to be sure" data-label="Its fix"></div>
+    <div class="answer-spec" data-part="mf" data-grader="choice" data-answer="dl" data-options="dr:A data race on numFriends|dl:A potential deadlock|none:No error" data-label="makeFriends's error"></div>
+    <div class="answer-spec" data-part="mffix" data-grader="choice" data-answer="id" data-options="id:Lock the two profiles in order of id|one:Drop the inner synchronized|this:Lock newFriend first" data-label="Its fix"></div>
+    <ol class="hints">
+      <li>id_counter is static: one copy for every profile. Who locks it?</li>
+      <li>Try obj1.makeFriends(obj2) and obj2.makeFriends(obj1) at the same time.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Official: there is a data race on id_counter. Two accounts could get the same id if they are created at the same time by different threads. Fix: synchronize on a lock for id_counter (a static <code>id_counter_lock</code>).</li>
+      <li>Official: a potential deadlock if one thread calls obj1.makeFriends(obj2) while another calls obj2.makeFriends(obj1). Fix: acquire the locks in a consistent order, based on the id fields, which are unique.</li>
+      <li class="answer">A data race; one shared lock; a deadlock; lock in order of id.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">2. Bubble Tea</h2>
+  <p class="note">Lesson: <a href="#s9-bubble">BubbleTea: a check, then a push</a></p>
+  <article class="task" data-id="cse332-w10-s9-p2" data-part-checks>
+    <h2>2. BubbleTea</h2>
+    <p class="prompt">Several threads use one BubbleTea. The Stack objects are thread-safe, have enough space, and never throw.</p>
+    <pre class="code">public class BubbleTea {
+  private Stack&lt;String&gt; drink = new Stack&lt;String&gt;();
+  private Stack&lt;String&gt; toppings = new Stack&lt;String&gt;();
+  private final int maxDrinkAmount = 8;
+  public boolean hasCapacity() {
+    return drink.size() &lt; maxDrinkAmount;
+  }
+  public void addLiquid(String liquid) {
+    if (hasCapacity()) {
+      if (liquid.equals("Milk")) {
+        while (hasCapacity()) drink.push("Milk");
+      } else {
+        drink.push(liquid);
+      }
+    }
+  }
+  public void addTopping(String newTop) {
+    if (newTop.equals("Boba") || newTop.equals("Tapioca")) toppings.push("Bubbles");
+    else toppings.push(newTop);
+  }
+}</pre>
+    <div class="answer-spec" data-part="rc" data-grader="yesno" data-answer="yes" data-label="As written: a race condition?"></div>
+    <div class="answer-spec" data-part="dl" data-grader="yesno" data-answer="no" data-label="As written: potential for deadlock?"></div>
+    <div class="answer-spec" data-part="dr" data-grader="yesno" data-answer="no" data-label="As written: a data race?"></div>
+    <div class="answer-spec" data-part="rc2" data-grader="yesno" data-answer="yes" data-label="With hasCapacity synchronized: a race condition?"></div>
+    <div class="answer-spec" data-part="dl2" data-grader="yesno" data-answer="no" data-label="With hasCapacity synchronized: potential for deadlock?"></div>
+    <div class="answer-spec" data-part="dr2" data-grader="yesno" data-answer="no" data-label="With hasCapacity synchronized: a data race?"></div>
+    <ol class="hints"><li>The stack itself can't be raced on. What can happen between hasCapacity() and push?</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Official: assuming Stack is thread-safe, a race condition still exists. Two threads in addLiquid() can both pass hasCapacity() with drink.size() at 7, then both push, exceeding maxDrinkAmount. Not a data race (the stack can't be changed by two threads at once), but a bad interleaving.</li>
+      <li>Official, with hasCapacity synchronized: the same race condition remains; the change only reduces concurrency, so it makes things slightly worse.</li>
+      <li class="answer">Race condition only, both times.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">3. Phone Monitor</h2>
+  <p class="note">Lesson: <a href="#s9-phone">PhoneMonitor: two locks</a></p>
+  <article class="task" data-id="cse332-w10-s9-p3" data-part-checks>
+    <h2>3. PhoneMonitor</h2>
+    <p class="prompt">Several threads use one PhoneMonitor. synchronized is re-entrant.</p>
+    <pre class="code">public class PhoneMonitor {
+  private int numMinutes = 0;
+  private int numAccesses = 0;
+  private int maxMinutes = 200;
+  private int maxAccesses = 10;
+  private boolean phoneOn = true;
+  private Object accessesLock = new Object();
+  private Object minutesLock = new Object();
+  public void accessPhone(int minutes) {
+    if (phoneOn) {
+      synchronized (accessesLock) {
+        synchronized (minutesLock) {
+          numAccesses++;
+          numMinutes += minutes;
+          checkLimits();
+        }
+      }
+    }
+  }
+  private void checkLimits() {
+    synchronized (minutesLock) {
+      synchronized (accessesLock) {
+        if (numAccesses &gt;= maxAccesses || numMinutes &gt;= maxMinutes)
+          phoneOn = false;
+      }
+    }
+  }
+}</pre>
+    <div class="answer-spec" data-part="rc" data-grader="yesno" data-answer="yes" data-label="As written: a race condition?"></div>
+    <div class="answer-spec" data-part="dl" data-grader="yesno" data-answer="no" data-label="As written: potential for deadlock?"></div>
+    <div class="answer-spec" data-part="dr" data-grader="yesno" data-answer="yes" data-label="As written: a data race?"></div>
+    <div class="answer-spec" data-part="rc2" data-grader="yesno" data-answer="yes" data-label="With checkLimits public: a race condition?"></div>
+    <div class="answer-spec" data-part="dl2" data-grader="yesno" data-answer="yes" data-label="With checkLimits public: potential for deadlock?"></div>
+    <div class="answer-spec" data-part="dr2" data-grader="yesno" data-answer="yes" data-label="With checkLimits public: a data race?"></div>
+    <ol class="hints">
+      <li>Which field is read with no lock?</li>
+      <li>Private, checkLimits is only called by a thread that already holds both locks. Public, who else can call it?</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Official: a data race on phoneOn. Thread 1, holding no locks, can be at <code>if (phoneOn)</code> reading it while thread 2, holding both locks, writes <code>phoneOn = false</code>. A data race is by definition a race condition.</li>
+      <li>Official, with checkLimits public: the same data race, and now a potential deadlock. Thread 1 in accessPhone holds accessesLock and wants minutesLock, while thread 2, calling checkLimits, holds minutesLock and wants accessesLock.</li>
+      <li class="answer">Race condition and data race; then all three.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">4. Time Machine</h2>
+  <p class="note">Lesson: <a href="#s9-time">TimeMachine: which fields race</a></p>
+  <article class="task" data-id="cse332-w10-s9-p4" data-part-checks>
+    <h2>4. TimeMachine</h2>
+    <p class="prompt">Several threads use one TimeMachine.</p>
+    <pre class="code">public class TimeMachine {
+  private int now = 1985;
+  private int future = 2015;
+  private int energy = 100;
+  public boolean hasEnergy() { return energy &gt;= 100; }
+  public void adjustEnergy(int charge) {
+    if (energy + charge &lt; 0) return;   // energy should never be negative
+    energy = energy + charge;
+  }
+  public void setFuture(int newFuture) { future = newFuture; }
+  // part b adds:
+  public boolean backToTheFuture() {
+    if (!hasEnergy() &amp;&amp; now != future) return false;
+    now = future;
+    energy = energy - 100;
+    System.out.println("Heading to:" + future + " Energy remaining:" + energy);
+    return true;
+  }
+}</pre>
+    <div class="answer-spec" data-part="rc" data-grader="yesno" data-answer="yes" data-label="Without backToTheFuture: a race condition?"></div>
+    <div class="answer-spec" data-part="dl" data-grader="yesno" data-answer="no" data-label="Without backToTheFuture: potential for deadlock?"></div>
+    <div class="answer-spec" data-part="dr" data-grader="yesno" data-answer="yes" data-label="Without backToTheFuture: a data race?"></div>
+    <div class="answer-spec" data-part="rc2" data-grader="yesno" data-answer="yes" data-label="With backToTheFuture: a race condition?"></div>
+    <div class="answer-spec" data-part="dl2" data-grader="yesno" data-answer="no" data-label="With backToTheFuture: potential for deadlock?"></div>
+    <div class="answer-spec" data-part="dr2" data-grader="yesno" data-answer="yes" data-label="With backToTheFuture: a data race?"></div>
+    <div class="answer-spec" data-part="now" data-grader="choice" data-answer="both" data-options="both:It is written only while both energyLock and futureLock are held|never:No method writes now|final:now is effectively final" data-label="In the fixed version with energyLock and futureLock, why is there no data race on now?"></div>
+    <ol class="hints"><li>No method takes a lock, so look for any field two methods can touch at once with one writing.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Official: multiple data races. hasEnergy reading energy while adjustEnergy writes it; two adjustEnergy calls writing energy; two setFuture calls writing future. A data race is a race condition. No locks, so no deadlock.</li>
+      <li>Official, with backToTheFuture: new data races too, for example backToTheFuture writing energy while hasEnergy or adjustEnergy reads it, or setFuture writing future while backToTheFuture reads it.</li>
+      <li>Official fix: an energyLock and a futureLock (ReentrantLock); hasEnergy and adjustEnergy take energyLock, setFuture takes futureLock, backToTheFuture takes both. now is only modified in backToTheFuture, which holds both locks during the update.</li>
+      <li class="answer">Race condition and data race, both times; never a deadlock; now is written only under both locks.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">5. Work it out</h2>
+  <p class="note">Lesson: <a href="#s9-work">Work, span and Amdahl, again</a></p>
+  <article class="task" data-id="cse332-w10-s9-p5" data-part-checks>
+    <h2>5. Work, span, Amdahl</h2>
+    <p class="prompt">A task graph: T1 (work 1) comes before T2, T3 and T4 (work 2 each); T2 and T3 come before T5 (work 4); T3 before T6 (work 1); T4 before T7 (work 1). Then: a program must do 20% of its work sequentially; the rest can be parallelized.</p>
+    <div class="answer-spec" data-part="work" data-grader="exact" data-answer="13" data-label="the work"></div>
+    <div class="answer-spec" data-part="span" data-grader="exact" data-answer="7" data-label="the span"></div>
+    <div class="answer-spec" data-part="more" data-grader="choice" data-answer="neither" data-options="neither:Neither|work:Work only|span:Span only|both:Both" data-label="Which does adding processors change?"></div>
+    <div class="answer-spec" data-part="p4" data-grader="exact" data-answer="5/2" data-miscon='{"4":"amdahl-p"}' data-label="the most speedup with 4 processors"></div>
+    <div class="answer-spec" data-part="p8" data-grader="exact" data-answer="10/3" data-label="the most speedup with 8 processors"></div>
+    <ol class="hints">
+      <li>Span: add up each chain from T1 to a task with nothing after it; keep the heaviest.</li>
+      <li>Speedup \(\le \frac{1}{S + (1 - S)/P}\), with \(S = 0.2\).</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Official: work is the runtime on one processor: \(1 + 2 + 2 + 2 + 4 + 1 + 1 = 13\). Span is the runtime on infinitely many: T1 → T2 → T5, \(1 + 2 + 4 = 7\).</li>
+      <li>Official: neither; work is defined for one processor and span for infinitely many.</li>
+      <li>\(\frac{1}{0.2 + 0.8/4} = \frac{1}{0.4} = 2.5\); \(\frac{1}{0.2 + 0.8/8} = \frac{1}{0.3} = \frac{10}{3}\).</li>
+      <li class="answer">13; 7; neither; 2.5; 10/3.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements. Each one hides a condition.</p>
+  <article class="task" data-id="cse332-w10-s9-trap-safe" data-part-checks data-compact>
+    <h2>A class whose fields are all thread-safe objects has no race conditions.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: BubbleTea's stacks are thread-safe, yet a check and a push are two steps. A class that only ever makes single calls would be fine.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w10-s9-trap-two" data-part-checks data-compact>
+    <h2>Two methods that take the same two locks, in opposite orders, can deadlock.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: PhoneMonitor's private checkLimits takes them in the opposite order but is only called by a thread already holding both, so it can't. Made public, it can.</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L24: GOALS -->
+<section class="page" id="l24-goals" data-title="What Lecture 24 is for">
+  <p class="where">Lecture 24 · <span class="today-chip" data-date="2026-12-04">Fri Dec 4</span> · P, NP</p>
+  <h1>What this lecture is for</h1>
+  <p class="lede">Some problems have fast algorithms and some only slow ones. How do we sort problems by how hard they are, and why is checking an answer sometimes much easier than finding one?</p>
+
+  <h2>What to come out knowing</h2>
+  <ul class="takeaways">
+    <li><strong>Tractable.</strong> Solvable in polynomial time, \(O(n^p)\): the class P. Exponential time is intractable.</li>
+    <li><strong>Euler path.</strong> Every edge once: exists iff connected with 0 or 2 odd-degree nodes. In P.</li>
+    <li><strong>Hamiltonian path.</strong> Every node once: no polynomial algorithm known, but a given path checks fast.</li>
+    <li><strong>NP.</strong> Problems whose proposed answers can be checked in polynomial time. P ⊆ NP ⊂ EXP.</li>
+  </ul>
+
+  <div class="check" data-id="cse332-w10-l24-qc-guess">
+    <p>Guess first (<a href="#l24-euler">Euler paths</a> and <a href="#l24-hamilton">Hamiltonian paths</a> answer it): an Euler path uses every edge exactly once; a Hamiltonian path visits every node exactly once. Which has a known polynomial-time algorithm?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l24-qc-guess"> Euler path<span class="why" hidden>Right: count odd degrees and check the graph is connected. For Hamiltonian paths, no polynomial algorithm is known.</span></label>
+      <label><input type="radio" name="cse332-w10-l24-qc-guess"> Hamiltonian path<span class="why" hidden>The known algorithms for Hamiltonian path try exponentially many orders. Euler path has a simple fast test.</span></label>
+      <label><input type="radio" name="cse332-w10-l24-qc-guess"> Both<span class="why" hidden>They look alike, but only one has a known fast test.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+
+  <h2>Pages</h2>
+  <ol class="goals">
+    <li><a href="#l24-growth">Polynomial or exponential</a></li>
+    <li><a href="#l24-euler">Euler paths: count odd degrees</a></li>
+    <li><a href="#l24-hamilton">Hamiltonian paths: easy to check</a></li>
+    <li><a href="#l24-classes">P, NP and EXP</a></li>
+    <li><a href="#l24-indset">Independent set, vertex cover</a></li>
+  </ol>
+  <p class="line">Then <a href="#l24-practice">Lecture 24 practice</a>.</p>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L24: GROWTH -->
+<section class="page" id="l24-growth" data-title="Polynomial or exponential">
+  <p class="where">Lecture 24 · <span class="today-chip" data-date="2026-12-04">Fri Dec 4</span></p>
+  <h1>Polynomial or exponential</h1>
+  <div class="scene" data-scene="growth"></div>
+
+  <div class="check" data-id="cse332-w10-l24-qc-sec" data-grader="exact" data-answer="100" data-miscon='{"10000":"sec-not-min"}'>
+    <p>Quick check: at a million steps a second, how many seconds does an algorithm that takes \(n^2\) steps need for \(n = 10{,}000\)?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="seconds"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w10-l24-qc-tract">
+    <p>Quick check: which running time makes a problem tractable, by the lecture's definition?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l24-qc-tract"> \(\Theta(n^5)\)<span class="why" hidden>Right: any fixed power of n is polynomial, so the problem is in P.</span></label>
+      <label><input type="radio" name="cse332-w10-l24-qc-tract"> \(\Theta(1.01^n)\)<span class="why" hidden>A base barely over 1 still grows exponentially; for large n it passes every polynomial.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L24: EULER -->
+<section class="page" id="l24-euler" data-title="Euler paths: count odd degrees">
+  <p class="where">Lecture 24 · <span class="today-chip" data-date="2026-12-04">Fri Dec 4</span></p>
+  <h1>Euler paths: count odd degrees</h1>
+  <div class="scene" data-scene="euler"></div>
+
+  <div class="check" data-id="cse332-w10-l24-qc-bridge">
+    <p>Quick check: in the seven bridges (A–B twice, A–C twice, A–D, B–D, C–D), build one more bridge, between B and C. Is there an Euler path now?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l24-qc-bridge"> Yes: only A and D have odd degree now<span class="why" hidden>Right: B and C go from 3 to 4. Two odd nodes: a path from A to D (or back).</span></label>
+      <label><input type="radio" name="cse332-w10-l24-qc-bridge"> No: there are still four odd degrees<span class="why" hidden>The new bridge adds 1 to both B and C, making them even.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w10-l24-qc-one">
+    <p>Quick check: a connected graph has exactly one node of odd degree. Does it have an Euler path?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l24-qc-one"> No such graph exists: the number of odd-degree nodes is always even<span class="why" hidden>Right: the degrees add up to twice the number of edges, which is even.</span></label>
+      <label><input type="radio" name="cse332-w10-l24-qc-one"> No: it needs 0 or 2<span class="why" hidden>True of the rule, but look closer: can a graph have exactly one odd degree at all?</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L24: HAMILTON -->
+<section class="page" id="l24-hamilton" data-title="Hamiltonian paths: easy to check">
+  <p class="where">Lecture 24 · <span class="today-chip" data-date="2026-12-04">Fri Dec 4</span></p>
+  <h1>Hamiltonian paths: easy to check</h1>
+  <div class="scene" data-scene="hamilton"></div>
+
+  <div class="check" data-id="cse332-w10-l24-qc-720" data-grader="exact" data-answer="720" data-miscon='{"64":"two-to-n"}'>
+    <p>Quick check: exhaustive search writes down every order of the nodes and checks each one. How many orders for a graph of 6 nodes?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w10-l24-qc-acedb">
+    <p>Quick check: the graph has edges A–B, A–C, B–C, B–D, C–E, D–E. Is A, C, E, D, B a Hamiltonian path?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l24-qc-acedb"> Yes<span class="why" hidden>Right: each node once, and A–C, C–E, E–D, D–B are all edges.</span></label>
+      <label><input type="radio" name="cse332-w10-l24-qc-acedb"> No<span class="why" hidden>Check each next pair: A–C, C–E, E–D, D–B. Are they all edges?</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L24: CLASSES -->
+<section class="page" id="l24-classes" data-title="P, NP and EXP">
+  <p class="where">Lecture 24 · <span class="today-chip" data-date="2026-12-04">Fri Dec 4</span></p>
+  <h1>P, NP and EXP</h1>
+  <div class="scene" data-scene="classes"></div>
+
+  <div class="check" data-id="cse332-w10-l24-qc-pnp">
+    <p>Quick check: why is every problem in P also in NP?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l24-qc-pnp"> To check a proposed answer, solve the problem in polynomial time and compare<span class="why" hidden>Right: a fast solver is also a fast checker.</span></label>
+      <label><input type="radio" name="cse332-w10-l24-qc-pnp"> NP means "not polynomial", and P problems are a special case<span class="why" hidden>NP stands for nondeterministic polynomial: answers checkable in polynomial time.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w10-l24-qc-sort">
+    <p>Quick check: you can sort by trying all \(n!\) orders and keeping the sorted one. Does that make sorting intractable?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l24-qc-sort"> No: a problem's class depends on its best algorithm, and merge sort is \(O(n \log n)\)<span class="why" hidden>Right: one slow algorithm says nothing; one fast algorithm puts sorting in P.</span></label>
+      <label><input type="radio" name="cse332-w10-l24-qc-sort"> Yes: it has an exponential algorithm<span class="why" hidden>Every problem has slow algorithms. Membership in P needs just one fast one.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L24: INDSET -->
+<section class="page" id="l24-indset" data-title="Independent set, vertex cover">
+  <p class="where">Lecture 24 · <span class="today-chip" data-date="2026-12-04">Fri Dec 4</span></p>
+  <h1>Independent set, vertex cover</h1>
+  <div class="scene" data-scene="indset"></div>
+
+  <div class="check" data-id="cse332-w10-l24-qc-subsets" data-grader="exact" data-answer="1024" data-miscon='{"20":"n-not-2n","10":"n-not-2n"}'>
+    <p>Quick check: trying every guest list for 10 guests means trying every subset. How many is that?</p>
+    <div class="row"><input type="text" aria-label="Your answer" placeholder="a number"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <div class="check" data-id="cse332-w10-l24-qc-annbo">
+    <p>Quick check: edges Ann–Bo, Ann–Cy, Bo–Di, Cy–Di, Di–Ed, Ed–Flo, Cy–Flo. Is {Ann, Di, Ed} an independent set?</p>
+    <div class="opts">
+      <label data-correct><input type="radio" name="cse332-w10-l24-qc-annbo"> No: Di–Ed is an edge<span class="why" hidden>Right: two of them don't get along.</span></label>
+      <label><input type="radio" name="cse332-w10-l24-qc-annbo"> Yes<span class="why" hidden>Check each pair against the edges: Ann–Di, Ann–Ed, Di–Ed.</span></label>
+    </div>
+    <div class="row"><button class="btn primary">Check</button></div>
+    <p class="feedback" role="status"></p>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L24: PRACTICE -->
+<section class="page" id="l24-practice" data-title="Lecture 24 practice">
+  <p class="where">Lecture 24 · <span class="today-chip" data-date="2026-12-04">Fri Dec 4</span></p>
+  <h1>Lecture 24 practice</h1>
+  <div class="prose"><p>Small graphs, given as edge lists, then traps. Each part checks on its own.</p></div>
+  <div data-progress-bar></div>
+
+  <h2 class="practice-group">Euler paths</h2>
+  <p class="note">Lesson: <a href="#l24-euler">Euler paths: count odd degrees</a></p>
+  <article class="task" data-id="cse332-w10-l24-euler" data-part-checks>
+    <h2>1. Euler path or not?</h2>
+    <p class="prompt">Does each graph have a path that uses every edge exactly once?</p>
+    <p class="edges">square: A–B, B–C, C–D, D–A, A–C<br>star: A–B, A–C, A–D<br>bridges: A–B, A–B, A–C, A–C, A–D, B–D, C–D</p>
+    <div class="answer-spec" data-part="sq" data-grader="yesno" data-answer="yes" data-label="square"></div>
+    <div class="answer-spec" data-part="star" data-grader="yesno" data-answer="no" data-label="star"></div>
+    <div class="answer-spec" data-part="br" data-grader="yesno" data-answer="no" data-label="bridges"></div>
+    <ol class="hints"><li>All three are connected. Count each node's edges; how many are odd?</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>square: A 3, B 2, C 3, D 2: two odd, so a path from A to C, for example A, B, C, D, A, C.</li>
+      <li>star: A 3, B 1, C 1, D 1: four odd. bridges: A 5, B 3, C 3, D 3: four odd.</li>
+      <li class="answer">Yes; no; no.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Hamiltonian paths</h2>
+  <p class="note">Lesson: <a href="#l24-hamilton">Hamiltonian paths: easy to check</a></p>
+  <article class="task" data-id="cse332-w10-l24-ham" data-part-checks>
+    <h2>2. Check the proposed paths</h2>
+    <p class="prompt">Checking a proposed Hamiltonian path is the fast part. Check each one on this graph.</p>
+    <p class="edges">A–B, A–C, B–C, B–D, C–E, D–E</p>
+    <div class="answer-spec" data-part="a" data-grader="yesno" data-answer="yes" data-label="A, B, D, E, C"></div>
+    <div class="answer-spec" data-part="b" data-grader="yesno" data-answer="no" data-label="A, B, C, D, E"></div>
+    <div class="answer-spec" data-part="c" data-grader="yesno" data-answer="no" data-label="B, D, E, C, B"></div>
+    <div class="answer-spec" data-part="n" data-grader="exact" data-answer="120" data-miscon='{"32":"two-to-n"}' data-label="how many orders exhaustive search tries for these 5 nodes"></div>
+    <ol class="hints"><li>Two checks: every node exactly once, and each next pair an edge.</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>A–B, B–D, D–E, E–C are edges, and each node appears once: yes.</li>
+      <li>A, B, C, D, E: C–D is not an edge. B, D, E, C, B: B twice and A missing.</li>
+      <li class="answer">Yes; no; no; \(5! = 120\).</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Independent set and vertex cover</h2>
+  <p class="note">Lesson: <a href="#l24-indset">Independent set, vertex cover</a></p>
+  <article class="task" data-id="cse332-w10-l24-party" data-part-checks>
+    <h2>3. The party</h2>
+    <p class="prompt">Six guests; an edge joins two who don't get along.</p>
+    <p class="edges">Ann–Bo, Ann–Cy, Bo–Di, Cy–Di, Di–Ed, Ed–Flo, Cy–Flo</p>
+    <div class="answer-spec" data-part="is1" data-grader="yesno" data-answer="yes" data-label="Is {Bo, Cy, Ed} an independent set?"></div>
+    <div class="answer-spec" data-part="max" data-grader="exact" data-answer="3" data-label="the size of the largest independent set"></div>
+    <div class="answer-spec" data-part="vc1" data-grader="yesno" data-answer="yes" data-label="Is {Ann, Di, Flo} a vertex cover?"></div>
+    <div class="answer-spec" data-part="min" data-grader="exact" data-answer="3" data-label="the size of the smallest vertex cover"></div>
+    <ol class="hints">
+      <li>Independent: no edge has both ends in the set. Cover: every edge has at least one end in the set.</li>
+      <li>For "largest" and "smallest", see whether one more (or one fewer) can work.</li>
+    </ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>{Bo, Cy, Ed}: no edge joins two of them. {Ann, Di, Flo}: every edge has Ann, Di or Flo at one end.</li>
+      <li>No 4 guests are independent (trying the 15 sets of 4 shows each has an edge inside), and no 2 guests cover all 7 edges.</li>
+      <li class="answer">Yes; 3; yes; 3.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Classes</h2>
+  <p class="note">Lesson: <a href="#l24-classes">P, NP and EXP</a></p>
+  <article class="task" data-id="cse332-w10-l24-class" data-part-checks>
+    <h2>4. Where does each problem sit?</h2>
+    <p class="prompt">Place each problem as the lecture does.</p>
+    <div class="answer-spec" data-part="euler" data-grader="choice" data-answer="p" data-options="p:In P|np:In NP, no polynomial algorithm known|exp:In EXP, not known to be in NP" data-label="Euler path"></div>
+    <div class="answer-spec" data-part="ham" data-grader="choice" data-answer="np" data-options="p:In P|np:In NP, no polynomial algorithm known|exp:In EXP, not known to be in NP" data-label="Hamiltonian path"></div>
+    <div class="answer-spec" data-part="vc" data-grader="choice" data-answer="np" data-options="p:In P|np:In NP, no polynomial algorithm known|exp:In EXP, not known to be in NP" data-label="vertex cover"></div>
+    <div class="answer-spec" data-part="sp" data-grader="choice" data-answer="p" data-options="p:In P|np:In NP, no polynomial algorithm known|exp:In EXP, not known to be in NP" data-label="shortest path"></div>
+    <div class="answer-spec" data-part="chess" data-grader="choice" data-answer="exp" data-options="p:In P|np:In NP, no polynomial algorithm known|exp:In EXP, not known to be in NP" data-label="chess strategy"></div>
+    <ol class="hints"><li>Is there a known polynomial algorithm? If not, can a proposed answer be checked in polynomial time?</li></ol>
+    <div class="solution"><div class="steps"><ol>
+      <li>Euler path (count odd degrees) and shortest path (Dijkstra's) have polynomial algorithms.</li>
+      <li>A Hamiltonian path or a vertex cover checks fast, but no fast way to find one is known. A best chess strategy isn't even known to check fast.</li>
+      <li class="answer">P; NP; NP; P; EXP.</li>
+    </ol></div></div>
+  </article>
+
+  <h2 class="practice-group">Traps</h2>
+  <p class="note">Almost-true statements. Each one hides a condition.</p>
+  <article class="task" data-id="cse332-w10-l24-trap-pnp" data-part-checks data-compact>
+    <h2>A problem in P is also in NP.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: to check a proposed answer, solve it in polynomial time and compare.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w10-l24-trap-exp" data-part-checks data-compact>
+    <h2>A problem with an exponential-time algorithm is intractable.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="sometimes" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Sometimes: sorting by trying every order is exponential, yet sorting is in P. What counts is the best algorithm.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w10-l24-trap-odd" data-part-checks data-compact>
+    <h2>A connected graph with exactly two odd-degree nodes has an Euler path.</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always: Euler's theorem; the path starts at one odd node and ends at the other.</li></ol></div></div>
+  </article>
+  <article class="task" data-id="cse332-w10-l24-trap-fact" data-part-checks data-compact>
+    <h2>\(n!\) grows faster than \(2^n\).</h2>
+    <div class="answer-spec" data-part="p" data-grader="choice" data-answer="always" data-options="always:Always|sometimes:Sometimes|never:Never" data-label="This is"></div>
+    <div class="solution"><div class="steps"><ol><li class="answer">Always, as \(n\) grows: \(n! \in \Omega(2^n)\). (For tiny \(n\), \(2^n\) is bigger: \(3! = 6 &lt; 8\); from \(n = 4\) on, \(n! &gt; 2^n\).)</li></ol></div></div>
+  </article>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ READINGS -->
+<section class="page" id="readings" data-title="Readings">
+  <h1>Readings</h1>
+  <div class="prose"><p>The concurrency reading is Dan Grossman's notes, <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/sophomoricParallelismAndConcurrency.pdf" target="_blank" rel="noopener">A Sophomoric Introduction to Shared-Memory Parallelism and Concurrency</a>. P and NP are in Weiss, the course textbook.</p></div>
+  <div class="table-wrap">
+  <table class="plain">
+    <tr><th>Mon Nov 30 · Synchronization 2 (Race Conditions)</th><td>Grossman 7.1. <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/slides/cse332-26au-lec22-Concurrency-2.pdf" target="_blank" rel="noopener">Slides (pdf)</a></td></tr>
+    <tr><th>Wed Dec 2 · Synchronization 3 (Deadlock &amp; Wisdom)</th><td>Grossman 8 and 9. <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/slides/cse332-26au-lec23-Concurrency-3.pdf" target="_blank" rel="noopener">Slides (pdf)</a></td></tr>
+    <tr><th>Thu Dec 3 · Section 9 Concurrency</th><td><a href="https://courses.cs.washington.edu/courses/cse332/26au/files/section/Section09.pdf" target="_blank" rel="noopener">Section slides (pdf)</a></td></tr>
+    <tr><th>Fri Dec 4 · P, NP, NP-Complete</th><td>Weiss 9.6.3 and 9.7. <a href="https://courses.cs.washington.edu/courses/cse332/26au/files/slides/cse332-26au-lec24-PNPComplete-1.pdf" target="_blank" rel="noopener">Slides (pdf)</a></td></tr>
+  </table>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ CHEAT SHEET -->
+<section class="page" id="cheatsheet" data-title="Cheat sheet">
+  <h1>Cheat sheet</h1>
+  <div class="cheat">
+    <section>
+      <h3>Race conditions</h3>
+      <p>Race condition: the result depends on scheduling. Data race: two threads can access one variable at once, at least one writing, with no common lock (read–read is fine). Bad interleaving: any other race condition; a middle state is exposed.</p>
+    </section>
+    <section>
+      <h3>Fixes</h3>
+      <p>Data race: lock every access, reads too. Bad interleaving: one critical section around the steps that must look atomic (synchronized peek). Re-entrant locks let it call the other synchronized methods.</p>
+    </section>
+    <section>
+      <h3>Deadlock</h3>
+      <p>A cycle of threads, each waiting on a lock the next holds. Needs: several locks per thread, held at once, taken in different orders. Fixes: one coarse lock; one lock at a time; a fixed order by a unique, comparable, unchanging field.</p>
+    </section>
+    <section>
+      <h3>Memory and granularity</h3>
+      <p>Thread-local (most objects), shared immutable (no lock), shared mutable (always lock). Coarse locks: simple, easy multi-place operations. Fine locks: more at once. Start coarse; keep slow work (I/O) out of critical sections.</p>
+    </section>
+    <section>
+      <h3>Euler and Hamilton</h3>
+      <p>Euler path (every edge once) iff connected and 0 or 2 odd-degree nodes: polynomial. Hamiltonian path (every node once): exhaustive search tries \(|V|!\) orders; a given path checks in \(O(|V| \cdot |E|)\).</p>
+    </section>
+    <section>
+      <h3>Classes</h3>
+      <p>P: solvable in \(O(n^p)\), tractable. NP: a proposed answer checks in \(O(n^p)\). EXP: solvable in \(O(2^{n^p})\). P ⊆ NP ⊂ EXP; P = NP is open. A problem's class is set by its best algorithm.</p>
+    </section>
+  </div>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L22: CODE -->
+<section class="page" id="l22-code" data-title="Lecture 22 code">
+  <p class="where">Lecture 22 · reference</p>
+  <h1>Lecture 22 code</h1>
+  <div class="prose"><p>The lecture's stack: <a href="#l22c-stack">the synchronized stack</a> · <a href="#l22c-peek">peek, three ways</a>.</p></div>
+  <h2 id="l22c-stack">A shared stack</h2>
+  <pre class="code listing" data-file="Stack">class Stack&lt;E&gt; {
+  private E[] array = (E[]) new Object[SIZE];
+  private int end = -1;
+  synchronized boolean isEmpty() {
+    return end == -1;
+  }
+  synchronized void push(E val) {
+    array[++end] = val;
+  }
+  synchronized E pop() {
+    if (isEmpty())
+      throw new StackEmptyException();
+    return array[end--];
+  }
+}</pre>
+  <h2 id="l22c-peek">peek, three ways</h2>
+  <pre class="code listing" data-file="peek-bad">E peek() {               // a race condition, but no data race
+  E ans = pop();
+  push(ans);
+  return ans;
+}
+
+E peek() {               // with a data race too: end is read with no lock
+  System.out.println(end);
+  E ans = pop();
+  push(ans);
+  return ans;
+}</pre>
+  <pre class="code listing" data-file="peek-fixed">synchronized E peek() {  // fixed: a bigger critical section
+  E ans = pop();
+  push(ans);
+  return ans;
+}
+
+E peek() {               // not a fix: now a data race, as push and pop change end
+  return array[end];
+}</pre>
+  <nav class="pager"></nav>
+</section>
+
+<!-- ================================================================ L23: CODE -->
+<section class="page" id="l23-code" data-title="Lecture 23 code">
+  <p class="where">Lecture 23 · reference</p>
+  <h1>Lecture 23 code</h1>
+  <div class="prose"><p>The lecture's transfers: <a href="#l23c-dead">the deadlock</a> · <a href="#l23c-1">fix 1</a> · <a href="#l23c-2">fix 2</a> · <a href="#l23c-3">fix 3</a>. (A small typo fixed: the bank lock is <code>BANK</code> throughout.)</p></div>
+  <h2 id="l23c-dead">transferTo, as written</h2>
+  <pre class="code listing" data-file="transfer">class BankAccount {
+  …
+  synchronized void withdraw(int amt) {…}
+  synchronized void deposit(int amt) {…}
+  synchronized void transferTo(int amt, BankAccount a) {
+    this.withdraw(amt);
+    a.deposit(amt);
+  }
+}</pre>
+  <h2 id="l23c-1">Fix 1: coarser locking</h2>
+  <pre class="code listing" data-file="fix1">static final Object BANK = new Object();
+void transferTo(int amt, BankAccount a) {
+  synchronized (BANK) {
+    this.withdraw(amt);
+    a.deposit(amt);
+  }
+}</pre>
+  <h2 id="l23c-2">Fix 2: a finer critical section</h2>
+  <pre class="code listing" data-file="fix2">void transferTo(int amt, BankAccount a) {
+  this.withdraw(amt);   // synchronized on this
+  a.deposit(amt);       // synchronized on a
+}</pre>
+  <h2 id="l23c-3">Fix 3: all locks in a fixed order</h2>
+  <pre class="code listing" data-file="fix3">void transferTo(int amt, BankAccount a) {
+  if (this.acctNum &lt; a.acctNum) {
+    synchronized (this) {
+      synchronized (a) {
+        this.withdraw(amt);
+        a.deposit(amt);
+      }}}
+  else {
+    synchronized (a) {
+      synchronized (this) {
+        this.withdraw(amt);
+        a.deposit(amt);
+      }}}
+}</pre>
+  <nav class="pager"></nav>
+</section>
+
+</main>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script src="../../core/katex/katex.min.js"></script>
+<script src="../../core/katex/contrib/auto-render.min.js"></script>
+<script src="../../courses.ts"></script>
+<script src="../../core/grader.ts"></script>
+<script src="../../core/store.ts"></script>
+<script src="../w09/sim.ts"></script>
+<script src="../w09/lanes.ts"></script>
+<script src="sim.ts"></script>
+<script src="../../core/board.ts"></script>
+<script src="scenes.ts"></script>
+<script src="week.ts"></script>
+<script src="../../core/app.ts"></script>
+</body>
+</html>
