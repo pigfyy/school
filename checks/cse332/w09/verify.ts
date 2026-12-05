@@ -7,6 +7,7 @@
 // 3. Every auto-graded key has an expected value computed here.
 import { readFileSync } from "node:fs";
 import { Cse332W9Sim as S } from "../../../site/cse332/w09/sim.ts";
+import "../../../site/cse332/w09/lanes.ts";
 import type { Init, Prog, State } from "../../../site/cse332/w09/sim.ts";
 import { Cse332W9Boards as Scenes } from "../../../site/cse332/w09/scenes.ts";
 import { checkScenes, v } from "../concurrency.ts";

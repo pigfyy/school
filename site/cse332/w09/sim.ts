@@ -115,7 +115,7 @@ export function explore(progs: Prog[], init: Init, limit = 200000): Outcome[] {
 }
 
 export type Race = { field: string; a: { t: number; line: number; write: boolean }; b: { t: number; line: number; write: boolean } };
-/** every pair of steps that could run at the same moment and touch one field, at least one writing */
+/** every pair of steps that could run at the same moment and touch one field, at least one writing, under no common lock */
 export function races(progs: Prog[], init: Init): Race[] {
   const found = new Map<string, Race>();
   const seen = new Set<string>();
@@ -127,7 +127,10 @@ export function races(progs: Prog[], init: Init): Race[] {
     const ready = progs.map((_, t) => t).filter((t) => canRun(progs, s, t));
     for (let i = 0; i < ready.length; i++) for (let j = i + 1; j < ready.length; j++) {
       const a = progs[ready[i]].ops[s.th[ready[i]].pc], b = progs[ready[j]].ops[s.th[ready[j]].pc];
-      if (a.guard && a.guard === b.guard) continue;
+      // the locks each step runs under: those its thread holds, the one it takes, a thread-safe object's own
+      const under = (t: number, op: Op) => new Set([...Object.keys(s.locks).filter((k) => s.locks[k].by === t), op.lock, op.guard].filter(Boolean));
+      const ua = under(ready[i], a);
+      if ([...under(ready[j], b)].some((l) => ua.has(l))) continue;
       for (const f of new Set([...(a.r || []), ...(a.w || [])])) {
         const aw = (a.w || []).includes(f), bw = (b.w || []).includes(f), br = (b.r || []).includes(f);
         if ((aw && (bw || br)) || (bw && (a.r || []).includes(f))) {
