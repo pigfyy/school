@@ -1,10 +1,12 @@
-// Builds site/cse331/midterm/index.html from the course's six official practice units.
-// Every item's answer boxes and key come from the unit's own answer table; its worked answer becomes the solution.
+// Builds site/cse331/midterm/index.html from this quarter's midterm (exam.ts) and the course's six official practice
+// units. A practice item's boxes and key come from the unit's own answer table; its worked answer becomes the solution.
 // Run: bun checks/cse331/midterm/build.ts
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, UNITS, parseUnit } from "./units.ts";
 import type { Item, Question, Unit } from "./units.ts";
+import { EXAM, EXAM_URL, KEY_URL } from "./exam.ts";
+import type { ExamItem, ExamPage, ExamPart } from "./exam.ts";
 
 const COURSE_URL = "https://courses.cs.washington.edu/courses/cse331/26au/practice";
 
@@ -91,7 +93,82 @@ const HINTS: Record<string, string[]> = {
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const qTitle = (q: Question) => q.title.replace(/^Question \d+:\s*/, "").replace(/^Hoare Triples$/, "Hoare triples");
+const LECTURES = "https://courses.cs.washington.edu/courses/cse331/26au/lectures";
+const link = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
 
+/* ---------------------------------------------------------------- exam.ts's markup to HTML */
+// «code», **bold**, [text](url) with L/ for the lectures; everything else is escaped.
+function inline(s: string) {
+  return s.split(/«([^»]*)»/).map((part, i) => (i % 2 ? `<code>${esc(part)}</code>` : esc(part)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text: string, url: string) => link(url.replace(/^L\//, `${LECTURES}/`), text)))).join("");
+}
+// Paragraphs, "- " and "1. " lists (two spaces nest one level), and ~~~ code fences.
+function md(src: string) {
+  const out: string[] = [];
+  const lists: { tag: "ul" | "ol"; indent: number }[] = [];
+  const close = (indent: number) => { while (lists.length && lists[lists.length - 1].indent >= indent) out.push(`</li></${lists.pop()!.tag}>`); };
+  let code: string[] | null = null;
+  for (const line of src.trim().split("\n")) {
+    if (code) {
+      if (line.trim() === "~~~") { out.push(`<pre class="code"><code>${esc(code.join("\n"))}\n</code></pre>`); code = null; }
+      else code.push(line);
+      continue;
+    }
+    if (line.trim() === "~~~") { close(0); code = []; continue; }
+    const li = /^( *)(-|\d+\.) (.*)$/.exec(line);
+    if (li) {
+      const indent = li[1].length, tag = li[2] === "-" ? "ul" : "ol";
+      close(indent + 1);
+      const top = lists[lists.length - 1];
+      if (top && top.indent === indent) out.push(`</li><li>${inline(li[3])}`);
+      else { out.push(`<${tag}><li>${inline(li[3])}`); lists.push({ tag, indent }); }
+      continue;
+    }
+    close(0);
+    if (line.trim()) out.push(`<p>${inline(line.trim())}</p>`);
+  }
+  if (code) throw new Error(`unclosed ~~~ in: ${src.slice(0, 60)}`);
+  close(0);
+  return out.join("\n");
+}
+
+/* ---------------------------------------------------------------- one task, one page: both sources render through these */
+type Spec = { part: string; answer: string; options: Record<string, string>; label: string };
+type TaskView = { id: string; heading: string; prompt: string; specs: Spec[]; written?: { label: string; placeholder: string }; steps: string[]; answer: string };
+type PageView = { id: string; dataTitle: string; where: string; h1: string; lede: string; listing: string | null; blocks: string[] };
+
+function taskHtml(t: TaskView) {
+  const specs = t.specs.map((s) => {
+    if (!(s.answer in s.options)) throw new Error(`${t.id}: key ${s.answer} is not an option`);
+    const optStr = Object.entries(s.options).map(([v, l]) => `${v}:${l}`).join("|");
+    return `    <div class="answer-spec" data-part="${s.part}" data-type="choice" data-answer="${s.answer}" data-options="${esc(optStr)}" data-label="${esc(s.label)}"></div>`;
+  });
+  if (t.written) specs.push(`    <div class="answer-spec" data-part="why" data-type="self" data-long data-label="${esc(t.written.label)}" data-placeholder="${esc(t.written.placeholder)}"></div>`);
+  return `  <article class="task" data-id="${t.id}" data-part-checks data-compact>
+    <h2>${t.heading}</h2>
+${t.prompt ? `    ${t.prompt}\n` : ""}${specs.join("\n")}
+    <div class="solution"><div class="steps"><ol>
+${t.steps.map((s) => `      <li>${s}</li>`).join("\n")}
+      <li class="answer">${t.answer}</li>
+    </ol></div></div>
+  </article>`;
+}
+
+function pageHtml(p: PageView) {
+  const items = `  <div data-progress-bar></div>\n${p.blocks.filter(Boolean).join("\n")}`;
+  return `<section class="page" id="${p.id}" data-title="${esc(p.dataTitle)}">
+  <p class="where">${p.where}</p>
+  <h1>${p.h1}</h1>
+  <p class="lede">${p.lede}</p>
+${p.listing ? `  <div class="sheet">\n  <aside class="sheet-ref" aria-label="The code">\n${p.listing}\n  </aside>\n  <div class="sheet-items">\n${items}\n  </div>\n  </div>` : items}
+
+  <nav class="pager"></nav>
+</section>`;
+}
+const intro = (html: string) => html && `  <div class="prose part-intro">\n${html}\n  </div>`;
+
+/* ---------------------------------------------------------------- the practice units */
 // The course's code listings become the site's dark code blocks; links to the course open in a new tab.
 function adapt(html: string) {
   return html
@@ -133,24 +210,18 @@ function taskHeading(unit: Unit, item: Item) {
   }
 }
 
-function task(unit: Unit, q: Question, item: Item) {
-  const id = `cse331-mt-${unit.id}-q${q.n}-${item.label.toLowerCase()}`;
+function practiceTask(unit: Unit, q: Question, item: Item) {
   const opts = optionsFor(unit, item);
-  const specs = item.keys.map((k, i: number) => {
-    if (!(k.value in opts)) throw new Error(`${id}: key ${k.value} is not an option`);
-    const optStr = Object.entries(opts).map(([v, l]) => `${v}:${l}`).join("|");
-    return `    <div class="answer-spec" data-part="p${i + 1}" data-type="choice" data-answer="${k.value}" data-options="${esc(optStr)}" data-label="${esc(boxLabel(unit, item, k.head))}"></div>`;
-  });
-  if (unit.id === "subtyping") specs.push('    <div class="answer-spec" data-part="why" data-type="self" data-long data-label="Your justification" data-placeholder="A call or a promise that shows it: …"></div>');
   const keyLine = item.keys.map((k) => `${boxLabel(unit, item, k.head)} <b>${k.value}</b>`).join(" · ");
-  return `  <article class="task" data-id="${id}" data-part-checks data-compact>
-    <h2>${taskHeading(unit, item)}</h2>
-${item.prompt ? `    ${adapt(item.prompt)}\n` : ""}${specs.join("\n")}
-    <div class="solution"><div class="steps"><ol>
-${item.steps.map((s: string) => `      <li>${adapt(s)}</li>`).join("\n")}
-      <li class="answer"><p>${keyLine}</p>${adapt(item.summary)}</li>
-    </ol></div></div>
-  </article>`;
+  return taskHtml({
+    id: `cse331-mt-${unit.id}-q${q.n}-${item.label.toLowerCase()}`,
+    heading: taskHeading(unit, item),
+    prompt: item.prompt ? adapt(item.prompt) : "",
+    specs: item.keys.map((k, i) => ({ part: `p${i + 1}`, answer: k.value, options: opts, label: boxLabel(unit, item, k.head) })),
+    written: unit.id === "subtyping" ? { label: "Your justification", placeholder: "A call or a promise that shows it: …" } : undefined,
+    steps: item.steps.map(adapt),
+    answer: `<p>${keyLine}</p>${adapt(item.summary)}`,
+  });
 }
 
 // The first part's listing (and the sentences that introduce it) is what every item reads, so it becomes the sheet's
@@ -163,48 +234,88 @@ function splitListing(intro: string): [listing: string | null, rest: string] {
   return [listing.replace(PART_HEAD, "").trim(), ((listing.match(PART_HEAD) || []).join("\n") + intro.slice(end + 6)).trim()];
 }
 
-function page(unit: Unit, q: Question, qCount: number) {
+function practicePage(unit: Unit, q: Question, qCount: number) {
   const id = `${unit.id}-q${q.n}`;
   let listing: string | null = null;
-  const body = q.parts.map((part, pi: number) => {
-    let intro = adapt(part.intro);
-    if (pi === 0) [listing, intro] = splitListing(intro);
+  const parts = q.parts.map((part, pi: number) => {
+    let text = adapt(part.intro);
+    if (pi === 0) [listing, text] = splitListing(text);
     const hints = HINTS[`${id}-p${pi}`] || (pi === 0 ? HINTS[id] : null);
     return [
-      intro && `  <div class="prose part-intro">\n${intro}\n  </div>`,
-      hints && `  <details class="more hints-once"><summary>Stuck? Hints for these</summary><ol>${hints.map((h) => `<li>${h}</li>`).join("")}</ol></details>`,
-      ...part.items.map((it) => task(unit, q, it)),
+      intro(text),
+      hints ? `  <details class="more hints-once"><summary>Stuck? Hints for these</summary><ol>${hints.map((h) => `<li>${h}</li>`).join("")}</ol></details>` : "",
+      ...part.items.map((it) => practiceTask(unit, q, it)),
     ].filter(Boolean).join("\n");
-  }).join("\n\n");
-  const items = `  <div data-progress-bar></div>\n${body}`;
-  return `<section class="page" id="${id}" data-title="${esc(unit.title)} Q${q.n}: ${esc(qTitle(q))}">
-  <p class="where">${unit.title} · question ${q.n} of ${qCount} · <a href="${COURSE_URL}/${unit.file}/" target="_blank" rel="noopener">the course's page</a></p>
-  <h1>${qTitle(q)}</h1>
-  <p class="lede">The course's official practice, with its own wording and worked answers. Pick an answer and it's checked at once. Solution opens the course's worked answer.</p>
-${listing ? `  <div class="sheet">\n  <aside class="sheet-ref" aria-label="The code">\n${listing}\n  </aside>\n  <div class="sheet-items">\n${items}\n  </div>\n  </div>` : items}
-
-  <nav class="pager"></nav>
-</section>`;
+  });
+  return pageHtml({
+    id, listing, blocks: [parts.join("\n\n")],
+    dataTitle: `${unit.title} Q${q.n}: ${qTitle(q)}`,
+    where: `${unit.title} · question ${q.n} of ${qCount} · ${link(`${COURSE_URL}/${unit.file}/`, "the course's page")}`,
+    h1: qTitle(q),
+    lede: "The course's official practice, with its own wording and worked answers. Pick an answer and it's checked at once. Solution opens the course's worked answer.",
+  });
 }
 
+/* ---------------------------------------------------------------- this quarter's midterm */
+const examName = (p: ExamPage) => (p.q === "ec" ? "Extra credit" : `Q${p.q}`);
+
+function examTask(page: ExamPage, part: ExamPart, item: ExamItem) {
+  const { boxes } = part;
+  if (item.key.length !== boxes.length) throw new Error(`exam ${item.label}: ${item.key.length} keys for ${boxes.length} boxes`);
+  const keyLine = boxes.map((b, i) => `${inline(b.label)} <b>${item.key[i]}</b>`).join(" · ");
+  return taskHtml({
+    id: `cse331-mt-${page.id}-${item.label}`,
+    heading: `${item.label}. ${inline(item.heading)}`,
+    prompt: item.prompt ? md(item.prompt) : "",
+    specs: boxes.map((b, i) => ({ part: `p${i + 1}`, answer: item.key[i], options: b.options, label: inline(b.label) })),
+    written: part.written ? { label: "Your answer", placeholder: "Write it as you would on the exam: …" } : undefined,
+    steps: item.steps.map(md),
+    answer: `${keyLine ? `<p>${keyLine}</p>` : ""}${md(item.summary)}`,
+  });
+}
+
+function examPage(p: ExamPage) {
+  const where = p.q === "ec" ? "26au midterm · extra credit" : `26au midterm · question ${p.q} of 8`;
+  return pageHtml({
+    id: p.id,
+    dataTitle: `26au midterm ${examName(p)}: ${p.title}`,
+    where: `${where} · ${p.points} · ${link(EXAM_URL, "the exam")} · ${link(KEY_URL, "the key")}`,
+    h1: p.title,
+    lede: p.q === "ec"
+      ? "This quarter's midterm, in its own wording. Write each answer, then open the solution: the official answer and how the points were given."
+      : "This quarter's midterm, in its own wording. Pick an answer and it's checked at once. Solution opens the official key's worked answer.",
+    listing: p.listing ? md(p.listing) : null,
+    blocks: p.parts.flatMap((part) => [intro(md(part.intro)), ...part.items.map((it) => examTask(p, part, it))]),
+  });
+}
+
+/* ---------------------------------------------------------------- the whole page */
 const units = UNITS.map((u) => ({ ...u, questions: parseUnit(u) }));
 const count = units.reduce((n, u) => n + u.questions.reduce((m, q) => m + q.items.length, 0), 0);
+const graded = EXAM.filter((p) => p.q !== "ec").flatMap((p) => p.parts.flatMap((part) => part.items));
 
-const rail = units.map((u) => `    <div>
+const examRail = `    <div>
+      <h2>26au midterm</h2>
+      <ol class="modules">
+${EXAM.map((p) => `        <li><a href="#${p.id}">${examName(p)}: ${esc(p.title)}</a></li>`).join("\n")}
+      </ol>
+    </div>`;
+const rail = [examRail, ...units.map((u) => `    <div>
       <h2>${u.title}</h2>
       <ol class="modules">
 ${u.questions.map((q) => `        <li><a href="#${u.id}-q${q.n}">Q${q.n}: ${qTitle(q)}</a></li>`).join("\n")}
       </ol>
-    </div>`).join("\n");
+    </div>`)].join("\n");
 
 const cards = units.map((u, i) => `    <a class="day" href="#${u.id}-q1"><strong>${i < 2 ? "Start here" : i < 5 ? "Next" : "Then"}</strong><span>${u.title} · ${u.questions.reduce((m, q) => m + q.items.length, 0)} items</span><span>${BLURB[u.id]}</span></a>`).join("\n");
 
 const html = `<!doctype html>
 <!--
-  CSE 331 (26au) · midterm practice. Built by checks/cse331/midterm/build.mjs from the course's six official practice
-  units (materials/cse331/midterm/practice/*.html; URLs in materials/cse331/midterm/sources.json). Don't edit by hand:
-  change build.mjs and rerun it. verify.mjs checks every key against the course's answer tables and rechecks the
-  Hoare triples and loop checks by brute force. Lecture 16 (equality) is not covered here.
+  CSE 331 (26au) · midterm practice. Built by checks/cse331/midterm/build.ts from this quarter's midterm and its key
+  (checks/cse331/midterm/exam.ts, from materials/cse331/midterm/actual/) and the course's six official practice units
+  (materials/cse331/midterm/practice/*.html). URLs are in materials/cse331/midterm/sources.json. Don't edit by hand:
+  change build.ts or exam.ts and rerun build.ts. verify.ts checks every key against the course's answers and rechecks
+  the computable ones by brute force.
 -->
 <html lang="en">
 <head>
@@ -224,7 +335,7 @@ const html = `<!doctype html>
 
 <nav class="rail" aria-label="Midterm practice">
   <div class="rail-top">
-    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · midterm</span>Midterm practice<small>the six official practice units</small></a>
+    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · midterm</span>Midterm practice<small>the real exam and six practice units</small></a>
     <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
   </div>
   <div class="rail-body" id="rail-body">
@@ -245,33 +356,41 @@ ${rail}
   <div class="hero">
     <p class="kicker">Midterm · <span data-date="2026-11-13" data-plain>Fri Nov 13</span></p>
     <h1>Midterm <em>practice</em></h1>
-    <p class="lede">The course's six official practice units, ${count} items in the exam's format. Pick an answer in each box, check it, and open the official worked answer.</p>
+    <p class="lede">This quarter's midterm with its official key, ${graded.length} items, and the course's six official practice units, ${count} more in the exam's format. Pick an answer in each box, check it, and open the official worked answer.</p>
   </div>
 
   <h2>The exam</h2>
   <div class="table-wrap">
   <table class="plain due">
-    <tr><th>When</th><td><span class="today-chip" data-date="2026-11-13">Fri Nov 13</span>, in lecture.</td></tr>
+    <tr><th>When</th><td><span class="today-chip" data-date="2026-11-13">Fri Nov 13</span>, in lecture. 50 minutes, one letter-size sheet of handwritten notes.</td></tr>
     <tr><th>Covers</th><td>Lectures 1–16: specifications, testing, reasoning and loops, ADTs, exceptions, subtyping, equality. Not generics, readings or web code.</td></tr>
+    <tr><th>Points</th><td>264: Question 1 is 12, Questions 2–8 are 36 each. Extra credit adds up to 6.</td></tr>
   </table>
   </div>
 
-  <h2>The units</h2>
+  <h2>The real exam</h2>
+  <div class="week">
+    <a class="day" href="#${EXAM[0].id}"><strong>Take it</strong><span>26au midterm · ${graded.length} items + extra credit</span><span>All eight questions as they were printed: true or false, spec strength, Hoare triples, loop checks, a list kept in a map, souptyping, hash codes and test coverage.</span></a>
+  </div>
+
+  <h2>The practice units</h2>
   <div class="week">
 ${cards}
   </div>
 
   <h2>How these pages work</h2>
   <div class="prose"><ul>
-    <li>Each page is one question from the course's practice page, with the course's wording. The answer boxes are the exam's boxes: T or F, Y or N, S, W or I, or a letter.</li>
-    <li>Each box is checked as soon as you pick. A question's hints sit once above its items and name the approach. Solution opens the course's own worked answer, ending with the key.</li>
+    <li>Each page is one question from the exam or from the course's practice page, in the course's wording. The answer boxes are the exam's boxes: T or F, Y or N, S, W or I, or a letter.</li>
+    <li>Each box is checked as soon as you pick. Solution opens the course's own worked answer, ending with the key. The practice pages have hints above their items; the exam has none.</li>
     <li>On a wide screen the code stays beside the items. On a narrow one, the Code button brings it back once it scrolls away.</li>
-    <li>Subtyping asks for a justification too. Write it in its box, open the solution, and mark how it went.</li>
+    <li>Subtyping practice and the exam's extra credit ask for written answers. Write yours in its box, open the solution, and mark how it went.</li>
     <li>Your answers save to your account like every other week's.</li>
   </ul></div>
 </section>
 
-${units.flatMap((u) => u.questions.map((q) => page(u, q, u.questions.length))).join("\n\n")}
+${EXAM.map(examPage).join("\n\n")}
+
+${units.flatMap((u) => u.questions.map((q) => practicePage(u, q, u.questions.length))).join("\n\n")}
 
 </main>
 </div>
@@ -287,4 +406,4 @@ ${units.flatMap((u) => u.questions.map((q) => page(u, q, u.questions.length))).j
 `;
 
 writeFileSync(join(ROOT, "site/cse331/midterm/index.html"), html);
-console.log(`wrote site/cse331/midterm/index.html: ${units.length} units, ${count} items`);
+console.log(`wrote site/cse331/midterm/index.html: the 26au midterm (${graded.length} items), ${units.length} units (${count} items)`);
