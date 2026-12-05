@@ -1,0 +1,480 @@
+--- slide 1 ---
+CSE 332 Autumn 2026Lecture 20: Analysis and Amdahl’s Law
+Ruth Anderson
+http://www.cs.uw.edu/332
+
+1
+
+--- slide 2 ---
+Announcements
+Participate in Section, earn a late day (see Ed Board post)
+Exercise 8 Dijkstra’s: Due TONIGHT Friday Nov 20
+Exercise 9 MSTs: Due Monday Nov 23
+Exercise 10 ForkJoin: Due Monday Nov 30
+Midterm: Read Ed post, View Solution, See Syllabus for Grade Info
+Next few weeks are on Parallelism and Concurrency
+There is reading for parallelism and concurrency!
+See course calendar for reading for each day
+No lecture on Wed Nov 25.
+2
+
+--- slide 3 ---
+Whew! Back to Pack/Filter
+Given an array of values and a Boolean function, return a new array which contains only elements that were “true”
+
+𝑓𝑥=𝑥&gt;9
+ 
+
+10
+16
+4
+18
+8
+2
+14
+9
+10
+16
+18
+14
+3
+
+--- slide 4 ---
+Parallel Pack
+10
+16
+4
+18
+8
+2
+14
+9
+10
+16
+18
+14
+Input:
+Output:
+0
+1
+2
+3
+4
+5
+6
+7
+, 𝑓𝑥=𝑥&gt;9
+ 
+Do a map to identify the true elements
+
+Do prefix sum on the result  count of true elements seen to the left of each position
+
+Populate in the output in parallel:
+
+1
+1
+0
+1
+0
+0
+1
+0
+1
+2
+2
+3
+3
+3
+4
+4
+10
+16
+18
+14
+4
+0
+1
+2
+3
+4
+5
+6
+7
+0
+1
+2
+3
+4
+5
+6
+7
+0
+1
+2
+3
+
+--- slide 5 ---
+3. Populate in the output in parallel:
+Because the last value in the prefix result is 4, the length of the output is 4
+Each time there is a 1 in the map result, we want to include that element in the output
+If element 𝑖 should be included, its position matches prefixResult[𝑖]-1
+
+ 
+In parallel: if mapResult[i] == 1:
+		 output[___________________] = input[___________]
+1
+2
+2
+3
+3
+3
+4
+4
+1
+1
+0
+1
+0
+0
+1
+0
+Map Result:
+Prefix Result:
+10
+16
+4
+18
+8
+2
+14
+9
+Input:
+
+Output:
+5
+
+--- slide 6 ---
+3. Populate in the output in parallel: (Answer)
+Because the last value in the prefix result is 4, the length of the output is 4
+Each time there is a 1 in the map result, we want to include that element in the output
+If element 𝑖 should be included, its position matches prefixResult[𝑖]-1
+
+ 
+In parallel: if mapResult[i] == 1:
+		 output[prefixResult[i]-1] = input[i]
+1
+2
+2
+3
+3
+3
+4
+4
+1
+1
+0
+1
+0
+0
+1
+0
+Map Result:
+Prefix Result:
+10
+16
+4
+18
+8
+2
+14
+9
+Input:
+
+Output:
+6
+
+--- slide 7 ---
+class PopulateTask extends RecursiveAction { 
+	int lo; int hi; int[] arr; int[] map; int[] prefix; int[] out;
+	PopulateTask(int[] arr, int[] map, int[] prefix, int[] out, int l, int h) { … } 
+	protected void compute() {// return answer 
+		if (hi – lo &lt; SEQUENTIAL_CUTOFF) {  // base case
+			for(int i=lo; i &lt; hi; i++) {
+				if (map[i] == 1) {
+					out[prefix[i]-1]=arr[i];
+				}
+			}
+		else { 
+			PopulateTask left = new PopulateTask(arr, map, prefix, out, lo,(hi+lo)/2); // divide
+			 PopulateTask right= new PopulateTask(arr, map, prefix, out, (hi+lo)/2,hi); // divide
+			left.fork(); // fork a thread and calls compute (conquer)
+			right.compute(); //call compute directly (conquer)
+			left.join(); // get result from left 
+			return; // combine
+		} 
+	} 
+} 
+Pack Step 3 Java Code
+7
+
+--- slide 8 ---
+Parallel Pack Java Code
+public Boolean mapFunction(int x) {…}
+static final ForkJoinPool POOL = new ForkJoinPool();
+public int[] parallelPrefixSum(int[] arr) {
+	int[] out = new int[arr.length];
+	PrefixSumNode root = POOL.invoke(new BuildTreeTask(0, arr.length, arr));
+	POOL.invoke(new CompleteTree(root, null, null, false, out, arr));
+	return out;	
+}
+public int[] parallelPack(int[] arr) {
+	int[] map = new int[arr.length];
+	POOL.invoke(new MapTask(arr, map, 0, arr.length));
+	int[] prefix = parallelPrefixSum(map);
+	int[] pack = new int[prefix[prefix.length-1]];
+	POOL.invoke(new PopulateTask(arr, map, prefix, pack, 0, arr.length));
+	return pack;
+}
+8
+
+--- slide 9 ---
+Map/Reduction/Pack Example
+Multiply together the lengths of all of the odd-length strings in a given array
+First, do a map to covert the array of strings into an array of their lengths
+Then do a map on that array so each value maps to 1 if it’s even and itself if it’s odd
+Alternatively, do a pack on the array to remove all even values
+Then do a reduction to multiply together that final result
+
+9
+style.visibility
+
+--- slide 10 ---
+Analyzing ForkJoin Algorithms
+
+How to measure efficiency?
+Want asymptotic bounds
+Want to analyze the algorithm without regard to a specific number of processors
+The key “magic” of the ForkJoin Framework is getting expected run-time performance asymptotically optimal for the available number of processors
+So we can analyze algorithms assuming this guarantee
+10
+
+--- slide 11 ---
+Work and Span
+Let 𝑇𝑃𝑛 be the running time if there are 𝑃 processors available
+Two key measures of run time:
+Work: How long it would take 1 processor, so 𝑇1𝑛
+Just suppose all forks are done sequentially 
+Cumulative work all processors must complete
+For array sum: 𝚯(𝒏)
+Span: How long it would take an infinite number of processors, so 𝑇∞𝑛
+Theoretical ideal for parallelization
+Longest “dependence chain” in the algorithm
+Also called “critical path length” or “computation depth”
+For array sum: 𝚯(𝐥𝐨𝐠𝒏)
+ 
+11
+
+--- slide 12 ---
+Directed Acyclic Graph (DAG)
+A directed graph that has no cycles
+Often used to depict dependencies
+E.g. software dependencies, Java inheritance, dependencies among sequential tasks!
+1
+2
+3
+12
+
+--- slide 13 ---
+DAG for forkjoin program execution
+A program execution using fork and join can be seen as a DAG
+Nodes: Pieces of work 
+Edges: Source must finish before destination starts
+
+A fork/compute “ends a node” and makes two outgoing edges:
+New thread from the fork
+Continuation of current thread calling compute
+
+A join “ends a node” and makes a node with two incoming edges:
+Node just finished calling compute
+Last node of thread joined on
+13
+
+--- slide 14 ---
+Task Dependency Graph
+“Sketches” what parts of the algorithm may be done in parallel vs. must be done in-order
+Each node is a step of the algorithm that may depend on other steps (draw an edge)
+This graph depicts a forkjoin algorithm. Each step takes constant time.
+Fork and Join each create a new node
+When calling fork/compute
+Algorithm creates two new threads, there is a dependency from the creating code to the code done by these threads
+When calling join
+There is a dependency from the code done by the other thread to the code after join
+
+Divide
+Combine
+Base Cases
+
+Work = sum of the running times of all nodes
+
+Span = longest path from start node to end node.
+Σ gives work
+ 
+𝑚𝑎𝑥 path gives span
+ 
+14
+
+--- slide 15 ---
+Work Law
+States that 𝑃⋅𝑇𝑃𝑛≥𝑇1(𝑛)
+𝑃 processors can do at most 𝑃 things in parallel
+Work must match the sum of the operations done by all processors, so if this does not hold then the parallel algorithm somehow skipped steps that  sequential version would have done.
+If the “division of labor” across processors is uneven then it might be that 𝑃⋅𝑇𝑃𝑛&gt;𝑇1(𝑛)
+ 
+15
+
+--- slide 16 ---
+Asymptotically Optimal 𝑇𝑃
+ 
+𝑇𝑃 cannot be better than 𝑇1𝑃
+Because of the Work Law
+𝑇𝑃 cannot be better than 𝑇∞
+A finite number of processors can’t outperform an infinite number (“Span Law”)
+Considering both of these, we can characterize the best-case scenario for 𝑇𝑃
+𝑇𝑃𝑛∈O𝑇1𝑛𝑃+𝑇∞𝑛
+𝑇1(𝑛)/𝑃 dominates for small 𝑃, 𝑇∞𝑛 dominates for large 𝑃
+ForkJoin Framework gives an expected time guarantee of asymptotically optimal!
+ 
+16
+
+--- slide 17 ---
+More Vocab
+Speedup:
+How much faster (than one processor) do we get for more processors
+Identifies how well the algorithm scales as processors increases
+May be different for different algorithms
+𝑇1𝑛/𝑇𝑃𝑛
+Perfect linear Speedup
+The “ideal” speedup
+𝑇1𝑇𝑃=𝑃
+Parallelism
+Maximum possible speedup
+𝑇1/𝑇∞
+At some point more processors won’t be more helpful, when that point is depends on the span
+Writing parallel algorithms is about increasing span without substantially increasing work
+ 
+17
+
+--- slide 18 ---
+Division of responsibility
+Our job as ForkJoin Framework users: (YOU!)
+Pick a good algorithm, write a program
+When run, program creates a DAG of things to do
+Make all the nodes a small-ish and approximately equal amount of work
+
+The framework-writer’s job: (Not you)
+Assign work to available processors to avoid idling
+Let framework-user ignore all scheduling issues
+Keep constant factors low
+Give the expected-time optimal guarantee assuming framework-user did his/her job
+𝑇𝑃𝑛∈O𝑇1𝑛𝑃+𝑇∞𝑛
+ 
+18
+
+--- slide 19 ---
+And now for some bad news…
+In practice it’s common for your program to have:
+Parts that parallelize well
+Maps/reduces/filters over arrays and other data structures
+Anything ForkJoin!
+Tasks that don’t need to access a shared data structure
+Parts that don’t parallelize at all
+Reading a linked list, getting input, computations where each step needs the results of previous step, concurrency concerns forcing mutual exclusion
+These unparallelizable parts can turn out to be a big bottleneck
+
+19
+
+--- slide 20 ---
+Amdahl’s Law (mostly bad news)
+Suppose 𝑇1=1
+Work for the entire program is 1
+Let 𝑆 be the proportion of the program that cannot be parallelized
+𝑇1=𝑆+1−𝑆=1
+Suppose we get perfect linear speedup on the parallel portion
+𝑇𝑃=𝑆+1−𝑆𝑃
+For the entire program, the speedup is:
+𝑇1𝑇𝑃=1𝑆+1−𝑆𝑃
+The parallelism (infinite processors) is:
+𝑇1𝑇∞=1𝑆
+ 
+20
+
+--- slide 21 ---
+Amdahl’s Law Example
+Suppose 2/3 of your program is parallelizable, but 1/3 is not.
+𝑆=13
+𝑇1=23+13=1
+𝑇𝑃=𝑆+1−𝑆𝑃=13+2/3𝑃
+If 𝑇1 is 100 seconds:
+𝑇𝑃=33+67𝑃
+𝑇2=33+672≈67
+𝑇3=33+673≈55
+𝑇6=33+676≈44
+𝑇12=33+6712≈39
+
+ 
+Notice:
+We got a lot of speedup with the second processor (23%)
+Adding a third processor only gave half as much speedup (12%)
+After going up to 6 processors, we still only got 11% speedup
+No matter how many processors we add, we will never get more 11% additional improvement 
+
+Conclusion:
+When a portion of our code is sequential, the improvement gained from more and more processors diminishes very quickly.
+21
+style.visibility
+
+--- slide 22 ---
+Amdahl’s Law Example #2
+What is your maximum speedup if 3/4 of your program is parallelizable, but 1/4 is not?
+𝑆=14
+𝑇1=34+14=1
+𝑇𝑃=𝑆+1−𝑆𝑃=14+3/4𝑃
+If 𝑇1 is 100 seconds:
+𝑇𝑃=
+
+ 
+22
+
+--- slide 23 ---
+The future and Amdahl’s Law
+Speedup:		 T1 / TP  = 1 / (S + (1-S)/P)  		
+Max Parallelism:	 T1 / T  = 1 / S
+
+Suppose you miss the good old days (1980-2005) where in 12ish years processor speed would improve enough to get 100x speedup
+Now suppose in 12 years, clock speed is the same but you get 256 processors instead of 1
+What portion of the program must be parallelizable to get 100x speedup?
+
+ 
+23
+
+--- slide 24 ---
+The future and Amdahl’s Law (Answers)
+Speedup:		 T1 / TP  = 1 / (S + (1-S)/P)  		
+Max Parallelism:	 T1 / T  = 1 / S
+
+Suppose you miss the good old days (1980-2005) where in 12ish years processor speed would improve enough to get 100x speedup
+Now suppose in 12 years, clock speed is the same but you get 256 processors instead of 1
+What portion of the program must be parallelizable to get 100x speedup?
+
+ 
+24
+For 256 processors to get at least 100x speedup, we need
+			100  1 / (S + (1-S)/256)
+	Which means S  .0061  (i.e., 99.4% must be parallelizable)
+
+--- slide 25 ---
+Conclusion
+Even with many many processors the sequential part of your program becomes a bottleneck
+Parallelizable code requires skill and insight from the developer to recognize where parallelism is possible, and how to do it well.
+25
+

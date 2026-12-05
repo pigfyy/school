@@ -1,0 +1,315 @@
+--- slide 1 ---
+CSE 332 Autumn 2026Lecture 22: Concurrency 2 – Race Conditions, Data Races and Bad Interleavings
+Ruth Anderson
+http://www.cs.uw.edu/332
+
+1
+
+--- slide 2 ---
+Announcements
+Participate in Section, earn a late day (see Ed Board post)
+Exercise 10 ForkJoin: Due TONIGHT Monday Nov 30
+Exercise 11 Concurrency: Coming soon! Due Monday Dec 7
+Exercise 12 P/NP: Posted Mon Dec 7, Due Friday Dec 11
+Late days may be used as usual.
+Cannot be dropped! No P/NP content on the Final Exam.
+Final Exam: 
+Thursday Dec 17, 12:30-2:20pm BAG 131 and BAG 154
+Review Session during last lecture on Friday Dec 11
+Topics, Sample Exams posted
+There is reading for parallelism and concurrency!
+See course calendar for reading for each day
+2
+
+--- slide 3 ---
+Interleaving
+Due to time slicing, a thread can be interrupted at any time
+Between any two lines of code
+Within a single line of code
+The sequence that operations occur across two threads is called an interleaving
+Without doing anything else, we have no control over how different threads might be interleaved
+3
+
+--- slide 4 ---
+Concurrent Programming
+Concurrency: 
+Correctly and efficiently managing access to shared resources across multiple possibly-simultaneous tasks
+Requires synchronization to avoid incorrect simultaneous access
+Use some way of “blocking” other tasks from using a resource when another modifies it or makes decisions based on its state
+That blocking task will free up the resource when it’s done
+Warning:
+Because we have no control over when threads are scheduled by the OS, even correct implementations are highly non-deterministic
+Errors are hard to reproduce, which complicates debugging
+
+4
+
+--- slide 5 ---
+Race Conditions
+A race condition occurs when the computation result depends on scheduling (how threads are interleaved)
+If T1 and T2 happened to get scheduled in a certain way, things go wrong
+We, as programmers, cannot control scheduling of threads; 
+Thus we need to write programs that work independent of scheduling
+Race conditions are bugs that exist only due to concurrency 
+No interleaved scheduling problems with only 1 thread!
+5
+
+--- slide 6 ---
+Race Conditions:	Data Races vs. Bad Interleavings
+We will make a big distinction between:
+
+ data races         and         bad interleavings
+
+Both are kinds of race-condition bugs
+Confusion often results from not distinguishing these or using the ambiguous “race condition” to mean only one
+6
+
+--- slide 7 ---
+Data Races
+A data race is a specific type of race condition that can happen in 2 ways:
+Two different threads potentially write a variable at the same time
+One thread potentially writes a variable while another reads the variable
+Not a race: simultaneous reads provide no errors
+‘Potentially’ is important
+We claim the code itself has a data race independent of any particular actual execution
+Data races are bad, but we can still have a race condition, and bad behavior, when no data races are present…through bad interleavings
+
+7
+style.visibilitystyle.visibilitystyle.visibilitystyle.visibilitystyle.visibility
+
+--- slide 8 ---
+Summary of Terminology
+Race Condition:
+Occurs when the computation result depends on scheduling (how threads are interleaved) 
+Data Race: 
+Either:
+There is the potential for two threads to be writing to a variable in parallel
+There is the potential for one thread to be reading a variable while another writes to it
+Bad Interleaving:
+An error due to a race condition other than a data race
+It’s a race condition that results in behavior our specification says is incorrect
+Usually it looks like exposing a “bad” intermediate state
+8
+
+--- slide 9 ---
+Example: Shared Stack (no problems so far)
+class Stack { 
+	private E[] array = (E[])new Object[SIZE]; 
+	private int end = -1; 
+	synchronized boolean isEmpty() { 
+		return end == -1; 
+	} 
+	synchronized void push(E val) { 
+		array[++end] = val; 
+	} 
+	synchronized E pop() { 
+		if (isEmpty()) 
+			throw new StackEmptyException(); 
+		return array[end--]; 
+	} } 
+9
+
+--- slide 10 ---
+Race Condition, but no Data Race
+class Stack { 
+	private E[] array = (E[])new Object[SIZE]; 
+	private int end = -1; 
+	synchronized boolean isEmpty() { … } 
+	synchronized void push(E val) { … } 
+	synchronized E pop() { … } 
+	E peek() {
+		E ans = pop(); 
+		push(ans); 
+		return ans; 
+	}
+} 
+10
+
+--- slide 11 ---
+Problems with peek
+E peek() {
+	E ans = pop(); 
+	push(ans); 
+	return ans; 
+}
+peek has no overall effect on the shared data
+It is a “reader” not a “writer”
+State should be the same after it executes as before
+
+But the way it is implemented creates an inconsistent intermediate state
+Calls to push and pop are synchronized 
+So there are no data races on the underlying array/index
+There is still a race condition though
+
+This intermediate state should not be exposed
+Leads to several bad interleavings
+11
+
+--- slide 12 ---
+Race Condition, including a Data Race
+class Stack { 
+	private E[] array = (E[])new Object[SIZE]; 
+	private int index = -1; 
+	synchronized boolean isEmpty() { … } 
+	synchronized void push(E val) { … } 
+	synchronized E pop() { … } 
+	E peek() {
+		System.out.println(end); // this line creates a data race
+		E ans = pop(); 
+		push(ans); 
+		return ans; 
+	}
+} 
+12
+
+--- slide 13 ---
+Two Peeks Break LIFO Order
+E ans = pop();
+push(ans); 
+return ans;
+Thread 1:
+E ans = pop();
+push(ans); 
+return ans;
+Thread 2:
+E ans = pop();
+ 
+push(ans); 
+return ans; 
+
+E ans = pop();
+
+push(ans); 
+return ans;
+13
+
+--- slide 14 ---
+Bad Interleaving - Peek and isEmpty
+peek();
+Thread 1:
+push(x);boolean b = isEmpty();
+Thread 2:
+
+E ans = pop();
+ 
+push(ans); 
+return ans; 
+push(x);
+
+boolean b = isEmpty();
+Expected Behavior:
+We push but never pop, so the stack should not be empty.
+14
+
+--- slide 15 ---
+Challenge - Peek and Push
+peek();
+Thread 1:
+push(x);
+push(y);System.out.println(pop()); System.out.println(pop());
+Thread 2:
+E ans = pop();
+push(ans); 
+return ans; 
+push(x);
+push(y);System.out.println(pop()); System.out.println(pop());
+Expected Behavior:
+Items from a stack are popped in LIFO order
+15
+
+--- slide 16 ---
+Bad Interleaving - Peek and Push
+peek();
+Thread 1:
+push(x);
+push(y);System.out.println(pop()); System.out.println(pop());
+Thread 2:
+
+E ans = pop();
+
+push(ans); 
+return ans; 
+push(x);
+
+push(y);
+
+System.out.println(pop()); System.out.println(pop());
+Expected Behavior:
+Items from a stack are popped in LIFO order
+16
+
+--- slide 17 ---
+How to fix this?
+class Stack { 
+	private E[] array = (E[])new Object[SIZE]; 
+	private int end = -1; 
+	synchronized boolean isEmpty() { … } 
+	synchronized void push(E val) { … } 
+	synchronized E pop() { … } 
+	E peek() {
+		E ans = pop(); 
+		push(ans); 
+		return ans; 
+	}
+} 
+Need to make a bigger critical section…
+17
+style.visibility
+
+--- slide 18 ---
+Fixed!
+Made a bigger critical section
+class Stack { 
+	private E[] array = (E[])new Object[SIZE]; 
+	private int end = -1; 
+	synchronized boolean isEmpty() { … } 
+	synchronized void push(E val) { … } 
+	synchronized E pop() { … } 
+	synchronized E peek() {
+		E ans = pop(); 
+		push(ans); 
+		return ans; 
+	}
+} 
+18
+
+--- slide 19 ---
+Would this fix it?
+class Stack { 
+	private E[] array = (E[])new Object[SIZE]; 
+	private int end = -1; 
+	synchronized boolean isEmpty() {
+		return end == -1; } 
+	synchronized void push(E val) {
+		array[++end] = val; } 
+	synchronized E pop() {
+		if (isEmpty()) 
+			throw new StackEmptyException(); 
+		return array[end--]; } 
+	E peek() {
+		return array[end];
+	}
+} 
+19
+
+--- slide 20 ---
+Would this fix it? (Answer)
+class Stack { 
+	private E[] array = (E[])new Object[SIZE]; 
+	private int end = -1; 
+	synchronized boolean isEmpty() {
+		return end == -1; } 
+	synchronized void push(E val) {
+		array[++end] = val; } 
+	synchronized E pop() {
+		if (isEmpty()) 
+			throw new StackEmptyException(); 
+		return array[end--]; } 
+	E peek() {
+		return array[end];
+	}
+} 
+No! Now it has a data race!
+
+Push/pop will be changing end!
+20
+

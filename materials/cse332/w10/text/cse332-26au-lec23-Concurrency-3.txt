@@ -1,0 +1,341 @@
+   CSE 332 Autumn 2026
+Lecture 23: Concurrency 3 –
+   Deadlock and Wisdom
+             Ruth Anderson
+       http://www.cs.uw.edu/332
+
+
+
+
+                                  1
+Announcements
+• Participate in Section, earn a late day (see Ed Board post)
+• Exercise 11 Concurrency: Due Monday Dec 7
+• Exercise 12 P/NP: Posted Mon Dec 7, Due Friday Dec 11
+   • Late days may be used as usual.
+   • Cannot be dropped! No P/NP content on the Final Exam.
+• Final Exam:
+   • Thursday Dec 17, 12:30-2:20pm BAG 131 and BAG 154
+   • Review Session during last lecture on Friday Dec 11
+   • Topics, Sample Exams posted
+• There is reading for parallelism and concurrency!
+   • See course calendar for reading for each day
+                                                                2
+Deadlock
+• Occurs when two or more threads are mutually blocking each other
+• T1 is blocked by T2, which is blocked by T3, …, Tn is blocked by T1
+   • A cycle of blocking
+
+• Three requirements for deadlock:
+   • Multiple threads each need to acquire multiple locks
+   • The locks need to be held at the same time by the threads
+   • The locks may be acquired in multiple orders
+
+
+
+                                                                        3
+Bank Account
+class BankAccount {
+       …
+       synchronized void withdraw(int amt) {…}
+       synchronized void deposit(int amt) {…}
+       synchronized void transferTo(int amt, BankAccount a) {
+             this.withdraw(amt);
+             a.deposit(amt);
+       }
+}
+
+                                                                4
+     Problematic Interleavings?
+                                  Thread 1:                  Thread 2:
+
+                                  x.transferTo(1,y);      y.transferTo(1,x);
+
+
+
+acquire lock for account x                             acquire lock for account y
+this.withdraw(1)                                       this.withdraw(1)
+acquire lock for account y                             acquire lock for account x
+y.deposit(1)                                           x.deposit(1)
+release lock for account y after deposit               release lock for account x after deposit
+release lock for account x at end of transferTo        release lock for account y at end of transferTo
+
+
+
+
+                                                                                                         5
+     Deadlock Example – Locking Order
+                                  Thread 1:                       Thread 2:
+
+                                  x.transferTo(1,y);           y.transferTo(1,x);
+
+
+
+acquire lock for account x b/c transferTo is synchronized   acquire lock for account y b/c transferTo is synchronized
+acquire lock for account y b/c deposit is synchronized      acquire lock for account x b/c deposit is synchronized
+release lock for account y after deposit                    release lock for account x after deposit
+release lock for account x at end of transferTo             release lock for account y at end of transferTo
+
+
+
+
+                                                                                                                6
+     Deadlock Example – Deadlock Interleaving
+                                  Thread 1:                       Thread 2:
+
+                                  x.transferTo(1,y);           y.transferTo(1,x);
+
+
+
+acquire lock for account x b/c transferTo is synchronized
+                                                            acquire lock for account y b/c transferTo is synchronized
+acquire lock for account y b/c deposit is synchronized
+                                                            acquire lock for account x b/c deposit is synchronized
+release lock for account y after depost
+                                                            release lock for account x after deposit
+release lock for account x at end of transferTo
+                                                            release lock for account y at end of transferTo
+
+
+
+                                                                                                                7
+Resolving Deadlocks
+• Option 1: Address the “multiple locks” requirement
+   • Have a coarser lock granularity
+   • E.g. one lock for ALL bank accounts
+• Option 2: Address the “held at the same time” requirement
+   • Have a finer critical section so that only one lock is needed at a time
+   • E.g. instead of a synchronized transferTo, have the withdraw and deposit
+     steps locked separately
+• Option 3: Address the “acquired in multiple orders” requirement
+   • Force the threads to always acquire the locks in the same order
+   • E.g. make transferTo acquire both locks before doing either the withdraw or
+     deposit, make sure both threads agree on the order to aquire
+
+                                                                                   8
+Option 1: Coarser Locking
+static final Object BANK = new Object();
+class BankAccount {
+          …
+          synchronized void withdraw(int amt) {…}
+          synchronized void deposit(int amt) {…}
+          void transferTo(int amt, BankAccount a) {
+                  synchronized(BANK) {
+                           this.withdraw(amt);
+                           a.deposit(amt);
+                  }
+          }
+}
+
+                                                      9
+Option 2: Finer Grain Critical Section
+class BankAccount {
+       …
+       synchronized void withdraw(int amt) {…}
+       synchronized void deposit(int amt) {…}
+       void transferTo(int amt, BankAccount a) {
+              this.withdraw(amt); // synchronized on this
+              a.deposit(amt); // synchronized on a
+       }
+}
+                                                            10
+Option 3: First Get All Locks In A Fixed Order
+class BankAccount {
+          …
+          synchronized void withdraw(int amt) {…}
+          synchronized void deposit(int amt) {…}
+          void transferTo(int amt, BankAccount a) {
+                    if (this.acctNum < a.acctNum) {
+                                synchronized(this) {
+                                         synchronized(a) {
+                                                     this.withdraw(amt);
+                                                     a.deposit(amt);
+                    }}}
+                    else {
+                                synchronized(a) {
+                                         synchronized(this) {
+                                                     this.withdraw(amt);
+                                                     a.deposit(amt);
+                    }}}
+          }
+                                                                           11
+}
+Option 3 Requirements
+• To acquire the locks in a fixed order you need ALL of:
+   • A field that all locks share and that is comparable
+   • This field must be unique across all locks
+   • The field must not be able to change (must be immutable)
+
+
+
+
+                                                                12
+Concurrent Programming
+ Conventional Wisdom
+
+
+
+
+                         13
+Memory Categories
+All memory must fit one of three categories:
+1. Thread Local: Each thread has its own copy
+2. Shared and Immutable: There is just one copy, but nothing will ever
+    write to it
+3. Shared and Mutable: There is just one copy, it may change
+   • Requires Synchronization!
+
+
+
+
+                                                                     14
+1) Thread Local Memory
+• Whenever possible, avoid sharing resources
+• Dodges all race conditions, since no other threads can touch it!
+   • No synchronization necessary! (Remember Ahmdal’s law)
+• Use whenever threads do not need to communicate using the
+  resource
+   • E.g., each thread should have its own Random object
+• In most cases, most objects should be in this category
+
+
+
+                                                                     15
+2) Immutable Objects
+• Whenever possible, avoid changing objects
+   • If you need to change an object, instead make a new object with the
+     modifications
+• Parallel reads are not data races
+   • If an object is never written to, no synchronization necessary!
+• Many programmers over-use mutation, minimizing it improves
+  parallelism
+
+
+
+
+                                                                           16
+3) Shared and Mutable Objects
+• For everything else, use locks
+• Avoid all data races
+   • Every read and write should be projected with a lock, even if it “seems safe”
+   • Almost every Java/C program with a data race is wrong
+• Even without data races, it still may be incorrect
+   • Watch for bad interleavings as well!
+
+
+
+
+                                                                                     17
+Consistent Locking
+• For each location needing synchronization, have a lock that is always
+  held when reading or writing the location
+• The same lock can (and often should) “guard” multiple fields/objects
+   • Clearly document what each lock guards!
+   • In Java, the lock should usually be the object itself (i.e. “this”)
+• Have a mapping between memory locations and lock objects and
+  stick to it!
+
+
+
+
+                                                                           18
+Lock Granularity
+• Coarse Grained: Fewer locks guarding more things each
+   • One lock for an entire data structure
+   • One lock shared by multiple objects (e.g. one lock for all bank accounts)
+• Fine Grained: More locks guarding fewer things each
+   • One lock per data structure location (e.g. array index)
+   • One lock per object or per field in one object (e.g. one lock for each account)
+• Note: there’s really a continuum between them…
+
+
+
+
+                                                                                       19
+Example: Separate Chaining Hashtable
+• Coarse-grained: One lock for entire hashtable
+• Fine-grained: One lock for each bucket
+
+Which supports more concurrency for insert and lookup?
+
+
+Which makes implementing resize easier?
+   • How would you do it?
+
+
+If a hashtable has a numElements field, maintaining it will destroy the benefits of
+   using separate locks for each bucket, why?
+
+                                                                                  20
+Example: Separate Chaining Hashtable
+(Answers)
+• Coarse-grained: One lock for entire hashtable
+• Fine-grained: One lock for each bucket
+
+Which supports more concurrency for insert and lookup?
+ Fine-grained; allows simultaneous access to diff. buckets
+
+Which makes implementing resize easier?
+    • How would you do it?
+    • Coarse-grained; just grab one lock and proceed
+
+If a hashtable has a numElements field, maintaining it will destroy the benefits of using
+   separate locks for each bucket, why?
+Updating it each insert w/o a lock would be a data race
+
+                                                                                            21
+Lock Granularity Tradeoffs
+• Coarse-Grained Locking:
+   • Simpler to implement and avoid race conditions
+   • Faster/easier to implement operations that access multiple locations (because all
+     guarded by the same lock)
+   • Much easier for operations that modify data-structure shape
+• Fine-Grained Locking:
+   • More simultaneous access (performance when coarse grained would lead to
+     unnecessary blocking)
+   • Can make multi-location operations more difficult: say, rotations in an AVL tree
+• Guideline:
+   • Start with coarse-grained, make finer only as necessary to improve performance
+
+                                                                                         22
+Similar But Separate Issue: Critical Section
+Granularity
+• Coarse-grained
+   • For every method that needs a lock, put the entire method body in a lock
+• Fine-grained
+   • Keep the lock only for the sections of code where it’s necessary
+• Guideline:
+   • Try to structure code so that expensive operations (like I/O) can be done
+     outside of your critical section
+   • E.g., if you’re trying to print all the values in a shared tree, copy items into an
+     array inside your critical section, then print the array’s contents outside.
+       • Lock the tree when traversing it, the array is thread-local so printing happens in parallel
+
+
+                                                                                                       23
+Atomicity
+• Atomic: indivisible
+• Atomic operation: one that should be thought of as a single step
+• Some sequences of operations should behave as if they are one unit
+   • Between two operations you may need to avoid exposing an intermediate
+     state
+   • Usually ADT operations should be atomic
+      • You don’t want another thread trying to do an insert while another thread is rotating the
+        AVL tree
+• Think first in terms of what operations need to be atomic
+   • Design critical sections and locking granularity based on these decisions
+
+                                                                                                24
+Use Pre-Tested Code
+• Whenever possible, use built-in libraries!
+• Other people have already invested tons of effort into making things
+  both efficient and correct, use their work when you can!
+   • Especially true for concurrent data structures
+   • Use thread-safe data structures when available
+      • E.g. Java as ConcurrentHashMap
+
+
+
+
+                                                                         25
+
