@@ -117,7 +117,7 @@ for (const wk of weeks) {
         if (shown !== "kept after reload") fail(`${wk}: the work box's styled layer shows "${shown}", not the restored text`);
       }
       // "Not sure" and its note survive a reload and the task's Clear
-      const tid = await page.$eval(".task[data-id]:has(.unsure-btn)", (t) => t.dataset.id).catch(() => null);
+      const tid = await page.$eval(".page:not([data-minutes]) .task[data-id]:has(.unsure-btn)", (t) => t.dataset.id).catch(() => null);
       if (tid) {
         await page.evaluate((x) => { location.hash = document.querySelector(`[data-id="${x}"]`)!.closest(".page")!.id; }, tid);
         await page.click(`[data-id="${tid}"] .unsure-btn`);
@@ -127,7 +127,8 @@ for (const wk of weeks) {
         if (after.join() !== "true,mixed up the two rules,false") fail(`${wk}: "Not sure" not restored after reload (${after.join()})`);
       }
       // An exam's questions: a pick is not graded until Submit; Submit grades it and survives a reload; Retake holds it again
-      // (once for an exam submitted as a whole, once for one submitted a page at a time)
+      // (once for an exam submitted as a whole, once for one submitted a page at a time). The whole exam is timed: its
+      // questions stay covered until Start, the clock runs, Submit is at the end of its last page, and the score shows the time.
       for (const mode of ["exam", "page"]) {
       const examPage = await page.$eval(`.page[data-submit="${mode}"]`, (p) => p.id).catch(() => null);
       if (examPage) {
@@ -136,16 +137,28 @@ for (const wk of weeks) {
         await page.evaluate((x) => { location.hash = x; }, examPage);
         const q = `#${examPage} .task[data-id]`;
         const state = () => page.$eval(q, (t) => ({ hold: t.hasAttribute("data-hold"), graded: Boolean(t.querySelector(".chip.ok, .chip.bad")), sol: getComputedStyle(t.querySelector(".sol-btn")!).display !== "none", bar: t.closest(".page")!.querySelector(".exam-bar")!.textContent }));
+        const timed = mode === "exam";
+        if (timed) {
+          if (await page.isVisible(q)) fail(`${wk}#${examPage}: the timed exam's questions show before Start`);
+          await page.click(`#${examPage} .exam-start`);
+          await page.waitForTimeout(2300);
+          const clock = await page.$eval(`#${examPage} .exam-clock`, (c) => c.textContent);
+          if (!/^0:0[1-9] of \d+:00$/.test(clock ?? "")) fail(`${wk}#${examPage}: the exam clock did not run after Start (${clock})`);
+        }
         await page.click(`${q} .choice-btns .chip`);
         const before = await state();
         if (!before.hold || before.graded || before.sol) fail(`${wk}#${examPage}: a pick on an exam question was graded or showed Solution before Submit`);
-        await page.click(`#${examPage} .exam-bar button.primary`);
+        const submitPage = timed ? await page.$$eval(`.page[data-submit="exam"]`, (ps) => ps[ps.length - 1].id) : examPage;
+        if (timed && await page.$(`#${examPage} .exam-submit`)) fail(`${wk}#${examPage}: the timed exam shows Submit before its last page`);
+        await page.evaluate((x) => { location.hash = x; }, submitPage);
+        await page.click(`#${submitPage} .exam-submit`);
         await page.reload(); await page.waitForSelector("html[data-ready]");
+        await page.evaluate((x) => { location.hash = x; }, examPage);
         const after = await state();
-        if (after.hold || !after.graded || !after.sol || !/Submitted .*right/.test(after.bar ?? "")) fail(`${wk}#${examPage}: after Submit and a reload the exam is not graded (${JSON.stringify(after)})`);
-        await page.click(`#${examPage} .exam-bar button:not(.primary)`);
+        if (after.hold || !after.graded || !after.sol || !(timed ? /Submitted .*right .* in 0:0\d of \d+:00/ : /Submitted .*right/).test(after.bar ?? "")) fail(`${wk}#${examPage}: after Submit and a reload the exam is not graded (${JSON.stringify(after)})`);
+        await page.click(`#${examPage} .exam-retake`);
         const again = await state();
-        if (!again.hold || again.graded || !/Exam mode/.test(again.bar ?? "")) fail(`${wk}#${examPage}: Retake did not hold the exam again (${JSON.stringify(again)})`);
+        if (!again.hold || again.graded || !(timed ? /Start the exam/ : /Exam mode/).test(again.bar ?? "")) fail(`${wk}#${examPage}: Retake did not hold the exam again (${JSON.stringify(again)})`);
       }
       }
       console.log(`  ${right.length} items answered right and wrong; ${ids.length} pages`);

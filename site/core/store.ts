@@ -33,7 +33,11 @@ export interface ItemFields {
   examSubmitted?: string | null;
   /** The student marked a problem "Not sure": their reason, "" if they gave none. Missing or null: not marked. */
   unsure?: string | null;
+  /** A timed exam's sitting in progress (CSE 331 midterm): when Start was pressed, and milliseconds spent on each
+   *  question page by its id. Kept on the exam's own record, not a question's. */
+  clock?: ExamClock | null;
 }
+export type ExamClock = { startedAt: string; spent: Record<string, number> };
 type Stamp = { id: string; at: string };
 /** A Check or a self-mark, as the student made it. */
 export type AttemptFields = { correct?: boolean; [field: string]: unknown };

@@ -144,7 +144,7 @@ type Spec = { part: string; answer: string; options: Record<string, string>; lab
 // hold: an exam question that waits for the exam's Submit (core's data-hold). exam: the page belongs to an exam taken
 // as a whole, which week.ts gives a Submit bar.
 type TaskView = { id: string; heading: string; prompt: string; specs: Spec[]; written?: { label: string; placeholder: string }; steps: string[]; answer: string; hold?: boolean; work?: boolean };
-type PageView = { id: string; dataTitle: string; where: string; h1: string; lede: string; listing: string | null; blocks: string[]; exam?: { key: string; name: string; submit: "page" | "exam" } };
+type PageView = { id: string; dataTitle: string; where: string; h1: string; lede: string; listing: string | null; blocks: string[]; exam?: { key: string; name: string; submit: "page" | "exam"; minutes?: number } };
 
 function taskHtml(t: TaskView) {
   const specs = t.specs.map((s) => {
@@ -166,7 +166,7 @@ ${t.steps.map((s) => `      <li>${s}</li>`).join("\n")}
 function pageHtml(p: PageView) {
   const bar = p.exam ? `  <div class="exam-bar" data-exam="${p.exam.key}"></div>\n` : "";
   const items = `${bar}  <div data-progress-bar></div>\n${p.blocks.filter(Boolean).join("\n")}`;
-  const exam = p.exam ? ` data-exam="${p.exam.key}" data-exam-name="${esc(p.exam.name)}" data-submit="${p.exam.submit}"` : "";
+  const exam = p.exam ? ` data-exam="${p.exam.key}" data-exam-name="${esc(p.exam.name)}" data-submit="${p.exam.submit}"${p.exam.minutes ? ` data-minutes="${p.exam.minutes}"` : ""}` : "";
   return `<section class="page" id="${p.id}" data-title="${esc(p.dataTitle)}"${exam}>
   <p class="where">${p.where}</p>
   <h1>${p.h1}</h1>
@@ -301,11 +301,11 @@ function examPage(e: Exam, p: ExamPage) {
       : e.submit === "page"
         ? `Nothing is checked until you press Submit for this question; then every answer shows right or wrong and Solution opens ${e.solution}.`
         : e.submit === "exam"
-          ? `Take it like the exam: nothing is checked until you submit the whole exam; then every answer shows right or wrong and Solution opens ${e.solution}.`
+          ? `Take it like the exam: press Start and you have ${e.minutes} minutes, timed question by question. Nothing is checked until you submit at the end of the last question; then every answer shows right or wrong and Solution opens ${e.solution}.`
           : `Pick an answer and it's checked at once. Solution opens ${e.solution}.`}`,
     listing: p.listing ? md(p.listing) : null,
     blocks: p.parts.flatMap((part) => [intro(md(part.intro)), ...part.items.map((it) => examTask(e, p, part, it))]),
-    exam: e.submit && p.q !== "ec" ? { key: p.id.split("-")[0], name: e.name, submit: e.submit } : undefined,
+    exam: e.submit && p.q !== "ec" ? { key: p.id.split("-")[0], name: e.name, submit: e.submit, minutes: e.submit === "exam" ? e.minutes : undefined } : undefined,
   });
 }
 
@@ -413,7 +413,7 @@ ${cards}
   <h2>How these pages work</h2>
   <div class="prose"><ul>
     <li>Each page is one question from an exam or from the course's practice page. The real exam and the course's mock keep the course's wording; the new mock is written for this site in the same style. The answer boxes are the exam's boxes: T or F, Y or N, S, W or I, or a letter.</li>
-    <li>The practice units check each box as soon as you pick. The exams don't: on the mocks you submit one question page at a time, and the real exam is submitted once at the end. Then every answer shows right or wrong, you get your score by question, and every sitting's score is kept. Solution opens the worked answer, ending with the key. The practice pages have hints above their items; the exams have none.</li>
+    <li>The practice units check each box as soon as you pick. The exams don't: on the mocks you submit one question page at a time. The real exam is timed: press Start, the clock keeps your time on each question, and you submit once at the end of the last question. Then every answer shows right or wrong, you get your score by question, and every sitting's score is kept. Solution opens the worked answer, ending with the key. The practice pages have hints above their items; the exams have none.</li>
     <li>On a wide screen the code stays beside the items. On a narrow one, the Code button brings it back once it scrolls away.</li>
     <li>Subtyping practice and the exam's extra credit ask for written answers. Write yours in its box, open the solution, and mark how it went.</li>
     <li>Your answers save to your account like every other week's.</li>

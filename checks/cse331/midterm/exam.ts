@@ -19,9 +19,11 @@ export type ExamPart = { intro: string; boxes: Box[]; written?: boolean; work?: 
 /** One page of the site: a question. listing: the code its items read, kept beside them on a wide screen. */
 export type ExamPage = { id: string; q: number | "ec"; title: string; points: string; listing?: string; parts: ExamPart[] };
 /** One exam in the rail. about opens each page's lede; solution names what Solution opens; links go on each page.
- *  submit: nothing is checked until a Submit, one per question page ("page") or one for the whole exam ("exam"); see
- *  site/cse331/midterm/week.ts. Without it each pick is checked at once. */
-export type Exam = { name: string; about: string; solution: string; links: [text: string, url: string][]; pages: ExamPage[]; submit?: "page" | "exam" };
+ *  submit: nothing is checked until a Submit, one per question page ("page") or one at the end of the whole exam
+ *  ("exam"), which is also timed: its pages stay covered until Start, and the time on each question is kept against
+ *  minutes. See site/cse331/midterm/week.ts. Without submit each pick is checked at once. */
+export type Exam = { name: string; about: string; solution: string; links: [text: string, url: string][]; pages: ExamPage[] }
+  & ({ submit?: "page" } | { submit: "exam"; minutes: number });
 
 export const TF = { T: "T, true", F: "F, false" };
 export const YN = { Y: "Y, yes", N: "N, no" };
@@ -1047,4 +1049,5 @@ export const MIDTERM: Exam = {
   links: [["the exam", EXAM_URL], ["the key", KEY_URL]],
   pages: EXAM,
   submit: "exam",
+  minutes: 50, // "You have 50 minutes." (actual/midterm.txt)
 };

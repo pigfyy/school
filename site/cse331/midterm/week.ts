@@ -6,16 +6,25 @@
    (correct is null when left blank), and sets examSubmitted to the sitting's time. A submitted group's questions are
    released, so they show right or wrong and Solution opens. Retake clears them, keeping "Not sure" notes and history,
    and holds them again. Each page's .exam-bar shows the group's progress and Submit, then its score and every
-   earlier sitting; on a mock it also shows the whole mock's running score. */
+   earlier sitting; on a mock it also shows the whole mock's running score.
+   A whole exam is also timed (data-minutes). Its pages stay covered (data-cover) until Start. Start saves a clock
+   { startedAt, spent: page id -> ms } on the exam's own record (<key>-clock); time counts while one of its pages is
+   open in a visible tab, and is saved every 10 seconds and when the tab is hidden. Submit sits at the end of the last
+   page and files the clock as an exam-time event { exam, sitting, startedAt, spent }, so each sitting's score shows
+   its total time and the time on each question. */
 import type { StudyApi } from "../../core/app.ts";
-import type { ItemRecord } from "../../core/store.ts";
+import type { ExamClock, ItemRecord } from "../../core/store.ts";
 
-/** Questions submitted together: one page of a mock, or a whole exam. key tags their exam-submit events. */
-type Group = { key: string; exam: string; label: string; pages: HTMLElement[]; ids: string[] };
+/** Questions submitted together: one page of a mock, or a whole exam. key tags their exam-submit events. A whole
+ *  exam has minutes, its clock's record id, and the .exam-end at the bottom of its last page that holds Submit. */
+type Group = { key: string; exam: string; label: string; pages: HTMLElement[]; ids: string[]; timed: { minutes: number; clockId: string; end: HTMLElement } | null };
 type Sitting = { at: string; right: Map<string, boolean | null> }; // task id -> right, wrong (false), blank (null)
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const answered = (r: ItemRecord | null) => Object.values(r?.parts ?? {}).some((p) => p.raw.trim() !== "");
+const mmss = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+const sum = (spent: Record<string, number>) => Object.values(spent).reduce((a, b) => a + b, 0);
+const SAVE_EVERY = 10000;
 
 window.WEEK = {
   widgets({ $$, el, store, ITEMS, refreshCounts, toast }: StudyApi) {
@@ -24,8 +33,12 @@ window.WEEK = {
     const groups: Group[] = [];
     for (const exam of new Set($$(".page[data-exam]").map((p) => p.dataset.exam!))) {
       const pages = $$(`.page[data-exam="${exam}"]`);
-      if (pages[0].dataset.submit === "page") pages.forEach((page) => groups.push({ key: page.id, exam, label: qOf(page), pages: [page], ids: idsOf(page) }));
-      else groups.push({ key: exam, exam, label: "the exam", pages, ids: pages.flatMap(idsOf) });
+      if (pages[0].dataset.submit === "page") pages.forEach((page) => groups.push({ key: page.id, exam, label: qOf(page), pages: [page], ids: idsOf(page), timed: null }));
+      else {
+        const end = el("div", { class: "exam-end" });
+        pages[pages.length - 1].querySelector(".pager")!.before(end);
+        groups.push({ key: exam, exam, label: "the exam", pages, ids: pages.flatMap(idsOf), timed: { minutes: Number(pages[0].dataset.minutes), clockId: `cse331-mt-${exam}-clock`, end } });
+      }
     }
     const taskOf = (id: string) => document.querySelector<HTMLElement>(`.task[data-id="${CSS.escape(id)}"]`)!;
 
@@ -47,11 +60,84 @@ window.WEEK = {
     const right = (s: Sitting, ids: string[]) => ids.filter((id) => s.right.get(id) === true).length;
     const done = (g: Group) => g.ids.filter((id) => answered(store.get(id))).length;
 
+    /* ---------------------------------------------------------- the clock of a timed exam */
+    // Time not saved yet, by page id; added to the saved clock when shown and when saved.
+    const unsaved = new Map<string, number>();
+    const warned = new Set<string>(); // sittings already told their time is up
+    const clockOf = (g: Group): ExamClock | null => (g.timed ? store.get(g.timed.clockId)?.clock ?? null : null);
+    const running = (g: Group) => current(g) === null && clockOf(g) !== null;
+    const covered = (g: Group) => g.timed !== null && current(g) === null && clockOf(g) === null;
+    function spentNow(g: Group) {
+      const spent = { ...clockOf(g)?.spent };
+      for (const p of g.pages) if (unsaved.has(p.id)) spent[p.id] = (spent[p.id] ?? 0) + unsaved.get(p.id)!;
+      return spent;
+    }
+    // The time each sitting took, from its exam-time event.
+    const timeOf = (g: Group, sitting: string) => {
+      const e = g.timed && store.get(g.timed.clockId)?.events.find((x) => x.type === "exam-time" && x.sitting === sitting);
+      return e ? (e.spent as Record<string, number>) : null;
+    };
+    function save() {
+      for (const g of groups) {
+        if (!g.timed || !running(g) || !g.pages.some((p) => unsaved.has(p.id))) continue;
+        store.put(g.timed.clockId, "problem", { clock: { startedAt: clockOf(g)!.startedAt, spent: spentNow(g) } });
+        g.pages.forEach((p) => unsaved.delete(p.id));
+      }
+    }
+    const used = (g: Group) => `${mmss(sum(spentNow(g)))} of ${g.timed!.minutes}:00`;
+    // A small clock in the corner, so the time stays in view while scrolling a long question.
+    const pill = el("div", { class: "exam-pill exam-clock", "aria-hidden": "true" });
+    pill.hidden = true;
+    document.body.append(pill);
+    function showClock(g: Group) {
+      const spent = spentNow(g), over = sum(spent) >= g.timed!.minutes * 60000;
+      pill.textContent = used(g);
+      pill.classList.toggle("over", over);
+      for (const page of g.pages) {
+        for (const c of $$(".exam-clock", page)) { c.textContent = used(g); c.classList.toggle("over", over); }
+        for (const h of $$(".exam-here", page)) h.textContent = `${mmss(spent[page.id] ?? 0)} on ${qOf(page)}`;
+      }
+      for (const c of $$(".exam-clock", g.timed!.end)) { c.textContent = used(g); c.classList.toggle("over", over); }
+      const sitting = clockOf(g)!.startedAt;
+      if (over && !warned.has(sitting)) {
+        warned.add(sitting);
+        toast(`Time's up: ${g.timed!.minutes} minutes. Finish, then submit at the end of ${qOf(g.pages[g.pages.length - 1])}.`, "info");
+      }
+    }
+    let last = performance.now(), sinceSave = 0;
+    setInterval(() => {
+      const now = performance.now(), d = Math.min(now - last, 5000); // a tab asleep for a while is not exam time
+      last = now;
+      const page = document.querySelector<HTMLElement>(".page.is-active[data-minutes]");
+      const g = page && groups.find((x) => x.pages.includes(page));
+      pill.hidden = !g || !running(g);
+      if (!page || !g || document.visibilityState !== "visible" || !running(g)) return;
+      unsaved.set(page.id, (unsaved.get(page.id) ?? 0) + d);
+      if ((sinceSave += d) >= SAVE_EVERY) { sinceSave = 0; save(); }
+      showClock(g);
+    }, 1000);
+    const saveNow = () => { save(); store.flush(); };
+    addEventListener("pagehide", saveNow);
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") saveNow(); });
+
+    function start(g: Group) {
+      store.put(g.timed!.clockId, "problem", { clock: { startedAt: new Date().toISOString(), spent: {} } });
+      paint();
+      location.hash = g.pages[0].id;
+    }
+
+    /* ---------------------------------------------------------- submit and retake */
     function submit(g: Group) {
       const blank = g.ids.length - done(g);
       const what = g.label === "the exam" ? `the ${g.pages[0].dataset.examName}` : g.label;
-      if (!confirm(`Submit ${what}? You answered ${done(g)} of ${g.ids.length}.${blank ? ` The ${blank} left blank count as wrong.` : ""}`)) return;
+      const time = g.timed ? `, in ${used(g)}` : "";
+      if (!confirm(`Submit ${what}? You answered ${done(g)} of ${g.ids.length}${time}.${blank ? ` The ${blank} left blank count as wrong.` : ""}`)) return;
       const sitting = new Date().toISOString();
+      if (g.timed) {
+        save();
+        store.event(g.timed.clockId, "problem", "exam-time", { exam: g.key, sitting, startedAt: clockOf(g)?.startedAt ?? null, spent: spentNow(g) });
+        store.put(g.timed.clockId, "problem", { clock: null });
+      }
       for (const id of g.ids) {
         taskOf(id).removeAttribute("data-hold");
         const tried = answered(store.get(id));
@@ -61,12 +147,14 @@ window.WEEK = {
         ITEMS.get(id)!.restore();
       }
       paint();
-      toast(`Submitted ${g.label === "the exam" ? "the exam" : g.label}: ${right(current(g)!, g.ids)} of ${g.ids.length} right.`, "info");
+      const spent = timeOf(g, sitting);
+      toast(`Submitted ${g.label === "the exam" ? "the exam" : g.label}: ${right(current(g)!, g.ids)} of ${g.ids.length} right${spent ? ` in ${mmss(sum(spent))}` : ""}.`, "info");
     }
 
     function retake(g: Group) {
       if (!confirm(`Clear your answers to ${g.label} and take it again? Your "Not sure" notes and every past score stay.`)) return;
       for (const id of g.ids) store.clear(id);
+      if (g.timed) { store.clear(g.timed.clockId); g.pages.forEach((p) => unsaved.delete(p.id)); }
       paint();
     }
 
@@ -82,38 +170,58 @@ window.WEEK = {
       return [el("p", { class: "exam-earlier", text: of ? `This mock so far: ${got} of ${of} right, ${submitted} of ${mine.length} questions submitted.` : "This mock so far: no question submitted yet." }), el("ul", { class: "exam-scores" }, ...items)];
     }
 
+    const submitButton = (g: Group) => {
+      const btn = el("button", { class: "btn primary exam-submit", type: "button", text: g.label === "the exam" ? "Submit the exam" : `Submit ${g.label}` });
+      btn.addEventListener("click", () => submit(g));
+      return el("div", { class: "row" }, btn);
+    };
+
     function bar(g: Group, page: HTMLElement) {
       const now = current(g), all = sittings(g);
-      const whole = g.label === "the exam";
+      const whole = g.label === "the exam", lastQ = qOf(g.pages[g.pages.length - 1]);
       const out: (HTMLElement | null)[] = [];
-      if (!now) {
-        const btn = el("button", { class: "btn primary", type: "button", text: whole ? "Submit the exam" : `Submit ${g.label}` });
-        btn.addEventListener("click", () => submit(g));
+      if (covered(g)) {
+        const go = el("button", { class: "btn primary exam-start", type: "button", text: "Start the exam" });
+        go.addEventListener("click", () => start(g));
         out.push(
-          el("p", {}, el("strong", { text: "Exam mode. " }), whole
-            ? `Nothing is checked until you submit the whole exam. ${done(g)} of ${g.ids.length} questions answered across the ${g.pages.length} pages.`
-            : `Nothing is checked until you submit this question. ${done(g)} of ${g.ids.length} answered.`),
-          el("div", { class: "row" }, btn),
+          el("p", {}, el("strong", { text: `The ${page.dataset.examName}, timed. ` }), `${g.pages.length} questions, ${g.timed!.minutes} minutes. Start shows the questions and starts the clock. It runs while a question page is open, and keeps your time on each question. Nothing is checked until you submit at the end of ${lastQ}.`),
+          el("div", { class: "row" }, go),
         );
+      } else if (!now) {
+        if (g.timed) {
+          out.push(el("p", {}, el("strong", { text: "Exam mode. " }), el("span", { class: "exam-clock", text: used(g) }), " · ", el("span", { class: "exam-here" }),
+            ` · ${done(g)} of ${g.ids.length} answered. `, page === g.pages[g.pages.length - 1] ? "Submit is at the end of this page." : el("a", { href: `#${g.pages[g.pages.length - 1].id}`, text: `Submit is at the end of ${lastQ}.` })));
+        } else {
+          out.push(el("p", {}, el("strong", { text: "Exam mode. " }), `Nothing is checked until you submit this question. ${done(g)} of ${g.ids.length} answered.`), submitButton(g));
+        }
       } else {
-        const got = right(now, g.ids);
+        const got = right(now, g.ids), spent = timeOf(g, now.at);
         const unsure = g.ids.filter((id) => store.get(id)?.unsure != null);
-        const again = el("button", { class: "btn", type: "button", text: whole ? "Retake the exam" : `Retake ${g.label}` });
+        const again = el("button", { class: "btn exam-retake", type: "button", text: whole ? "Retake the exam" : `Retake ${g.label}` });
         again.addEventListener("click", () => retake(g));
         const earlier = all.filter((s) => s.at !== now.at);
+        const took = (s: Sitting) => { const t = timeOf(g, s.at); return t ? ` in ${mmss(sum(t))}` : ""; };
         out.push(
-          el("p", {}, el("strong", { text: `Submitted ${when(now.at)}: ${got} of ${g.ids.length} right (${Math.round((100 * got) / g.ids.length)}%).` }), " Red answers are wrong; Solution explains each one."),
+          el("p", {}, el("strong", { text: `Submitted ${when(now.at)}: ${got} of ${g.ids.length} right (${Math.round((100 * got) / g.ids.length)}%)${spent ? ` in ${mmss(sum(spent))} of ${g.timed!.minutes}:00` : ""}.` }), " Red answers are wrong; Solution explains each one."),
           whole ? el("ul", { class: "exam-scores" }, ...g.pages.map((p) => {
             const n = right(now, idsOf(p)), of = idsOf(p).length;
-            return el("li", { class: n === of ? "ok" : "bad" }, el("a", { href: `#${p.id}`, text: qOf(p) }), ` ${n}/${of}`);
+            return el("li", { class: n === of ? "ok" : "bad" }, el("a", { href: `#${p.id}`, text: qOf(p) }), ` ${n}/${of}${spent ? ` · ${mmss(spent[p.id] ?? 0)}` : ""}`);
           })) : null,
           unsure.length ? el("p", { text: `You marked ${unsure.length} not sure, and got ${unsure.filter((id) => now.right.get(id) === true).length} of those right.` }) : null,
-          earlier.length ? el("p", { class: "exam-earlier", text: `Earlier sittings: ${earlier.map((s) => `${when(s.at)}, ${right(s, g.ids)}/${g.ids.length}`).join(" · ")}` }) : null,
+          earlier.length ? el("p", { class: "exam-earlier", text: `Earlier sittings: ${earlier.map((s) => `${when(s.at)}, ${right(s, g.ids)}/${g.ids.length}${took(s)}`).join(" · ")}` }) : null,
           el("div", { class: "row" }, again),
         );
       }
       if (!whole) out.push(...mockSoFar(g.exam));
       page.querySelector(".exam-bar")!.replaceChildren(...out.filter((n) => n !== null));
+    }
+
+    // The bottom of a timed exam's last page: Submit, while the exam is running.
+    function end(g: Group) {
+      g.timed!.end.replaceChildren(...(running(g) ? [
+        el("p", {}, el("strong", { text: "End of the exam. " }), `${done(g)} of ${g.ids.length} answered, `, el("span", { class: "exam-clock", text: used(g) }), " used."),
+        submitButton(g),
+      ] : []));
     }
 
     // Hold or release every question to match the saved state, then draw each page's bar.
@@ -126,7 +234,8 @@ window.WEEK = {
           task.toggleAttribute("data-hold", hold);
           ITEMS.get(id)!.restore();
         }
-        g.pages.forEach((page) => bar(g, page));
+        g.pages.forEach((page) => { page.toggleAttribute("data-cover", covered(g)); bar(g, page); });
+        if (g.timed) { end(g); if (running(g)) showClock(g); else pill.hidden = true; }
       }
       refreshCounts();
     }
