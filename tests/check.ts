@@ -57,6 +57,7 @@ const answerAll = (wrong: boolean): Judged[] => {
   }
   for (const task of document.querySelectorAll<HTMLElement>(".task[data-id]")) {
     const id = task.dataset.id!;
+    task.removeAttribute("data-hold"); // an exam question waits for its exam's Submit; the exam test below covers that
     const parts = [...task.querySelectorAll<HTMLElement>(".answer-spec")].map((sp) => ({ sp, spec: S.specFor(`${id}.${sp.dataset.part}`, sp) }));
     const auto = parts.filter((p) => p.spec.type !== "self");
     // c/n0 pairs, Java types and counterexamples have many right answers; verify.ts checks those graders.
@@ -124,6 +125,25 @@ for (const wk of weeks) {
         await page.reload(); await page.waitForSelector("html[data-ready]");
         const after = await page.$eval(`[data-id="${tid}"]`, (t) => [t.querySelector(".unsure-btn")!.getAttribute("aria-pressed"), t.querySelector<HTMLTextAreaElement>(".unsure-why")!.value, t.querySelector<HTMLElement>(".unsure-box")!.hidden]);
         if (after.join() !== "true,mixed up the two rules,false") fail(`${wk}: "Not sure" not restored after reload (${after.join()})`);
+      }
+      // An exam taken as a whole: a pick is not graded until Submit; Submit grades it and survives a reload; Retake holds it again
+      const examPage = await page.$eval(".page[data-exam]", (p) => p.id).catch(() => null);
+      if (examPage) {
+        await page.evaluate(() => localStorage.clear());
+        await page.reload(); await page.waitForSelector("html[data-ready]");
+        await page.evaluate((x) => { location.hash = x; }, examPage);
+        const q = `#${examPage} .task[data-id]`;
+        const state = () => page.$eval(q, (t) => ({ hold: t.hasAttribute("data-hold"), graded: Boolean(t.querySelector(".chip.ok, .chip.bad")), sol: getComputedStyle(t.querySelector(".sol-btn")!).display !== "none", bar: t.closest(".page")!.querySelector(".exam-bar")!.textContent }));
+        await page.click(`${q} .choice-btns .chip`);
+        const before = await state();
+        if (!before.hold || before.graded || before.sol) fail(`${wk}#${examPage}: a pick on an exam question was graded or showed Solution before Submit`);
+        await page.click(`#${examPage} .exam-bar button.primary`);
+        await page.reload(); await page.waitForSelector("html[data-ready]");
+        const after = await state();
+        if (after.hold || !after.graded || !after.sol || !/Submitted .*right/.test(after.bar ?? "")) fail(`${wk}#${examPage}: after Submit and a reload the exam is not graded (${JSON.stringify(after)})`);
+        await page.click(`#${examPage} .exam-bar button:not(.primary)`);
+        const again = await state();
+        if (!again.hold || again.graded || !/Exam mode/.test(again.bar ?? "") ) fail(`${wk}#${examPage}: Retake did not hold the exam again (${JSON.stringify(again)})`);
       }
       console.log(`  ${right.length} items answered right and wrong; ${ids.length} pages`);
     }

@@ -139,8 +139,10 @@ function md(src: string) {
 
 /* ---------------------------------------------------------------- one task, one page: both sources render through these */
 type Spec = { part: string; answer: string; options: Record<string, string>; label: string };
-type TaskView = { id: string; heading: string; prompt: string; specs: Spec[]; written?: { label: string; placeholder: string }; steps: string[]; answer: string };
-type PageView = { id: string; dataTitle: string; where: string; h1: string; lede: string; listing: string | null; blocks: string[] };
+// hold: an exam question that waits for the exam's Submit (core's data-hold). exam: the page belongs to an exam taken
+// as a whole, which week.ts gives a Submit bar.
+type TaskView = { id: string; heading: string; prompt: string; specs: Spec[]; written?: { label: string; placeholder: string }; steps: string[]; answer: string; hold?: boolean };
+type PageView = { id: string; dataTitle: string; where: string; h1: string; lede: string; listing: string | null; blocks: string[]; exam?: { key: string; name: string } };
 
 function taskHtml(t: TaskView) {
   const specs = t.specs.map((s) => {
@@ -149,7 +151,7 @@ function taskHtml(t: TaskView) {
     return `    <div class="answer-spec" data-part="${s.part}" data-type="choice" data-answer="${s.answer}" data-options="${esc(optStr)}" data-label="${esc(s.label)}"></div>`;
   });
   if (t.written) specs.push(`    <div class="answer-spec" data-part="why" data-type="self" data-long data-label="${esc(t.written.label)}" data-placeholder="${esc(t.written.placeholder)}"></div>`);
-  return `  <article class="task" data-id="${t.id}" data-part-checks data-compact>
+  return `  <article class="task" data-id="${t.id}" data-part-checks data-compact${t.hold ? " data-hold" : ""}>
     <h2>${t.heading}</h2>
 ${t.prompt ? `    ${t.prompt}\n` : ""}${specs.join("\n")}
     <div class="solution"><div class="steps"><ol>
@@ -160,8 +162,10 @@ ${t.steps.map((s) => `      <li>${s}</li>`).join("\n")}
 }
 
 function pageHtml(p: PageView) {
-  const items = `  <div data-progress-bar></div>\n${p.blocks.filter(Boolean).join("\n")}`;
-  return `<section class="page" id="${p.id}" data-title="${esc(p.dataTitle)}">
+  const bar = p.exam ? `  <div class="exam-bar" data-exam="${p.exam.key}"></div>\n` : "";
+  const items = `${bar}  <div data-progress-bar></div>\n${p.blocks.filter(Boolean).join("\n")}`;
+  const exam = p.exam ? ` data-exam="${p.exam.key}" data-exam-name="${esc(p.exam.name)}"` : "";
+  return `<section class="page" id="${p.id}" data-title="${esc(p.dataTitle)}"${exam}>
   <p class="where">${p.where}</p>
   <h1>${p.h1}</h1>
   <p class="lede">${p.lede}</p>
@@ -263,7 +267,7 @@ function practicePage(unit: Unit, q: Question, qCount: number) {
 /* ---------------------------------------------------------------- the exams */
 const examName = (p: ExamPage) => (p.q === "ec" ? "Extra credit" : `Q${p.q}`);
 
-function examTask(page: ExamPage, part: ExamPart, item: ExamItem) {
+function examTask(e: Exam, page: ExamPage, part: ExamPart, item: ExamItem) {
   const { boxes } = part;
   if (item.key.length !== boxes.length) throw new Error(`exam ${item.label}: ${item.key.length} keys for ${boxes.length} boxes`);
   const keyLine = boxes.map((b, i) => `${inline(b.label)} <b>${item.key[i]}</b>`).join(" · ");
@@ -275,6 +279,7 @@ function examTask(page: ExamPage, part: ExamPart, item: ExamItem) {
     written: part.written ? { label: "Your answer", placeholder: "Write it as you would on the exam: …" } : undefined,
     steps: item.steps.map(md),
     answer: `${keyLine ? `<p>${keyLine}</p>` : ""}${md(item.summary)}`,
+    hold: e.submitAtEnd,
   });
 }
 
@@ -289,9 +294,12 @@ function examPage(e: Exam, p: ExamPage) {
     h1: p.title,
     lede: `${e.about} ${p.q === "ec"
       ? "Write each answer, then open the solution: the official answer and how the points were given."
-      : `Pick an answer and it's checked at once. Solution opens ${e.solution}.`}`,
+      : e.submitAtEnd
+        ? `Take it like the exam: nothing is checked until you press Submit, then every answer shows right or wrong and Solution opens ${e.solution}.`
+        : `Pick an answer and it's checked at once. Solution opens ${e.solution}.`}`,
     listing: p.listing ? md(p.listing) : null,
-    blocks: p.parts.flatMap((part) => [intro(md(part.intro)), ...part.items.map((it) => examTask(p, part, it))]),
+    blocks: p.parts.flatMap((part) => [intro(md(part.intro)), ...part.items.map((it) => examTask(e, p, part, it))]),
+    exam: e.submitAtEnd ? { key: p.id.split("-")[0], name: e.name } : undefined,
   });
 }
 
@@ -397,7 +405,7 @@ ${cards}
   <h2>How these pages work</h2>
   <div class="prose"><ul>
     <li>Each page is one question from an exam or from the course's practice page. The real exam and the course's mock keep the course's wording; the new mock is written for this site in the same style. The answer boxes are the exam's boxes: T or F, Y or N, S, W or I, or a letter.</li>
-    <li>Each box is checked as soon as you pick. Solution opens the worked answer, ending with the key. The practice pages have hints above their items; the exams have none.</li>
+    <li>On the real exam and the practice units, each box is checked as soon as you pick. The two mocks are taken like an exam: nothing is checked until you press Submit, then you get your score by question, and every sitting's score is kept. Solution opens the worked answer, ending with the key. The practice pages have hints above their items; the exams have none.</li>
     <li>On a wide screen the code stays beside the items. On a narrow one, the Code button brings it back once it scrolls away.</li>
     <li>Subtyping practice and the exam's extra credit ask for written answers. Write yours in its box, open the solution, and mark how it went.</li>
     <li>Your answers save to your account like every other week's.</li>
@@ -416,6 +424,7 @@ ${units.flatMap((u) => u.questions.map((q) => practicePage(u, q, u.questions.len
 <script src="../../courses.ts"></script>
 <script src="../../core/grader.ts"></script>
 <script src="../../core/store.ts"></script>
+<script src="week.ts"></script>
 <script src="../../core/app.ts"></script>
 </body>
 </html>

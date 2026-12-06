@@ -805,4 +805,5 @@ export const EXTRA_MOCK: Exam = {
   solution: "a worked answer",
   links: [],
   pages: PAGES,
+  submitAtEnd: true,
 };

@@ -17,8 +17,9 @@ export type ExamItem = { label: string; heading: string; prompt?: string; key: s
 export type ExamPart = { intro: string; boxes: Box[]; written?: boolean; items: ExamItem[] };
 /** One page of the site: a question. listing: the code its items read, kept beside them on a wide screen. */
 export type ExamPage = { id: string; q: number | "ec"; title: string; points: string; listing?: string; parts: ExamPart[] };
-/** One exam in the rail. about opens each page's lede; solution names what Solution opens; links go on each page. */
-export type Exam = { name: string; about: string; solution: string; links: [text: string, url: string][]; pages: ExamPage[] };
+/** One exam in the rail. about opens each page's lede; solution names what Solution opens; links go on each page.
+ *  submitAtEnd: taken like an exam, nothing checked until one Submit for the whole exam (site/cse331/midterm/week.ts). */
+export type Exam = { name: string; about: string; solution: string; links: [text: string, url: string][]; pages: ExamPage[]; submitAtEnd?: boolean };
 
 export const TF = { T: "T, true", F: "F, false" };
 export const YN = { Y: "Y, yes", N: "N, no" };

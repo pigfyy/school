@@ -924,4 +924,5 @@ export const MOCK: Exam = {
   solution: "the course's worked answer",
   links: [],
   pages: PAGES,
+  submitAtEnd: true,
 };

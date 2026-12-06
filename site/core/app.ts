@@ -22,6 +22,9 @@
                                    data-one-step). A task with data-part-checks grades a choice or Enter in that part
                                    only; ITEMS.get(id).check([part, …]) does the same for any parts.
                                    A task whose answers are all buttons has no Check button: a pick checks it.
+     article.task[data-hold]       an exam question held until the exam is submitted: a pick or an Enter is saved,
+                                   not graded; right and wrong stay hidden, and so does Solution. A week's script
+                                   removes data-hold and calls ITEMS.get(id).check() to grade it.
      article.task[data-compact]    a short item (a claim and its buttons): no work box or Clear, its Solution opens
                                    every step at once. Put the hints it shares with its neighbors once, above them
      .sheet > .sheet-ref + .sheet-items
@@ -831,6 +834,7 @@ function buildTask(task: HTMLElement) {
   const hintItems = hintList ? $$("li", hintList) : [];
   const solution = $(".solution", task);
   const get = (): Saved => store.get(id) || { parts: {}, work: "", hintsRevealed: 0 };
+  const held = () => task.hasAttribute("data-hold");
 
   const pill = el("span", { class: "pill" });
   $("h2", task)!.append(" ", pill);
@@ -852,7 +856,7 @@ function buildTask(task: HTMLElement) {
     } else if (choices) {
       const hidden = el("input", { type: "hidden", id: domId });
       input = hidden;
-      p.choice = choiceButtons(choices, (v) => { hidden.value = v; hidden.dispatchEvent(new Event("input")); check(own(p)); });
+      p.choice = choiceButtons(choices, (v) => { hidden.value = v; hidden.dispatchEvent(new Event("input")); if (!held()) check(own(p)); });
     } else input = el("input", { type: "text", id: domId, autocomplete: "off", spellcheck: "false", placeholder: d.placeholder || (p.type && PLACEHOLDER[p.type]) || (d.choices ? parseList(d.choices).join(" or ") : ""), class: p.type === "java" ? "mono" : null });
     p.spec.classList.add("ans-row");
     if (p.type === "self" && input.tagName === "TEXTAREA") p.spec.classList.add("self");
@@ -884,7 +888,7 @@ function buildTask(task: HTMLElement) {
       fb.textContent = ""; fb.className = "feedback";
       render();
     });
-    if (p.type !== "self" && input instanceof HTMLInputElement) input.addEventListener("keydown", (e) => { if (e.key === "Enter") check(own(p)); });
+    if (p.type !== "self" && input instanceof HTMLInputElement) input.addEventListener("keydown", (e) => { if (e.key === "Enter" && !held()) check(own(p)); });
     return input;
   });
 
@@ -1072,7 +1076,8 @@ function buildTask(task: HTMLElement) {
   function restore() {
     const s = store.get(id);
     parts.forEach((p, i) => {
-      const r: Partial<PartState> = s?.parts?.[p.part] || {};
+      const saved: Partial<PartState> = s?.parts?.[p.part] || {};
+      const r: Partial<PartState> = held() ? { raw: saved.raw } : saved;
       const input = inputs[i];
       if (document.activeElement !== input) input.value = r.raw || p.template;
       if (p.preview) { p.preview.update(); p.fit!(); }
@@ -1088,8 +1093,8 @@ function buildTask(task: HTMLElement) {
     if (document.activeElement !== work) { work.value = s?.work || ""; editor.paint(); }
     if (document.activeElement !== unsureWhy) unsureWhy.value = s?.unsure || "";
     fb.className = "feedback"; fb.textContent = "";
-    const n = auto.filter((p) => s?.parts?.[p.part]?.correct === true).length;
-    if (s?.result) {
+    const n = held() ? 0 : auto.filter((p) => s?.parts?.[p.part]?.correct === true).length;
+    if (s?.result && !held()) {
       fb.className = `feedback ${s.result === "right" ? "ok" : "bad"}`;
       fb.textContent = s.result === "right"
         ? (hasSelf ? "Correct. Compare your written parts with the solution." : auto.length > 1 ? "All correct." : "Correct.")
@@ -1150,13 +1155,20 @@ function refreshCounts() {
 }
 function paintCounts() {
   $$(".task-progress").forEach((bar) => {
-    const ids = $$(".task[data-id]", bar.closest(".page")!).map((t) => t.dataset.id!);
+    const tasks = $$(".task[data-id]", bar.closest(".page")!);
+    const ids = tasks.map((t) => t.dataset.id!);
     const recs = ids.map((tid) => store.get(tid));
+    const unsure = recs.filter((r) => r?.unsure != null).length;
+    const notSure = unsure ? ` · ${unsure} not sure` : "";
+    if (tasks.some((t) => t.hasAttribute("data-hold"))) {
+      const picked = recs.filter((r) => Object.values(r?.parts || {}).some((p) => !isBlank(p.raw))).length;
+      $(".progress-text", bar)!.textContent = `${picked} of ${ids.length} answered · checked when you submit${notSure}`;
+      return;
+    }
     const submitted = recs.filter((r) => liveAttempts(r).length).length;
     const correct = ids.filter((tid, k) => { const t = TASKS.get(tid); return t && statusOf(recs[k], t.hasAuto, t.hasSelf)[0] === "Correct"; }).length;
     const seen = recs.filter((r) => r && r.solutionViewed).length;
-    const unsure = recs.filter((r) => r?.unsure != null).length;
-    $(".progress-text", bar)!.textContent = `${submitted} of ${ids.length} answered · ${correct} correct now · ${seen} solution${seen === 1 ? "" : "s"} viewed${unsure ? ` · ${unsure} not sure` : ""}`;
+    $(".progress-text", bar)!.textContent = `${submitted} of ${ids.length} answered · ${correct} correct now · ${seen} solution${seen === 1 ? "" : "s"} viewed${notSure}`;
   });
 }
 
