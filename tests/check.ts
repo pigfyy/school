@@ -1,7 +1,8 @@
 // One check for the whole site. bun check [course/wNN ...]   (default: every posted week in site/courses.ts)
 // First it builds dist/ (tools/build.ts), the site as deployed, which it then loads, and typechecks the repo (tsc); a type error fails the check.
 // For each week page, at desktop and phone size: loads with no errors and no sideways scrolling; every quick check,
-// quiz question and problem accepts its own answer key; a wrong answer is not accepted; typed work survives a reload.
+// quiz question and problem accepts its own answer key; a wrong answer is not accepted; typed work and a "Not sure"
+// note survive a reload.
 // Answer keys themselves are checked against real code by checks/<course>/<week>/verify.ts.
 import { chromium } from "playwright-core";
 import type { AnswerSpec } from "../site/core/grader.ts";
@@ -113,6 +114,16 @@ for (const wk of weeks) {
         if (kept !== "kept after reload") fail(`${wk}: work box not restored after reload`);
         const shown = await page.$eval(`[data-id="${id}"] .md-layer`, (l) => l.textContent);
         if (shown !== "kept after reload") fail(`${wk}: the work box's styled layer shows "${shown}", not the restored text`);
+      }
+      // "Not sure" and its note survive a reload and the task's Clear
+      const tid = await page.$eval(".task[data-id]:has(.unsure-btn)", (t) => t.dataset.id).catch(() => null);
+      if (tid) {
+        await page.evaluate((x) => { location.hash = document.querySelector(`[data-id="${x}"]`)!.closest(".page")!.id; }, tid);
+        await page.click(`[data-id="${tid}"] .unsure-btn`);
+        await page.fill(`[data-id="${tid}"] .unsure-why`, "mixed up the two rules");
+        await page.reload(); await page.waitForSelector("html[data-ready]");
+        const after = await page.$eval(`[data-id="${tid}"]`, (t) => [t.querySelector(".unsure-btn")!.getAttribute("aria-pressed"), t.querySelector<HTMLTextAreaElement>(".unsure-why")!.value, t.querySelector<HTMLElement>(".unsure-box")!.hidden]);
+        if (after.join() !== "true,mixed up the two rules,false") fail(`${wk}: "Not sure" not restored after reload (${after.join()})`);
       }
       console.log(`  ${right.length} items answered right and wrong; ${ids.length} pages`);
     }

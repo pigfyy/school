@@ -919,11 +919,17 @@ function buildTask(task: HTMLElement) {
   const hintBtn = el("button", { class: "btn hint-btn", type: "button" });
   const solBtn = el("button", { class: "btn sol-btn", type: "button" });
   const clearBtn = el("button", { class: "btn quiet", type: "button", text: "Clear my work" });
+  // "Not sure" marks a problem for review; pressing it opens an optional box for why.
+  const unsureBtn = el("button", { class: "btn quiet unsure-btn", type: "button", text: "Not sure", "aria-pressed": "false" });
+  const unsureWhy = el("textarea", { class: "unsure-why", rows: "2", placeholder: "Why not? (optional)", "aria-label": "Why you're not sure" });
+  const unsureBox = el("div", { class: "unsure-box", hidden: true }, unsureWhy);
   if (hintItems.length) actions.append(hintBtn);
+  actions.append(unsureBtn);
   if (solution) actions.append(solBtn);
   if (!compact) actions.append(clearBtn);
   if (scratch) myWork.append(actions, scratch);
   else task.insertBefore(actions, hintList || solution || null);
+  task.insertBefore(unsureBox, hintList || solution || null);
   const selfMark = el("div", { class: "self-mark" });
   const gotBtn = el("button", { class: "chip", type: "button", text: "I got it" });
   const missBtn = el("button", { class: "chip", type: "button", text: "I missed something" });
@@ -943,6 +949,8 @@ function buildTask(task: HTMLElement) {
     if (solution) solution.hidden = !solutionOpen;
     solBtn.textContent = compact ? (solutionOpen ? "Hide solution" : "Solution") : solutionOpen ? "Hide solution" : "Show solution";
     selfMark.hidden = !solutionOpen;
+    unsureBtn.setAttribute("aria-pressed", String(s?.unsure != null));
+    unsureBox.hidden = s?.unsure == null;
     gotBtn.setAttribute("aria-pressed", String(s?.selfMark === "got"));
     missBtn.setAttribute("aria-pressed", String(s?.selfMark === "missed"));
     refreshCounts();
@@ -1044,6 +1052,14 @@ function buildTask(task: HTMLElement) {
     store.put(id, "problem", { ...s, title, solutionViewed: true });
     render();
   });
+  unsureBtn.addEventListener("click", () => {
+    const marking = get().unsure == null;
+    store.put(id, "problem", { ...get(), title, unsure: marking ? unsureWhy.value : null });
+    if (!marking) unsureWhy.value = "";
+    render();
+    if (marking) unsureWhy.focus();
+  });
+  unsureWhy.addEventListener("input", () => { store.put(id, "problem", { ...get(), title, unsure: unsureWhy.value }); });
   gotBtn.addEventListener("click", () => markSelf("got"));
   missBtn.addEventListener("click", () => markSelf("missed"));
   clearBtn.addEventListener("click", () => {
@@ -1070,6 +1086,7 @@ function buildTask(task: HTMLElement) {
       } else if (r.correct == null && r.note && s?.result) { p.fb.textContent = r.note; }
     });
     if (document.activeElement !== work) { work.value = s?.work || ""; editor.paint(); }
+    if (document.activeElement !== unsureWhy) unsureWhy.value = s?.unsure || "";
     fb.className = "feedback"; fb.textContent = "";
     const n = auto.filter((p) => s?.parts?.[p.part]?.correct === true).length;
     if (s?.result) {
@@ -1138,7 +1155,8 @@ function paintCounts() {
     const submitted = recs.filter((r) => liveAttempts(r).length).length;
     const correct = ids.filter((tid, k) => { const t = TASKS.get(tid); return t && statusOf(recs[k], t.hasAuto, t.hasSelf)[0] === "Correct"; }).length;
     const seen = recs.filter((r) => r && r.solutionViewed).length;
-    $(".progress-text", bar)!.textContent = `${submitted} of ${ids.length} answered · ${correct} correct now · ${seen} solution${seen === 1 ? "" : "s"} viewed`;
+    const unsure = recs.filter((r) => r?.unsure != null).length;
+    $(".progress-text", bar)!.textContent = `${submitted} of ${ids.length} answered · ${correct} correct now · ${seen} solution${seen === 1 ? "" : "s"} viewed${unsure ? ` · ${unsure} not sure` : ""}`;
   });
 }
 

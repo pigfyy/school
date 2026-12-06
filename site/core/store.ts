@@ -31,6 +31,8 @@ export interface ItemFields {
   solutionViewed?: boolean;
   shown?: Record<string, boolean>;
   examSubmitted?: string | null;
+  /** The student marked a problem "Not sure": their reason, "" if they gave none. Missing or null: not marked. */
+  unsure?: string | null;
 }
 type Stamp = { id: string; at: string };
 /** A Check or a self-mark, as the student made it. */
@@ -143,11 +145,11 @@ function create({ course, week, api = true, onError = () => {}, onRemote = () =>
       r.updatedAt = now();
       changed();
     },
-    // Start an item over: its latest state goes, its history stays.
+    // Start an item over: its latest answers go; its history and its "Not sure" note stay.
     clear(id: string) {
       const r = state.items[id];
       if (!r) return;
-      state.items[id] = { kind: r.kind, title: r.title, attempts: r.attempts, events: [...r.events, { id: uid(), at: now(), type: "clear" }], updatedAt: now() };
+      state.items[id] = { kind: r.kind, title: r.title, unsure: r.unsure, attempts: r.attempts, events: [...r.events, { id: uid(), at: now(), type: "clear" }], updatedAt: now() };
       changed();
     },
     load,
