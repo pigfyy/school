@@ -1,5 +1,5 @@
-// Builds site/cse331/midterm/index.html from four exams (this quarter's midterm in exam.ts, the course's mock in
-// mock.ts, two new mocks in extra-mock.ts and extra-mock-2.ts) and the course's six official practice units. A practice item's boxes and key come from the unit's own answer table; its worked answer becomes the solution.
+// Builds site/cse331/midterm/index.html from five exams (this quarter's midterm in exam.ts, the course's mock in
+// mock.ts, three new mocks in extra-mock.ts, extra-mock-2.ts and extra-mock-3.ts) and the course's six official practice units. A practice item's boxes and key come from the unit's own answer table; its worked answer becomes the solution.
 // Run: bun checks/cse331/midterm/build.ts
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,9 +9,10 @@ import { MIDTERM } from "./exam.ts";
 import { MOCK } from "./mock.ts";
 import { EXTRA_MOCK } from "./extra-mock.ts";
 import { EXTRA_MOCK_2 } from "./extra-mock-2.ts";
+import { EXTRA_MOCK_3 } from "./extra-mock-3.ts";
 import type { Exam, ExamItem, ExamPage, ExamPart } from "./exam.ts";
 
-const EXAMS = [MIDTERM, MOCK, EXTRA_MOCK, EXTRA_MOCK_2];
+const EXAMS = [MIDTERM, MOCK, EXTRA_MOCK, EXTRA_MOCK_2, EXTRA_MOCK_3];
 
 const COURSE_URL = "https://courses.cs.washington.edu/courses/cse331/26au/practice";
 
@@ -329,6 +330,7 @@ const EXAM_CARDS: [verb: string, blurb: string][] = [
   ["Then", "The course's mock, posted the week before: spec strength, coverage, Hoare triples, loop checks, a deli line's RI and AF, polygons, and a polyline's equals."],
   ["More", "A new exam in the same eight-question format, with new code in every question. Its keys are checked by brute force."],
   ["Another", "A second new exam, written to match the real midterm's difficulty and checked blind against it. Keys checked by brute force."],
+  ["And one more", "A third new exam at the real midterm's difficulty, with harder RI and subtyping questions: a lazy set and a lockable playlist. Keys checked by brute force."],
 ];
 const examCards = EXAMS.map((e, i) => {
   const ec = e.pages.some((p) => p.q === "ec") ? " + extra credit" : "";
@@ -340,8 +342,8 @@ const cards = units.map((u, i) => `    <a class="day" href="#${u.id}-q1"><strong
 
 const html = `<!doctype html>
 <!--
-  CSE 331 (26au) · midterm practice. Built by checks/cse331/midterm/build.ts from four exams (this quarter's midterm
-  and its key in exam.ts, the course's mock in mock.ts, two new mocks in extra-mock.ts and extra-mock-2.ts; sources in
+  CSE 331 (26au) · midterm practice. Built by checks/cse331/midterm/build.ts from five exams (this quarter's midterm
+  and its key in exam.ts, the course's mock in mock.ts, three new mocks in extra-mock.ts, extra-mock-2.ts and extra-mock-3.ts; sources in
   materials/cse331/midterm/actual/ and mock/) and the course's six official practice units
   (materials/cse331/midterm/practice/*.html). URLs are in materials/cse331/midterm/sources.json. Don't edit by hand:
   change build.ts or the exam files and rerun build.ts. verify.ts checks every key against the course's answers and
@@ -365,7 +367,7 @@ const html = `<!doctype html>
 
 <nav class="rail" aria-label="Midterm practice">
   <div class="rail-top">
-    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · midterm</span>Midterm practice<small>four exams and six practice units</small></a>
+    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · midterm</span>Midterm practice<small>five exams and six practice units</small></a>
     <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
   </div>
   <div class="rail-body" id="rail-body">
@@ -386,7 +388,7 @@ ${rail}
   <div class="hero">
     <p class="kicker">Midterm · <span data-date="2026-11-13" data-plain>Fri Nov 13</span></p>
     <h1>Midterm <em>practice</em></h1>
-    <p class="lede">This quarter's midterm with its official key, the course's mock midterm, and two new mocks in the same format: ${examCount} items. Then the course's six official practice units, ${count} more in the exam's format. Pick an answer in each box, check it, and open the worked answer.</p>
+    <p class="lede">This quarter's midterm with its official key, the course's mock midterm, and three new mocks in the same format: ${examCount} items. Then the course's six official practice units, ${count} more in the exam's format. Pick an answer in each box, check it, and open the worked answer.</p>
   </div>
 
   <h2>The exam</h2>
@@ -411,7 +413,7 @@ ${cards}
   <h2>How these pages work</h2>
   <div class="prose"><ul>
     <li>Each page is one question from an exam or from the course's practice page. The real exam and the course's mock keep the course's wording; the new mock is written for this site in the same style. The answer boxes are the exam's boxes: T or F, Y or N, S, W or I, or a letter.</li>
-    <li>The practice units check each box as soon as you pick. The exams don't: on the two mocks you submit one question page at a time, and the real exam is submitted once at the end. Then every answer shows right or wrong, you get your score by question, and every sitting's score is kept. Solution opens the worked answer, ending with the key. The practice pages have hints above their items; the exams have none.</li>
+    <li>The practice units check each box as soon as you pick. The exams don't: on the mocks you submit one question page at a time, and the real exam is submitted once at the end. Then every answer shows right or wrong, you get your score by question, and every sitting's score is kept. Solution opens the worked answer, ending with the key. The practice pages have hints above their items; the exams have none.</li>
     <li>On a wide screen the code stays beside the items. On a narrow one, the Code button brings it back once it scrolls away.</li>
     <li>Subtyping practice and the exam's extra credit ask for written answers. Write yours in its box, open the solution, and mark how it went.</li>
     <li>Your answers save to your account like every other week's.</li>

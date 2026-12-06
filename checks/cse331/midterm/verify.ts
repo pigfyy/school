@@ -8,6 +8,7 @@
 //  5. The extra mock (extra-mock.ts) has no official key: every key that can be computed (questions 2 to 8) is
 //     computed here by brute force.
 //  6. So does the second extra mock (extra-mock-2.ts), its subtyping question included.
+//  7. So does the third (extra-mock-3.ts).
 // Run: bun checks/cse331/midterm/verify.ts
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,6 +17,7 @@ import { MIDTERM } from "./exam.ts";
 import { MOCK } from "./mock.ts";
 import { EXTRA_MOCK } from "./extra-mock.ts";
 import { EXTRA_MOCK_2 } from "./extra-mock-2.ts";
+import { EXTRA_MOCK_3 } from "./extra-mock-3.ts";
 
 let failures = 0;
 const fail = (msg: string) => { failures++; console.log(`FAIL ${msg}`); };
@@ -52,7 +54,8 @@ const EXAMS = [
   { exam: MIDTERM, key: readKey("materials/cse331/midterm/actual/midterm-key.txt") },
   { exam: MOCK, key: readKey("materials/cse331/midterm/mock/mock-midterm-key.txt") },
   { exam: EXTRA_MOCK, key: null }, // ours: its keys are computed in section 5
-  { exam: EXTRA_MOCK_2, key: null }, // and section 6
+  { exam: EXTRA_MOCK_2, key: null }, // section 6
+  { exam: EXTRA_MOCK_3, key: null }, // section 7
 ];
 const examItems = new Map<string, number>();
 for (const { exam, key: examKey } of EXAMS) {
@@ -785,9 +788,177 @@ const halvingInputs = upTo(5000).map((n) => [n + 1]);
 const HALVING_SUITES: Record<string, number[]> = { a: [1, 2, 4], b: [3, 8], c: [1, 3, 6], d: [7] };
 for (const [label, suite] of Object.entries(HALVING_SUITES)) agree("ymock-q8", label, coverage(traceHalvings, halvingInputs, suite.map((n) => [n])));
 
-const fromCourse = official.size - (examItems.get(EXTRA_MOCK.name) ?? 0) - (examItems.get(EXTRA_MOCK_2.name) ?? 0);
+/* ------------------------------------------------ 7. the third extra mock by brute force */
+// Q2: isqrt, each spec as a precondition and the results it allows, over x in -5..34 and results in -8..8.
+type SqrtSpec = { pre: (x: number) => boolean; ok: (x: number, r: number) => boolean };
+const floorRoot = (x: number, r: number) => 0 <= r && r * r <= x && x < (r + 1) * (r + 1);
+const SQRT_SPECS: Record<string, SqrtSpec> = {
+  A: { pre: (x) => 0 <= x, ok: floorRoot },
+  B: { pre: (x) => 0 <= x, ok: (x, r) => r * r <= x },
+  C: { pre: () => true, ok: (x, r) => (0 <= x ? floorRoot(x, r) : r === -1) },
+  D: { pre: (x) => upTo(7).some((k) => k * k === x), ok: (x, r) => r * r === x },
+};
+const sqrtXs = upTo(40).map((k) => k - 5), sqrtRs = upTo(17).map((k) => k - 8);
+const sqrtAtLeast = (s1: SqrtSpec, s2: SqrtSpec) => sqrtXs.every((x) => !s2.pre(x) || (s1.pre(x) && sqrtRs.every((r) => !s1.ok(x, r) || s2.ok(x, r))));
+const sqrtStrength = (a: string, b: string) => {
+  const ab = sqrtAtLeast(SQRT_SPECS[a], SQRT_SPECS[b]), ba = sqrtAtLeast(SQRT_SPECS[b], SQRT_SPECS[a]);
+  return ab && ba ? "same" : ab ? "S" : ba ? "W" : "I";
+};
+for (const [label, pair] of Object.entries({ a: "AB", b: "BC", c: "BD", d: "DA", e: "CD", f: "CA" })) agree("zmock-q2", label, sqrtStrength(pair[0], pair[1]));
+
+// Q3: the triples.
+const ZMOCK_TRIPLES: Record<string, Triple> = {
+  a: [(s) => 0 < s.x && 0 < s.y, (s) => { s.x = s.x + s.y; s.y = s.x - s.y; s.x = s.x - s.y; }, (s) => s.x > s.y],
+  b: [() => true, (s) => { if (s.x > s.y) { s.x = s.y; s.y = s.x; } }, (s) => s.x <= s.y],
+  c: [(s) => s.x >= s.y, (s) => { s.x = s.x - 1; }, (s) => s.x > s.y - 1],
+  d: [(s) => s.x === s.y, (s) => loops(s, (t) => t.x === t.y, (t) => { t.x = t.y; t.y = t.x + 1; t.x = t.y - 1; }), (s) => s.y === s.x + 1],
+  e: [(s) => 0 <= s.x, (s) => loops(s, (t) => t.x !== 0, (t) => { t.x -= 1; t.y += 1; }), (s) => s.y >= 0],
+  f: [() => true, (s) => loops(s, (t) => t.x !== 1, (t) => { t.x = Math.trunc(t.x / 2); }), (s) => s.x === 1],
+};
+for (const [label, t] of Object.entries(ZMOCK_TRIPLES)) agree("zmock-q3", label, validTriple(t));
+
+// Q4: the early-exit scan, over arrays of up to 3 values from -1..1, every i and both flags.
+type VO = { a: number[]; n: number; i: number; ok: boolean };
+const voStates: VO[] = [];
+for (const a of arrays) for (let i = -1; i <= 4; i++) for (const ok of [false, true]) voStates.push({ a, n: a.length, i, ok });
+const noNegIn = (v: VO, r: number) => v.a.slice(0, r).every((x) => x >= 0);
+const inO = (v: VO) => 0 <= v.i && v.i <= v.n;
+const SCAN: LoopSetup<VO> = {
+  statesAll: voStates,
+  P: (v) => v.i === 0 && v.ok,
+  cond: (v) => v.ok && v.i < v.n,
+  body: (v) => ({ ...v, ok: v.a[v.i] < 0 ? false : v.ok, i: v.i + 1 }),
+  Q: (v) => v.ok === noNegIn(v, v.n),
+};
+const SCAN_CANDIDATES: Candidates<VO> = {
+  a: (v) => inO(v) && v.ok === noNegIn(v, v.i),
+  b: (v) => inO(v) && implies(v.ok, noNegIn(v, v.i)),
+  c: (v) => inO(v) && v.ok === noNegIn(v, v.n),
+  d: (v) => inO(v) && v.ok,
+  e: (v) => inO(v) && v.ok && noNegIn(v, v.i),
+  f: (v) => inO(v) && implies(v.ok, noNegIn(v, v.n)),
+};
+for (const [label, I] of Object.entries(SCAN_CANDIDATES)) agree("zmock-q4", label, checks({ ...SCAN, I }).join(""));
+
+// Q5: every LazySet reachable in up to 7 calls of add, remove (1 or 2) and purge, against the set it should hold.
+type LS = { items: number[]; live: boolean[]; set: number[] };
+const lazySets: LS[] = [];
+const holds = (s: LS, x: number) => s.items.some((v, i) => v === x && s.live[i]);
+const walkLazy = (s: LS, depth: number) => {
+  lazySets.push(s);
+  if (depth === 7) return;
+  for (const x of [1, 2]) {
+    walkLazy(holds(s, x) ? s : { items: [...s.items, x], live: [...s.live, true], set: s.set.includes(x) ? s.set : [...s.set, x] }, depth + 1);
+    walkLazy({ items: s.items, live: s.live.map((l, i) => (s.items[i] === x ? false : l)), set: s.set.filter((v) => v !== x) }, depth + 1);
+  }
+  walkLazy({ items: s.items.filter((_, i) => s.live[i]), live: s.live.filter((l) => l), set: s.set }, depth + 1);
+};
+walkLazy({ items: [], live: [], set: [] }, 0);
+const LAZY_CLAIMS: Record<string, (s: LS) => boolean> = {
+  a: (s) => new Set(s.items).size === s.items.length,
+  b: (s) => s.items.length === s.live.length,
+  c: (s) => s.items.every((v, i) => s.live[i] || s.items.slice(i + 1).includes(v)),
+  d: (s) => s.items.every((v, i) => s.items.every((w, j) => i === j || v !== w || !s.live[i] || !s.live[j])),
+  e: (s) => s.items.every((v, i) => s.items.every((w, j) => !(i < j && v === w) || !s.live[i])),
+};
+for (const [label, claim] of Object.entries(LAZY_CLAIMS)) agree("zmock-q5", label, lazySets.every(claim) ? "T" : "F");
+const asSet = (l: number[]) => [...new Set(l)].sort().join();
+const LAZY_AFS: Record<string, (s: LS) => number[]> = {
+  A: (s) => s.items,
+  B: (s) => s.items.filter((_, i) => s.live[i]),
+  C: (s) => s.items.filter((_, i) => !s.live[i]),
+  D: (s) => s.items.filter((v) => !s.items.some((w, j) => w === v && !s.live[j])),
+};
+agree("zmock-q5", "f", Object.keys(LAZY_AFS).filter((k) => lazySets.every((s) => asSet(LAZY_AFS[k](s)) === asSet(s.set))).join(""));
+
+// Q6: each method as a precondition and the outcomes it allows, on playlists of up to 2 songs from "a", "b", locked
+// or not. An outcome is what the call returns or throws plus the playlist it leaves. A subclass is a behavioral subtype
+// when, on every state it can be in, every call Playlist allows is allowed with only outcomes Playlist allows, and no
+// method of its own (new ones included) changes a locked playlist: Playlist's class-wide promise.
+type PL = { songs: string[]; locked: boolean };
+type PLCall = { method: string; arg: number | string | null };
+type PLSpec = { pre: (p: PL, c: PLCall) => boolean; post: (p: PL, c: PLCall) => string[] };
+const plStates: PL[] = [];
+for (const songs of [[], ["a"], ["b"], ["a", "a"], ["a", "b"], ["b", "a"], ["b", "b"]]) for (const locked of [false, true]) plStates.push({ songs, locked });
+const plCalls: PLCall[] = [
+  { method: "isLocked", arg: null }, { method: "size", arg: null }, { method: "unlock", arg: null },
+  ...[-1, 0, 1, 2].flatMap((i): PLCall[] => [{ method: "get", arg: i }, { method: "removeAt", arg: i }]),
+  ...["a", "b", null].map((s): PLCall => ({ method: "add", arg: s })),
+];
+const leaves = (p: PL, ret: unknown = null) => `${JSON.stringify(ret)} ${JSON.stringify(p)}`;
+const LOCKED = (p: PL) => `"LockedException" ${JSON.stringify(p)}`;
+const idx = (p: PL, c: PLCall) => 0 <= Number(c.arg) && Number(c.arg) < p.songs.length;
+const PLAYLIST: Record<string, PLSpec> = {
+  isLocked: { pre: () => true, post: (p) => [leaves(p, p.locked)] },
+  size: { pre: () => true, post: (p) => [leaves(p, p.songs.length)] },
+  get: { pre: idx, post: (p, c) => [leaves(p, p.songs[Number(c.arg)])] },
+  add: { pre: (_p, c) => c.arg !== null, post: (p, c) => [p.locked ? LOCKED(p) : leaves({ ...p, songs: [...p.songs, String(c.arg)] })] },
+  removeAt: { pre: idx, post: (p, c) => [p.locked ? LOCKED(p) : leaves({ ...p, songs: p.songs.filter((_, j) => j !== Number(c.arg)) })] },
+};
+const PLAYLIST_SUBS: Record<string, { states: (p: PL) => boolean; methods: Record<string, PLSpec> }> = {
+  a: { states: (p) => !p.locked, methods: { // OpenPlaylist: never locked
+    isLocked: { pre: () => true, post: (p) => [leaves(p, false)] },
+    add: { pre: (_p, c) => c.arg !== null, post: (p, c) => [leaves({ ...p, songs: [...p.songs, String(c.arg)] })] } } },
+  b: { states: () => true, methods: { // QuietPlaylist
+    add: { pre: (_p, c) => c.arg !== null, post: (p, c) => [leaves(p.locked ? p : { ...p, songs: [...p.songs, String(c.arg)] })] } } },
+  c: { states: () => true, methods: { // PeekPlaylist
+    get: { pre: (_p, c) => 0 <= Number(c.arg), post: (p, c) => [leaves(p, p.songs[Number(c.arg)] ?? null)] } } },
+  d: { states: () => true, methods: { // KeepOnePlaylist
+    removeAt: { pre: idx, post: (p, c) => [p.locked ? LOCKED(p) : leaves(p.songs.length === 1 ? p : { ...p, songs: p.songs.filter((_, j) => j !== Number(c.arg)) })] } } },
+  e: { states: () => true, methods: { // UnlockablePlaylist
+    unlock: { pre: () => true, post: (p) => [leaves({ ...p, locked: false })] } } },
+  f: { states: () => true, methods: { // NoRepeatPlaylist
+    add: { pre: (p, c) => c.arg !== null && !p.songs.includes(String(c.arg)), post: (p, c) => [p.locked ? LOCKED(p) : leaves({ ...p, songs: [...p.songs, String(c.arg)] })] } } },
+};
+for (const [label, sub] of Object.entries(PLAYLIST_SUBS)) {
+  const methods = { ...PLAYLIST, ...sub.methods };
+  let ok = true;
+  for (const p of plStates.filter(sub.states)) for (const c of plCalls) {
+    const sup = PLAYLIST[c.method], mine = methods[c.method];
+    if (sup && sup.pre(p, c) && (!mine.pre(p, c) || !mine.post(p, c).every((o) => sup.post(p, c).includes(o)))) ok = false;
+    if (mine && p.locked && mine.pre(p, c) && mine.post(p, c).some((o) => !o.endsWith(` ${JSON.stringify(p)}`))) ok = false;
+  }
+  agree("zmock-q6", label, yn(ok));
+}
+
+// Q7: every duration with min in 0..3 and sec in 0..150, each made twice, as two objects with their own identity hash codes.
+type Du = { min: number; sec: number; identity: number };
+const durations: Du[] = [];
+for (let min = 0; min <= 3; min++) for (let sec = 0; sec <= 150; sec++) for (let k = 0; k < 2; k++) durations.push({ min, sec, identity: durations.length });
+const DU_EQ: ((p: Du, q: Du) => boolean)[] = [
+  (p, q) => p.min === q.min && p.sec === q.sec,
+  (p, q) => 60 * p.min + p.sec === 60 * q.min + q.sec,
+  (p, q) => p.sec % 60 === q.sec % 60,
+];
+const DU_HASHES: Record<string, (p: Du) => number> = {
+  a: (p) => 60 * p.min + p.sec,
+  b: (p) => p.identity,
+  c: (p) => (60 * p.min + p.sec) % 60,
+  d: (p) => p.min,
+};
+for (const [label, h] of Object.entries(DU_HASHES)) {
+  agree("zmock-q7", label, DU_EQ.map((eq) => yn(durations.every((p) => durations.every((q) => !eq(p, q) || h(p) === h(q))))).join(""));
+}
+
+// Q8: zeroDigits, traced; allowed inputs are 0 < n.
+function traceZeroDigits([n0]: number[]) {
+  const hit = new Set<string>(["stmt int z = 0", "stmt return z"]);
+  let n = n0, passes = 0;
+  while (true) {
+    if (!(n > 0)) { hit.add("branch while false"); break; }
+    hit.add("branch while true"); passes++;
+    if (n % 10 === 0) { hit.add("branch if true"); hit.add("stmt z = z + 1"); } else hit.add("branch if false");
+    n = Math.trunc(n / 10); hit.add("stmt n = n / 10");
+  }
+  hit.add(loopCount(passes));
+  return hit;
+}
+const ZERO_SUITES: Record<string, number[]> = { a: [7], b: [10], c: [5, 23], d: [3, 100] };
+for (const [label, suite] of Object.entries(ZERO_SUITES)) agree("zmock-q8", label, coverage(traceZeroDigits, halvingInputs, suite.map((n) => [n])));
+
+const fromCourse = official.size - [EXTRA_MOCK, EXTRA_MOCK_2, EXTRA_MOCK_3].reduce((n, e) => n + (examItems.get(e.name) ?? 0), 0);
 console.log(`${fromCourse} items' keys match the course's answers: the practice units, the 26au midterm's official key (${examItems.get(MIDTERM.name)} items) and the mock's key (${examItems.get(MOCK.name)} items)`);
-console.log(`brute force agrees with every key it rechecks: the 26au midterm ${bruteChecked.get("exam")} items, the course's mock ${bruteChecked.get("mock")}, extra mock 1 ${bruteChecked.get("xmock")} of its ${examItems.get(EXTRA_MOCK.name)}, extra mock 2 ${bruteChecked.get("ymock")} of its ${examItems.get(EXTRA_MOCK_2.name)}`);
+console.log(`brute force agrees with every key it rechecks: the 26au midterm ${bruteChecked.get("exam")} items, the course's mock ${bruteChecked.get("mock")}, extra mock 1 ${bruteChecked.get("xmock")} of its ${examItems.get(EXTRA_MOCK.name)}, extra mock 2 ${bruteChecked.get("ymock")} of its ${examItems.get(EXTRA_MOCK_2.name)}, extra mock 3 ${bruteChecked.get("zmock")} of its ${examItems.get(EXTRA_MOCK_3.name)}`);
 console.log(`${triplesChecked} Hoare triples and ${loopChecks} loop candidates of the practice units rechecked by brute force`);
 if (failures) { console.log(`${failures} failure(s)`); process.exit(1); }
 console.log("all good");
