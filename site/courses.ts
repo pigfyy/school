@@ -20,7 +20,7 @@ export const COURSES: Catalog = {
         { id: "w04", title: "Programs on the web, data abstraction", dates: "Oct 19 – Oct 23", posted: true },
         { id: "w05", title: "JavaScript in the page, exceptions, subtyping", dates: "Oct 26 – Oct 30", posted: true },
         { id: "w06", title: "Frontends, equality, generics", dates: "Nov 2 – Nov 6", posted: true },
-        { id: "midterm", title: "Midterm: the real exam and practice", dates: "Midterm Fri Nov 13", posted: true },
+        { id: "midterm", title: "Midterm: three exams and practice", dates: "Midterm Fri Nov 13", posted: true },
         { id: "w07", title: "Persistent data, equals", dates: "Nov 9 – Nov 13", posted: true },
         { id: "w08", title: "Apps with users; design patterns", dates: "Nov 16 – Nov 20", posted: true },
         { id: "w09", title: "Upgrading apps; generics", dates: "Nov 23 – Nov 27", posted: true },

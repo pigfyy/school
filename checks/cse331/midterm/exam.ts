@@ -1,6 +1,7 @@
 // This quarter's midterm (26au, Fri Nov 13) as data: the exam's wording, its keys and the official key's worked
-// answers, from materials/cse331/midterm/actual/midterm.txt and midterm-key.txt (URLs in sources.json).
-// build.ts renders it into the midterm tab; verify.ts checks the keys against the key's text and by brute force.
+// answers, from materials/cse331/midterm/actual/midterm.txt and midterm-key.txt (URLs in sources.json). Also the
+// types and rule links that mock.ts (the course's mock midterm) and extra-mock.ts (a new one) share.
+// build.ts renders every exam into the midterm tab; verify.ts checks the keys against the keys' text and by brute force.
 //
 // Text is a small markup that build.ts turns into HTML (md): «code», **bold**, [text](url) with L/ for the course's
 // lectures, lines starting "- " or "1. " (indent two spaces to nest), ~~~ fences around code, and paragraphs.
@@ -16,24 +17,26 @@ export type ExamItem = { label: string; heading: string; prompt?: string; key: s
 export type ExamPart = { intro: string; boxes: Box[]; written?: boolean; items: ExamItem[] };
 /** One page of the site: a question. listing: the code its items read, kept beside them on a wide screen. */
 export type ExamPage = { id: string; q: number | "ec"; title: string; points: string; listing?: string; parts: ExamPart[] };
+/** One exam in the rail. about opens each page's lede; solution names what Solution opens; links go on each page. */
+export type Exam = { name: string; about: string; solution: string; links: [text: string, url: string][]; pages: ExamPage[] };
 
-const TF = { T: "T, true", F: "F, false" };
-const YN = { Y: "Y, yes", N: "N, no" };
-const CHECKS = { Y: "Y, passes", N: "N, fails" };
-const LOOP_BOXES: Box[] = [
+export const TF = { T: "T, true", F: "F, false" };
+export const YN = { Y: "Y, yes", N: "N, no" };
+export const CHECKS = { Y: "Y, passes", N: "N, fails" };
+export const LOOP_BOXES: Box[] = [
   { label: "(1) «P» implies «I»", options: CHECKS },
   { label: "(2) the body keeps «I»", options: CHECKS },
   { label: "(3) «I» at exit implies «Q»", options: CHECKS },
 ];
 
-const STRENGTH = "The rule: Lecture 2's [Stronger and weaker](L/lecture02-specifications/notes.html#stronger-and-weaker).";
-const ASSIGN = "[The rules for an assignment](L/lecture07-reasoning/notes.html#the-rules-for-an-assignment)";
-const COND = "[The rule for a conditional](L/lecture07-reasoning/notes.html#the-rule-for-a-conditional)";
-const WHILE = "The rule: Lecture 8's [The rule for a while loop](L/lecture08-loops/notes.html#the-rule-for-a-while-loop).";
-const RI = "The definition: Lecture 11's [Representation invariants](L/lecture11-reps/notes.html#representation-invariants).";
-const SUBTYPE = "The rule: [behavioral subtyping](L/lecture14-subtyping/notes.html#a-behavioral-subtype-keeps-every-promise).";
-const HASH = "The rule: [Lecture 16 on «equals» and «hashCode»](L/lecture16-equality/notes.html#the-override-and-the-hash-code).";
-const COVERAGE = "The definitions: Lecture 5's [Statement coverage](L/lecture05-coverage/notes.html#statement-coverage), [Branch coverage](L/lecture05-coverage/notes.html#branch-coverage), and [Loop coverage](L/lecture05-coverage/notes.html#loop-coverage).";
+export const STRENGTH = "The rule: Lecture 2's [Stronger and weaker](L/lecture02-specifications/notes.html#stronger-and-weaker).";
+export const ASSIGN = "[The rules for an assignment](L/lecture07-reasoning/notes.html#the-rules-for-an-assignment)";
+export const COND = "[The rule for a conditional](L/lecture07-reasoning/notes.html#the-rule-for-a-conditional)";
+export const WHILE = "The rule: Lecture 8's [The rule for a while loop](L/lecture08-loops/notes.html#the-rule-for-a-while-loop).";
+export const RI = "The definition: Lecture 11's [Representation invariants](L/lecture11-reps/notes.html#representation-invariants).";
+export const SUBTYPE = "The rule: [behavioral subtyping](L/lecture14-subtyping/notes.html#a-behavioral-subtype-keeps-every-promise).";
+export const HASH = "The rule: [Lecture 16 on «equals» and «hashCode»](L/lecture16-equality/notes.html#the-override-and-the-hash-code).";
+export const COVERAGE = "The definitions: Lecture 5's [Statement coverage](L/lecture05-coverage/notes.html#statement-coverage), [Branch coverage](L/lecture05-coverage/notes.html#branch-coverage), and [Loop coverage](L/lecture05-coverage/notes.html#loop-coverage).";
 
 const REPLACE_ALL = `~~~
 for (int i = 0; i < list.size(); i++) {
@@ -64,7 +67,7 @@ For each class, write in its box:
 - **N** if it is not`;
 const SUBTYPE_BOX: Box[] = [{ label: "Subtype?", options: { Y: "Y, subtype", N: "N, not a subtype" } }];
 
-export const EXAM: ExamPage[] = [
+const EXAM: ExamPage[] = [
   {
     id: "exam-q1", q: 1, title: "Concepts: True or False", points: "12 points",
     parts: [{
@@ -1033,3 +1036,11 @@ Recall that Java supports two kinds of bounded wildcards:
     }],
   },
 ];
+
+export const MIDTERM: Exam = {
+  name: "26au midterm",
+  about: "This quarter's midterm, in its own wording.",
+  solution: "the official key's worked answer",
+  links: [["the exam", EXAM_URL], ["the key", KEY_URL]],
+  pages: EXAM,
+};

@@ -3,11 +3,17 @@
 //  2. The Hoare triples and loop checks are rechecked by brute force over small states.
 //  3. The 26au midterm's keys equal the official key (materials/cse331/midterm/actual/midterm-key.txt), and every
 //     question that can be computed (2, 3, 4, 5, 7, 8) is rechecked by brute force.
+//  4. The course's mock midterm's keys equal its key (materials/cse331/midterm/mock/mock-midterm-key.txt), and its
+//     questions 1 to 5 are rechecked by brute force.
+//  5. The extra mock (extra-mock.ts) has no official key: every key that can be computed (questions 2 to 8) is
+//     computed here by brute force.
 // Run: bun checks/cse331/midterm/verify.ts
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, UNITS, parseUnit } from "./units.ts";
-import { EXAM } from "./exam.ts";
+import { MIDTERM } from "./exam.ts";
+import { MOCK } from "./mock.ts";
+import { EXTRA_MOCK } from "./extra-mock.ts";
 
 let failures = 0;
 const fail = (msg: string) => { failures++; console.log(`FAIL ${msg}`); };
@@ -23,31 +29,44 @@ const official = new Map<string, string[]>();
 for (const u of UNITS) for (const q of parseUnit(u)) for (const it of q.items) {
   official.set(`cse331-mt-${u.id}-q${q.n}-${it.label.toLowerCase()}`, it.keys.map((k) => k.value));
 }
-// The exam's official key, read from the key's text: each item's worked answer opens with its letter, its box
+// An exam's official key, read from the key's text: each item's worked answer opens with its letter, its box
 // headers, then its answers ("a." / "Check (1) Check (2) Check (3)" / "Y N Y").
-const keyText = readFileSync(join(ROOT, "materials/cse331/midterm/actual/midterm-key.txt"), "utf8").split("\n");
-const examKey = new Map<string, string>(); // "q4-a" -> "YNY"
-let inQ = "";
-keyText.forEach((line, i) => {
-  const h = /^Question (\d+):/.exec(line);
-  if (h) { inQ = h[1]; return; }
-  if (/^Extra Credit/.test(line)) { inQ = ""; return; }
-  const m = /^\s*([a-f])\.\s*$/.exec(line);
-  if (!m || !inQ) return;
-  const next = keyText.slice(i + 1).filter((l) => l.trim());
-  if (/^[A-Z](\s+[A-Z])*$/.test(next[1].trim())) examKey.set(`q${inQ}-${m[1]}`, next[1].trim().replace(/\s+/g, ""));
-});
-let examItems = 0;
-for (const page of EXAM) for (const part of page.parts) for (const it of part.items) {
-  const id = `cse331-mt-${page.id}-${it.label}`;
-  if (part.written) { official.set(id, []); continue; } // extra credit: written answers, no boxes
-  const off = examKey.get(`q${page.q}-${it.label}`);
-  if (off !== it.key) fail(`${id}: exam.ts has ${it.key}, the official key has ${off}`);
-  examKey.delete(`q${page.q}-${it.label}`);
-  official.set(id, [...it.key]);
-  examItems++;
+function readKey(path: string) {
+  const keyText = readFileSync(join(ROOT, path), "utf8").split("\n");
+  const examKey = new Map<string, string>(); // "q4-a" -> "YNY"
+  let inQ = "";
+  keyText.forEach((line, i) => {
+    const h = /^Question (\d+):/.exec(line);
+    if (h) { inQ = h[1]; return; }
+    if (/^Extra Credit/.test(line)) { inQ = ""; return; }
+    const m = /^\s*([a-h])\.\s*$/.exec(line);
+    if (!m || !inQ) return;
+    const next = keyText.slice(i + 1).filter((l) => l.trim());
+    if (/^[A-Z](\s+[A-Z])*$/.test(next[1].trim())) examKey.set(`q${inQ}-${m[1]}`, next[1].trim().replace(/\s+/g, ""));
+  });
+  return examKey;
 }
-for (const k of examKey.keys()) fail(`exam ${k}: in the official key but not in exam.ts`);
+const EXAMS = [
+  { exam: MIDTERM, key: readKey("materials/cse331/midterm/actual/midterm-key.txt") },
+  { exam: MOCK, key: readKey("materials/cse331/midterm/mock/mock-midterm-key.txt") },
+  { exam: EXTRA_MOCK, key: null }, // ours: its keys are computed in section 5
+];
+const examItems = new Map<string, number>();
+for (const { exam, key: examKey } of EXAMS) {
+  let n = 0;
+  for (const page of exam.pages) for (const part of page.parts) for (const it of part.items) {
+    const id = `cse331-mt-${page.id}-${it.label}`;
+    if (part.written) { official.set(id, []); continue; } // extra credit: written answers, no boxes
+    official.set(id, [...it.key]);
+    n++;
+    if (!examKey) continue;
+    const off = examKey.get(`q${page.q}-${it.label}`);
+    if (off !== it.key) fail(`${id}: ${exam.name} has ${it.key}, the official key has ${off}`);
+    examKey.delete(`q${page.q}-${it.label}`);
+  }
+  if (examKey) for (const k of examKey.keys()) fail(`${exam.name} ${k}: in the official key but not on the page`);
+  examItems.set(exam.name, n);
+}
 for (const [id, keys] of official) {
   const mine = onPage.get(id);
   if (!mine) fail(`${id}: missing from the page`);
@@ -170,12 +189,32 @@ for (const [q, setup, cands] of [[1, Q1, Q1_CANDIDATES], [2, Q2, Q2_CANDIDATES]]
 }
 
 /* ------------------------------------------------ 3. the 26au midterm by brute force */
-let examChecks = 0;
+const bruteChecked = new Map<string, number>(); // page prefix ("exam", "mock", "xmock") -> items
 function agree(page: string, label: string, got: string) {
   const id = `cse331-mt-${page}-${label}`, want = key(id).join("");
   if (got !== want) fail(`${id}: brute force says ${got}, the key says ${want}`);
-  examChecks++;
+  const prefix = page.split("-")[0];
+  bruteChecked.set(prefix, (bruteChecked.get(prefix) ?? 0) + 1);
 }
+/** valid iff no small state that meets the precondition ends outside the postcondition */
+type Triple = [pre: (s: State) => boolean, run: (s: State) => void | "loops", post: (s: State) => boolean];
+function validTriple([pre, run, post]: Triple, all: Iterable<State> = states()) {
+  for (const s0 of all) {
+    if (!pre(s0)) continue;
+    const s = { ...s0 };
+    if (run(s) !== "loops" && !post(s)) return "F";
+  }
+  return "T";
+}
+/** one test's coverage: what it hit, the loop's pass count included; a suite has a kind of coverage when it hits
+ * everything of that kind that some allowed input reaches */
+function coverage(trace: (input: number[]) => Set<string>, allowed: number[][], suite: number[][]) {
+  const reachable = new Set(allowed.flatMap((x) => [...trace(x)]));
+  const hit = new Set(suite.flatMap((x) => [...trace(x)]));
+  return ["stmt", "branch", "loop"].map((kind) => ([...reachable].every((r) => !r.startsWith(kind) || hit.has(r)) ? "Y" : "N")).join("");
+}
+const loopCount = (passes: number) => `loop ${passes === 0 ? "0" : passes === 1 ? "1" : "2+"}`;
+const yn = (b: boolean) => (b ? "Y" : "N");
 
 // Q2: each spec as its precondition and its one allowed result, over every short list of 0..2 and every x and y.
 type Call = { list: number[]; x: number; y: number };
@@ -200,7 +239,7 @@ const strength = (a: string, b: string) => {
 for (const [label, pair] of Object.entries({ a: "AB", b: "AC", c: "BC", d: "BD", e: "AD", f: "CD" })) agree("exam-q2", label, strength(pair[0], pair[1]));
 
 // Q3: valid iff no small state that meets the precondition ends outside the postcondition.
-const EXAM_TRIPLES: Record<string, [pre: (s: State) => boolean, run: (s: State) => void | "loops", post: (s: State) => boolean]> = {
+const EXAM_TRIPLES: Record<string, Triple> = {
   a: [(s) => s.x === 0 || s.y === 0, (s) => { s.x = s.y; }, (s) => s.x === 0],
   b: [(s) => s.x === s.y, (s) => { if (s.x !== s.y) { s.x = 0; s.y = 1; } }, (s) => s.x === s.y],
   c: [() => true, (s) => { s.y = s.x < 0 ? -1 : 1; }, (s) => 0 <= s.x * s.y],
@@ -208,15 +247,7 @@ const EXAM_TRIPLES: Record<string, [pre: (s: State) => boolean, run: (s: State) 
   e: [(s) => s.x !== s.y, (s) => { let k = 0; while (s.x !== s.y) { s.x = s.y; s.y = s.x; if (++k > LOOP_CAP) return "loops"; } }, () => false],
   f: [() => true, (s) => { let k = 0; if (s.x === 0) { while (s.x === 0) { s.x = 0; if (++k > LOOP_CAP) return "loops"; } } else s.y = 0; }, (s) => s.y === 0],
 };
-for (const [label, [pre, run, post]] of Object.entries(EXAM_TRIPLES)) {
-  let valid = true;
-  for (const s0 of states()) {
-    if (!pre(s0)) continue;
-    const s = { ...s0 };
-    if (run(s) !== "loops" && !post(s)) { valid = false; break; }
-  }
-  agree("exam-q3", label, valid ? "T" : "F");
-}
+for (const [label, t] of Object.entries(EXAM_TRIPLES)) agree("exam-q3", label, validTriple(t));
 
 // Q4: the three loop checks over every nonempty array of length up to 4 from -1..1, every i and both flags.
 type V4 = { a: number[]; n: number; i: number; sorted: boolean };
@@ -326,8 +357,276 @@ for (const [label, suite] of Object.entries(SUITES)) {
   agree("exam-q8", label, ["stmt", "branch", "loop"].map((kind) => ([...reachable].every((r) => !r.startsWith(kind) || hit.has(r)) ? "Y" : "N")).join(""));
 }
 
-console.log(`${official.size} items' keys match the course's answer tables (${examItems} of them the 26au midterm's official key)`);
-console.log(`26au midterm: ${examChecks} items rechecked by brute force (questions 2, 3, 4, 5, 7, 8)`);
-console.log(`${triplesChecked} Hoare triples and ${loopChecks} loop candidates rechecked by brute force`);
+/* ------------------------------------------------ 4. the course's mock midterm by brute force */
+// Q1: each spec as a precondition and the results it allows, over every list of 1 to 3 values from 1..3.
+type Store = { pre: (l: number[]) => boolean; ok: (l: number[], r: number[]) => boolean };
+const lists = arrays.filter((l) => l.length).map((l) => l.map((v) => v + 2));
+const sameLength = (l: number[]) => lists.filter((r) => r.length === l.length);
+const largestFirst = (l: number[], r: number[]) => r[0] === Math.max(...l);
+const restKept = (l: number[], r: number[]) => largestFirst(l, r) && r.slice(1).join() === l.slice(1).join();
+const STORE: Record<string, Store> = {
+  A: { pre: () => true, ok: largestFirst },
+  B: { pre: (l) => isSorted(l), ok: largestFirst },
+  C: { pre: () => true, ok: restKept },
+  D: { pre: (l) => new Set(l).size === l.length, ok: restKept },
+};
+// s1 is at least as strong as s2: it allows every call s2 allows, and there allows no result s2 forbids
+const storeAtLeast = (s1: Store, s2: Store) => lists.every((l) => !s2.pre(l) || (s1.pre(l) && sameLength(l).every((r) => !s1.ok(l, r) || s2.ok(l, r))));
+const storeStrength = (a: string, b: string) => {
+  const ab = storeAtLeast(STORE[a], STORE[b]), ba = storeAtLeast(STORE[b], STORE[a]);
+  return ab && ba ? "same" : ab ? "S" : ba ? "W" : "I";
+};
+for (const [label, pair] of Object.entries({ a: "AB", b: "AC", c: "BC", d: "AD", e: "CD", f: "BD" })) agree("mock-q1", label, storeStrength(pair[0], pair[1]));
+
+// Q2: collatz, traced; allowed inputs are 0 < n and 0 <= steps.
+function traceCollatz([n0, steps]: number[]) {
+  const hit = new Set<string>(["stmt int i = 0", "stmt return n"]);
+  let n = n0, passes = 0;
+  for (let i = 0; ; i++) {
+    if (!(i < steps)) { hit.add("branch for false"); break; }
+    hit.add("branch for true"); passes++;
+    if (n % 2 === 0) { hit.add("branch if true"); hit.add("stmt n = n / 2"); n = n / 2; }
+    else { hit.add("branch if false"); hit.add("stmt n = 3 * n + 1"); n = 3 * n + 1; }
+  }
+  hit.add(loopCount(passes));
+  return hit;
+}
+const collatzInputs: number[][] = [];
+for (let n = 1; n <= 40; n++) for (let steps = 0; steps <= 6; steps++) collatzInputs.push([n, steps]);
+const COLLATZ: Record<string, number[][]> = { a: [[1, 0], [2, 1], [4, 2]], b: [[1, 0], [2, 1], [1, 5]], c: [[1, 5]], d: [[3, 2], [3, 0], [3, 1]] };
+for (const [label, suite] of Object.entries(COLLATZ)) agree("mock-q2", label, coverage(traceCollatz, collatzInputs, suite));
+
+// Q3: the triples, with z standing for n.
+const loops = (s: State, cond: (s: State) => boolean, body: (s: State) => void) => {
+  for (let k = 0; cond(s); k++) { if (k > LOOP_CAP) return "loops" as const; body(s); }
+};
+const MOCK_TRIPLES: Record<string, Triple> = {
+  a: [(s) => s.x + s.y === 10, (s) => { s.x = 0; }, (s) => s.y === 10],
+  b: [(s) => 0 <= s.x, (s) => { s.y = s.x < 0 ? -1 : s.x + 1; }, (s) => 0 < s.y],
+  c: [(s) => s.x + s.y === s.z, (s) => { s.x = s.x - s.y; s.y = 2 * s.y; }, (s) => s.x + s.y === s.z],
+  d: [() => true, (s) => { s.y = s.x === 0 ? 0 : 1; s.x = 0; }, (s) => s.y === 0],
+  e: [(s) => 0 <= s.x, (s) => { if (0 < s.x) s.y = s.x; }, (s) => 0 <= s.y],
+  f: [(s) => s.x === 0 || s.y === 0, (s) => { if (s.x !== 0 && s.y !== 0) { s.x = 1; s.y = 1; } }, (s) => s.x === 0 || s.y === 0],
+  g: [(s) => 0 <= s.x, (s) => loops(s, (t) => 0 < t.x, (t) => { t.x -= 2; }), (s) => s.x === 0],
+  h: [(s) => s.x !== s.y, (s) => loops(s, (t) => t.x !== t.y, (t) => { const tmp = t.x; t.x = t.y; t.y = tmp; }), () => false],
+};
+// triple a's x + y = 10 needs values beyond -3..3
+const wideXY: State[] = [];
+for (let x = -12; x <= 12; x++) for (let y = -12; y <= 12; y++) wideXY.push({ x, y, z: 0, lo: 0, hi: 0, done: false, visited: false });
+for (const [label, t] of Object.entries(MOCK_TRIPLES)) agree("mock-q3", label, validTriple(t, label === "a" ? wideXY : states()));
+
+// Q4: count the positive elements, over arrays of up to 3 values from -1..1.
+type VC = { a: number[]; n: number; i: number; count: number };
+const vcStates: VC[] = [];
+for (const a of arrays) for (let i = -1; i <= 4; i++) for (let count = -1; count <= 4; count++) vcStates.push({ a, n: a.length, i, count });
+const positives = (a: number[], r = a.length) => a.slice(0, r).filter((v) => 0 < v).length;
+const inN = (v: VC) => 0 <= v.i && v.i <= v.n;
+const COUNT: LoopSetup<VC> = {
+  statesAll: vcStates,
+  P: (v) => v.i === 0 && v.count === 0,
+  cond: (v) => v.i < v.n,
+  body: (v) => ({ ...v, count: 0 < v.a[v.i] ? v.count + 1 : v.count, i: v.i + 1 }),
+  Q: (v) => v.count === positives(v.a),
+};
+const COUNT_CANDIDATES: Candidates<VC> = {
+  a: (v) => inN(v) && 0 <= v.count && v.count <= v.i,
+  b: (v) => inN(v) && v.count === positives(v.a, v.i),
+  c: (v) => inN(v) && v.count === 1 + positives(v.a, v.i),
+  d: (v) => v.i === 0 && v.count === 0,
+};
+for (const [label, I] of Object.entries(COUNT_CANDIDATES)) agree("mock-q4", label, checks({ ...COUNT, I }).join(""));
+
+// Q5: every Line reachable in up to 7 calls of take and serve, against the tickets it should hold.
+type LineState = { issued: number; served: number; peak: number; tickets: number[] };
+const lines: LineState[] = [];
+const walkLine = (l: LineState, depth: number) => {
+  lines.push(l);
+  if (depth === 7) return;
+  const issued = l.issued + 1;
+  walkLine({ issued, served: l.served, peak: Math.max(l.peak, issued - l.served), tickets: [...l.tickets, issued] }, depth + 1);
+  walkLine(l.served < l.issued ? { ...l, served: l.served + 1, tickets: l.tickets.slice(1) } : l, depth + 1);
+};
+walkLine({ issued: 0, served: 0, peak: 0, tickets: [] }, 0);
+const LINE_CLAIMS: Record<string, (l: LineState) => boolean> = {
+  a: (l) => l.served <= l.issued,
+  b: (l) => l.peak === l.issued - l.served,
+  c: (l) => l.issued - l.served <= l.peak,
+  d: (l) => l.peak === l.issued,
+  e: (l) => l.peak <= l.issued,
+};
+for (const [label, claim] of Object.entries(LINE_CLAIMS)) agree("mock-q5", label, lines.every(claim) ? "T" : "F");
+const span = (from: number, to: number) => (from <= to ? [...Array(to - from + 1).keys()].map((k) => from + k) : []);
+const LINE_AFS: Record<string, (l: LineState) => number[]> = {
+  A: (l) => span(1, l.issued - l.served),
+  B: (l) => span(l.served, l.issued - 1),
+  C: (l) => span(l.served + 1, l.issued),
+  D: (l) => span(l.served + 1, l.issued).reverse(),
+};
+agree("mock-q5", "f", Object.keys(LINE_AFS).filter((k) => lines.every((l) => LINE_AFS[k](l).join() === l.tickets.join())).join(""));
+
+/* ------------------------------------------------ 5. the extra mock by brute force */
+// Q2: find, each spec as a precondition and the indexes it allows, over every list of up to 3 values from 1..3.
+type FindCall = { list: number[]; x: number };
+type FindSpec = { pre: (c: FindCall) => boolean; ok: (c: FindCall, r: number) => boolean };
+const findCalls: FindCall[] = [];
+for (const l of arrays) for (const x of [1, 2, 3]) findCalls.push({ list: l.map((v) => v + 2), x });
+const RESULTS = [-7, -2, -1, 0, 1, 2, 3];
+const occurs = (c: FindCall) => c.list.includes(c.x);
+const FIND: Record<string, FindSpec> = {
+  A: { pre: occurs, ok: (c, r) => c.list[r] === c.x },
+  B: { pre: () => true, ok: (c, r) => r === c.list.indexOf(c.x) },
+  C: { pre: occurs, ok: (c, r) => r === c.list.indexOf(c.x) },
+  D: { pre: () => true, ok: (c, r) => (occurs(c) ? 0 <= r && c.list[r] === c.x : r < 0) },
+};
+const findAtLeast = (s1: FindSpec, s2: FindSpec) => findCalls.every((c) => !s2.pre(c) || (s1.pre(c) && RESULTS.every((r) => !s1.ok(c, r) || s2.ok(c, r))));
+const findStrength = (a: string, b: string) => {
+  const ab = findAtLeast(FIND[a], FIND[b]), ba = findAtLeast(FIND[b], FIND[a]);
+  return ab && ba ? "same" : ab ? "S" : ba ? "W" : "I";
+};
+for (const [label, pair] of Object.entries({ a: "AB", b: "CA", c: "BC", d: "CD", e: "DA", f: "DB" })) agree("xmock-q2", label, findStrength(pair[0], pair[1]));
+
+// Q3: the triples.
+const XMOCK_TRIPLES: Record<string, Triple> = {
+  a: [(s) => s.x === s.y, (s) => { s.x += 1; s.y += 1; }, (s) => s.x === s.y],
+  b: [(s) => 0 < s.x, (s) => { s.y = s.x - 1; }, (s) => 0 < s.y],
+  c: [() => true, (s) => { s.z = s.x < s.y ? s.y : s.x; }, (s) => s.x <= s.z && s.y <= s.z],
+  d: [(s) => s.x === 0 || s.x === 1, (s) => { s.x = s.x === 0 ? 1 : 0; s.y = s.x; }, (s) => s.x + s.y === 1],
+  e: [(s) => s.x < 10, (s) => loops(s, (t) => t.x < 10, (t) => { t.x += 3; }), (s) => s.x === 10],
+  f: [() => true, (s) => loops(s, (t) => t.x !== 0, (t) => { t.x -= 1; }), (s) => s.x === 0],
+};
+for (const [label, t] of Object.entries(XMOCK_TRIPLES)) agree("xmock-q3", label, validTriple(t));
+
+// Q4: the largest element, over nonempty arrays of up to 4 values from -1..1, every i and every m from -2..5.
+type VM = { a: number[]; n: number; i: number; m: number };
+const vmStates: VM[] = [];
+for (const v of q4States) if (!v.sorted) for (let m = -2; m <= 5; m++) vmStates.push({ a: v.a, n: v.n, i: v.i, m });
+const largest = (a: number[], r = a.length) => Math.max(...a.slice(0, r));
+const in1 = (v: VM) => 1 <= v.i && v.i <= v.n;
+const MAX: LoopSetup<VM> = {
+  statesAll: vmStates,
+  P: (v) => v.i === 1 && v.m === v.a[0],
+  cond: (v) => v.i < v.n,
+  body: (v) => ({ ...v, m: v.m < v.a[v.i] ? v.a[v.i] : v.m, i: v.i + 1 }),
+  Q: (v) => v.m === largest(v.a),
+};
+const MAX_CANDIDATES: Candidates<VM> = {
+  a: (v) => in1(v) && v.m === largest(v.a, v.i),
+  b: (v) => in1(v) && v.a.slice(0, v.i).includes(v.m),
+  c: (v) => in1(v) && v.a.slice(0, v.i).every((x) => x <= v.m),
+  d: (v) => v.i === 1 && v.m === v.a[0],
+  e: (v) => in1(v) && v.m === largest(v.a),
+  f: (v) => 1 <= v.i && v.i < v.n && v.m === largest(v.a, v.i),
+};
+for (const [label, I] of Object.entries(MAX_CANDIDATES)) agree("xmock-q4", label, checks({ ...MAX, I }).join(""));
+
+// Q5: every BoundedQueue of capacity 1 to 3 reachable in up to 7 calls, against the queue it should hold.
+type BQ = { items: number[]; front: number; size: number; queue: number[] };
+const queues: BQ[] = [];
+const walkQueue = (q: BQ, depth: number) => {
+  queues.push(q);
+  if (depth === 7) return;
+  const len = q.items.length;
+  if (q.size < len) for (const x of [1, 2, 3]) {
+    const items = [...q.items];
+    items[(q.front + q.size) % len] = x;
+    walkQueue({ items, front: q.front, size: q.size + 1, queue: [...q.queue, x] }, depth + 1);
+  }
+  if (0 < q.size) walkQueue({ ...q, front: (q.front + 1) % len, size: q.size - 1, queue: q.queue.slice(1) }, depth + 1);
+};
+for (const capacity of [1, 2, 3]) walkQueue({ items: new Array(capacity).fill(0), front: 0, size: 0, queue: [] }, 0);
+const QUEUE_CLAIMS: Record<string, (q: BQ) => boolean> = {
+  a: (q) => 0 <= q.front && q.front < q.items.length,
+  b: (q) => 0 <= q.size && q.size <= q.items.length,
+  c: (q) => q.front + q.size <= q.items.length,
+  d: (q) => q.size !== 0 || q.front === 0,
+  e: (q) => q.front + q.size < 2 * q.items.length,
+};
+for (const [label, claim] of Object.entries(QUEUE_CLAIMS)) agree("xmock-q5", label, queues.every(claim) ? "T" : "F");
+const upTo = (k: number) => [...Array(k).keys()];
+const QUEUE_AFS: Record<string, (q: BQ) => number[]> = {
+  A: (q) => q.items.slice(0, q.size),
+  B: (q) => upTo(q.size).map((j) => q.items[(q.front + j) % q.items.length]),
+  C: (q) => upTo(q.size).map((j) => q.items[(q.front + q.size - 1 - j) % q.items.length]),
+  D: (q) => upTo(q.items.length).map((j) => q.items[(q.front + j) % q.items.length]),
+};
+agree("xmock-q5", "f", Object.keys(QUEUE_AFS).filter((k) => queues.every((q) => QUEUE_AFS[k](q).join() === q.queue.join())).join(""));
+
+// Q6: each overriding method as a precondition and the outcomes it allows. A subclass is a behavioral subtype when,
+// on every call Account allows, it allows the call and only outcomes Account allows, and every balance its own
+// methods can reach from a new account keeps Account's class-wide promise, balance >= 0.
+type Outcome = number | "throws";
+type AccountMethod = { pre: (balance: number, amount: number) => boolean; post: (balance: number, amount: number) => Outcome[] };
+const ACCOUNT: Record<string, AccountMethod> = {
+  deposit: { pre: (_b, a) => 0 < a, post: (b, a) => [b + a] },
+  withdraw: { pre: (b, a) => 0 < a && a <= b, post: (b, a) => [b - a] },
+};
+const OVERRIDES: Record<string, [method: string, AccountMethod]> = {
+  a: ["withdraw", { pre: (b, a) => 0 < a && a + 1 <= b, post: (b, a) => [b - a - 1] }],
+  b: ["withdraw", { pre: (_b, a) => 0 < a, post: (b, a) => [a <= b ? b - a : b] }],
+  c: ["deposit", { pre: (_b, a) => 0 < a && a <= 100, post: (b, a) => [b + a] }],
+  d: ["withdraw", { pre: (_b, a) => 0 < a, post: (b, a) => [a <= b ? b - a : "throws"] }],
+  e: ["deposit", { pre: (_b, a) => 0 < a, post: (b, a) => [b + a] }], // the log is new state Account cannot see
+  f: ["withdraw", { pre: (b, a) => 0 < a && a <= b + 100, post: (b, a) => [b - a] }],
+};
+const AMOUNTS = [-1, 0, 1, 2, 3, 5, 50, 150];
+for (const [label, [name, sub]] of Object.entries(OVERRIDES)) {
+  const sup = ACCOUNT[name];
+  let ok = true;
+  for (let b = 0; b <= 8; b++) for (const a of AMOUNTS) {
+    if (sup.pre(b, a) && (!sub.pre(b, a) || !sub.post(b, a).every((o) => sup.post(b, a).includes(o)))) ok = false;
+  }
+  const methods = Object.values({ ...ACCOUNT, [name]: sub });
+  const seen = new Set([0]);
+  for (const todo = [0]; todo.length;) {
+    const b = todo.pop()!;
+    if (b < 0) ok = false;
+    for (const m of methods) for (const a of AMOUNTS) if (m.pre(b, a)) for (const o of m.post(b, a)) {
+      if (o !== "throws" && o < 400 && !seen.has(o)) { seen.add(o); todo.push(o); }
+    }
+  }
+  agree("xmock-q6", label, yn(ok));
+}
+
+// Q7: every interval with ends in -3..3, each made twice, as two objects with their own identity hash codes.
+type Iv = { lo: number; hi: number; identity: number };
+const intervals: Iv[] = [];
+for (let lo = -3; lo <= 3; lo++) for (let hi = lo; hi <= 3; hi++) for (let k = 0; k < 2; k++) intervals.push({ lo, hi, identity: intervals.length });
+const IV_EQ: ((p: Iv, q: Iv) => boolean)[] = [
+  (p, q) => p.lo === q.lo && p.hi === q.hi,
+  (p, q) => p.hi - p.lo === q.hi - q.lo,
+  (p, q) => p.lo + p.hi === q.lo + q.hi,
+];
+const IV_HASHES: Record<string, (p: Iv) => number> = {
+  a: (p) => p.hi - p.lo,
+  b: (p) => p.lo + p.hi,
+  c: (p) => (p.hi - p.lo) % 2,
+  d: (p) => p.identity,
+};
+for (const [label, h] of Object.entries(IV_HASHES)) {
+  agree("xmock-q7", label, IV_EQ.map((eq) => yn(intervals.every((p) => intervals.every((q) => !eq(p, q) || h(p) === h(q))))).join(""));
+}
+
+// Q8: evenDigitSum, traced; allowed inputs are 0 <= n.
+function traceEvenDigits([n0]: number[]) {
+  const hit = new Set<string>(["stmt int s = 0", "stmt return s"]);
+  let n = n0, passes = 0;
+  while (true) {
+    if (!(n > 0)) { hit.add("branch while false"); break; }
+    hit.add("branch while true"); passes++;
+    const d = n % 10; hit.add("stmt int d = n % 10");
+    if (d % 2 === 0) { hit.add("branch if true"); hit.add("stmt s = s + d"); } else hit.add("branch if false");
+    n = Math.trunc(n / 10); hit.add("stmt n = n / 10");
+  }
+  hit.add(loopCount(passes));
+  return hit;
+}
+const digitInputs = upTo(5001).map((n) => [n]);
+const EVEN_SUITES: Record<string, number[]> = { a: [0, 12, 35], b: [0, 8, 46], c: [5, 13], d: [0, 3, 2, 31] };
+for (const [label, suite] of Object.entries(EVEN_SUITES)) agree("xmock-q8", label, coverage(traceEvenDigits, digitInputs, suite.map((n) => [n])));
+
+const fromCourse = official.size - (examItems.get(EXTRA_MOCK.name) ?? 0);
+console.log(`${fromCourse} items' keys match the course's answers: the practice units, the 26au midterm's official key (${examItems.get(MIDTERM.name)} items) and the mock's key (${examItems.get(MOCK.name)} items)`);
+console.log(`brute force agrees with every key it rechecks: the 26au midterm ${bruteChecked.get("exam")} items, the course's mock ${bruteChecked.get("mock")}, the extra mock ${bruteChecked.get("xmock")} of its ${examItems.get(EXTRA_MOCK.name)}`);
+console.log(`${triplesChecked} Hoare triples and ${loopChecks} loop candidates of the practice units rechecked by brute force`);
 if (failures) { console.log(`${failures} failure(s)`); process.exit(1); }
 console.log("all good");

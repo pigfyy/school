@@ -1,12 +1,16 @@
-// Builds site/cse331/midterm/index.html from this quarter's midterm (exam.ts) and the course's six official practice
-// units. A practice item's boxes and key come from the unit's own answer table; its worked answer becomes the solution.
+// Builds site/cse331/midterm/index.html from three exams (this quarter's midterm in exam.ts, the course's mock in
+// mock.ts, a new mock in extra-mock.ts) and the course's six official practice units. A practice item's boxes and key come from the unit's own answer table; its worked answer becomes the solution.
 // Run: bun checks/cse331/midterm/build.ts
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, UNITS, parseUnit } from "./units.ts";
 import type { Item, Question, Unit } from "./units.ts";
-import { EXAM, EXAM_URL, KEY_URL } from "./exam.ts";
-import type { ExamItem, ExamPage, ExamPart } from "./exam.ts";
+import { MIDTERM } from "./exam.ts";
+import { MOCK } from "./mock.ts";
+import { EXTRA_MOCK } from "./extra-mock.ts";
+import type { Exam, ExamItem, ExamPage, ExamPart } from "./exam.ts";
+
+const EXAMS = [MIDTERM, MOCK, EXTRA_MOCK];
 
 const COURSE_URL = "https://courses.cs.washington.edu/courses/cse331/26au/practice";
 
@@ -256,7 +260,7 @@ function practicePage(unit: Unit, q: Question, qCount: number) {
   });
 }
 
-/* ---------------------------------------------------------------- this quarter's midterm */
+/* ---------------------------------------------------------------- the exams */
 const examName = (p: ExamPage) => (p.q === "ec" ? "Extra credit" : `Q${p.q}`);
 
 function examTask(page: ExamPage, part: ExamPart, item: ExamItem) {
@@ -274,16 +278,18 @@ function examTask(page: ExamPage, part: ExamPart, item: ExamItem) {
   });
 }
 
-function examPage(p: ExamPage) {
-  const where = p.q === "ec" ? "26au midterm · extra credit" : `26au midterm · question ${p.q} of 8`;
+const graded = (e: Exam) => e.pages.filter((p) => p.q !== "ec").flatMap((p) => p.parts.flatMap((part) => part.items));
+
+function examPage(e: Exam, p: ExamPage) {
+  const where = p.q === "ec" ? "extra credit" : `question ${p.q} of ${e.pages.filter((x) => x.q !== "ec").length}`;
   return pageHtml({
     id: p.id,
-    dataTitle: `26au midterm ${examName(p)}: ${p.title}`,
-    where: `${where} · ${p.points} · ${link(EXAM_URL, "the exam")} · ${link(KEY_URL, "the key")}`,
+    dataTitle: `${e.name} ${examName(p)}: ${p.title}`,
+    where: [`${e.name} · ${where}`, p.points, ...e.links.map(([text, url]) => link(url, text))].join(" · "),
     h1: p.title,
-    lede: p.q === "ec"
-      ? "This quarter's midterm, in its own wording. Write each answer, then open the solution: the official answer and how the points were given."
-      : "This quarter's midterm, in its own wording. Pick an answer and it's checked at once. Solution opens the official key's worked answer.",
+    lede: `${e.about} ${p.q === "ec"
+      ? "Write each answer, then open the solution: the official answer and how the points were given."
+      : `Pick an answer and it's checked at once. Solution opens ${e.solution}.`}`,
     listing: p.listing ? md(p.listing) : null,
     blocks: p.parts.flatMap((part) => [intro(md(part.intro)), ...part.items.map((it) => examTask(p, part, it))]),
   });
@@ -292,30 +298,40 @@ function examPage(p: ExamPage) {
 /* ---------------------------------------------------------------- the whole page */
 const units = UNITS.map((u) => ({ ...u, questions: parseUnit(u) }));
 const count = units.reduce((n, u) => n + u.questions.reduce((m, q) => m + q.items.length, 0), 0);
-const graded = EXAM.filter((p) => p.q !== "ec").flatMap((p) => p.parts.flatMap((part) => part.items));
-
-const examRail = `    <div>
-      <h2>26au midterm</h2>
+const examRails = EXAMS.map((e) => `    <div>
+      <h2>${e.name}</h2>
       <ol class="modules">
-${EXAM.map((p) => `        <li><a href="#${p.id}">${examName(p)}: ${esc(p.title)}</a></li>`).join("\n")}
+${e.pages.map((p) => `        <li><a href="#${p.id}">${examName(p)}: ${esc(p.title)}</a></li>`).join("\n")}
       </ol>
-    </div>`;
-const rail = [examRail, ...units.map((u) => `    <div>
+    </div>`);
+const rail = [...examRails, ...units.map((u) => `    <div>
       <h2>${u.title}</h2>
       <ol class="modules">
 ${u.questions.map((q) => `        <li><a href="#${u.id}-q${q.n}">Q${q.n}: ${qTitle(q)}</a></li>`).join("\n")}
       </ol>
     </div>`)].join("\n");
 
+const EXAM_CARDS: [verb: string, blurb: string][] = [
+  ["Take it", "All eight questions as they were printed: true or false, spec strength, Hoare triples, loop checks, a list kept in a map, souptyping, hash codes and test coverage."],
+  ["Then", "The course's mock, posted the week before: spec strength, coverage, Hoare triples, loop checks, a deli line's RI and AF, polygons, and a polyline's equals."],
+  ["More", "A new exam in the same eight-question format, with new code in every question. Its keys are checked by brute force."],
+];
+const examCards = EXAMS.map((e, i) => {
+  const ec = e.pages.some((p) => p.q === "ec") ? " + extra credit" : "";
+  return `    <a class="day" href="#${e.pages[0].id}"><strong>${EXAM_CARDS[i][0]}</strong><span>${e.name} · ${graded(e).length} items${ec}</span><span>${EXAM_CARDS[i][1]}</span></a>`;
+}).join("\n");
+const examCount = EXAMS.reduce((n, e) => n + graded(e).length, 0);
+
 const cards = units.map((u, i) => `    <a class="day" href="#${u.id}-q1"><strong>${i < 2 ? "Start here" : i < 5 ? "Next" : "Then"}</strong><span>${u.title} · ${u.questions.reduce((m, q) => m + q.items.length, 0)} items</span><span>${BLURB[u.id]}</span></a>`).join("\n");
 
 const html = `<!doctype html>
 <!--
-  CSE 331 (26au) · midterm practice. Built by checks/cse331/midterm/build.ts from this quarter's midterm and its key
-  (checks/cse331/midterm/exam.ts, from materials/cse331/midterm/actual/) and the course's six official practice units
+  CSE 331 (26au) · midterm practice. Built by checks/cse331/midterm/build.ts from three exams (this quarter's midterm
+  and its key in exam.ts, the course's mock in mock.ts, a new mock in extra-mock.ts; sources in
+  materials/cse331/midterm/actual/ and mock/) and the course's six official practice units
   (materials/cse331/midterm/practice/*.html). URLs are in materials/cse331/midterm/sources.json. Don't edit by hand:
-  change build.ts or exam.ts and rerun build.ts. verify.ts checks every key against the course's answers and rechecks
-  the computable ones by brute force.
+  change build.ts or the exam files and rerun build.ts. verify.ts checks every key against the course's answers and
+  rechecks the computable ones by brute force.
 -->
 <html lang="en">
 <head>
@@ -335,7 +351,7 @@ const html = `<!doctype html>
 
 <nav class="rail" aria-label="Midterm practice">
   <div class="rail-top">
-    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · midterm</span>Midterm practice<small>the real exam and six practice units</small></a>
+    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · midterm</span>Midterm practice<small>three exams and six practice units</small></a>
     <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
   </div>
   <div class="rail-body" id="rail-body">
@@ -356,7 +372,7 @@ ${rail}
   <div class="hero">
     <p class="kicker">Midterm · <span data-date="2026-11-13" data-plain>Fri Nov 13</span></p>
     <h1>Midterm <em>practice</em></h1>
-    <p class="lede">This quarter's midterm with its official key, ${graded.length} items, and the course's six official practice units, ${count} more in the exam's format. Pick an answer in each box, check it, and open the official worked answer.</p>
+    <p class="lede">This quarter's midterm with its official key, the course's mock midterm, and a new mock in the same format: ${examCount} items. Then the course's six official practice units, ${count} more in the exam's format. Pick an answer in each box, check it, and open the worked answer.</p>
   </div>
 
   <h2>The exam</h2>
@@ -368,9 +384,9 @@ ${rail}
   </table>
   </div>
 
-  <h2>The real exam</h2>
+  <h2>The exams</h2>
   <div class="week">
-    <a class="day" href="#${EXAM[0].id}"><strong>Take it</strong><span>26au midterm · ${graded.length} items + extra credit</span><span>All eight questions as they were printed: true or false, spec strength, Hoare triples, loop checks, a list kept in a map, souptyping, hash codes and test coverage.</span></a>
+${examCards}
   </div>
 
   <h2>The practice units</h2>
@@ -380,15 +396,15 @@ ${cards}
 
   <h2>How these pages work</h2>
   <div class="prose"><ul>
-    <li>Each page is one question from the exam or from the course's practice page, in the course's wording. The answer boxes are the exam's boxes: T or F, Y or N, S, W or I, or a letter.</li>
-    <li>Each box is checked as soon as you pick. Solution opens the course's own worked answer, ending with the key. The practice pages have hints above their items; the exam has none.</li>
+    <li>Each page is one question from an exam or from the course's practice page. The real exam and the course's mock keep the course's wording; the new mock is written for this site in the same style. The answer boxes are the exam's boxes: T or F, Y or N, S, W or I, or a letter.</li>
+    <li>Each box is checked as soon as you pick. Solution opens the worked answer, ending with the key. The practice pages have hints above their items; the exams have none.</li>
     <li>On a wide screen the code stays beside the items. On a narrow one, the Code button brings it back once it scrolls away.</li>
     <li>Subtyping practice and the exam's extra credit ask for written answers. Write yours in its box, open the solution, and mark how it went.</li>
     <li>Your answers save to your account like every other week's.</li>
   </ul></div>
 </section>
 
-${EXAM.map(examPage).join("\n\n")}
+${EXAMS.flatMap((e) => e.pages.map((p) => examPage(e, p))).join("\n\n")}
 
 ${units.flatMap((u) => u.questions.map((q) => practicePage(u, q, u.questions.length))).join("\n\n")}
 
@@ -406,4 +422,4 @@ ${units.flatMap((u) => u.questions.map((q) => practicePage(u, q, u.questions.len
 `;
 
 writeFileSync(join(ROOT, "site/cse331/midterm/index.html"), html);
-console.log(`wrote site/cse331/midterm/index.html: the 26au midterm (${graded.length} items), ${units.length} units (${count} items)`);
+console.log(`wrote site/cse331/midterm/index.html: ${EXAMS.map((e) => `${e.name} (${graded(e).length} items)`).join(", ")}, ${units.length} units (${count} items)`);
