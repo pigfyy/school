@@ -220,7 +220,7 @@ static long collatz(long n, int steps) {
 For each triple, write in its box:
 - **T** if the triple is valid
 - **F** if it is not`,
-      boxes: [{ label: "Valid?", options: { T: "T, valid", F: "F, not valid" } }],
+      boxes: [{ label: "Valid?", options: { T: "T, valid", F: "F, not valid" } }], work: true,
       items: [
         { label: "a", heading: "Hoare triple", key: "F",
           prompt: `~~~
@@ -924,5 +924,5 @@ export const MOCK: Exam = {
   solution: "the course's worked answer",
   links: [],
   pages: PAGES,
-  submitAtEnd: true,
+  submit: "page",
 };

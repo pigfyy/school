@@ -1,117 +1,139 @@
-/* CSE 331 midterm tab: the two mock exams are taken like an exam.
-   build.ts marks their pages (section[data-exam], data-exam-name) and holds every question (core's data-hold): a pick
-   is saved to the account but not graded, and Solution stays hidden. Submit grades the whole exam at once. Each
-   question is checked, gets an exam-submit event { exam, sitting, correct } (correct is null when left blank), and
-   examSubmitted = the sitting's time. A submitted exam's questions are released, so they show right or wrong and
-   Solution opens. Retake clears the answers, keeping the "Not sure" notes and the history, and holds them again.
-   Each exam page's .exam-bar shows progress and Submit, then the score by question and every earlier sitting. */
+/* CSE 331 midterm tab: the exams are taken like exams.
+   build.ts marks each exam page (section[data-exam], data-exam-name, data-submit) and holds every question on it
+   (core's data-hold): a pick is saved to the account but not graded, and Solution stays hidden. data-submit says what
+   one Submit covers: "page" (the mocks, one question page at a time) or "exam" (the real exam, all of it at once).
+   Submit checks each question in its group, gives it an exam-submit event { exam: the group's key, sitting, correct }
+   (correct is null when left blank), and sets examSubmitted to the sitting's time. A submitted group's questions are
+   released, so they show right or wrong and Solution opens. Retake clears them, keeping "Not sure" notes and history,
+   and holds them again. Each page's .exam-bar shows the group's progress and Submit, then its score and every
+   earlier sitting; on a mock it also shows the whole mock's running score. */
 import type { StudyApi } from "../../core/app.ts";
 import type { ItemRecord } from "../../core/store.ts";
 
+/** Questions submitted together: one page of a mock, or a whole exam. key tags their exam-submit events. */
+type Group = { key: string; exam: string; label: string; pages: HTMLElement[]; ids: string[] };
 type Sitting = { at: string; right: Map<string, boolean | null> }; // task id -> right, wrong (false), blank (null)
-
-window.WEEK = {
-  widgets(api: StudyApi) {
-    const exams = new Set(api.$$(".page[data-exam]").map((p) => p.dataset.exam!));
-    exams.forEach((exam) => wireExam(api, exam));
-  },
-};
 
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const answered = (r: ItemRecord | null) => Object.values(r?.parts ?? {}).some((p) => p.raw.trim() !== "");
 
-function wireExam({ $$, el, store, ITEMS, refreshCounts, toast }: StudyApi, exam: string) {
-  const pages = $$(`.page[data-exam="${exam}"]`);
-  const name = pages[0].dataset.examName!;
-  const byPage = pages.map((page) => ({ page, ids: $$(".task[data-id]", page).map((t) => t.dataset.id!) }));
-  const ids = byPage.flatMap((p) => p.ids);
-  const taskOf = (id: string) => document.querySelector<HTMLElement>(`.task[data-id="${CSS.escape(id)}"]`)!;
-
-  // Every submit of this exam, newest first, read from the questions' exam-submit events.
-  function sittings(): Sitting[] {
-    const all = new Map<string, Sitting>();
-    for (const id of ids) for (const e of store.get(id)?.events ?? []) {
-      if (e.type !== "exam-submit" || e.exam !== exam || typeof e.sitting !== "string") continue;
-      if (!all.has(e.sitting)) all.set(e.sitting, { at: e.sitting, right: new Map() });
-      all.get(e.sitting)!.right.set(id, typeof e.correct === "boolean" ? e.correct : null);
+window.WEEK = {
+  widgets({ $$, el, store, ITEMS, refreshCounts, toast }: StudyApi) {
+    const idsOf = (page: HTMLElement) => $$(".task[data-id]", page).map((t) => t.dataset.id!);
+    const qOf = (page: HTMLElement) => `Q${page.dataset.title!.match(/ Q(\d+):/)![1]}`;
+    const groups: Group[] = [];
+    for (const exam of new Set($$(".page[data-exam]").map((p) => p.dataset.exam!))) {
+      const pages = $$(`.page[data-exam="${exam}"]`);
+      if (pages[0].dataset.submit === "page") pages.forEach((page) => groups.push({ key: page.id, exam, label: qOf(page), pages: [page], ids: idsOf(page) }));
+      else groups.push({ key: exam, exam, label: "the exam", pages, ids: pages.flatMap(idsOf) });
     }
-    return [...all.values()].sort((a, b) => (a.at < b.at ? 1 : -1));
-  }
-  // The sitting this exam is in now: the latest examSubmitted, or null while it is being taken.
-  const current = () => ids.map((id) => store.get(id)?.examSubmitted ?? "").sort().pop() || null;
-  const score = (s: Sitting, which = ids) => which.filter((id) => s.right.get(id) === true).length;
+    const taskOf = (id: string) => document.querySelector<HTMLElement>(`.task[data-id="${CSS.escape(id)}"]`)!;
 
-  function submit() {
-    const done = ids.filter((id) => answered(store.get(id))).length;
-    const blank = ids.length - done;
-    if (!confirm(`Submit the ${name}? You answered ${done} of ${ids.length}.${blank ? ` The ${blank} left blank count as wrong.` : ""}`)) return;
-    const sitting = new Date().toISOString();
-    for (const id of ids) {
-      taskOf(id).removeAttribute("data-hold");
-      const tried = answered(store.get(id));
-      if (tried) ITEMS.get(id)!.check!();
-      const r = store.get(id);
-      store.event(id, "problem", "exam-submit", { exam, sitting, correct: tried ? r?.result === "right" : null });
-      store.put(id, "problem", { ...store.get(id), examSubmitted: sitting });
-      ITEMS.get(id)!.restore();
+    // Every submit of a group, newest first, read from its questions' exam-submit events.
+    function sittings(g: Group): Sitting[] {
+      const all = new Map<string, Sitting>();
+      for (const id of g.ids) for (const e of store.get(id)?.events ?? []) {
+        if (e.type !== "exam-submit" || e.exam !== g.key || typeof e.sitting !== "string") continue;
+        if (!all.has(e.sitting)) all.set(e.sitting, { at: e.sitting, right: new Map() });
+        all.get(e.sitting)!.right.set(id, typeof e.correct === "boolean" ? e.correct : null);
+      }
+      return [...all.values()].sort((a, b) => (a.at < b.at ? 1 : -1));
     }
+    // The sitting a group is in now: its latest examSubmitted, or null while it is being taken.
+    const current = (g: Group) => {
+      const at = g.ids.map((id) => store.get(id)?.examSubmitted ?? "").sort().pop() || null;
+      return at ? sittings(g).find((s) => s.at === at) ?? null : null;
+    };
+    const right = (s: Sitting, ids: string[]) => ids.filter((id) => s.right.get(id) === true).length;
+    const done = (g: Group) => g.ids.filter((id) => answered(store.get(id))).length;
+
+    function submit(g: Group) {
+      const blank = g.ids.length - done(g);
+      const what = g.label === "the exam" ? `the ${g.pages[0].dataset.examName}` : g.label;
+      if (!confirm(`Submit ${what}? You answered ${done(g)} of ${g.ids.length}.${blank ? ` The ${blank} left blank count as wrong.` : ""}`)) return;
+      const sitting = new Date().toISOString();
+      for (const id of g.ids) {
+        taskOf(id).removeAttribute("data-hold");
+        const tried = answered(store.get(id));
+        if (tried) ITEMS.get(id)!.check!();
+        store.event(id, "problem", "exam-submit", { exam: g.key, sitting, correct: tried ? store.get(id)?.result === "right" : null });
+        store.put(id, "problem", { ...store.get(id), examSubmitted: sitting });
+        ITEMS.get(id)!.restore();
+      }
+      paint();
+      toast(`Submitted ${g.label === "the exam" ? "the exam" : g.label}: ${right(current(g)!, g.ids)} of ${g.ids.length} right.`, "info");
+    }
+
+    function retake(g: Group) {
+      if (!confirm(`Clear your answers to ${g.label} and take it again? Your "Not sure" notes and every past score stay.`)) return;
+      for (const id of g.ids) store.clear(id);
+      paint();
+    }
+
+    // On a mock, the score of every page submitted so far.
+    function mockSoFar(exam: string) {
+      const mine = groups.filter((g) => g.exam === exam);
+      let got = 0, of = 0, submitted = 0;
+      const items = mine.map((g) => {
+        const s = current(g);
+        if (s) { got += right(s, g.ids); of += g.ids.length; submitted++; }
+        return el("li", { class: s ? (right(s, g.ids) === g.ids.length ? "ok" : "bad") : "open" }, el("a", { href: `#${g.key}`, text: g.label }), ` ${s ? `${right(s, g.ids)}/${g.ids.length}` : "–"}`);
+      });
+      return [el("p", { class: "exam-earlier", text: of ? `This mock so far: ${got} of ${of} right, ${submitted} of ${mine.length} questions submitted.` : "This mock so far: no question submitted yet." }), el("ul", { class: "exam-scores" }, ...items)];
+    }
+
+    function bar(g: Group, page: HTMLElement) {
+      const now = current(g), all = sittings(g);
+      const whole = g.label === "the exam";
+      const out: (HTMLElement | null)[] = [];
+      if (!now) {
+        const btn = el("button", { class: "btn primary", type: "button", text: whole ? "Submit the exam" : `Submit ${g.label}` });
+        btn.addEventListener("click", () => submit(g));
+        out.push(
+          el("p", {}, el("strong", { text: "Exam mode. " }), whole
+            ? `Nothing is checked until you submit the whole exam. ${done(g)} of ${g.ids.length} questions answered across the ${g.pages.length} pages.`
+            : `Nothing is checked until you submit this question. ${done(g)} of ${g.ids.length} answered.`),
+          el("div", { class: "row" }, btn),
+        );
+      } else {
+        const got = right(now, g.ids);
+        const unsure = g.ids.filter((id) => store.get(id)?.unsure != null);
+        const again = el("button", { class: "btn", type: "button", text: whole ? "Retake the exam" : `Retake ${g.label}` });
+        again.addEventListener("click", () => retake(g));
+        const earlier = all.filter((s) => s.at !== now.at);
+        out.push(
+          el("p", {}, el("strong", { text: `Submitted ${when(now.at)}: ${got} of ${g.ids.length} right (${Math.round((100 * got) / g.ids.length)}%).` }), " Red answers are wrong; Solution explains each one."),
+          whole ? el("ul", { class: "exam-scores" }, ...g.pages.map((p) => {
+            const n = right(now, idsOf(p)), of = idsOf(p).length;
+            return el("li", { class: n === of ? "ok" : "bad" }, el("a", { href: `#${p.id}`, text: qOf(p) }), ` ${n}/${of}`);
+          })) : null,
+          unsure.length ? el("p", { text: `You marked ${unsure.length} not sure, and got ${unsure.filter((id) => now.right.get(id) === true).length} of those right.` }) : null,
+          earlier.length ? el("p", { class: "exam-earlier", text: `Earlier sittings: ${earlier.map((s) => `${when(s.at)}, ${right(s, g.ids)}/${g.ids.length}`).join(" · ")}` }) : null,
+          el("div", { class: "row" }, again),
+        );
+      }
+      if (!whole) out.push(...mockSoFar(g.exam));
+      page.querySelector(".exam-bar")!.replaceChildren(...out.filter((n) => n !== null));
+    }
+
+    // Hold or release every question to match the saved state, then draw each page's bar.
+    function paint() {
+      for (const g of groups) {
+        const hold = current(g) === null;
+        for (const id of g.ids) {
+          const task = taskOf(id);
+          if (task.hasAttribute("data-hold") === hold) continue;
+          task.toggleAttribute("data-hold", hold);
+          ITEMS.get(id)!.restore();
+        }
+        g.pages.forEach((page) => bar(g, page));
+      }
+      refreshCounts();
+    }
+
+    // Answers typed on another device arrive after boot; core restores every item then, so the exams repaint with them.
+    ITEMS.set("exam-bars", { restore: paint });
+    for (const page of $$(".page[data-exam]")) page.addEventListener("click", (e) => { if ((e.target as Element).closest(".choice-btns, .unsure-btn")) queueMicrotask(paint); });
     paint();
-    const s = sittings()[0];
-    toast(`Submitted: ${score(s)} of ${ids.length} right.`, "info");
-  }
-
-  function retake() {
-    if (!confirm(`Clear your answers to the ${name} and take it again? Your "Not sure" notes and every past score stay.`)) return;
-    for (const id of ids) store.clear(id);
-    paint();
-  }
-
-  // Hold or release every question to match the saved state, then draw each page's bar.
-  function paint() {
-    const at = current();
-    for (const id of ids) {
-      const task = taskOf(id);
-      if (task.hasAttribute("data-hold") === (at === null)) continue;
-      task.toggleAttribute("data-hold", at === null);
-      ITEMS.get(id)!.restore();
-    }
-    const all = sittings();
-    const now = at ? all.find((s) => s.at === at) ?? null : null;
-    $$(`.exam-bar[data-exam="${exam}"]`).forEach((bar) => bar.replaceChildren(...(now ? results(now, all) : taking())));
-    refreshCounts();
-  }
-
-  function taking() {
-    const done = ids.filter((id) => answered(store.get(id))).length;
-    const btn = el("button", { class: "btn primary", type: "button", text: "Submit the exam" });
-    btn.addEventListener("click", submit);
-    return [
-      el("p", {}, el("strong", { text: "Exam mode. " }), `Nothing is checked until you submit. ${done} of ${ids.length} questions answered across the ${pages.length} pages.`),
-      el("div", { class: "row" }, btn),
-    ];
-  }
-
-  function results(now: Sitting, all: Sitting[]) {
-    const right = score(now);
-    const unsure = ids.filter((id) => store.get(id)?.unsure != null);
-    const list = el("ul", { class: "exam-scores" }, ...byPage.map(({ page, ids: mine }) => {
-      const n = score(now, mine);
-      return el("li", { class: n === mine.length ? "ok" : "bad" }, el("a", { href: `#${page.id}`, text: `Q${pages.indexOf(page) + 1}` }), ` ${n}/${mine.length}`);
-    }));
-    const again = el("button", { class: "btn", type: "button", text: "Retake" });
-    again.addEventListener("click", retake);
-    const earlier = all.filter((s) => s !== now);
-    return [
-      el("p", {}, el("strong", { text: `Submitted ${when(now.at)}: ${right} of ${ids.length} right (${Math.round((100 * right) / ids.length)}%).` }), " Red answers are wrong; Solution explains each one."),
-      list,
-      unsure.length ? el("p", { text: `You marked ${unsure.length} not sure, and got ${unsure.filter((id) => now.right.get(id) === true).length} of those right.` }) : null,
-      earlier.length ? el("p", { class: "exam-earlier", text: `Earlier sittings: ${earlier.map((s) => `${when(s.at)}, ${score(s)}/${ids.length}`).join(" · ")}` }) : null,
-      el("div", { class: "row" }, again),
-    ].filter((n) => n !== null);
-  }
-
-  // Answers typed on another device arrive after boot; core restores every item then, so this exam repaints with them.
-  ITEMS.set(`exam:${exam}`, { restore: paint });
-  for (const page of pages) page.addEventListener("click", (e) => { if ((e.target as Element).closest(".choice-btns, .unsure-btn")) queueMicrotask(paint); });
-  paint();
-}
+  },
+};

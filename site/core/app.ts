@@ -25,6 +25,7 @@
      article.task[data-hold]       an exam question held until the exam is submitted: a pick or an Enter is saved,
                                    not graded; right and wrong stay hidden, and so does Solution. A week's script
                                    removes data-hold and calls ITEMS.get(id).check() to grade it.
+     article.task[data-work]       a compact item that keeps its "Your work" box (and its "Put the code in my work")
      article.task[data-compact]    a short item (a claim and its buttons): no work box or Clear, its Solution opens
                                    every step at once. Put the hints it shares with its neighbors once, above them
      .sheet > .sheet-ref + .sheet-items
@@ -914,7 +915,7 @@ function buildTask(task: HTMLElement) {
   const proof = parts.some((p) => p.template);
   const scratch = proof ? el("details", { class: "scratch" }, el("summary", { text: "Scratch paper" }), codeBtn, editor.box, preview.box) : null;
   if (proof) work.setAttribute("aria-label", "Scratch paper");
-  else if (!compact) myWork.append(el("div", { class: "work-head" }, el("label", { class: "work-label", for: workId, text: "Your work" }), codeBtn), editor.box, preview.box);
+  else if (!compact || task.hasAttribute("data-work")) myWork.append(el("div", { class: "work-head" }, el("label", { class: "work-label", for: workId, text: "Your work" }), codeBtn), editor.box, preview.box);
   work.addEventListener("input", () => { store.put(id, "problem", { ...get(), title, work: work.value }); render(); });
   // What the student wrote in a part: an untouched proof skeleton counts as nothing.
   const written = (p: Part) => { const v = inputs[parts.indexOf(p)].value; return v === p.template ? "" : v; };

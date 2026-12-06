@@ -126,8 +126,10 @@ for (const wk of weeks) {
         const after = await page.$eval(`[data-id="${tid}"]`, (t) => [t.querySelector(".unsure-btn")!.getAttribute("aria-pressed"), t.querySelector<HTMLTextAreaElement>(".unsure-why")!.value, t.querySelector<HTMLElement>(".unsure-box")!.hidden]);
         if (after.join() !== "true,mixed up the two rules,false") fail(`${wk}: "Not sure" not restored after reload (${after.join()})`);
       }
-      // An exam taken as a whole: a pick is not graded until Submit; Submit grades it and survives a reload; Retake holds it again
-      const examPage = await page.$eval(".page[data-exam]", (p) => p.id).catch(() => null);
+      // An exam's questions: a pick is not graded until Submit; Submit grades it and survives a reload; Retake holds it again
+      // (once for an exam submitted as a whole, once for one submitted a page at a time)
+      for (const mode of ["exam", "page"]) {
+      const examPage = await page.$eval(`.page[data-submit="${mode}"]`, (p) => p.id).catch(() => null);
       if (examPage) {
         await page.evaluate(() => localStorage.clear());
         await page.reload(); await page.waitForSelector("html[data-ready]");
@@ -143,7 +145,8 @@ for (const wk of weeks) {
         if (after.hold || !after.graded || !after.sol || !/Submitted .*right/.test(after.bar ?? "")) fail(`${wk}#${examPage}: after Submit and a reload the exam is not graded (${JSON.stringify(after)})`);
         await page.click(`#${examPage} .exam-bar button:not(.primary)`);
         const again = await state();
-        if (!again.hold || again.graded || !/Exam mode/.test(again.bar ?? "") ) fail(`${wk}#${examPage}: Retake did not hold the exam again (${JSON.stringify(again)})`);
+        if (!again.hold || again.graded || !/Exam mode/.test(again.bar ?? "")) fail(`${wk}#${examPage}: Retake did not hold the exam again (${JSON.stringify(again)})`);
+      }
       }
       console.log(`  ${right.length} items answered right and wrong; ${ids.length} pages`);
     }

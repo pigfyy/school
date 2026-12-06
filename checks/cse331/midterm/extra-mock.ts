@@ -156,7 +156,7 @@ Spec D
 For each triple, write in its box:
 - **T** if the triple is valid
 - **F** if it is not`,
-      boxes: [{ label: "Valid?", options: { T: "T, valid", F: "F, not valid" } }],
+      boxes: [{ label: "Valid?", options: { T: "T, valid", F: "F, not valid" } }], work: true,
       items: [
         { label: "a", heading: "Hoare triple", key: "T",
           prompt: `~~~
@@ -601,8 +601,9 @@ public class CappedAccount extends Account {
 public class StrictAccount extends Account {
     /** @requires 0 < amount
      * @modifies this
-     * @effects getBalance() = getBalance_0 - amount
-     * @throws IllegalArgumentException if getBalance() < amount,
+     * @effects if amount <= getBalance_0, getBalance() =
+     *     getBalance_0 - amount
+     * @throws IllegalArgumentException if getBalance_0 < amount,
      *     leaving the balance unchanged
      */
     public void withdraw(int amount) { ... }
@@ -805,5 +806,5 @@ export const EXTRA_MOCK: Exam = {
   solution: "a worked answer",
   links: [],
   pages: PAGES,
-  submitAtEnd: true,
+  submit: "page",
 };

@@ -13,13 +13,15 @@ export const KEY_URL = "https://courses.cs.washington.edu/courses/cse331/26au/ex
 export type Box = { label: string; options: Record<string, string> };
 /** A lettered item. key holds one letter per box (written items have none); steps are the key's worked answer. */
 export type ExamItem = { label: string; heading: string; prompt?: string; key: string; summary: string; steps: string[] };
-/** Items that share boxes and the instructions above them. written: a free answer marked against the solution. */
-export type ExamPart = { intro: string; boxes: Box[]; written?: boolean; items: ExamItem[] };
+/** Items that share boxes and the instructions above them. written: a free answer marked against the solution.
+ *  work: each item keeps a "Your work" box, with a button that copies its code in (Hoare triples). */
+export type ExamPart = { intro: string; boxes: Box[]; written?: boolean; work?: boolean; items: ExamItem[] };
 /** One page of the site: a question. listing: the code its items read, kept beside them on a wide screen. */
 export type ExamPage = { id: string; q: number | "ec"; title: string; points: string; listing?: string; parts: ExamPart[] };
 /** One exam in the rail. about opens each page's lede; solution names what Solution opens; links go on each page.
- *  submitAtEnd: taken like an exam, nothing checked until one Submit for the whole exam (site/cse331/midterm/week.ts). */
-export type Exam = { name: string; about: string; solution: string; links: [text: string, url: string][]; pages: ExamPage[]; submitAtEnd?: boolean };
+ *  submit: nothing is checked until a Submit, one per question page ("page") or one for the whole exam ("exam"); see
+ *  site/cse331/midterm/week.ts. Without it each pick is checked at once. */
+export type Exam = { name: string; about: string; solution: string; links: [text: string, url: string][]; pages: ExamPage[]; submit?: "page" | "exam" };
 
 export const TF = { T: "T, true", F: "F, false" };
 export const YN = { Y: "Y, yes", N: "N, no" };
@@ -237,7 +239,7 @@ ${REPLACE_FIRST}
 For each triple, write in its box:
 - **T** if the triple is valid
 - **F** if it is not`,
-      boxes: [{ label: "Valid?", options: { T: "T, valid", F: "F, not valid" } }],
+      boxes: [{ label: "Valid?", options: { T: "T, valid", F: "F, not valid" } }], work: true,
       items: [
         { label: "a", heading: "Hoare triple", key: "F",
           prompt: `~~~
@@ -1044,4 +1046,5 @@ export const MIDTERM: Exam = {
   solution: "the official key's worked answer",
   links: [["the exam", EXAM_URL], ["the key", KEY_URL]],
   pages: EXAM,
+  submit: "exam",
 };
