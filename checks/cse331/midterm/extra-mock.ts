@@ -801,7 +801,7 @@ For nonnegative integers, «/» drops the remainder and «%» gives the remainde
 ];
 
 export const EXTRA_MOCK: Exam = {
-  name: "Extra mock midterm",
+  name: "Extra mock midterm 1",
   about: "A new exam in this quarter's midterm format, written for this site, not by the course.",
   solution: "a worked answer",
   links: [],

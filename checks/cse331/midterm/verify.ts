@@ -7,6 +7,7 @@
 //     questions 1 to 5 are rechecked by brute force.
 //  5. The extra mock (extra-mock.ts) has no official key: every key that can be computed (questions 2 to 8) is
 //     computed here by brute force.
+//  6. So does the second extra mock (extra-mock-2.ts), its subtyping question included.
 // Run: bun checks/cse331/midterm/verify.ts
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,6 +15,7 @@ import { ROOT, UNITS, parseUnit } from "./units.ts";
 import { MIDTERM } from "./exam.ts";
 import { MOCK } from "./mock.ts";
 import { EXTRA_MOCK } from "./extra-mock.ts";
+import { EXTRA_MOCK_2 } from "./extra-mock-2.ts";
 
 let failures = 0;
 const fail = (msg: string) => { failures++; console.log(`FAIL ${msg}`); };
@@ -50,6 +52,7 @@ const EXAMS = [
   { exam: MIDTERM, key: readKey("materials/cse331/midterm/actual/midterm-key.txt") },
   { exam: MOCK, key: readKey("materials/cse331/midterm/mock/mock-midterm-key.txt") },
   { exam: EXTRA_MOCK, key: null }, // ours: its keys are computed in section 5
+  { exam: EXTRA_MOCK_2, key: null }, // and section 6
 ];
 const examItems = new Map<string, number>();
 for (const { exam, key: examKey } of EXAMS) {
@@ -624,9 +627,167 @@ const digitInputs = upTo(5001).map((n) => [n]);
 const EVEN_SUITES: Record<string, number[]> = { a: [0, 12, 35], b: [0, 8, 46], c: [5, 13], d: [0, 3, 2, 31] };
 for (const [label, suite] of Object.entries(EVEN_SUITES)) agree("xmock-q8", label, coverage(traceEvenDigits, digitInputs, suite.map((n) => [n])));
 
-const fromCourse = official.size - (examItems.get(EXTRA_MOCK.name) ?? 0);
+/* ------------------------------------------------ 6. the second extra mock by brute force */
+// Q2: indexOfMax, each spec as a precondition and the indexes it allows, over every array of up to 3 values from 0..2.
+type MaxSpec = { pre: (a: number[]) => boolean; ok: (a: number[], r: number) => boolean };
+const maxArrays = arrays.map((a) => a.map((v) => v + 1));
+const topOf = (a: number[]) => Math.max(...a);
+const firstTop = (a: number[]) => a.indexOf(topOf(a));
+const MAX_SPECS: Record<string, MaxSpec> = {
+  A: { pre: (a) => a.length > 0, ok: (a, r) => a[r] === topOf(a) },
+  B: { pre: (a) => new Set(a).size === a.length, ok: (a, r) => r === (a.length ? firstTop(a) : 0) },
+  C: { pre: (a) => a.length > 0, ok: (a, r) => r === firstTop(a) },
+  D: { pre: () => true, ok: (a, r) => r === (a.length ? firstTop(a) : -1) },
+};
+const maxAtLeast = (s1: MaxSpec, s2: MaxSpec) => maxArrays.every((a) => !s2.pre(a) || (s1.pre(a) && RESULTS.every((r) => !s1.ok(a, r) || s2.ok(a, r))));
+const maxStrength = (a: string, b: string) => {
+  const ab = maxAtLeast(MAX_SPECS[a], MAX_SPECS[b]), ba = maxAtLeast(MAX_SPECS[b], MAX_SPECS[a]);
+  return ab && ba ? "same" : ab ? "S" : ba ? "W" : "I";
+};
+for (const [label, pair] of Object.entries({ a: "AB", b: "CA", c: "BC", d: "DB", e: "AD", f: "DC" })) agree("ymock-q2", label, maxStrength(pair[0], pair[1]));
+
+// Q3: the triples.
+const YMOCK_TRIPLES: Record<string, Triple> = {
+  a: [(s) => s.x === s.y, (s) => { s.x = s.x * 2; s.y = s.y + s.y; }, (s) => s.x === s.y],
+  b: [(s) => s.x < s.y, (s) => { if (s.x < 0) s.x = -s.x; }, (s) => s.x < s.y],
+  c: [() => true, (s) => { s.y = s.x; if (s.y < 0) s.y = -s.y; }, (s) => 0 <= s.y && (s.y === s.x || s.y === -s.x)],
+  d: [(s) => 0 <= s.x, (s) => loops(s, (t) => t.x > 1, (t) => { t.x -= 2; }), (s) => s.x === 0 || s.x === 1],
+  e: [(s) => s.x === 1, (s) => loops(s, (t) => t.x !== 0, (t) => { t.x -= 2; }), () => false],
+  f: [() => true, (s) => { if (s.x > 0) s.y = 1; else if (s.x < 0) s.y = -1; s.x = s.x * s.y; }, (s) => 0 < s.x],
+};
+for (const [label, t] of Object.entries(YMOCK_TRIPLES)) agree("ymock-q3", label, validTriple(t));
+
+// Q4: the search loop, over arrays of up to 3 values from 0..2, every i, x in 0..1 and both flags.
+type VF = { a: number[]; n: number; i: number; x: number; found: boolean };
+const vfStates: VF[] = [];
+for (const a of arrays) for (let i = -1; i <= 4; i++) for (const x of [0, 1]) for (const found of [false, true]) vfStates.push({ a: a.map((v) => v + 1), n: a.length, i, x, found });
+const occursIn = (v: VF, r: number) => v.a.slice(0, r).includes(v.x);
+const in0 = (v: VF) => 0 <= v.i && v.i <= v.n;
+const implies = (p: boolean, q: boolean) => !p || q;
+const SEARCH: LoopSetup<VF> = {
+  statesAll: vfStates,
+  P: (v) => v.i === 0 && !v.found,
+  cond: (v) => v.i < v.n,
+  body: (v) => ({ ...v, found: v.a[v.i] === v.x ? true : v.found, i: v.i + 1 }),
+  Q: (v) => v.found === occursIn(v, v.n),
+};
+const SEARCH_CANDIDATES: Candidates<VF> = {
+  a: (v) => in0(v) && v.found === occursIn(v, v.i),
+  b: (v) => in0(v) && implies(v.found, occursIn(v, v.i)),
+  c: (v) => in0(v) && implies(occursIn(v, v.i), v.found),
+  d: (v) => in0(v) && !v.found,
+  e: (v) => in0(v) && v.found === occursIn(v, v.n),
+  f: (v) => in0(v) && implies(!v.found, !occursIn(v, v.i)),
+};
+for (const [label, I] of Object.entries(SEARCH_CANDIDATES)) agree("ymock-q4", label, checks({ ...SEARCH, I }).join(""));
+
+// Q5: every MinStack reachable in up to 6 calls of push (1..3) and pop, against the stack it should hold.
+type MS = { items: number[]; mins: number[] };
+const stacks: MS[] = [];
+const last = (l: number[]) => l[l.length - 1];
+const walkStack = (s: MS, depth: number) => {
+  stacks.push(s);
+  if (depth === 6) return;
+  for (const x of [1, 2, 3]) walkStack({ items: [...s.items, x], mins: [...s.mins, s.mins.length ? Math.min(x, last(s.mins)) : x] }, depth + 1);
+  if (s.items.length) walkStack({ items: s.items.slice(0, -1), mins: s.mins.slice(0, -1) }, depth + 1);
+};
+walkStack({ items: [], mins: [] }, 0);
+const STACK_CLAIMS: Record<string, (s: MS) => boolean> = {
+  a: (s) => s.items.length === s.mins.length,
+  b: (s) => s.mins.every((m, i) => i === 0 || m !== s.mins[i - 1]),
+  c: (s) => s.mins.every((m, i) => m <= s.items[i]),
+  d: (s) => !s.items.length || last(s.mins) === last(s.items),
+  e: (s) => s.mins.every((m, i) => i === 0 || m === s.items[i] || m === s.mins[i - 1]),
+};
+for (const [label, claim] of Object.entries(STACK_CLAIMS)) agree("ymock-q5", label, stacks.every(claim) ? "T" : "F");
+// the stack itself, bottom to top, is the push order: items is built by appending pushes and dropping from the end
+const STACK_AFS: Record<string, (s: MS) => number[]> = {
+  A: (s) => s.items,
+  B: (s) => [...s.items].reverse(),
+  C: (s) => s.mins,
+  D: (s) => [...s.items].sort((p, q) => q - p),
+};
+const pushOrder: number[][] = [];
+const walkRef = (stack: number[], depth: number) => { pushOrder.push(stack); if (depth === 6) return; for (const x of [1, 2, 3]) walkRef([...stack, x], depth + 1); if (stack.length) walkRef(stack.slice(0, -1), depth + 1); };
+walkRef([], 0);
+agree("ymock-q5", "f", Object.keys(STACK_AFS).filter((k) => stacks.every((s, j) => STACK_AFS[k](s).join() === pushOrder[j].join())).join(""));
+
+// Q6: each overriding method as a precondition and the outcomes it allows, on queues of up to 3 items from "a", "b".
+// A subclass is a behavioral subtype when, on every call Queue allows, it allows the call and only outcomes Queue allows.
+type QState = string[];
+type QOut = string | null | "EmptyQueueException";
+type QCall = { method: "peek" | "drop" | "add"; arg: number | string | null };
+type QSpec = { pre: (q: QState, c: QCall) => boolean; post: (q: QState, c: QCall) => QOut[] };
+const qStates: QState[] = [[]];
+for (const len of [1, 2, 3]) {
+  const grow = (pre: string[]): string[][] => (pre.length === len ? [pre] : ["a", "b"].flatMap((x) => grow([...pre, x])));
+  qStates.push(...grow([]));
+}
+const qCalls: QCall[] = [
+  { method: "peek", arg: null },
+  ...[-1, 0, 1, 2, 3, 4].map((n): QCall => ({ method: "drop", arg: n })),
+  ...["a", "b", null].map((s): QCall => ({ method: "add", arg: s })),
+];
+const after = (q: QState) => JSON.stringify(q); // a mutator's outcome is the queue it leaves
+const QUEUE: Record<QCall["method"], QSpec> = {
+  peek: { pre: () => true, post: (q) => [q.length ? q[0] : "EmptyQueueException"] },
+  drop: { pre: (q, c) => 0 < Number(c.arg) && Number(c.arg) <= q.length, post: (q, c) => [after(q.slice(Number(c.arg)))] },
+  add: { pre: (_q, c) => c.arg !== null, post: (q, c) => [after([...q, String(c.arg)])] },
+};
+const QUEUE_OVERRIDES: Record<string, [QCall["method"], QSpec]> = {
+  a: ["peek", { pre: () => true, post: (q) => [q.length ? q[0] : null] }],
+  b: ["drop", { pre: (q, c) => 0 <= Number(c.arg) && Number(c.arg) <= q.length, post: (q, c) => [after(q.slice(Number(c.arg)))] }],
+  c: ["drop", { pre: (_q, c) => 0 < Number(c.arg), post: (q, c) => [after(q.slice(Math.min(Number(c.arg), q.length)))] }],
+  d: ["drop", { pre: (q, c) => 0 < Number(c.arg) && Number(c.arg) <= q.length, post: (q, c) => [after(q.slice(0, q.length - Number(c.arg)))] }],
+  e: ["add", { pre: (_q, c) => c.arg !== null, post: (q, c) => [after(q.includes(String(c.arg)) ? q : [...q, String(c.arg)])] }],
+  f: ["add", { pre: () => true, post: (q, c) => [after([...q, c.arg === null ? "null" : String(c.arg)])] }],
+};
+for (const [label, [method, sub]] of Object.entries(QUEUE_OVERRIDES)) {
+  const sup = QUEUE[method];
+  const ok = qStates.every((q) => qCalls.filter((c) => c.method === method).every((c) =>
+    !sup.pre(q, c) || (sub.pre(q, c) && sub.post(q, c).every((o) => sup.post(q, c).includes(o)))));
+  agree("ymock-q6", label, yn(ok));
+}
+
+// Q7: every fraction with num in -4..4 and den in 1..4.
+type Fr = { num: number; den: number };
+const fractions: Fr[] = [];
+for (let num = -4; num <= 4; num++) for (let den = 1; den <= 4; den++) fractions.push({ num, den });
+const FR_EQ: ((p: Fr, q: Fr) => boolean)[] = [
+  (p, q) => p.num === q.num && p.den === q.den,
+  (p, q) => p.num * q.den === q.num * p.den,
+  (p, q) => p.num === q.num,
+];
+const FR_HASHES: Record<string, (p: Fr) => number> = {
+  a: (p) => p.num,
+  b: (p) => p.num * p.den,
+  c: (p) => Math.sign(p.num),
+  d: (p) => Math.trunc(p.num / p.den), // Java's int division rounds toward zero
+};
+for (const [label, h] of Object.entries(FR_HASHES)) {
+  agree("ymock-q7", label, FR_EQ.map((eq) => yn(fractions.every((p) => fractions.every((q) => !eq(p, q) || h(p) === h(q))))).join(""));
+}
+
+// Q8: halvings, traced; allowed inputs are 0 < n.
+function traceHalvings([n0]: number[]) {
+  const hit = new Set<string>(["stmt int k = 0", "stmt return k"]);
+  let n = n0, passes = 0;
+  while (true) {
+    if (!(n > 1)) { hit.add("branch while false"); break; }
+    hit.add("branch while true"); passes++;
+    if (n % 2 === 1) { hit.add("branch if true"); hit.add("stmt n = n - 1"); n -= 1; } else hit.add("branch if false");
+    n = Math.trunc(n / 2); hit.add("stmt n = n / 2"); hit.add("stmt k = k + 1");
+  }
+  hit.add(loopCount(passes));
+  return hit;
+}
+const halvingInputs = upTo(5000).map((n) => [n + 1]);
+const HALVING_SUITES: Record<string, number[]> = { a: [1, 2, 4], b: [3, 8], c: [1, 3, 6], d: [7] };
+for (const [label, suite] of Object.entries(HALVING_SUITES)) agree("ymock-q8", label, coverage(traceHalvings, halvingInputs, suite.map((n) => [n])));
+
+const fromCourse = official.size - (examItems.get(EXTRA_MOCK.name) ?? 0) - (examItems.get(EXTRA_MOCK_2.name) ?? 0);
 console.log(`${fromCourse} items' keys match the course's answers: the practice units, the 26au midterm's official key (${examItems.get(MIDTERM.name)} items) and the mock's key (${examItems.get(MOCK.name)} items)`);
-console.log(`brute force agrees with every key it rechecks: the 26au midterm ${bruteChecked.get("exam")} items, the course's mock ${bruteChecked.get("mock")}, the extra mock ${bruteChecked.get("xmock")} of its ${examItems.get(EXTRA_MOCK.name)}`);
+console.log(`brute force agrees with every key it rechecks: the 26au midterm ${bruteChecked.get("exam")} items, the course's mock ${bruteChecked.get("mock")}, extra mock 1 ${bruteChecked.get("xmock")} of its ${examItems.get(EXTRA_MOCK.name)}, extra mock 2 ${bruteChecked.get("ymock")} of its ${examItems.get(EXTRA_MOCK_2.name)}`);
 console.log(`${triplesChecked} Hoare triples and ${loopChecks} loop candidates of the practice units rechecked by brute force`);
 if (failures) { console.log(`${failures} failure(s)`); process.exit(1); }
 console.log("all good");
