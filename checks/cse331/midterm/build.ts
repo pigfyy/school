@@ -332,7 +332,7 @@ const EXAM_CARDS: [verb: string, blurb: string][] = [
   ["More", "A new exam in the same eight-question format, with new code in every question. Its keys are checked by brute force."],
   ["Another", "A second new exam, written to match the real midterm's difficulty and checked blind against it. Keys checked by brute force."],
   ["And one more", "A third new exam at the real midterm's difficulty, with harder RI and subtyping questions: a lazy set and a lockable playlist. Keys checked by brute force."],
-  ["And a fourth", "A fourth new exam at the real midterm's difficulty: a spec that throws against one that empties the list, a loop that counts from the end, a list stored as runs, and a shelf whose capacity must never change. Keys checked by brute force."],
+  ["And a fourth", "A fourth new exam at the real midterm's difficulty: a spec that throws against one that empties the list, a loop that counts from the end, a list stored as runs, and a shelf whose capacity must never change. Checked blind against the real exam; keys checked by brute force."],
 ];
 const examCards = EXAMS.map((e, i) => {
   const ec = e.pages.some((p) => p.q === "ec") ? " + extra credit" : "";

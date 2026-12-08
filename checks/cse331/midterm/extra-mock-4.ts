@@ -66,18 +66,20 @@ For each statement, write in its box:
 Spec A
   @requires 0 <= k <= list.size()
   @modifies list
-  @effects removes every element at index k or later
+  @effects removes every element at index k or later,
+           leaving the others unchanged
 
 Spec B
   @modifies list
   @effects removes every element at index k or later (none
-           if k >= list.size()); if k < 0, removes every
-           element
+           if k >= list.size()), leaving the others
+           unchanged; if k < 0, removes every element
 
 Spec C
   @modifies list
   @effects removes every element at index k or later (none
-           if k >= list.size())
+           if k >= list.size()), leaving the others
+           unchanged
   @throws IllegalArgumentException if k < 0, and then list
            is unchanged
 
@@ -433,10 +435,10 @@ class RunList {
 }
 ~~~
 
-«add» appends at the end of a list, «set(k, v)» replaces the element at index «k», and «remove(k)» removes the element at index «k». A run is an index «k» of «chars»: the char «chars.get(k)» repeated «counts.get(k)» times.`,
+«add» appends at the end of a list, «set(k, v)» replaces the element at index «k», and «remove(k)» removes the element at index «k». A run is an index «k» of «chars»: the char «chars.get(k)» repeated «counts.get(k)» times. You may assume no count ever overflows.`,
     parts: [
       {
-        intro: `**Part 1.** For each claim, write in its box:
+        intro: `**Part 1.** Assume every call satisfies its precondition. For each claim, write in its box:
 - **T** if it is true of every «RunList» whenever no method of the class is running
 - **F** if not`,
         boxes: [{ label: "True of every list?", options: { T: "T, always true", F: "F, not always" } }],
@@ -575,8 +577,8 @@ public class StrictShelf extends Shelf {
 public class CountingShelf extends Shelf {
     /** @requires book != null
      *  @modifies this
-     *  @effects adds book at the end if size() < capacity(),
-     *      and then adds 1 to puts()
+     *  @effects if size() < capacity(), adds book at the
+     *      end and adds 1 to puts()
      *  @return true if book was added, false if the shelf
      *      was full, and then nothing changes
      */

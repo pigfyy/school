@@ -33,9 +33,10 @@ For each statement, write in its box:
           steps: [`- A loop whose precondition guarantees at least one pass, like a «while (true)» loop that always breaks later, cannot run zero times.
 - The course's coverage conventions count only the numbers of runs that some allowed input gives.`,
             COVERAGE] },
-        { label: "c", heading: "In Java, an overriding method may declare a checked exception that the method it overrides does not declare.", key: "F",
-          summary: "False. The compiler rejects it: an override may declare fewer checked exceptions, never new ones.",
+        { label: "c", heading: "In Java, an overriding method may declare a checked exception that is neither one the method it overrides declares nor a subclass of one.", key: "F",
+          summary: "False. The compiler rejects it: an override may declare fewer or narrower checked exceptions, never new ones.",
           steps: [`- A client calling through the superclass type has no «catch» for an exception the superclass never declared.
+- Narrower is allowed: an override of a method that declares «IOException» may declare «FileNotFoundException», a subclass of it.
 - Unchecked exceptions are not limited this way, but a behavioral subtype still may not throw one where the superclass promised a result.`,
             "The rules: Lecture 6's [A checked exception](L/lecture06-errors/notes.html#a-checked-exception) and [behavioral subtyping](L/lecture14-subtyping/notes.html#a-behavioral-subtype-keeps-every-promise)."] },
         { label: "d", heading: "If «a.equals(b)» is false, then «a.hashCode() != b.hashCode()» must be true.", key: "F",

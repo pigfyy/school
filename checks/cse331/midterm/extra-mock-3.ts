@@ -45,9 +45,9 @@ For each statement, write in its box:
           steps: [`- «==» on objects compares identity: «b» is the very object «a».
 - A correct «equals» is reflexive, so «a.equals(a)» is true.`,
             HASH] },
-        { label: "e", heading: "Removing a case from a method's «@requires» and adding a «@throws» clause that says what the method does in that case, leaving everything else the same, makes the specification stronger.", key: "T",
+        { label: "e", heading: "Changing a method's «@requires» so it no longer rules out some case, and adding a «@throws» clause that says what the method does in that case, leaving everything else the same, makes the specification stronger.", key: "T",
           summary: "True. The precondition gets weaker and every old promise stays.",
-          steps: [`- The new specification accepts every call the old one did, plus the calls in the removed case.
+          steps: [`- The new specification accepts every call the old one did, plus the calls in the case it used to rule out.
 - On the old calls it promises exactly what it did before. On the new calls it promises an exception, where the old one promised nothing.
 - A weaker precondition with promises that are no weaker makes a stronger specification.`,
             STRENGTH] },

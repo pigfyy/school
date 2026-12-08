@@ -184,7 +184,7 @@
     <a class="day" href="#xmock-q1"><strong>More</strong><span>Extra mock midterm 1 · 44 items</span><span>A new exam in the same eight-question format, with new code in every question. Its keys are checked by brute force.</span></a>
     <a class="day" href="#ymock-q1"><strong>Another</strong><span>Extra mock midterm 2 · 44 items</span><span>A second new exam, written to match the real midterm's difficulty and checked blind against it. Keys checked by brute force.</span></a>
     <a class="day" href="#zmock-q1"><strong>And one more</strong><span>Extra mock midterm 3 · 44 items</span><span>A third new exam at the real midterm's difficulty, with harder RI and subtyping questions: a lazy set and a lockable playlist. Keys checked by brute force.</span></a>
-    <a class="day" href="#vmock-q1"><strong>And a fourth</strong><span>Extra mock midterm 4 · 44 items</span><span>A fourth new exam at the real midterm's difficulty: a spec that throws against one that empties the list, a loop that counts from the end, a list stored as runs, and a shelf whose capacity must never change. Keys checked by brute force.</span></a>
+    <a class="day" href="#vmock-q1"><strong>And a fourth</strong><span>Extra mock midterm 4 · 44 items</span><span>A fourth new exam at the real midterm's difficulty: a spec that throws against one that empties the list, a loop that counts from the end, a list stored as runs, and a shelf whose capacity must never change. Checked blind against the real exam; keys checked by brute force.</span></a>
   </div>
 
   <h2>The practice units</h2>
@@ -4008,14 +4008,15 @@ static int evenDigitSum(int n) {
     </ol></div></div>
   </article>
   <article class="task" data-id="cse331-mt-ymock-q1-c" data-part-checks data-compact data-hold>
-    <h2>c. In Java, an overriding method may declare a checked exception that the method it overrides does not declare.</h2>
+    <h2>c. In Java, an overriding method may declare a checked exception that is neither one the method it overrides declares nor a subclass of one.</h2>
     <div class="answer-spec" data-part="p1" data-type="choice" data-answer="F" data-options="T:T, true|F:F, false" data-label="True?"></div>
     <div class="solution"><div class="steps"><ol>
       <li><ul><li>A client calling through the superclass type has no <code>catch</code> for an exception the superclass never declared.
+</li><li>Narrower is allowed: an override of a method that declares <code>IOException</code> may declare <code>FileNotFoundException</code>, a subclass of it.
 </li><li>Unchecked exceptions are not limited this way, but a behavioral subtype still may not throw one where the superclass promised a result.
 </li></ul></li>
       <li><p>The rules: Lecture 6's <a href="https://courses.cs.washington.edu/courses/cse331/26au/lectures/lecture06-errors/notes.html#a-checked-exception" target="_blank" rel="noopener">A checked exception</a> and <a href="https://courses.cs.washington.edu/courses/cse331/26au/lectures/lecture14-subtyping/notes.html#a-behavioral-subtype-keeps-every-promise" target="_blank" rel="noopener">behavioral subtyping</a>.</p></li>
-      <li class="answer"><p>True? <b>F</b></p><p>False. The compiler rejects it: an override may declare fewer checked exceptions, never new ones.</p></li>
+      <li class="answer"><p>True? <b>F</b></p><p>False. The compiler rejects it: an override may declare fewer or narrower checked exceptions, never new ones.</p></li>
     </ol></div></div>
   </article>
   <article class="task" data-id="cse331-mt-ymock-q1-d" data-part-checks data-compact data-hold>
@@ -5135,10 +5136,10 @@ static int halvings(int n) {
     </ol></div></div>
   </article>
   <article class="task" data-id="cse331-mt-zmock-q1-e" data-part-checks data-compact data-hold>
-    <h2>e. Removing a case from a method's <code>@requires</code> and adding a <code>@throws</code> clause that says what the method does in that case, leaving everything else the same, makes the specification stronger.</h2>
+    <h2>e. Changing a method's <code>@requires</code> so it no longer rules out some case, and adding a <code>@throws</code> clause that says what the method does in that case, leaving everything else the same, makes the specification stronger.</h2>
     <div class="answer-spec" data-part="p1" data-type="choice" data-answer="T" data-options="T:T, true|F:F, false" data-label="True?"></div>
     <div class="solution"><div class="steps"><ol>
-      <li><ul><li>The new specification accepts every call the old one did, plus the calls in the removed case.
+      <li><ul><li>The new specification accepts every call the old one did, plus the calls in the case it used to rule out.
 </li><li>On the old calls it promises exactly what it did before. On the new calls it promises an exception, where the old one promised nothing.
 </li><li>A weaker precondition with promises that are no weaker makes a stronger specification.
 </li></ul></li>
@@ -6277,18 +6278,20 @@ static int zeroDigits(int n) {
 <pre class="code"><code>Spec A
   @requires 0 &lt;= k &lt;= list.size()
   @modifies list
-  @effects removes every element at index k or later
+  @effects removes every element at index k or later,
+           leaving the others unchanged
 
 Spec B
   @modifies list
   @effects removes every element at index k or later (none
-           if k &gt;= list.size()); if k &lt; 0, removes every
-           element
+           if k &gt;= list.size()), leaving the others
+           unchanged; if k &lt; 0, removes every element
 
 Spec C
   @modifies list
   @effects removes every element at index k or later (none
-           if k &gt;= list.size())
+           if k &gt;= list.size()), leaving the others
+           unchanged
   @throws IllegalArgumentException if k &lt; 0, and then list
            is unchanged
 
@@ -6789,13 +6792,13 @@ class RunList {
     }
 }
 </code></pre>
-<p><code>add</code> appends at the end of a list, <code>set(k, v)</code> replaces the element at index <code>k</code>, and <code>remove(k)</code> removes the element at index <code>k</code>. A run is an index <code>k</code> of <code>chars</code>: the char <code>chars.get(k)</code> repeated <code>counts.get(k)</code> times.</p>
+<p><code>add</code> appends at the end of a list, <code>set(k, v)</code> replaces the element at index <code>k</code>, and <code>remove(k)</code> removes the element at index <code>k</code>. A run is an index <code>k</code> of <code>chars</code>: the char <code>chars.get(k)</code> repeated <code>counts.get(k)</code> times. You may assume no count ever overflows.</p>
   </aside>
   <div class="sheet-items">
   <div class="exam-bar" data-exam="vmock"></div>
   <div data-progress-bar></div>
   <div class="prose part-intro">
-<p><strong>Part 1.</strong> For each claim, write in its box:</p>
+<p><strong>Part 1.</strong> Assume every call satisfies its precondition. For each claim, write in its box:</p>
 <ul><li><strong>T</strong> if it is true of every <code>RunList</code> whenever no method of the class is running
 </li><li><strong>F</strong> if not
 </li></ul>
@@ -6984,8 +6987,8 @@ public class Shelf {
     <pre class="code"><code>public class CountingShelf extends Shelf {
     /** @requires book != null
      *  @modifies this
-     *  @effects adds book at the end if size() &lt; capacity(),
-     *      and then adds 1 to puts()
+     *  @effects if size() &lt; capacity(), adds book at the
+     *      end and adds 1 to puts()
      *  @return true if book was added, false if the shelf
      *      was full, and then nothing changes
      */
