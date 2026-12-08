@@ -1,5 +1,5 @@
-// Builds site/cse331/midterm/index.html from five exams (this quarter's midterm in exam.ts, the course's mock in
-// mock.ts, three new mocks in extra-mock.ts, extra-mock-2.ts and extra-mock-3.ts) and the course's six official practice units. A practice item's boxes and key come from the unit's own answer table; its worked answer becomes the solution.
+// Builds site/cse331/midterm/index.html from six exams (this quarter's midterm in exam.ts, the course's mock in
+// mock.ts, four new mocks in extra-mock.ts, extra-mock-2.ts, extra-mock-3.ts and extra-mock-4.ts) and the course's six official practice units. A practice item's boxes and key come from the unit's own answer table; its worked answer becomes the solution.
 // Run: bun checks/cse331/midterm/build.ts
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -10,9 +10,10 @@ import { MOCK } from "./mock.ts";
 import { EXTRA_MOCK } from "./extra-mock.ts";
 import { EXTRA_MOCK_2 } from "./extra-mock-2.ts";
 import { EXTRA_MOCK_3 } from "./extra-mock-3.ts";
+import { EXTRA_MOCK_4 } from "./extra-mock-4.ts";
 import type { Exam, ExamItem, ExamPage, ExamPart } from "./exam.ts";
 
-const EXAMS = [MIDTERM, MOCK, EXTRA_MOCK, EXTRA_MOCK_2, EXTRA_MOCK_3];
+const EXAMS = [MIDTERM, MOCK, EXTRA_MOCK, EXTRA_MOCK_2, EXTRA_MOCK_3, EXTRA_MOCK_4];
 
 const COURSE_URL = "https://courses.cs.washington.edu/courses/cse331/26au/practice";
 
@@ -331,6 +332,7 @@ const EXAM_CARDS: [verb: string, blurb: string][] = [
   ["More", "A new exam in the same eight-question format, with new code in every question. Its keys are checked by brute force."],
   ["Another", "A second new exam, written to match the real midterm's difficulty and checked blind against it. Keys checked by brute force."],
   ["And one more", "A third new exam at the real midterm's difficulty, with harder RI and subtyping questions: a lazy set and a lockable playlist. Keys checked by brute force."],
+  ["And a fourth", "A fourth new exam at the real midterm's difficulty: a spec that throws against one that empties the list, a loop that counts from the end, a list stored as runs, and a shelf whose capacity must never change. Keys checked by brute force."],
 ];
 const examCards = EXAMS.map((e, i) => {
   const ec = e.pages.some((p) => p.q === "ec") ? " + extra credit" : "";
@@ -342,8 +344,8 @@ const cards = units.map((u, i) => `    <a class="day" href="#${u.id}-q1"><strong
 
 const html = `<!doctype html>
 <!--
-  CSE 331 (26au) · midterm practice. Built by checks/cse331/midterm/build.ts from five exams (this quarter's midterm
-  and its key in exam.ts, the course's mock in mock.ts, three new mocks in extra-mock.ts, extra-mock-2.ts and extra-mock-3.ts; sources in
+  CSE 331 (26au) · midterm practice. Built by checks/cse331/midterm/build.ts from six exams (this quarter's midterm
+  and its key in exam.ts, the course's mock in mock.ts, four new mocks in extra-mock.ts, extra-mock-2.ts, extra-mock-3.ts and extra-mock-4.ts; sources in
   materials/cse331/midterm/actual/ and mock/) and the course's six official practice units
   (materials/cse331/midterm/practice/*.html). URLs are in materials/cse331/midterm/sources.json. Don't edit by hand:
   change build.ts or the exam files and rerun build.ts. verify.ts checks every key against the course's answers and
@@ -367,7 +369,7 @@ const html = `<!doctype html>
 
 <nav class="rail" aria-label="Midterm practice">
   <div class="rail-top">
-    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · midterm</span>Midterm practice<small>five exams and six practice units</small></a>
+    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · midterm</span>Midterm practice<small>six exams and six practice units</small></a>
     <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
   </div>
   <div class="rail-body" id="rail-body">
@@ -388,7 +390,7 @@ ${rail}
   <div class="hero">
     <p class="kicker">Midterm · <span data-date="2026-11-13" data-plain>Fri Nov 13</span></p>
     <h1>Midterm <em>practice</em></h1>
-    <p class="lede">This quarter's midterm with its official key, the course's mock midterm, and three new mocks in the same format: ${examCount} items. Then the course's six official practice units, ${count} more in the exam's format. Pick an answer in each box, check it, and open the worked answer.</p>
+    <p class="lede">This quarter's midterm with its official key, the course's mock midterm, and four new mocks in the same format: ${examCount} items. Then the course's six official practice units, ${count} more in the exam's format. Pick an answer in each box, check it, and open the worked answer.</p>
   </div>
 
   <h2>The exam</h2>

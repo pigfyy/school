@@ -9,6 +9,7 @@
 //     computed here by brute force.
 //  6. So does the second extra mock (extra-mock-2.ts), its subtyping question included.
 //  7. So does the third (extra-mock-3.ts).
+//  8. And the fourth (extra-mock-4.ts).
 // Run: bun checks/cse331/midterm/verify.ts
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,6 +19,7 @@ import { MOCK } from "./mock.ts";
 import { EXTRA_MOCK } from "./extra-mock.ts";
 import { EXTRA_MOCK_2 } from "./extra-mock-2.ts";
 import { EXTRA_MOCK_3 } from "./extra-mock-3.ts";
+import { EXTRA_MOCK_4 } from "./extra-mock-4.ts";
 
 let failures = 0;
 const fail = (msg: string) => { failures++; console.log(`FAIL ${msg}`); };
@@ -56,6 +58,7 @@ const EXAMS = [
   { exam: EXTRA_MOCK, key: null }, // ours: its keys are computed in section 5
   { exam: EXTRA_MOCK_2, key: null }, // section 6
   { exam: EXTRA_MOCK_3, key: null }, // section 7
+  { exam: EXTRA_MOCK_4, key: null }, // section 8
 ];
 const examItems = new Map<string, number>();
 for (const { exam, key: examKey } of EXAMS) {
@@ -956,9 +959,199 @@ function traceZeroDigits([n0]: number[]) {
 const ZERO_SUITES: Record<string, number[]> = { a: [7], b: [10], c: [5, 23], d: [3, 100] };
 for (const [label, suite] of Object.entries(ZERO_SUITES)) agree("zmock-q8", label, coverage(traceZeroDigits, halvingInputs, suite.map((n) => [n])));
 
-const fromCourse = official.size - [EXTRA_MOCK, EXTRA_MOCK_2, EXTRA_MOCK_3].reduce((n, e) => n + (examItems.get(e.name) ?? 0), 0);
+/* ------------------------------------------------ 8. the fourth extra mock by brute force */
+// Q2: keepFirst, each spec as a precondition and the outcomes it allows (the list it leaves, or "throw"), over every
+// list of up to 3 values from 0..2 and every k in -2..4. The outcomes tried are every subsequence of the list.
+type KeepCall = { list: number[]; k: number };
+type KeepSpec = { pre: (c: KeepCall) => boolean; ok: (c: KeepCall, r: number[] | "throw") => boolean };
+const keepCalls: KeepCall[] = arrays.flatMap((list) => upTo(7).map((j) => ({ list: list.map((v) => v + 1), k: j - 2 })));
+const subsequences = (l: number[]) => upTo(1 << l.length).map((mask) => l.filter((_, j) => mask & (1 << j)));
+const sameList = (r: number[] | "throw", l: number[]) => r !== "throw" && r.join() === l.join();
+const KEEP_SPECS: Record<string, KeepSpec> = {
+  A: { pre: (c) => 0 <= c.k && c.k <= c.list.length, ok: (c, r) => sameList(r, c.list.slice(0, c.k)) },
+  B: { pre: () => true, ok: (c, r) => sameList(r, c.k < 0 ? [] : c.list.slice(0, c.k)) },
+  C: { pre: () => true, ok: (c, r) => (c.k < 0 ? r === "throw" : sameList(r, c.list.slice(0, c.k))) },
+  D: { pre: (c) => 0 <= c.k, ok: (c, r) => r !== "throw" && r.length === Math.min(c.k, c.list.length) && subsequences(c.list).some((q) => sameList(r, q)) },
+};
+const keepAtLeast = (s1: KeepSpec, s2: KeepSpec) => keepCalls.every((c) => !s2.pre(c) ||
+  (s1.pre(c) && [...subsequences(c.list), "throw" as const].every((r) => !s1.ok(c, r) || s2.ok(c, r))));
+const keepStrength = (a: string, b: string) => {
+  const ab = keepAtLeast(KEEP_SPECS[a], KEEP_SPECS[b]), ba = keepAtLeast(KEEP_SPECS[b], KEEP_SPECS[a]);
+  return ab && ba ? "same" : ab ? "S" : ba ? "W" : "I";
+};
+for (const [label, pair] of Object.entries({ a: "AB", b: "BC", c: "DA", d: "CD", e: "AC", f: "DB" })) agree("vmock-q2", label, keepStrength(pair[0], pair[1]));
+
+// Q3: the triples.
+const VMOCK_TRIPLES: Record<string, Triple> = {
+  a: [(s) => s.x > 0, (s) => { s.y = s.x * s.x; s.x = s.y - s.x; }, (s) => s.x > 0],
+  b: [(s) => s.x !== s.y, (s) => { if (s.x < s.y) { s.z = s.x; s.x = s.y; s.y = s.z; } }, (s) => s.x > s.y],
+  c: [(s) => s.x === 2 * s.y, (s) => { s.y = s.y + 1; s.x = s.x + 1; }, (s) => s.x === 2 * s.y - 1],
+  d: [() => true, (s) => { s.y = Math.trunc(s.x / 2); }, (s) => 2 * s.y <= s.x],
+  e: [(s) => s.x >= 0 && s.y === 0, (s) => loops(s, (t) => t.x > 0, (t) => { t.x -= 2; t.y += 1; }), (s) => s.x === 0],
+  f: [(s) => s.x === s.y, (s) => loops(s, (t) => t.x > 0, (t) => { t.x -= 1; t.y -= 1; }), (s) => s.x === s.y && s.y <= 0],
+};
+for (const [label, t] of Object.entries(VMOCK_TRIPLES)) agree("vmock-q3", label, validTriple(t));
+
+// Q4: counting zeros from the end, over arrays of up to 3 values from -1..1, every i in -1..4 and c in -1..4.
+type VZ = { a: number[]; n: number; i: number; c: number };
+const vzStates: VZ[] = [];
+for (const a of arrays) for (let i = -1; i <= 4; i++) for (let c = -1; c <= 4; c++) vzStates.push({ a, n: a.length, i, c });
+const zeros = (v: VZ, l: number, r: number) => v.a.slice(l, r).filter((x) => x === 0).length;
+const inZ = (v: VZ) => 0 <= v.i && v.i <= v.n;
+const COUNT_BACK: LoopSetup<VZ> = {
+  statesAll: vzStates,
+  P: (v) => v.i === v.n && v.c === 0,
+  cond: (v) => v.i > 0,
+  body: (v) => { const i = v.i - 1; return { ...v, i, c: v.a[i] === 0 ? v.c + 1 : v.c }; },
+  Q: (v) => v.c === zeros(v, 0, v.n),
+};
+const COUNT_BACK_CANDIDATES: Candidates<VZ> = {
+  a: (v) => inZ(v) && v.c === zeros(v, v.i, v.n),
+  b: (v) => inZ(v) && v.c <= zeros(v, v.i, v.n),
+  c: (v) => inZ(v) && v.c === zeros(v, 0, v.i),
+  d: (v) => 0 < v.i && v.i <= v.n && v.c === zeros(v, v.i, v.n),
+  e: (v) => inZ(v) && v.c === zeros(v, v.i, v.n) && v.c <= v.i,
+  f: (v) => inZ(v) && v.c + zeros(v, 0, v.i) === zeros(v, 0, v.n),
+};
+for (const [label, I] of Object.entries(COUNT_BACK_CANDIDATES)) agree("vmock-q4", label, checks({ ...COUNT_BACK, I }).join(""));
+
+// Q5: every RunList reachable in up to 6 calls of append('a' or 'b'), removeLast (when not empty) and appendAll (of
+// itself, or of any list reachable in up to 2 calls), against the list of chars it should hold.
+type RL = { chars: string[]; counts: number[]; list: string };
+const rlAppend = (s: RL, ch: string): RL => {
+  const last = s.chars.length - 1;
+  if (last >= 0 && s.chars[last] === ch) return { chars: s.chars, counts: s.counts.map((k, j) => (j === last ? k + 1 : k)), list: s.list + ch };
+  return { chars: [...s.chars, ch], counts: [...s.counts, 1], list: s.list + ch };
+};
+const rlRemoveLast = (s: RL): RL => {
+  const last = s.counts.length - 1, counts = s.counts.map((k, j) => (j === last ? k - 1 : k));
+  const list = s.list.slice(0, -1);
+  return counts[last] === 0 ? { chars: s.chars.slice(0, last), counts: counts.slice(0, last), list } : { chars: s.chars, counts, list };
+};
+const rlAppendAll = (s: RL, o: RL): RL => ({ chars: [...s.chars, ...o.chars], counts: [...s.counts, ...o.counts], list: s.list + o.list });
+const rlWalk = (start: RL, depth: number, others: RL[], out: RL[]) => {
+  const go = (s: RL, d: number) => {
+    out.push(s);
+    if (d === depth) return;
+    for (const ch of ["a", "b"]) go(rlAppend(s, ch), d + 1);
+    if (s.list.length) go(rlRemoveLast(s), d + 1);
+    for (const o of [s, ...others]) go(rlAppendAll(s, o), d + 1);
+  };
+  go(start, 0);
+  return out;
+};
+const rlEmpty: RL = { chars: [], counts: [], list: "" };
+const rlSmall = rlWalk(rlEmpty, 2, [], []);
+const runLists = rlWalk(rlEmpty, 5, rlSmall, []);
+const RUN_CLAIMS: Record<string, (s: RL) => boolean> = {
+  a: (s) => s.chars.length === s.counts.length,
+  b: (s) => new Set(s.chars).size === s.chars.length,
+  c: (s) => s.counts.every((k) => k >= 1),
+  d: (s) => s.chars.every((ch, k) => k === 0 || s.chars[k - 1] !== ch),
+  e: (s) => s.counts.reduce((x, y) => x + y, 0) >= s.chars.length,
+};
+for (const [label, claim] of Object.entries(RUN_CLAIMS)) agree("vmock-q5", label, runLists.every(claim) ? "T" : "F");
+const spell = (s: RL, order: number[]) => order.map((k) => s.chars[k].repeat(s.counts[k])).join("");
+const RUN_AFS: Record<string, (s: RL) => string> = {
+  A: (s) => s.chars.join(""),
+  B: (s) => spell(s, upTo(s.chars.length)),
+  C: (s) => spell(s, upTo(s.chars.length).reverse()),
+  D: (s) => [...new Set(s.chars)].map((ch) => ch.repeat(s.counts.filter((_, k) => s.chars[k] === ch).reduce((x, y) => x + y, 0))).join(""),
+};
+agree("vmock-q5", "f", Object.keys(RUN_AFS).filter((k) => runLists.every((s) => RUN_AFS[k](s) === s.list)).join(""));
+// get(i), as written, returns the i-th char of the list on every reachable state
+const rlGet = (s: RL, i0: number) => { let i = i0, k = 0; while (i >= s.counts[k]) { i -= s.counts[k]; k++; } return s.chars[k]; };
+if (!runLists.every((s) => [...s.list].every((ch, i) => rlGet(s, i) === ch))) fail("vmock-q5: RunList.get does not return the list's chars");
+
+// Q6: each method as a precondition and the outcomes it allows, on shelves of capacity 1 or 2 holding up to 2 books
+// from "a", "b". An outcome is what the call returns plus the shelf it leaves. A subclass is a behavioral subtype when,
+// on every state it can be in, every call Shelf allows is allowed with only outcomes Shelf allows, and every outcome
+// of every method it has (new ones included) keeps Shelf's class-wide promises: the capacity never changes, and the
+// shelf never holds more than its capacity.
+type SH = { books: string[]; cap: number };
+type SHCall = { method: string; arg: string | null };
+type SHSpec = { pre: (p: SH, c: SHCall) => boolean; post: (p: SH, c: SHCall) => { ret: unknown; after: SH }[] };
+const shStates: SH[] = [];
+for (const books of [[], ["a"], ["b"], ["a", "a"], ["a", "b"], ["b", "a"], ["b", "b"]]) for (const cap of [1, 2, 3]) shStates.push({ books, cap });
+const shCalls: SHCall[] = [
+  ...["capacity", "size", "take", "puts"].map((method) => ({ method, arg: null })),
+  ...["a", "b", null].map((arg) => ({ method: "put", arg })),
+];
+const shOut = (ret: unknown, after: SH) => [{ ret, after }];
+const putEnd = (p: SH, c: SHCall) => p.books.length < p.cap ? shOut(true, { ...p, books: [...p.books, String(c.arg)] }) : shOut(false, p);
+const SHELF: Record<string, SHSpec> = {
+  capacity: { pre: () => true, post: (p) => shOut(p.cap, p) },
+  size: { pre: () => true, post: (p) => shOut(p.books.length, p) },
+  put: { pre: (_p, c) => c.arg !== null, post: putEnd },
+  take: { pre: (p) => p.books.length > 0, post: (p) => shOut(p.books.at(-1), { ...p, books: p.books.slice(0, -1) }) },
+};
+const SHELF_SUBS: Record<string, { states: (p: SH) => boolean; methods: Record<string, SHSpec> }> = {
+  a: { states: (p) => p.books.length <= p.cap, methods: { // TolerantShelf
+    take: { pre: () => true, post: (p) => (p.books.length ? shOut(p.books.at(-1), { ...p, books: p.books.slice(0, -1) }) : shOut(null, p)) } } },
+  b: { states: (p) => p.books.length <= p.cap, methods: { // StrictShelf
+    put: { pre: (p, c) => c.arg !== null && p.books.length < p.cap, post: (p, c) => shOut(true, { ...p, books: [...p.books, String(c.arg)] }) } } },
+  c: { states: (p) => p.books.length <= p.cap, methods: { // CountingShelf: the count is its own state, so puts() only reads
+    put: { pre: (_p, c) => c.arg !== null, post: putEnd },
+    puts: { pre: () => true, post: (p) => shOut("count", p) } } },
+  d: { states: (p) => p.cap === p.books.length + 1, methods: { // EndlessShelf
+    capacity: { pre: () => true, post: (p) => shOut(p.books.length + 1, p) },
+    put: { pre: (_p, c) => c.arg !== null, post: (p, c) => shOut(true, { books: [...p.books, String(c.arg)], cap: p.books.length + 2 }) },
+    take: { pre: (p) => p.books.length > 0, post: (p) => shOut(p.books.at(-1), { books: p.books.slice(0, -1), cap: p.books.length }) } } },
+  e: { states: (p) => p.books.length <= p.cap, methods: { // SortedShelf
+    put: { pre: (_p, c) => c.arg !== null, post: (p, c) => p.books.length < p.cap ? shOut(true, { ...p, books: [...p.books, String(c.arg)].sort() }) : shOut(false, p) } } },
+  f: { states: (p) => p.books.length <= p.cap, methods: { // NullSafeShelf
+    put: { pre: () => true, post: (p, c) => (c.arg === null ? shOut(false, p) : putEnd(p, c)) } } },
+};
+const sameOutcome = (x: { ret: unknown; after: SH }, y: { ret: unknown; after: SH }) => JSON.stringify(x) === JSON.stringify(y);
+for (const [label, sub] of Object.entries(SHELF_SUBS)) {
+  const methods: Record<string, SHSpec> = { ...SHELF, ...sub.methods };
+  let ok = true;
+  for (const p of shStates.filter(sub.states)) for (const c of shCalls) {
+    const sup = SHELF[c.method], mine = methods[c.method];
+    if (sup && sup.pre(p, c) && (!mine.pre(p, c) || !mine.post(p, c).every((o) => sup.post(p, c).some((s) => sameOutcome(o, s))))) ok = false;
+    if (mine && mine.pre(p, c) && mine.post(p, c).some((o) => o.after.cap !== p.cap || o.after.books.length > o.after.cap)) ok = false;
+  }
+  agree("vmock-q6", label, yn(ok));
+}
+
+// Q7: every domino with ends in 0..6.
+type Dom = { left: number; right: number };
+const dominoes: Dom[] = upTo(7).flatMap((left) => upTo(7).map((right) => ({ left, right })));
+const DOM_EQ: ((p: Dom, q: Dom) => boolean)[] = [
+  (p, q) => p.left === q.left,
+  (p, q) => (p.left === q.left && p.right === q.right) || (p.left === q.right && p.right === q.left),
+  (p, q) => p.left + p.right === q.left + q.right,
+];
+const DOM_HASHES: Record<string, (p: Dom) => number> = {
+  a: (p) => p.left + p.right,
+  b: (p) => 7 * p.left + p.right,
+  c: (p) => p.left,
+  d: (p) => Math.max(p.left, p.right),
+};
+for (const [label, h] of Object.entries(DOM_HASHES)) {
+  agree("vmock-q7", label, DOM_EQ.map((eq) => yn(dominoes.every((p) => dominoes.every((q) => !eq(p, q) || h(p) === h(q))))).join(""));
+}
+
+// Q8: threes, traced; allowed inputs are 0 <= n.
+function traceThrees([n]: number[]) {
+  const hit = new Set<string>(["stmt int c = 0", "stmt int i = 1", "stmt return c"]);
+  let i = 1, passes = 0;
+  while (true) {
+    if (!(i <= n)) { hit.add("branch while false"); break; }
+    hit.add("branch while true"); passes++;
+    if (i % 3 === 0) { hit.add("branch if true"); hit.add("stmt c = c + 1"); } else hit.add("branch if false");
+    i = i + 1; hit.add("stmt i = i + 1");
+  }
+  hit.add(loopCount(passes));
+  return hit;
+}
+const threesInputs = upTo(200).map((n) => [n]);
+const THREES_SUITES: Record<string, number[]> = { a: [5], b: [0, 1, 2], c: [2], d: [1, 0, 3] };
+for (const [label, suite] of Object.entries(THREES_SUITES)) agree("vmock-q8", label, coverage(traceThrees, threesInputs, suite.map((n) => [n])));
+
+const fromCourse = official.size - [EXTRA_MOCK, EXTRA_MOCK_2, EXTRA_MOCK_3, EXTRA_MOCK_4].reduce((n, e) => n + (examItems.get(e.name) ?? 0), 0);
 console.log(`${fromCourse} items' keys match the course's answers: the practice units, the 26au midterm's official key (${examItems.get(MIDTERM.name)} items) and the mock's key (${examItems.get(MOCK.name)} items)`);
-console.log(`brute force agrees with every key it rechecks: the 26au midterm ${bruteChecked.get("exam")} items, the course's mock ${bruteChecked.get("mock")}, extra mock 1 ${bruteChecked.get("xmock")} of its ${examItems.get(EXTRA_MOCK.name)}, extra mock 2 ${bruteChecked.get("ymock")} of its ${examItems.get(EXTRA_MOCK_2.name)}, extra mock 3 ${bruteChecked.get("zmock")} of its ${examItems.get(EXTRA_MOCK_3.name)}`);
+console.log(`brute force agrees with every key it rechecks: the 26au midterm ${bruteChecked.get("exam")} items, the course's mock ${bruteChecked.get("mock")}, extra mock 1 ${bruteChecked.get("xmock")} of its ${examItems.get(EXTRA_MOCK.name)}, extra mock 2 ${bruteChecked.get("ymock")} of its ${examItems.get(EXTRA_MOCK_2.name)}, extra mock 3 ${bruteChecked.get("zmock")} of its ${examItems.get(EXTRA_MOCK_3.name)}, extra mock 4 ${bruteChecked.get("vmock")} of its ${examItems.get(EXTRA_MOCK_4.name)}`);
 console.log(`${triplesChecked} Hoare triples and ${loopChecks} loop candidates of the practice units rechecked by brute force`);
 if (failures) { console.log(`${failures} failure(s)`); process.exit(1); }
 console.log("all good");
