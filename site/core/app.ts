@@ -30,7 +30,8 @@
                                    every step at once. Put the hints it shares with its neighbors once, above them
      .sheet > .sheet-ref + .sheet-items
                                    one listing that many items read: beside them on wide screens, otherwise inline
-                                   with a Code button that opens it once it scrolls away
+                                   with a Code button that opens it once it scrolls away. The ref's aria-label titles
+                                   that dialog ("The code"), and its data-btn names the button ("Patterns")
      .answer-spec[data-before]     a blank inside printed text: data-before and data-after are shown around the box
                                    (data-before='pay $' asks only for the number). A quick check does the same with
                                    span.gap > code + input in its .row
@@ -1117,14 +1118,13 @@ function boundDetail(b: BoundResult, spec: BoundSpec) {
   if (b.tag === "n0-too-small") return `Fails at n = ${ce.n}: f(n) = ${ce.f} but c·g(n) = ${ce.cg}. This c can work; try a larger n₀.`;
   return `Fails at n = ${ce.n} (f(n) = ${ce.f}, c·g(n) = ${ce.cg}), and with this c it keeps failing for every larger n. Change c.`;
 }
-// A .sheet's .sheet-ref is the listing every item on the page reads. Wide screens keep it beside the items; elsewhere,
-// once it scrolls away, a Code button opens a copy over the page.
 function setupSheets() {
   $$(".sheet > .sheet-ref").forEach((ref) => {
     const close = el("button", { class: "btn quiet", type: "button", text: "Close" });
-    const head = el("div", { class: "ref-dialog-head" }, el("span", { text: "The code" }), close);
-    const dlg = el("dialog", { class: "ref-dialog", "aria-label": "The code" }, head, ...[...ref.childNodes].map((n) => n.cloneNode(true)));
-    const btn = el("button", { class: "btn primary ref-btn", type: "button", text: "Code", hidden: true });
+    const title = ref.getAttribute("aria-label") || "The code";
+    const head = el("div", { class: "ref-dialog-head" }, el("span", { text: title }), close);
+    const dlg = el("dialog", { class: "ref-dialog", "aria-label": title }, head, ...[...ref.childNodes].map((n) => n.cloneNode(true)));
+    const btn = el("button", { class: "btn primary ref-btn", type: "button", text: ref.dataset.btn || "Code", hidden: true });
     btn.addEventListener("click", () => dlg.showModal());
     close.addEventListener("click", () => dlg.close());
     dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
