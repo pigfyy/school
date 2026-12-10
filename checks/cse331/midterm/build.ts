@@ -332,7 +332,7 @@ const EXAM_CARDS: [verb: string, blurb: string][] = [
   ["More", "A new exam in the same eight-question format, with new code in every question. Its keys are checked by brute force."],
   ["Another", "A second new exam, written to match the real midterm's difficulty and checked blind against it. Keys checked by brute force."],
   ["And one more", "A third new exam at the real midterm's difficulty, with harder RI and subtyping questions: a lazy set and a lockable playlist. Keys checked by brute force."],
-  ["And a fourth", "A fourth new exam at the real midterm's difficulty: a spec that throws against one that empties the list, a loop that counts from the end, a list stored as runs, and a shelf whose capacity must never change. Checked blind against the real exam; keys checked by brute force."],
+  ["And a fourth", "A fourth new exam, timed like the real one: 50 minutes and one Submit at the end. Tuned to the real midterm's sharpest edge cases: overlapping spec domains and a throw, two <code>if</code>s in a row, both halves of a flag invariant, a claim false of the empty list, and checked and unchecked exceptions in subtypes. Keys checked by brute force."],
 ];
 const examCards = EXAMS.map((e, i) => {
   const ec = e.pages.some((p) => p.q === "ec") ? " + extra credit" : "";
@@ -415,7 +415,7 @@ ${cards}
   <h2>How these pages work</h2>
   <div class="prose"><ul>
     <li>Each page is one question from an exam or from the course's practice page. The real exam and the course's mock keep the course's wording; the new mock is written for this site in the same style. The answer boxes are the exam's boxes: T or F, Y or N, S, W or I, or a letter.</li>
-    <li>The practice units check each box as soon as you pick. The exams don't: on the mocks you submit one question page at a time. The real exam is timed: press Start, the clock keeps your time on each question, and you submit once at the end of the last question. Then every answer shows right or wrong, you get your score by question, and every sitting's score is kept. Solution opens the worked answer, ending with the key. The practice pages have hints above their items; the exams have none.</li>
+    <li>The practice units check each box as soon as you pick. The exams don't: on the course's mock and the first three new mocks you submit one question page at a time. The real exam and extra mock midterm 4 are timed, 50 minutes each: press Start, the clock keeps your time on each question, and you submit once at the end of the last question. Then every answer shows right or wrong, you get your score by question, and every sitting's score is kept. Solution opens the worked answer, ending with the key. The practice pages have hints above their items; the exams have none.</li>
     <li>On a wide screen the code stays beside the items. On a narrow one, the Code button brings it back once it scrolls away.</li>
     <li>Subtyping practice and the exam's extra credit ask for written answers. Write yours in its box, open the solution, and mark how it went.</li>
     <li>Your answers save to your account like every other week's.</li>

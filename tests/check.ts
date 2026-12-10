@@ -127,11 +127,16 @@ for (const wk of weeks) {
         if (after.join() !== "true,mixed up the two rules,false") fail(`${wk}: "Not sure" not restored after reload (${after.join()})`);
       }
       // An exam's questions: a pick is not graded until Submit; Submit grades it and survives a reload; Retake holds it again
-      // (once for an exam submitted as a whole, once for one submitted a page at a time). The whole exam is timed: its
-      // questions stay covered until Start, the clock runs, Submit is at the end of its last page, and the score shows the time.
-      for (const mode of ["exam", "page"]) {
-      const examPage = await page.$eval(`.page[data-submit="${mode}"]`, (p) => p.id).catch(() => null);
-      if (examPage) {
+      // (for every timed whole-exam group, plus one page-submit mock). Each timed exam stays covered until Start, the
+      // clock runs, Submit is at the end of its last page, and the score shows the time.
+      const examChecks: { mode: "exam" | "page"; examPage: string }[] = [
+        ...(await page.$$eval(`.page[data-submit="exam"]`, (ps) => {
+          const seen = new Set<string>();
+          return ps.filter((p) => { const k = (p as HTMLElement).dataset.exam!; if (seen.has(k)) return false; seen.add(k); return true; }).map((p) => ({ mode: "exam" as const, examPage: p.id }));
+        })),
+        ...(await page.$eval(`.page[data-submit="page"]`, (p) => [{ mode: "page" as const, examPage: p.id }]).catch(() => [])),
+      ];
+      for (const { mode, examPage } of examChecks) {
         await page.evaluate(() => localStorage.clear());
         await page.reload(); await page.waitForSelector("html[data-ready]");
         await page.evaluate((x) => { location.hash = x; }, examPage);
@@ -148,7 +153,8 @@ for (const wk of weeks) {
         await page.click(`${q} .choice-btns .chip`);
         const before = await state();
         if (!before.hold || before.graded || before.sol) fail(`${wk}#${examPage}: a pick on an exam question was graded or showed Solution before Submit`);
-        const submitPage = timed ? await page.$$eval(`.page[data-submit="exam"]`, (ps) => ps[ps.length - 1].id) : examPage;
+        const examKey = await page.$eval(`#${examPage}`, (p) => (p as HTMLElement).dataset.exam!);
+        const submitPage = timed ? await page.$$eval(`.page[data-exam="${examKey}"]`, (ps) => ps[ps.length - 1].id) : examPage;
         if (timed && await page.$(`#${examPage} .exam-submit`)) fail(`${wk}#${examPage}: the timed exam shows Submit before its last page`);
         await page.evaluate((x) => { location.hash = x; }, submitPage);
         await page.click(`#${submitPage} .exam-submit`);
@@ -159,7 +165,6 @@ for (const wk of weeks) {
         await page.click(`#${examPage} .exam-retake`);
         const again = await state();
         if (!again.hold || again.graded || !(timed ? /Start the exam/ : /Exam mode/).test(again.bar ?? "")) fail(`${wk}#${examPage}: Retake did not hold the exam again (${JSON.stringify(again)})`);
-      }
       }
       console.log(`  ${right.length} items answered right and wrong; ${ids.length} pages`);
     }

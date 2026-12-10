@@ -1,8 +1,10 @@
-// A fourth new mock midterm, written to match the 26au midterm's difficulty: the same eight kinds of question and the
-// same 72 answer boxes as extra-mock-3.ts. Its traps: a spec that throws against one that empties the list, a
-// loop that counts down from the end, a representation whose one method quietly skips the merge the others do, and a
-// subclass that never fills but breaks the promise that capacity never changes. Written for this site, not by the
-// course. verify.ts recomputes every key it can (questions 2 to 8) by brute force. Same markup as exam.ts.
+// A fourth new mock midterm, tuned to the 26au midterm's sharpest edge cases and timed like it: 50 minutes, one
+// Submit at the end. The same eight kinds of question and the same 72 answer boxes as extra-mock-3.ts. Its traps: the
+// exception taxonomy and checkRep rules, specs whose domains overlap and one that throws, two «if»s in a row, a loop
+// that ends in one step and one nested in a branch that never ends, both one-way halves of a flag invariant, a claim
+// that is false of the empty list, a checked exception a never-reserved subclass may drop and an unchecked one it may
+// not add, and coverage of «while (true)» with a «break». Written for this site, not by the course. verify.ts
+// recomputes every key it can (questions 2 to 8) by brute force. Same markup as exam.ts.
 import { ASSIGN, COND, COVERAGE, HASH, LOOP_BOXES, RI, STRENGTH, SUBTYPE, TF, WHILE, YN } from "./exam.ts";
 import type { Box, Exam, ExamPage } from "./exam.ts";
 
@@ -16,78 +18,82 @@ const PAGES: ExamPage[] = [
   {
     id: "vmock-q1", q: 1, title: "Concepts: True or False", points: "12 points",
     parts: [{
-      intro: `Use the course notes' terminology and coverage conventions. «P», «Q» and «R» are logical claims about the program's variables, and «S» is code.
+      intro: `Use the course notes' terminology and coverage conventions. «P» and «Q» are logical claims about the program's variables, and «S» is code.
 
 For each statement, write in its box:
 - **T** if the statement is true
 - **F** if the statement is false`,
       boxes: [{ label: "True?", options: TF }],
       items: [
-        { label: "a", heading: "If «{{ P }} S {{ Q }}» and «{{ P }} S {{ R }}» are both valid, then «{{ P }} S {{ Q and R }}» is valid.", key: "T",
-          summary: "True. Every run that ends satisfies both postconditions, so it satisfies their conjunction.",
-          steps: [`- Take a run of «S» from a state satisfying «P» that ends.
-- The first triple says it ends in «Q»; the second says it ends in «R». So it ends in «Q and R».`,
-            `The definition: ${TRIPLE}.`] },
-        { label: "b", heading: "A test suite with loop coverage of a method always has branch coverage of it.", key: "F",
+        { label: "a", heading: "For code without loops, forward reasoning from a given precondition finds the strongest postcondition.", key: "T",
+          summary: "True. The forward rules keep the strongest claim at each point, so they end with the strongest postcondition.",
+          steps: [`- Each forward rule gives the strongest claim true after its line, given the claim before it.
+- A desired postcondition may be weaker than that claim, and then the triple is still valid: the strongest claim implies it.
+- The restriction to code without loops matters: in general, no rule computes the strongest postcondition of every loop.`,
+            "The rules: Lecture 7's [Two directions](L/lecture07-reasoning/notes.html#two-directions) and Lecture 8's [A loop](L/lecture08-loops/notes.html#a-loop)."] },
+        { label: "b", heading: "In Java, a method that throws a subclass of «Error» must either catch it or declare it in a «throws» clause.", key: "F",
+          summary: "False. «Error» and its subclasses are unchecked, like «RuntimeException» and its subclasses.",
+          steps: [`**Java's exception classes:**
+- «Throwable» has two standard subclasses, «Error» and «Exception».
+- «RuntimeException» is a subclass of «Exception».
+- Subclasses of «Error» and of «RuntimeException» are unchecked: the compiler asks no «throws» clause for them.
+- Every other subclass of «Exception» is checked: a method that may throw one must catch it or declare it.`,
+            `**The trap:** «Error» is not a subclass of «Exception», so "everything that is not a «RuntimeException» is checked" is wrong.`,
+            "The rule: Lecture 6's [A checked exception](L/lecture06-errors/notes.html#a-checked-exception)."] },
+        { label: "c", heading: "In a class with a representation invariant, a non-private mutator should call «checkRep» at both its beginning and its end.", key: "T",
+          summary: "True. At the end it checks the method's own changes; at the beginning it catches a change made through an alias since the last call.",
+          steps: [`- The notes ask for «checkRep» at the beginning and end of every mutator, at the beginning of every non-mutator, and at the end of the constructor.
+- The contrast is the constructor: before it runs the fields hold nothing yet, so a check at its beginning can fail even when the constructor is correct.`,
+            "The rule: Lecture 11's [Checking the representation invariant with checkRep](L/lecture11-reps/notes.html#checking-the-representation-invariant-with-checkrep)."] },
+        { label: "d", heading: "A test suite with loop coverage of a method always has branch coverage of that method.", key: "F",
           summary: "False. Loop coverage asks only how many times each loop runs, not which way each «if» inside it goes.",
           steps: [`**A counterexample:**
 - A loop whose body holds «if (i % 3 == 0) { c = c + 1; }», run 0, 1 and 2 times starting from «i = 1».
 - The loop runs 0, 1 and 2 or more times, but the «if» is never true.`,
             COVERAGE] },
-        { label: "c", heading: "If «a.equals(b)» is true and «a.hashCode() != b.hashCode()», the class breaks the «hashCode» contract.", key: "T",
-          summary: "True. Equal objects must have equal hash codes.",
-          steps: [`- The contract asks: whenever «a.equals(b)», «a.hashCode() == b.hashCode()».
-- These two objects are equal and their hash codes differ.`,
-            HASH] },
-        { label: "d", heading: "If «{{ P }} S {{ Q }}» is valid, then «{{ not P }} S {{ not Q }}» is valid.", key: "F",
+        { label: "e", heading: "An «equals(Object)» method that satisfies Java's contract must return «false» for «x.equals(null)» whenever «x» is a non-null object reference.", key: "T",
+          summary: "True. The contract asks exactly this of every non-null «x».",
+          steps: [`- The non-null qualification matters: calling a method on «null» throws rather than returning a boolean.
+- So an «equals» that first returns false when its argument is not of the class meets this rule: «null» is not an instance of any class.`,
+            "The contract: [Lecture 16's notes on equality](L/lecture16-equality/notes.html)."] },
+        { label: "f", heading: "If «{{ P }} S {{ Q }}» is valid, then «{{ not P }} S {{ not Q }}» is valid.", key: "F",
           summary: "False. The triple promises nothing about states outside «P».",
           steps: [`**A counterexample:**
 - «{{ x > 0 }} x = 1; {{ x = 1 }}» is valid.
 - «{{ x <= 0 }} x = 1; {{ x != 1 }}» is not: every run ends with «x = 1».`,
             `The definition: ${TRIPLE}.`] },
-        { label: "e", heading: "A class's representation invariant must hold at every moment while one of its methods is running.", key: "F",
-          summary: "False. A method may break the invariant part way through, as long as it holds again when the method returns.",
-          steps: [`- The invariant must hold after the constructor and before and after every public method.
-- In between, a method may break it for a while. Appending to one of two lists that must have the same size is an example: the sizes differ until the second «add».`,
-            RI] },
-        { label: "f", heading: "If specification «S1» is stronger than «S2», every implementation that satisfies «S1» also satisfies «S2».", key: "T",
-          summary: "True. That is what stronger means: anything that meets the stronger spec meets the weaker one.",
-          steps: [`- «S1» accepts every call «S2» accepts, and on those calls allows only results «S2» allows.
-- So an implementation that meets «S1» meets «S2» on every call «S2» asks about.`,
-            STRENGTH] },
       ],
     }],
   },
   {
     id: "vmock-q2", q: 2, title: "Specification Strength", points: "36 points",
-    listing: `Consider four possible specifications for a method «static void keepFirst(List<Integer> list, int k)». Every call passes a non-null «list». In the specifications, «list0» is «list» as it was when the method was called.
+    listing: `Consider four possible specifications for a method «static void removeNeg(List<Integer> list)». Every call passes a non-null, mutable «list» whose elements are non-null.
 
 ~~~
 Spec A
-  @requires 0 <= k <= list.size()
+  @requires list contains at most one negative element
   @modifies list
-  @effects removes every element at index k or later,
-           leaving the others unchanged
+  @effects removes the negative element from list if any,
+           leaving the other elements in their original order
 
 Spec B
+  @requires list contains at least one negative element
   @modifies list
-  @effects removes every element at index k or later (none
-           if k >= list.size()), leaving the others
-           unchanged; if k < 0, removes every element
+  @effects removes the first negative element from list,
+           leaving the other elements in their original order
 
 Spec C
   @modifies list
-  @effects removes every element at index k or later (none
-           if k >= list.size()), leaving the others
-           unchanged
-  @throws IllegalArgumentException if k < 0, and then list
-           is unchanged
+  @effects removes every negative element from list,
+           leaving the other elements in their original order
 
 Spec D
-  @requires 0 <= k
   @modifies list
-  @effects leaves list holding min(k, list0.size()) of
-           list0's elements, in their original order
+  @effects removes the first negative element from list if
+           any, leaving the other elements in their original
+           order
+  @throws IllegalArgumentException if list contains no
+           negative elements, leaving list unchanged
 ~~~`,
     parts: [{
       intro: `For each pair, write in its box:
@@ -96,56 +102,81 @@ Spec D
 - **I** if the two are incomparable`,
       boxes: [{ label: "The first spec is", options: { S: "S, stronger", W: "W, weaker", I: "I, incomparable" } }],
       items: [
-        { label: "a", heading: "A and B", key: "W",
-          summary: "Weaker: B accepts every call and does exactly what A does on the calls A accepts.",
-          steps: [`**B's precondition is weaker.**
-- B asks nothing; A asks «0 <= k <= list.size()».`,
+        { label: "a", heading: "A and C", key: "W",
+          summary: "Weaker: C asks nothing, and on the calls A allows, removing every negative is removing the one.",
+          steps: [`**C's precondition is weaker.**
+- C asks nothing; A asks that «list» hold at most one negative element.`,
             `**The postconditions agree on the calls A allows.**
-- There «k» is a real cut point, and both keep exactly the first «k» elements.`,
+- With no negative element, both leave «list» as it was.
+- With one, "every negative element" is that one, so both remove it and keep the rest in order.`,
             `**An implementation that shows it:**
-- One that meets A and throws when «k > list.size()» does not meet B, which asks for no change.`,
+- One that removes only the first negative element meets A and not C.
+  - Where «list» holds at most one negative element, it removes that one, if any, as A asks.
+  - On «[-1, -2]» it leaves «[-2]», and C asks for «[]».`,
+            `**The trap:** "the negative element" and "every negative element" read differently, but they differ only on lists A rules out.`,
             STRENGTH] },
-        { label: "b", heading: "B and C", key: "I",
-          summary: "Incomparable: on «k < 0», B empties the list and C throws, and neither allows the other's outcome.",
-          steps: [`**The preconditions are the same:** neither asks anything.`,
-            `**When «k >= 0»**, the two promise the same thing.`,
-            `**When «k < 0»**, they promise different outcomes.
-- B promises an empty list and a normal return.
-- C promises «IllegalArgumentException» and an unchanged list.
-- An implementation that empties the list meets B and not C; one that throws meets C and not B.`,
-            `**The trap:** a spec that throws is not weaker or stronger than one that returns normally. On the same call they promise different outcomes.`,
+        { label: "b", heading: "A and B", key: "I",
+          summary: "Incomparable: each allows a call the other forbids.",
+          steps: [`**Neither precondition is weaker.**
+- A allows «[1]», with no negative element; B forbids it. So B cannot be stronger than A.
+- B allows «[-1, -2]», with two; A forbids it. So A cannot be stronger than B.`,
+            `**Two implementations that show it:**
+- One that removes the first negative element when there is one, and otherwise clears «list», meets B and not A.
+  - Where «list» holds a negative element, it does what B asks.
+  - On «[1]» it leaves «[]», and A asks that «list» not change.
+- One that removes the negative element when there is exactly one, and otherwise leaves «list» as it is, meets A and not B.
+  - Where «list» holds at most one negative element, it does what A asks.
+  - On «[-1, -2]» it leaves «[-1, -2]», and B asks for «[-2]».`,
+            `**The trap:** the two domains overlap on lists with exactly one negative element, and there the two agree. Agreeing on the overlap is not enough: neither domain contains the other.`,
             STRENGTH] },
-        { label: "c", heading: "D and A", key: "I",
-          summary: "Incomparable: D accepts more calls, but on the calls A accepts it allows lists A forbids.",
+        { label: "c", heading: "D and B", key: "S",
+          summary: "Stronger: D asks nothing, and it throws only on lists B rules out.",
           steps: [`**D's precondition is weaker.**
-- D accepts «k > list.size()», which A rules out.
+- D asks nothing; B asks that «list» hold a negative element.`,
+            `**The postconditions agree on the calls B allows.**
+- B allows only lists with a negative element, so compare them there.
+- There, D removes the first negative element and keeps the rest in order: B's one result.
+- D throws only when «list» holds no negative element, which B's precondition rules out.`,
+            `**An implementation that shows it:**
+- One that removes the first negative element when there is one, and otherwise clears «list», meets B and not D.
+  - On «[1]» it leaves «[]», and D asks for «IllegalArgumentException» and an unchanged list.`,
+            `**The trap:** a «@throws» clause does not make a spec weaker. Here it is a promise about calls B never makes.`,
+            STRENGTH] },
+        { label: "d", heading: "A and D", key: "I",
+          summary: "Incomparable: D asks less, but on a list A allows with no negative element, D throws where A returns.",
+          steps: [`**D's precondition is weaker.**
+- D asks nothing; A asks that «list» hold at most one negative element.
 - So A cannot be stronger than D.`,
-            `**D does not keep A's promise.**
-- On «list = [1, 2, 3]» and «k = 2», A allows only «[1, 2]». D also allows «[1, 3]» and «[2, 3]».
-- So D cannot be stronger than A either.`,
-            `**The trap:** a weaker precondition is only half of "stronger". The postcondition must also be at least as strong on every call the other spec allows.`,
+            `**The postconditions disagree on a call A allows.**
+- On «[1]», A promises a normal return with «list» unchanged.
+- D promises «IllegalArgumentException».
+- So D allows an outcome A forbids, and D cannot be stronger than A either.`,
+            `**Two implementations that show it:**
+- One that removes every negative element and never throws meets A and not D: on «[1]» it returns normally.
+- One that removes the first negative element when there is one, and otherwise throws «IllegalArgumentException», meets D and not A: on «[1]» it throws.`,
+            `**The trap:** a weaker precondition is only half of "stronger". The throw falls on a call A allows.`,
             STRENGTH] },
-        { label: "d", heading: "C and D", key: "S",
-          summary: "Stronger: C accepts every call, and on D's calls it keeps the first elements, one of the lists D allows.",
+        { label: "e", heading: "B and C", key: "I",
+          summary: "Incomparable: C asks less, but with two negative elements B removes one and C removes both.",
           steps: [`**C's precondition is weaker.**
-- C accepts «k < 0»; D rules it out.`,
-            `**C's postcondition is stronger on the calls D allows.**
-- When «k >= 0», C keeps the first «min(k, list0.size())» elements, in order. That is one of the lists D allows.
-- D allows any of «list0»'s elements, as long as there are that many and they stay in order.`,
+- C asks nothing; B asks that «list» hold a negative element.
+- So B cannot be stronger than C.`,
+            `**The postconditions disagree on a call B allows.**
+- On «[-1, -2]», B allows only «[-2]» and C allows only «[]».
+- So C allows a result B forbids, and C cannot be stronger than B either.`,
+            `**Two implementations that show it:**
+- One that removes only the first negative element meets B and not C: on «[-1, -2]» it leaves «[-2]».
+- One that removes every negative element meets C and not B: on «[-1, -2]» it leaves «[]».`,
             STRENGTH] },
-        { label: "e", heading: "A and C", key: "W",
-          summary: "Weaker: C accepts every call and agrees with A on the calls A accepts.",
-          steps: [`**C's precondition is weaker.**
-- C accepts «k < 0» and «k > list.size()».`,
-            `**The postconditions agree on the calls A allows:** both keep exactly the first «k» elements.`,
-            STRENGTH] },
-        { label: "f", heading: "D and B", key: "W",
-          summary: "Weaker: B accepts every call, and on D's calls it gives one of the lists D allows.",
-          steps: [`**B's precondition is weaker.**
-- B accepts «k < 0»; D rules it out.`,
-            `**B's postcondition is stronger on the calls D allows.**
-- When «k >= 0», B keeps the first «min(k, list0.size())» elements, which D allows.`,
-            `**Why B's behavior on «k < 0» does not matter here:** D makes no promise there, so any outcome B promises is fine.`,
+        { label: "f", heading: "C and D", key: "I",
+          summary: "Incomparable: they ask the same, and they disagree on lists with no negative element and with two.",
+          steps: [`**The preconditions are the same.**
+- Neither asks anything.`,
+            `**The postconditions disagree.**
+- With exactly one negative element, both remove it.
+- On «[1]», C promises a normal return with «list» unchanged, and D promises «IllegalArgumentException».
+- On «[-1, -2]», C allows only «[]», and D allows only «[-2]».
+- So each allows an outcome the other forbids.`,
             STRENGTH] },
       ],
     }],
@@ -160,27 +191,58 @@ For each triple, write in its box:
 - **F** if it is not`,
       boxes: [{ label: "Valid?", options: { T: "T, valid", F: "F, not valid" } }], work: true,
       items: [
-        { label: "a", heading: "Hoare triple", key: "F",
+        { label: "a", heading: "Hoare triple", key: "T",
           prompt: `~~~
-{{ x > 0 }}
-y = x * x;
-x = y - x;
-{{ x > 0 }}
+{{ x = 2 * y }}
+y = y + 1;
+x = x + 1;
+{{ x = 2 * y - 1 }}
 ~~~`,
-          summary: "Not valid: «x * x - x» is 0 when «x = 1».",
+          summary: "Valid: both sides of the postcondition end up one more than the old «2 * y».",
           steps: [`**Backward**, from the postcondition:
 ~~~
-{{ x * x - x > 0 }}
-y = x * x;
-{{ y - x > 0 }}
-x = y - x;
-{{ x > 0 }}
+{{ x + 1 = 2 * (y + 1) - 1 }}
+y = y + 1;
+{{ x + 1 = 2 * y - 1 }}
+x = x + 1;
+{{ x = 2 * y - 1 }}
 ~~~
-- «x * x - x» is «x * (x - 1)», which is greater than 0 only when «x > 1» (for positive «x»).
-- «x > 0» lets in «x = 1».`,
-            `**A counterexample:** «x = 1». Then «y = 1», «x = 0», and «0 > 0» is false.`,
+- «x + 1 = 2 * (y + 1) - 1» simplifies to «x + 1 = 2 * y + 1», that is, «x = 2 * y».
+- That is the precondition.`,
             `The rules: Lecture 7's ${ASSIGN} and ${SEQ}.`] },
-        { label: "b", heading: "Hoare triple", key: "T",
+        { label: "b", heading: "Hoare triple", key: "F",
+          prompt: `~~~
+{{ x = 0 or x = 1 }}
+if (x == 0) {
+    x = 1;
+}
+if (x == 1) {
+    x = 0;
+}
+{{ x = 1 }}
+~~~`,
+          summary: "Not valid: the second «if» reads the «x» the first one just set, so every run ends with «x = 0».",
+          steps: [`**A counterexample:**
+- Start from «x = 0», which the precondition allows.
+- The first condition is true, so «x = 1».
+- The second condition reads the updated «x», so it is also true, and «x = 0».
+- The postcondition «x = 1» is false.`,
+            `**From «x = 1»** the first «if» does nothing and the second sets «x = 0», so that run fails too.`,
+            `**The trap:** read as «if ... else if ...», the code would swap 0 and 1. Two separate «if»s are a sequence: the second tests the state the first one left.`,
+            `The rules: Lecture 7's ${COND} and ${SEQ}.`] },
+        { label: "c", heading: "Hoare triple", key: "F",
+          prompt: `~~~
+{{ true }}
+y = x / 2;
+{{ 2 * y <= x }}
+~~~`,
+          summary: "Not valid: «/» rounds toward zero, so for a negative odd «x» it rounds up.",
+          steps: [`**A counterexample:**
+- «x = -3». Then «y = -3 / 2 = -1».
+- «2 * y = -2», and «-2 <= -3» is false.`,
+            `**Why it looks valid:** for «x >= 0», «x / 2» rounds down, and «2 * (x / 2) <= x» holds. Rounding toward zero rounds negative numbers up.`,
+            `The rule: Lecture 7's ${ASSIGN}.`] },
+        { label: "d", heading: "Hoare triple", key: "T",
           prompt: `~~~
 {{ x != y }}
 if (x < y) {
@@ -212,159 +274,171 @@ if (x < y) {
 2. In the false branch «x >= y», and «x != y» rules out equal.`,
             `**The trap:** without «x != y» it would fail on «x = y», where nothing swaps and «x > y» is false.`,
             `The rules: Lecture 7's ${ASSIGN} and ${COND}.`] },
-        { label: "c", heading: "Hoare triple", key: "T",
-          prompt: `~~~
-{{ x = 2 * y }}
-y = y + 1;
-x = x + 1;
-{{ x = 2 * y - 1 }}
-~~~`,
-          summary: "Valid: both sides of the postcondition end up one more than the old «2 * y».",
-          steps: [`**Backward**, from the postcondition:
-~~~
-{{ x + 1 = 2 * (y + 1) - 1 }}
-y = y + 1;
-{{ x + 1 = 2 * y - 1 }}
-x = x + 1;
-{{ x = 2 * y - 1 }}
-~~~
-- «x + 1 = 2 * (y + 1) - 1» simplifies to «x + 1 = 2 * y + 1», that is, «x = 2 * y».
-- That is the precondition.`,
-            `The rules: Lecture 7's ${ASSIGN} and ${SEQ}.`] },
-        { label: "d", heading: "Hoare triple", key: "F",
-          prompt: `~~~
-{{ true }}
-y = x / 2;
-{{ 2 * y <= x }}
-~~~`,
-          summary: "Not valid: «/» rounds toward zero, so for a negative odd «x» it rounds up.",
-          steps: [`**A counterexample:**
-- «x = -3». Then «y = -3 / 2 = -1».
-- «2 * y = -2», and «-2 <= -3» is false.`,
-            `**Why it looks valid:** for «x >= 0», «x / 2» rounds down, and «2 * (x / 2) <= x» holds. Rounding toward zero rounds negative numbers up.`,
-            `The rule: Lecture 7's ${ASSIGN}.`] },
         { label: "e", heading: "Hoare triple", key: "F",
           prompt: `~~~
-{{ x >= 0 and y = 0 }}
+{{ x > 0 }}
 while (x > 0) {
-    x = x - 2;
-    y = y + 1;
+    y = x;
+    x = y - x;
 }
-{{ x = 0 }}
+{{ false }}
 ~~~`,
-          summary: "Not valid: an odd «x» steps over 0 and ends at -1.",
+          summary: "Not valid: the body sets «x» to 0, so every run ends after one pass.",
           steps: [`**A counterexample:**
-- Start from «x = 1» and «y = 0».
-- One pass gives «x = -1», and the loop stops. «-1 = 0» is false.`,
-            `**What the loop does give:** with invariant «x >= -1», the loop ends with «x = 0» or «x = -1».`,
-            `The rule: ${LOOP_RULE}.`] },
+- Start from «x = 1», so the precondition is true.
+- The condition is true, so the body runs.
+- «y = 1», then «x = y - x = 1 - 1 = 0».
+- The condition is now false, so the loop ends.
+- The postcondition «false» is false in this final state.`,
+            `**The trap:** «{{ false }}» after a loop is valid only when no run from the precondition ends. «y - x» reads the «y» just set to «x», so it is 0.`,
+            `The definition: ${TRIPLE}.`] },
         { label: "f", heading: "Hoare triple", key: "T",
           prompt: `~~~
-{{ x = y }}
-while (x > 0) {
-    x = x - 1;
-    y = y - 1;
+{{ true }}
+if (x < 0) {
+    while (x < 0) {
+        x = x - 1;
+    }
+} else {
+    y = x;
 }
-{{ x = y and y <= 0 }}
+{{ 0 <= y }}
 ~~~`,
-          summary: "Valid: «x = y» is an invariant, and the loop stops only once «x <= 0».",
-          steps: [`**With invariant «x = y»:**
-1. Check (1): the precondition is the invariant.
-2. Check (2): the body takes 1 from both, so they stay equal.
-3. Check (3): the invariant and the false condition «x <= 0» give «y = x <= 0».`,
-            `The rule: ${LOOP_RULE}.`] },
+          summary: "Valid: the loop in the true branch never ends, and the false branch sets «y» to a nonnegative «x».",
+          steps: [`**Forward**, with invariant «x < 0» for the loop:
+~~~
+{{ true }}
+if (x < 0) {
+    {{ Inv: x < 0 }}
+    while (x < 0) {
+        x = x - 1;
+        {{ x < 0 }}
+    }
+    {{ false }}
+} else {
+    {{ 0 <= x }}
+    y = x;
+    {{ 0 <= y }}
+}
+{{ 0 <= y }}
+~~~
+1. The conditional rule gives «x < 0» in the true branch. That is the invariant, so check (1) passes.
+2. Taking 1 from a negative number keeps it negative, so check (2) passes.
+3. At exit, the invariant «x < 0» and the false condition «0 <= x» imply «false», so check (3) passes.
+4. In the false branch «0 <= x», and «y = x» makes «0 <= y».
+5. The conditional rule joins the branch claims with «or», giving «false or 0 <= y», which implies the postcondition.`,
+            `**The trap:** the true branch never sets «y». That does not matter: no run through it ends, and a valid triple asks only about runs that end.`,
+            `The rules: Lecture 7's ${COND} and ${LOOP_RULE}.`] },
       ],
     }],
   },
   {
-    id: "vmock-q4", q: 4, title: "Loop Checks: Count Zeros from the End", points: "36 points",
-    listing: `«a» is an array of «int»s. You may assume that «a» is not null. Let «n» stand for the length of «a»; «n» may be 0. «a[l..r]» is the slice starting at «l» and ending just before «r», and «zeros(a[l..r])» is the number of 0s in it. «i» and «c» are «int»s. The loop walks from the end of «a» toward the start.
+    id: "vmock-q4", q: 4, title: "Loop Checks: Test Whether All Elements Are Equal", points: "36 points",
+    listing: `«a» is an array of «int»s. You may assume that «a» is not null. Let «n» stand for the length of «a» and assume «0 < n». «a[l..r]» is the slice starting at «l» and ending just before «r». «i» is an «int». You may assume no arithmetic here ever overflows. «same» is a «boolean». All elements of a slice are equal when no two of its elements differ. Empty and one-element slices have all elements equal.
+
+«iff» means if and only if: the claims on its two sides must have the same truth value.
 
 ~~~
-{{ i = n and c = 0 }}
+{{ i = 1 and same = true }}
 {{ Inv: I }}
-while (i > 0) {
-    i = i - 1;
-    if (a[i] == 0) {
-        c = c + 1;
+while (i < n) {
+    if (a[i] != a[i - 1]) {
+        same = false;
     }
+    i = i + 1;
 }
-{{ c = zeros(a[0..n]) }}
+{{ same iff all elements of a are equal }}
 ~~~`,
     parts: [{
       intro: `Each row is a candidate loop invariant «I». With «P» the precondition on the line above «Inv», «c» the loop's condition, and «Q» the postcondition just after the loop, the rule for a while loop asks three checks of «I»:
 - **Check (1):** «P» implies «I».
-- **Check (2):** «{{ I and i > 0 }} body {{ I }}» is valid.
-- **Check (3):** «I and i <= 0» implies «Q».
+- **Check (2):** «{{ I and c }} body {{ I }}» is valid.
+- **Check (3):** «I and not c» implies «Q».
 
-Every check may use the stated array shape; only check (1) may use «P». Checks (2) and (3) start from any state where their claims are true, even one the loop never reaches.
+Every check may use the stated array shapes and unmodified inputs; only check (1) may use «P». Checks (2) and (3) start from any state where their claims are true, even one the loop never reaches.
 
 For each candidate «I», write in each check's box:
 - **Y** if the check passes
 - **N** if it fails`,
       boxes: LOOP_BOXES,
       items: [
-        { label: "a", heading: "«I» = «{{ 0 <= i <= n and c = zeros(a[i..n]) }}»", key: "YYY",
-          summary: "The invariant: «c» counts the zeros in the part already walked, which is the end of the array.",
-          steps: [`**Check (1) passes.** «i = n», so «a[i..n]» is empty, and «c = 0».`,
+        { label: "a", heading: "«I» = «{{ 1 <= i <= n and (same iff all elements of a[0..i] are equal) }}»", key: "YYY",
+          summary: "The invariant that works: the flag says whether the prefix seen so far has all elements equal.",
+          steps: [`**Check (1) passes.**
+- «i = 1», so the prefix «a[0..1]» has one element, and its elements are all equal. The flag is true.`,
             `**Check (2) passes.**
-- The body first sets «i» to «i - 1», then looks at «a[i]», the one element the slice grew by.
-- If it is 0, «c» goes up by one, as «zeros(a[i..n])» does. Otherwise neither changes.
-- «i > 0» before, so «0 <= i» after.`,
-            `**Check (3) passes.** «0 <= i» and «i <= 0» give «i = 0», so «a[i..n]» is all of «a».`,
-            `**The trap:** the loop walks backward, so the part it has seen is the end slice «a[i..n]», not the start.`,
+- The extended prefix «a[0..i+1]» has all elements equal exactly when «a[0..i]» does and «a[i]» equals «a[i - 1]».
+- The body keeps the flag true exactly when the old flag is true and «a[i] == a[i - 1]».
+- So the flag still says whether the processed prefix has all elements equal.
+- The condition «i < n» keeps the new index at most «n».`,
+            `**Check (3) passes.**
+- «i <= n» and the false condition «n <= i» give «i = n», so the equivalence is about all of «a».`,
             WHILE] },
-        { label: "b", heading: "«I» = «{{ 0 <= i <= n and c <= zeros(a[i..n]) }}»", key: "YYN",
-          summary: "True at the start and kept by the body, but «<=» is too weak to give the count at the end.",
-          steps: [`**Check (1) passes.** «c = 0» and the slice is empty.`,
-            `**Check (2) passes.** The body adds one to «c» exactly when it adds one to «zeros(a[i..n])».`,
-            `**Check (3) fails.**
-- **A counterexample:** «n = 1; a = [0]; i = 0; c = 0».
-  - The candidate is true: «0 <= 1».
-  - The condition is false.
-  - The postcondition is false: «a» holds one 0, and «c = 0».`,
-            WHILE] },
-        { label: "c", heading: "«I» = «{{ 0 <= i <= n and c = zeros(a[0..i]) }}»", key: "NNN",
-          summary: "It counts the part not yet walked, which is the wrong slice at every step.",
+        { label: "b", heading: "«I» = «{{ 1 <= i <= n and not same and a[0..i] has two different elements }}»", key: "NYY",
+          summary: "It never holds at the start: the flag starts true and a one-element prefix has no two different elements.",
           steps: [`**Check (1) fails.**
-- **A counterexample:** «n = 1; a = [0]; i = 1; c = 0».
+- **A counterexample:** «n = 1; a = [0]; i = 1; same = true».
   - The precondition is true.
-  - The candidate is false: «a[0..1]» holds one 0.`,
-            `**Check (2) fails.**
-- **A counterexample:** before, «n = 1; a = [0]; i = 1; c = 1».
-  - The candidate and the condition are true.
-  - After: «i = 0» and «c = 2», but «a[0..0]» is empty.`,
-            `**Check (3) fails.**
-- **A counterexample:** «n = 1; a = [0]; i = 0; c = 0».
-  - The candidate is true: «a[0..0]» is empty.
-  - The postcondition is false: «a» holds one 0.`,
+  - The candidate is false: the flag is true, and «a[0..1]» has one element.`,
+            `**Check (2) passes.**
+- The body never sets a false flag back to true.
+- Two different elements in «a[0..i]» are still in the longer prefix.
+- The condition «i < n» keeps the new index at most «n».`,
+            `**Check (3) passes.**
+- At exit «i = n», so «a» has two different elements and the flag is false. The equivalence holds: both sides are false.`,
+            `**The point:** this is the false half of candidate a. It is kept by the body and gives «Q», but the loop does not start in it.`,
             WHILE] },
-        { label: "d", heading: "«I» = «{{ 0 < i <= n and c = zeros(a[i..n]) }}»", key: "NNY",
-          summary: "«0 < i» is false at the start on an empty array, and after the last pass.",
+        { label: "c", heading: "«I» = «{{ 1 <= i <= n and (same implies all elements of a[0..i] are equal) }}»", key: "YYN",
+          summary: "Only one direction: it allows a false flag on an array whose elements are all equal.",
+          steps: [`**Check (1) passes.**
+- The flag is true and the one-element prefix has all elements equal.`,
+            `**Check (2) passes.**
+- If the new flag is true, the old flag was true and «a[i] == a[i - 1]».
+- The candidate then makes the old prefix all equal, so the extended prefix is all equal too.
+- A false new flag satisfies the implication automatically.
+- The condition «i < n» keeps the new index at most «n».`,
+            `**Check (3) fails.**
+- **A counterexample:** «n = 1; a = [0]; i = 1; same = false».
+  - The candidate is true: a false flag implies anything.
+  - The condition is false.
+  - The postcondition is false: the elements of «a» are all equal, and the flag is false.`,
+            WHILE] },
+        { label: "d", heading: "«I» = «{{ 1 <= i <= n and (all elements of a[0..i] are equal implies same) }}»", key: "YYN",
+          summary: "Only the other direction: it allows a true flag on an array with two different elements.",
+          steps: [`**Check (1) passes.**
+- The one-element prefix has all elements equal, and the flag is true.`,
+            `**Check (2) passes.**
+- If the extended prefix has all elements equal, so does the old prefix, and «a[i] == a[i - 1]».
+- The candidate gives an old true flag, which the body leaves true.
+- If the extended prefix has two different elements, the implication holds automatically.
+- The condition «i < n» keeps the new index at most «n».`,
+            `**Check (3) fails.**
+- **A counterexample:** «n = 2; a = [0, 1]; i = 2; same = true».
+  - The candidate is true: «a[0..2]» has two different elements, so the implication holds.
+  - The condition is false.
+  - The postcondition is false: the flag is true, and the elements of «a» are not all equal.`,
+            WHILE] },
+        { label: "e", heading: "«I» = «{{ 1 <= i < n and (same iff all elements of a[0..i] are equal) }}»", key: "NNY",
+          summary: "«i < n» is false at the start on a one-element array, and after the last pass.",
           steps: [`**Check (1) fails.**
-- **A counterexample:** «n = 0; a = []; i = 0; c = 0». The precondition is true, but «0 < i» is false.`,
+- **A counterexample:** «n = 1; a = [0]; i = 1; same = true». The precondition is true, but «1 < 1» is false.`,
             `**Check (2) fails.**
-- **A counterexample:** before, «n = 1; a = [1]; i = 1; c = 0».
-  - After: «i = 0», so «0 < i» is false.`,
-            `**Check (3) passes.** The candidate says «i > 0», so it and «i <= 0» are never both true: the check holds vacuously.`,
+- **A counterexample:** before, «n = 2; a = [0, 0]; i = 1; same = true».
+  - The candidate and the condition are true.
+  - After: «i = 2», and «2 < 2» is false.`,
+            `**Check (3) passes.** The candidate says «i < n», so it and «n <= i» are never both true: the check holds vacuously.`,
             `**The point:** a candidate that rules out the exit state passes check (3) for free, and fails check (2) because the loop does reach that state.`,
             WHILE] },
-        { label: "e", heading: "«I» = «{{ 0 <= i <= n and c = zeros(a[i..n]) and c <= i }}»", key: "YNY",
-          summary: "The true invariant plus «c <= i», which the zeros at the end of the array break.",
-          steps: [`**Check (1) passes.** «c = 0 <= n = i».`,
+        { label: "f", heading: "«I» = «{{ 1 <= i <= n and same and all elements of a[0..i] are equal }}»", key: "YNY",
+          summary: "Too strong: an array with two different elements makes the flag false, and the candidate demands it stay true.",
+          steps: [`**Check (1) passes.**
+- The flag is true and the one-element prefix has all elements equal.`,
             `**Check (2) fails.**
-- **A counterexample:** before, «n = 2; a = [0, 0]; i = 1; c = 1».
-  - The candidate and the condition are true: «a[1..2]» holds one 0, and «1 <= 1».
-  - After: «i = 0» and «c = 2», and «2 <= 0» is false.`,
-            `**Check (3) passes.** It contains candidate a, which passes check (3).`,
-            WHILE] },
-        { label: "f", heading: "«I» = «{{ 0 <= i <= n and c + zeros(a[0..i]) = zeros(a[0..n]) }}»", key: "YYY",
-          summary: "The same claim as candidate a, written another way.",
-          steps: [`**Rewrite it first.**
-- «zeros(a[0..n])» is «zeros(a[0..i]) + zeros(a[i..n])».
-- So the candidate says «c = zeros(a[i..n])»: it is candidate a.`,
-            `**So all three checks pass,** for the reasons given in a.`,
-            `**The trap:** it looks like a claim about the start of the array, which candidate c showed is wrong. It is the whole count minus the start.`,
+- **A counterexample:** before, «n = 2; a = [0, 1]; i = 1; same = true».
+  - The candidate and the condition are true.
+  - After: «i = 2; same = false». The candidate is now false.`,
+            `**Check (3) passes.**
+- At exit «i = n», the flag is true and the elements of «a» are all equal, so the equivalence holds.`,
             WHILE] },
       ],
     }],
@@ -422,6 +496,7 @@ class RunList {
     }
 
     /**
+     * @requires other != null
      * @modifies this
      * @effects adds other's chars at the end, in order
      */
@@ -450,11 +525,10 @@ class RunList {
 - «removeLast» replaces a count, then may remove index «last» from both.
 - «appendAll» adds to both once per run of «other».`,
               RI] },
-          { label: "b", heading: "No char is held by two different runs", key: "F",
-            summary: "False: a char can come back after a different one.",
-            steps: [`**A counterexample:**
-- «append('a')», «append('b')», «append('a')».
-- The last «append» sees «'b'» at the end, so it starts a new run: «chars = ['a', 'b', 'a']».`,
+          { label: "b", heading: "«counts» contains an entry that is at least 1", key: "F",
+            summary: "False: a new «RunList» has no runs, so «counts» has no entry at all.",
+            steps: [`**A counterexample:** «new RunList()». Its «counts» is empty, so it contains no entry, at least 1 or otherwise.`,
+              `**The contrast with c:** "every count is at least 1" is true of an empty «counts», since no count breaks it. "Some entry is at least 1" needs an entry to exist, and the empty list is a state every «RunList» starts in.`,
               RI] },
           { label: "c", heading: "Every count is at least 1", key: "T",
             summary: "True: a new run starts at 1, and «removeLast» removes a run as soon as its count reaches 0.",
@@ -488,7 +562,7 @@ class RunList {
         items: [
           { label: "f", heading: "«AF(this)»", key: "B",
             summary: "B: the runs spelled out in order, first run first.",
-            steps: [`**Three runs tell them apart:**
+            steps: [`**Three examples tell them apart:**
 - «append('a')», «append('a')»: «chars = ['a']», «counts = [2]». The list is «"aa"». A gives «"a"».
 - «append('a')», «append('b')»: the list is «"ab"». C gives «"ba"».
 - «append('a')», «append('b')», «append('a')»: the list is «"aba"». D gives «"aab"».
@@ -501,14 +575,25 @@ class RunList {
   },
   {
     id: "vmock-q6", q: 6, title: "Behavioral Subtyping: Shelves", points: "36 points",
-    listing: `Every class below extends this one.
+    listing: `A shelf may be reserved or public. «ArrayList<String>» is a behavioral subtype of «List<String>». Books are non-null strings, and each is either light or heavy (both kinds exist). Every class below extends «Shelf».
 
 ~~~
+public class ReservedException extends Exception {}
+
+public class TooHeavyException extends RuntimeException {}
+
 /** A shelf of books, in order, holding at most capacity()
  *  books. Each shelf's capacity is set when it is made
  *  and never changes.
  */
 public class Shelf {
+    /** @return a new, non-null list of the book titles,
+     *      oldest first, when the shelf is public
+     *  @throws ReservedException if the shelf is reserved
+     */
+    public List<String> titles()
+            throws ReservedException { ... }
+
     /** @return the most books this shelf can hold */
     public int capacity() { ... }
 
@@ -532,7 +617,7 @@ public class Shelf {
 }
 ~~~`,
     parts: [{
-      intro: `Compare public instance methods and class-wide promises. Ignore constructor signatures. Every method leaves unmentioned abstract state unchanged.
+      intro: `Compare public instance methods and class-wide promises. Ignore constructor signatures. You may assume no arithmetic here ever overflows. Every method leaves unmentioned abstract state unchanged.
 
 Each class overrides or adds the methods shown and inherits the rest. Consider each class independently. All the classes are legal Java.
 
@@ -541,20 +626,21 @@ For each class, write in its box:
 - **N** if it is not`,
       boxes: SUB_BOX,
       items: [
-        { label: "a", heading: "«TolerantShelf» overrides «take»", key: "Y",
+        { label: "a", heading: "«PublicShelf» overrides «titles»", key: "Y",
           prompt: `~~~
-public class TolerantShelf extends Shelf {
-    /** @modifies this
-     *  @effects removes the last book, if there is one
-     *  @return the book removed, or null if the shelf
-     *      was empty
+/** A shelf that is never reserved. */
+public class PublicShelf extends Shelf {
+    /** @return a new, non-null ArrayList of the book
+     *      titles, oldest first
      */
-    public String take() { ... }
+    public ArrayList<String> titles() { ... }
 }
 ~~~`,
-          summary: "Subtype: it accepts an empty shelf too, and on every call «Shelf» allows it does the same thing.",
-          steps: [`- Its precondition is weaker: it drops «size() > 0».
-- On every call «Shelf» allows, the shelf is not empty, so it removes and returns the last book, as «Shelf» promises.`,
+          summary: "Subtype: a «PublicShelf» is never reserved, so «Shelf»'s exception case never arises, and the titles come back as «Shelf» promises.",
+          steps: [`- The class comment promises the shelf is never reserved, so the state where «Shelf» requires «ReservedException» never arises.
+- On every public shelf, «Shelf» promises a new, non-null list of the titles, oldest first. A new «ArrayList» of them, oldest first, keeps that promise.
+- Dropping «throws ReservedException» and returning «ArrayList<String>» are both legal in an override: it may throw fewer checked exceptions and return a subtype.`,
+            `**The trap:** the class comment justifies the answer. Dropping the «throws» clause alone would not: on a reserved shelf, «Shelf» requires the exception, and this method could not throw it.`,
             SUBTYPE] },
         { label: "b", heading: "«StrictShelf» overrides «put»", key: "N",
           prompt: `~~~
@@ -616,40 +702,42 @@ public class EndlessShelf extends Shelf {
 - A client that reads «capacity()» once and relies on it later is misled.`,
             `**The trap:** a subclass may skip a case that never arises for it, which here is the full shelf. But the full shelf never arises only because this class breaks a different promise.`,
             SUBTYPE] },
-        { label: "e", heading: "«SortedShelf» overrides «put»", key: "N",
+        { label: "e", heading: "«WeightLimitedShelf» overrides «put»", key: "N",
           prompt: `~~~
-public class SortedShelf extends Shelf {
+public class WeightLimitedShelf extends Shelf {
     /** @requires book != null
      *  @modifies this
-     *  @effects adds book in alphabetical order if
-     *      size() < capacity()
-     *  @return true if book was added, false if the shelf
-     *      was full, and then nothing changes
+     *  @effects if book is not too heavy and size() <
+     *      capacity(), adds book at the end; otherwise
+     *      leaves this unchanged
+     *  @return true if book was added, false if book is
+     *      not too heavy and the shelf was full
+     *  @throws TooHeavyException if book is too heavy
      */
-    public boolean put(String book) { ... }
+    public boolean put(String book)
+            throws TooHeavyException { ... }
 }
 ~~~`,
-          summary: "Not a subtype: «Shelf» promises the new book goes at the end.",
-          steps: [`- Start with an empty shelf of capacity 2, «put("b")», then «put("a")».
-- «Shelf» promises the order «"b"», «"a"», and the next «take()» returns «"a"».
-- «SortedShelf» gives «"a"», «"b"», and «take()» returns «"b"».`,
+          summary: "Not a subtype: on a heavy book with room left, «Shelf» promises to add it, and this class throws instead.",
+          steps: [`- Take an empty shelf of capacity 2 and a heavy book.
+- «Shelf»'s «put» allows the call, and promises to add the book at the end and return true.
+- «WeightLimitedShelf» promises «TooHeavyException» and an unchanged shelf.`,
+            `**The trap:** «TooHeavyException» extends «RuntimeException», so it is unchecked, and «javac» accepts the «throws» clause on the override. Legal Java is not the same as keeping «Shelf»'s promises: the compiler checks only checked exceptions, never behavior.`,
             SUBTYPE] },
-        { label: "f", heading: "«NullSafeShelf» overrides «put»", key: "Y",
+        { label: "f", heading: "«TolerantShelf» overrides «take»", key: "Y",
           prompt: `~~~
-public class NullSafeShelf extends Shelf {
+public class TolerantShelf extends Shelf {
     /** @modifies this
-     *  @effects adds book at the end if book != null and
-     *      size() < capacity()
-     *  @return true if book was added, false if book was
-     *      null or the shelf was full, and then nothing
-     *      changes
+     *  @effects removes the last book, if there is one
+     *  @return the book removed, or null if the shelf
+     *      was empty
      */
-    public boolean put(String book) { ... }
+    public String take() { ... }
 }
 ~~~`,
-          summary: "Subtype: it also accepts null, and on every call «Shelf» allows it does what «Shelf» promises.",
-          steps: [`- Its precondition is weaker: it drops «book != null».
-- On every call «Shelf» allows, «book» is not null, so it adds the book at the end if there is room and returns whether it did.`,
+          summary: "Subtype: it accepts an empty shelf too, and on every call «Shelf» allows it does the same thing.",
+          steps: [`- Its precondition is weaker: it drops «size() > 0».
+- On every call «Shelf» allows, the shelf is not empty, so it removes and returns the last book, as «Shelf» promises.`,
             SUBTYPE] },
       ],
     }],
@@ -711,63 +799,85 @@ Judge only compatibility with the given equality relation, not whether that rela
     }],
   },
   {
-    id: "vmock-q8", q: 8, title: "Test Coverage: Multiples of Three", points: "36 points",
-    listing: `Here is a method, with its specification in Javadoc comments.
+    id: "vmock-q8", q: 8, title: "Test Coverage: Odd Digits", points: "36 points",
+    listing: `Here is a method, with its specification in Javadoc comments. You may assume no arithmetic here ever overflows.
 
 ~~~
 /**
  * @requires 0 <= n
- * @return how many of 1, 2, ..., n are multiples of 3
+ * @return the number of odd digits in n written in base 10
  */
-static int threes(int n) {
-    int c = 0;
-    int i = 1;
-    while (i <= n) {
-        if (i % 3 == 0) {
-            c = c + 1;
+static int oddDigits(int n) {
+    int odd = 0;
+    while (true) {
+        if (n % 2 == 1) {
+            odd = odd + 1;
         }
-        i = i + 1;
+        n = n / 10;
+        if (n == 0) {
+            break;
+        }
     }
-    return c;
+    return odd;
 }
 ~~~
 
-For positive integers, «%» gives the remainder: «7 % 3» is «1».`,
+A «break;» statement exits the enclosing loop. For nonnegative integers, «/» drops the remainder and «%» gives the remainder: «105 / 10» is «10» and «105 % 2» is «1». A number is odd exactly when its last digit is.`,
     parts: [{
-      intro: `Each row is a test suite: one test per call. A kind of coverage asks only for the statements, branches and numbers of loop passes that some allowed input reaches.
-
-For each kind of coverage, write in its box:
-- **Y** if the suite has that coverage of «threes»
+      intro: `Each row is a test suite: one test per call. For each kind of coverage, write in its box:
+- **Y** if the suite has that coverage of «oddDigits»
 - **N** if not`,
       boxes: ["Statement", "Branch", "Loop"].map((c) => ({ label: `${c} coverage?`, options: YN })),
       items: [
-        { label: "a", heading: "«threes(5)»", key: "YYN",
-          summary: "It reaches 3, so the «if» goes both ways, but it is one loop count.",
-          steps: [`**Statement coverage: yes.** At «i = 3», «c = c + 1» runs.`,
+        { label: "a", heading: "«oddDigits(0)» «oddDigits(3)»", key: "YNN",
+          summary: "Both calls stop after one pass, so the «break» test is never false and the body never runs twice.",
+          steps: [`**Statement coverage: yes.**
+- The call on 3 runs the increment.
+- Both calls reach the division, «break», and «return».`,
+            `**Branch coverage: no.**
+- The first «if» is false on 0 and true on 3.
+- Every call breaks on its first pass, so «if (n == 0)» never takes its false branch, although input 10 would.`,
+            `**Loop coverage: no.**
+- Both calls run the body once. The call on 0 is not a zero-pass run: the loop enters before the «break».
+- No call runs it twice or more, although input 10 would.`,
+            COVERAGE] },
+        { label: "b", heading: "«oddDigits(24)» «oddDigits(10)»", key: "YYN",
+          summary: "Even and odd digits, and the «break» test both ways, but every call has two digits.",
+          steps: [`**Statement coverage: yes.**
+- The call on 10 sees the digit 1 on its second pass and runs the increment.
+- Every statement runs, including the «break» and «return».`,
             `**Branch coverage: yes.**
-- The «if» is true at 3 and false at 1, 2, 4 and 5.
-- The loop condition is true five times and then false.`,
-            `**Loop coverage: no.** The body runs five times. Inputs 0 and 1 would run it zero times and once, and no test does.`,
+- The first «if» is false on 4, 2 and 0, and true on 1.
+- «if (n == 0)» is false after each call's first pass and true after its last.
+- The «while (true)» condition is true on every evaluation; its false branch is unreachable and is not required.`,
+            `**Loop coverage: no.**
+- Both calls run the body twice.
+- No test runs it once, although input 3 would.`,
             COVERAGE] },
-        { label: "b", heading: "«threes(0)» «threes(1)» «threes(2)»", key: "NNY",
-          summary: "Zero, one and two passes, but none of them reaches a multiple of 3.",
-          steps: [`**Statement coverage: no.** «i» never reaches 3, so «c = c + 1» never runs.`,
-            `**Branch coverage: no.** The «if» is never true.`,
-            `**Loop coverage: yes.** 0 runs the body zero times, 1 runs it once, and 2 runs it twice.`,
+        { label: "c", heading: "«oddDigits(5)» «oddDigits(13)» «oddDigits(777)»", key: "YNY",
+          summary: "No digit is ever even, so the first «if» never takes its false branch.",
+          steps: [`**Statement coverage: yes.**
+- Every digit is odd, so the increment runs.
+- Every call also reaches the division, «break», and «return».`,
+            `**Branch coverage: no.**
+- Every digit examined is odd, so the first «if» never takes its false branch.
+- That branch is reachable, for example on input 0 or 2.`,
+            `**Loop coverage: yes.**
+- The body runs once on 5, twice on 13, and three times on 777.
+- The condition is always true and the «break» comes after the body's work, so no allowed input runs the body zero times.`,
             COVERAGE] },
-        { label: "c", heading: "«threes(2)»", key: "NNN",
-          summary: "Two passes, neither of them on a multiple of 3.",
-          steps: [`**Statement coverage: no.** «c = c + 1» never runs.`,
-            `**Branch coverage: no.** The «if» is never true.`,
-            `**Loop coverage: no.** Only the two-pass count. Zero passes are reachable here, unlike a method that requires «0 < n», and so is one pass.`,
-            COVERAGE] },
-        { label: "d", heading: "«threes(1)» «threes(0)» «threes(3)»", key: "YYY",
-          summary: "Every loop count, and 3 makes the «if» true.",
-          steps: [`**Statement coverage: yes.** 3 runs «c = c + 1».`,
+        { label: "d", heading: "«oddDigits(0)» «oddDigits(12)» «oddDigits(35)»", key: "YYY",
+          summary: "An even digit, odd digits, and one pass and two: everything reachable is covered.",
+          steps: [`**Statement coverage: yes.**
+- The digit 1 in 12 and both digits of 35 run the increment.
+- Every statement runs, including the «break» and «return».`,
             `**Branch coverage: yes.**
-- The «if» is true at 3 and false at 1.
-- The loop condition is false at once on 0, and true then false on the others.`,
-            `**Loop coverage: yes.** Zero passes on 0, one on 1, three on 3.`,
+- The first «if» is false on 0 and on the 2 in 12, and true on 1, 3 and 5.
+- «if (n == 0)» is false after the first pass on 12 and 35, and true at the end of every call.
+- The «while (true)» condition has no reachable false branch.`,
+            `**Loop coverage: yes.**
+- The body runs once on 0, and twice on 12 and 35.
+- Zero passes are impossible: the loop enters before the «break».`,
             COVERAGE] },
       ],
     }],
@@ -776,9 +886,10 @@ For each kind of coverage, write in its box:
 
 export const EXTRA_MOCK_4: Exam = {
   name: "Extra mock midterm 4",
-  about: "A fourth new exam, written for this site to match the real midterm's difficulty, not by the course.",
+  about: "A fourth new exam, written for this site, not by the course, and tuned to the real midterm's sharpest edge cases.",
   solution: "a worked answer",
   links: [],
   pages: PAGES,
-  submit: "page",
+  submit: "exam",
+  minutes: 50, // as long as the real midterm
 };

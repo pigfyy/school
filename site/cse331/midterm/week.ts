@@ -129,7 +129,8 @@ window.WEEK = {
     /* ---------------------------------------------------------- submit and retake */
     function submit(g: Group) {
       const blank = g.ids.length - done(g);
-      const what = g.label === "the exam" ? `the ${g.pages[0].dataset.examName}` : g.label;
+      const examName = g.pages[0].dataset.examName!;
+      const what = g.label === "the exam" ? (/^\d/.test(examName) ? `the ${examName}` : examName) : g.label;
       const time = g.timed ? `, in ${used(g)}` : "";
       if (!confirm(`Submit ${what}? You answered ${done(g)} of ${g.ids.length}${time}.${blank ? ` The ${blank} left blank count as wrong.` : ""}`)) return;
       const sitting = new Date().toISOString();
@@ -183,8 +184,10 @@ window.WEEK = {
       if (covered(g)) {
         const go = el("button", { class: "btn primary exam-start", type: "button", text: "Start the exam" });
         go.addEventListener("click", () => start(g));
+        const examName = page.dataset.examName!;
+        const heading = /^\d/.test(examName) ? `The ${examName}` : examName;
         out.push(
-          el("p", {}, el("strong", { text: `The ${page.dataset.examName}, timed. ` }), `${g.pages.length} questions, ${g.timed!.minutes} minutes. Start shows the questions and starts the clock. It runs while a question page is open, and keeps your time on each question. Nothing is checked until you submit at the end of ${lastQ}.`),
+          el("p", {}, el("strong", { text: `${heading}, timed. ` }), `${g.pages.length} questions, ${g.timed!.minutes} minutes. Start shows the questions and starts the clock. It runs while a question page is open, and keeps your time on each question. Nothing is checked until you submit at the end of ${lastQ}.`),
           el("div", { class: "row" }, go),
         );
       } else if (!now) {
