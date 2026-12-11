@@ -138,6 +138,16 @@ const GRAPH_LIST: Graph[] = [
   graph("p17", false, "A@4,26 B@34,6 C@34,46 D@66,6 E@66,46 F@96,26", "A-B:3 A-C:1 B-C:4 B-D:2 C-D:6 C-E:5 D-E:7 D-F:8 E-F:9"),
 
   /* Practice finals (site/cse332/final/): the exams' own graphs. */
+  /* 25au final */
+  graph("f25au-dij", true, "A@6,8 B@48,4 C@94,14 D@34,36 E@68,36 F@6,62 G@52,70",
+    "A>B:4 A>D:9 A>F:2 B>C:7 B>E:4 D>B:1 D>E:2 D>F:4 E>C:2 E>G:8 F>G:1 G>D:2"),
+  graph("f25au-mst", false, "A@14,6 B@76,6 C@45,30 X@14,54 Y@76,54 Z@45,78",
+    "A-B:3 A-C:6 A-X:5 B-C:7 B-Y:4 C-X:5 C-Y:2 X-Y:4 X-Z:1 Y-Z:5"),
+  /* 25wi final */
+  graph("f25wi-dir", true, "s@4,36 a@24,6 d@72,6 c@48,36 f@102,36 b@24,66 e@72,66",
+    "s>a:4 s>c:10 s>b:8 a>d:12 a>f:3~-7 a>b:3~5 b>e:1 c>d:5 d>e:7 d>f:1 e>c:1 f>b:2~-7 f>e:9"),
+  graph("f25wi-und", false, "A@14,6 B@64,4 E@96,22 C@8,42 D@56,34 G@90,52 F@36,68",
+    "A-B:2 A-C:3 A-D:6 B-D:1 B-E:2 C-D:2 C-F:1 D-E:1 D-F:1 D-G:2 E-G:2 F-G:4"),
   graph("f24sp-und", false, "A@4,8 B@50,2 C@101,11 F@63,22 E@39,32 H@104,35 D@4,47 G@66,49", "A-B:9 B-C:8 A-E:3 B-F:5 E-F:6 F-H:7 A-D:2 D-E:1 E-G:4 G-H:7"),
   graph("f24sp-dir", true, "A@3,16 B@37,8 C@24,23 D@55,20 E@73,4 F@90,4 G@76,26 H@103,20", "A>B:3 C>A:1 C>B:4 B>D:10 D>E:5 D>F:5~6 E>F:11 E>G:4 G>F:5 G>H:3"),
   /* 24au final */

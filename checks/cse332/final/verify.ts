@@ -480,6 +480,192 @@ const EXPECT: Record<string, string> = {};
   Object.assign(EXPECT, { [`${Q}-q22.p1`]: "yes", [`${Q}-q22.p2`]: "yes", [`${Q}-q22.p3`]: "no", [`${Q}-q24.p`]: "bi", [`${Q}-q25.p1`]: "yes", [`${Q}-q25.p2`]: "no", [`${Q}-q25.p3`]: "no" });
 }
 
+/* ---------------------------------------------------------------- 25au */
+{
+  const Q = "cse332-fin-25au";
+  // Q1
+  ok(2 ** 6 === 64 && 2 ** 7 - 1 === 127, "25au Q1e: height-6 binary heap holds 64..127 nodes");
+  ok(Math.abs(amdahl(1 / 4, 9) - 3) < 1e-12, "25au Q1j: Amdahl with S=1/4, P=9 gives 3x");
+  Object.assign(EXPECT, {
+    [`${Q}-q1.a`]: "false", [`${Q}-q1.b`]: "tn1", [`${Q}-q1.c`]: "1", [`${Q}-q1.d`]: "n",
+    [`${Q}-q1.e`]: "64", [`${Q}-q1.f`]: "8", [`${Q}-q1.g`]: "log n", [`${Q}-q1.h`]: "n log n",
+    [`${Q}-q1.i`]: "ve", [`${Q}-q1.j`]: "3",
+  });
+  // Q2: double hashing
+  {
+    const keys = [71, 3, 6, 42, 13, 2];
+    const H = doubleHash(keys, 10, (k) => k % 10, (k) => (k % 3) + 2);
+    ok(H.t.join(",") === "2,71,42,3,,,6,,,13", "25au Q2a: official table 2, 71, 42, 3, _, _, 6, _, _, 13");
+    for (const k of keys) EXPECT[`${Q}-q2.a${k}`] = String(H.at[k]);
+    ok(linearAt(keys, 10, 13) === 4 && (2 + 4) % 10 === 6 && H.t[6] === 6, "25au Q2a misconceptions");
+    Object.assign(EXPECT, { [`${Q}-q2.b`]: "6/10", [`${Q}-q2.c`]: "log n", [`${Q}-q2.d`]: "n" });
+  }
+  // Q3: Dijkstra from A
+  {
+    const D = G["f25au-dij"];
+    replay("dijkstra", "f25au-dij", "A");
+    const dj = pqRef(D, "A", "sum");
+    for (const v of "BCDEFG") { EXPECT[`${Q}-q3.d${v}`] = String(dj.dist.get(v)); EXPECT[`${Q}-q3.p${v}`] = dj.prev.get(v)!; }
+    EXPECT[`${Q}-q3.b`] = sp(dj.order);
+    const path = (t: string) => { const p = [t]; while (dj.prev.has(p[0])) p.unshift(dj.prev.get(p[0])!); return sp(p); };
+    EXPECT[`${Q}-q3.c`] = path("C");
+    ok(sp(dj.order) === "A F G B D E C" && path("C") === "A F G D E C", "25au Q3: official order and path");
+    ok(dj.decreased.get("C") === 1 && dj.decreased.get("D") === 1 && dj.decreased.get("E") === 1, "25au Q3: C, D, E each decrease once");
+  }
+  // Q4: Kruskal, Prim, BFS
+  {
+    const M = G["f25au-mst"];
+    replay("kruskal", "f25au-mst");
+    replay("prim", "f25au-mst", "A");
+    const mb = mstBrute(M);
+    ok(mb.best === 14 && mb.count === 1, "25au Q4: unique MST of weight 14");
+    // Kruskal state right after processing C-Y (weight 2)
+    const p = new Map(M.nodes.map((n) => [n.id, n.id])), f = (x: string): string => (p.get(x) === x ? x : f(p.get(x)!));
+    for (const e of [...M.edges].sort((a, b) => a.w! - b.w!)) {
+      const a = f(e.u), b = f(e.v);
+      if (a !== b) p.set(a, b);
+      if (e.key === "C-Y") break;
+    }
+    const sizes = new Map<string, number>();
+    for (const n of M.nodes) { const r = f(n.id); sizes.set(r, (sizes.get(r) ?? 0) + 1); }
+    EXPECT[`${Q}-q4.a1`] = String(sizes.size);
+    EXPECT[`${Q}-q4.a2`] = String(Math.max(...sizes.values()));
+    EXPECT[`${Q}-q4.b`] = String(mb.best);
+    EXPECT[`${Q}-q4.c`] = mb.count === 1 ? "true" : "false";
+    EXPECT[`${Q}-q4.d`] = sp(bfsOrder(M, "Z"));
+    ok(sizes.size === 4 && Math.max(...sizes.values()) === 2 && EXPECT[`${Q}-q4.d`] === "Z X Y A C B", "25au Q4: official answers");
+  }
+  // Q5
+  Object.assign(EXPECT, { [`${Q}-q5.a`]: "n^2", [`${Q}-q5.b`]: "true", [`${Q}-q5.c`]: "false", [`${Q}-q5.d`]: "false", [`${Q}-q5.e`]: "2t2n" });
+  // Q6: verify FindRangeTask on exam's examples
+  {
+    const findRange = (a: number[]): number => {
+      const go = (lo: number, hi: number): [number, number] => {
+        if (hi - lo === 1) return [a[lo], a[lo]];
+        const mid = lo + Math.floor((hi - lo) / 2), l = go(lo, mid), r = go(mid, hi);
+        return [Math.min(l[0], r[0]), Math.max(l[1], r[1])];
+      };
+      const [mn, mx] = go(0, a.length);
+      return mx - mn + 1;
+    };
+    ok(findRange([20, 3, 5, 10, 11, 100]) === 98 && findRange([99, 100, 100, -3, 99]) === 104, "25au Q6: FindRangeTask matches examples");
+  }
+  // Q7: parallel prefix count > 7
+  {
+    const runPP = (arr: number[]) => {
+      const ones = arr.map((x) => (x > 7 ? 1 : 0)), cnt = new Map<string, number>(), fl = new Map<string, number>();
+      const up = (lo: number, hi: number): number => { const v = hi - lo === 1 ? ones[lo] : up(lo, (lo + hi) / 2) + up((lo + hi) / 2, hi); cnt.set(`${lo}-${hi}`, v); return v; };
+      const down = (lo: number, hi: number, f: number) => { fl.set(`${lo}-${hi}`, f); if (hi - lo === 1) return; const m = (lo + hi) / 2; down(lo, m, f); down(m, hi, f + cnt.get(`${lo}-${m}`)!); };
+      up(0, arr.length); down(0, arr.length, 0);
+      return { cnt, fl, out: ones.map((x, i) => x + fl.get(`${i}-${i + 1}`)!) };
+    };
+    ok(sp(runPP([3, 7, 10, 13, 8, 7, -6, 12]).out) === "0 0 1 2 3 3 3 4", "25au Q7: prompt example");
+    const r = runPP([8, 6, 30, 7, 3, -5, 8, 22]);
+    ok(sp(r.out) === "1 1 2 2 2 2 3 4", "25au Q7: official output");
+    ok([["0-8", 4, 0], ["0-4", 2, 0], ["4-8", 2, 2], ["0-2", 1, 0], ["2-4", 1, 1], ["4-6", 0, 2], ["6-8", 2, 2]].every(([k, c, f]) => r.cnt.get(String(k)) === c && r.fl.get(String(k)) === f), "25au Q7: every inner node");
+    Object.assign(EXPECT, { [`${Q}-q7.root`]: String(r.cnt.get("0-8")), [`${Q}-q7.fl48`]: String(r.fl.get("4-8")), [`${Q}-q7.fl68`]: String(r.fl.get("6-8")), [`${Q}-q7.out`]: sp(r.out), [`${Q}-q7.c`]: "from", [`${Q}-q7.d`]: "lcount" });
+  }
+  // Q8, Q9
+  Object.assign(EXPECT, { [`${Q}-q8.a1`]: "yes", [`${Q}-q8.a2`]: "yes", [`${Q}-q8.a3`]: "no", [`${Q}-q8.b1`]: "yes", [`${Q}-q8.b2`]: "no", [`${Q}-q8.b3`]: "yes" });
+  {
+    const snow = (n: number) => { let c = 0; for (let i = 0; i < n * n; i++) if (i % 5 === 0) c += i; return c; };
+    const sled = (n: number): number => (n < 5 ? 0 : n + sled(n - 2));
+    ok(Math.abs(snow(40) / snow(20) - 16) < 0.2 && Math.abs(sled(200) / sled(100) - 4) < 0.1, "25au Q9: snow ~ n^4, sled ~ n^2");
+    Object.assign(EXPECT, { [`${Q}-q9.a`]: "n^4", [`${Q}-q9.b`]: "n^2" });
+  }
+}
+
+/* ---------------------------------------------------------------- 25wi */
+{
+  const Q = "cse332-fin-25wi";
+  // Q1, Q2
+  {
+    const T = (n: number): number => (n <= 1 ? 1 : 2 * T(n / 2) + 1);
+    ok([1, 2, 4, 8, 16, 32, 64].every((n) => T(n) === 2 * n - 1), "25wi Q1b: T(N) = 2T(N/2) + 1 = 2N − 1 = O(N)");
+    const par = (k: number) => Math.floor((k - 1) / 2);
+    ok(Array.from({ length: 50 }, (_, i) => i).every((i) => par(par(4 * i + 3)) === i), "25wi Q1c: 4i + 3 is always a grandchild of i");
+    ok(2 ** (7 + 1) - 1 === 255 && (7 * 6) / 2 === 21, "25wi Q1e (255) and Q2a (21)");
+    ok(Math.abs(amdahl(1 / 5, 6) - 3) < 1e-12, "25wi Q2e: parallel fraction 4/5 gives 3x on 6 processors");
+    Object.assign(EXPECT, {
+      [`${Q}-q1.a`]: "true", [`${Q}-q1.b`]: "n", [`${Q}-q1.c`]: "true", [`${Q}-q1.d`]: "log n", [`${Q}-q1.e`]: "255",
+      [`${Q}-q2.a`]: "21", [`${Q}-q2.b`]: "true", [`${Q}-q2.c`]: "n^2", [`${Q}-q2.d`]: "n", [`${Q}-q2.e`]: "4/5",
+    });
+  }
+  // Q3: quadratic probing
+  {
+    const keys = [1, 5, 11, 25, 40, 50, 21, 37];
+    const t: (number | null)[] = Array(10).fill(null), at: Record<number, number | null> = {};
+    for (const k of keys) { at[k] = null; for (let i = 0; i < 10; i++) { const j = (k % 10 + i * i) % 10; if (t[j] === null) { t[j] = k; at[k] = j; break; } } }
+    ok(t.join(",") === "40,1,11,,50,5,25,21,37,", "25wi Q3a: official table 40, 1, 11, _, 50, 5, 25, 21, 37, _");
+    for (const k of [11, 25, 50, 21, 37]) EXPECT[`${Q}-q3.a${k}`] = String(at[k]);
+    ok(linearAt(keys, 10, 50) === 3, "linear probing puts 50 at 3");
+    Object.assign(EXPECT, { [`${Q}-q3.b`]: "8/10", [`${Q}-q3.c1`]: "2" });
+  }
+  // Q4: directed & undirected graphs
+  {
+    const D = G["f25wi-dir"];
+    replay("dijkstra", "f25wi-dir", "s");
+    const dj = pqRef(D, "s", "sum");
+    for (const v of "abcdef") { EXPECT[`${Q}-q4.d${v}`] = String(dj.dist.get(v)); EXPECT[`${Q}-q4.p${v}`] = dj.prev.get(v)!; }
+    EXPECT[`${Q}-q4.b`] = sp(dj.order);
+    const path = (t: string) => { const p = [t]; while (dj.prev.has(p[0])) p.unshift(dj.prev.get(p[0])!); return sp(p); };
+    EXPECT[`${Q}-q4.c`] = path("d");
+    ok(sp(dj.order) === "s a b f e c d" && path("d") === "s a b e c d", "25wi Q4: Dijkstra order and path");
+    ok(dj.dist.get("b") === 7 && dj.dist.get("f") === 7, "25wi Q4: b and f tie at 7");
+    ok(topoOrders(D).length === 0, "25wi Q4d: directed graph has cycles, so no topological order");
+    const reach = (from: string) => { const seen = new Set([from]), q = [from]; while (q.length) { const u = q.shift()!; for (const e of D.edges) if (e.u === u && !seen.has(e.v)) { seen.add(e.v); q.push(e.v); } } return seen; };
+    EXPECT[`${Q}-q4.d`] = "none";
+    EXPECT[`${Q}-q4.e`] = yn(D.nodes.every((n) => reach(n.id).size === D.nodes.length));
+    ok(EXPECT[`${Q}-q4.e`] === "no" && !reach("a").has("s"), "25wi Q4e: not strongly connected");
+
+    const U = G["f25wi-und"], mb = mstBrute(U);
+    EXPECT[`${Q}-q4.g`] = String(mb.best);
+    const kLast = new Set<string>();
+    for (let i = 0; i < 3000; i++) kLast.add(kruskalLast(U));
+    EXPECT[`${Q}-q4.f`] = [...kLast].sort().join(", ");
+    ok(sp([...kLast].sort()) === "AB DG EG" && mb.best === 8, `25wi Q4f,g: last edges ${[...kLast].sort()}, MST cost ${mb.best}`);
+    EXPECT[`${Q}-q4.h`] = sp(bfsOrder(U, "F"));
+    ok(EXPECT[`${Q}-q4.h`] === "F C D G A B E", "25wi Q4h: BFS from F");
+  }
+  // Q5: verify FindzTask on examples
+  {
+    const findz = (a: string[]): [number, number] => {
+      const go = (lo: number, hi: number): [number, number] => {
+        if (hi - lo === 1) return a[lo][0] === "z" ? [1, a[lo].length] : [0, 0];
+        const mid = lo + Math.floor((hi - lo) / 2), l = go(lo, mid), r = go(mid, hi);
+        return [l[0] + r[0], Math.max(l[1], r[1])];
+      };
+      return go(0, a.length);
+    };
+    ok(sp(findz(["zoo", "zebra", "hope", "a", "zipper"])) === "3 6" && sp(findz(["zany", "is", "the", "zest"])) === "2 4" && sp(findz(["apple", "banana"])) === "0 0", "25wi Q5: FindzTask matches examples");
+  }
+  // Q6
+  Object.assign(EXPECT, { [`${Q}-q6.a1`]: "yes", [`${Q}-q6.a2`]: "no", [`${Q}-q6.a3`]: "yes", [`${Q}-q6.b1`]: "yes", [`${Q}-q6.b2`]: "no", [`${Q}-q6.b3`]: "yes" });
+  // Q7: parallel prefix count multiples of mult
+  {
+    const runPP = (arr: number[], mult: number) => {
+      const ones = arr.map((x) => (x % mult === 0 ? 1 : 0)), cnt = new Map<string, number>(), fl = new Map<string, number>();
+      const up = (lo: number, hi: number): number => { const v = hi - lo === 1 ? ones[lo] : up(lo, (lo + hi) / 2) + up((lo + hi) / 2, hi); cnt.set(`${lo}-${hi}`, v); return v; };
+      const down = (lo: number, hi: number, f: number) => { fl.set(`${lo}-${hi}`, f); if (hi - lo === 1) return; const m = (lo + hi) / 2; down(lo, m, f); down(m, hi, f + cnt.get(`${lo}-${m}`)!); };
+      up(0, arr.length); down(0, arr.length, 0);
+      return { cnt, fl, out: ones.map((x, i) => x + fl.get(`${i}-${i + 1}`)!) };
+    };
+    ok(sp(runPP([2, 12, 7, 3, 12, 5, -6, 0], 3).out) === "0 1 1 2 3 3 4 5", "25wi Q7: prompt example");
+    const r = runPP([3, 8, 2, 6, 100, 4, 17, 4], 4);
+    ok(sp(r.out) === "0 1 1 1 2 3 3 4", "25wi Q7: official output");
+    ok([["0-8", 4, 0], ["0-4", 1, 0], ["4-8", 3, 1], ["0-2", 1, 0], ["2-4", 0, 1], ["4-6", 2, 1], ["6-8", 1, 3]].every(([k, c, f]) => r.cnt.get(String(k)) === c && r.fl.get(String(k)) === f), "25wi Q7: every inner node");
+    Object.assign(EXPECT, { [`${Q}-q7.root`]: String(r.cnt.get("0-8")), [`${Q}-q7.fl48`]: String(r.fl.get("4-8")), [`${Q}-q7.fl68`]: String(r.fl.get("6-8")), [`${Q}-q7.out`]: sp(r.out), [`${Q}-q7.c`]: "from", [`${Q}-q7.d`]: "lcount" });
+  }
+  // Q8, Q9
+  {
+    const partitions = (n: number): number => (n <= 1 ? 0 : 1 + partitions(n - 1));
+    ok(partitions(10) === 9 && partitions(50) === 49, "25wi Q8a: always-max pivot partitions N − 1 = O(N) times");
+    const fun = (n: number) => { let c = 0; for (let k = n; k > 0; k = Math.floor(k / 2)) for (let j = n; j > 0; j--) c++; return c; };
+    ok([8, 16, 32, 64].every((n) => fun(n) === n * (Math.log2(n) + 1)), "25wi Q9b: fun(n) = n(log₂ n + 1) = O(n log n)");
+    Object.assign(EXPECT, { [`${Q}-q8.a`]: "n", [`${Q}-q8.b`]: "true", [`${Q}-q8.c`]: "2t2n", [`${Q}-q8.d1`]: "omega", [`${Q}-q8.d2`]: "n log n", [`${Q}-q9.a1`]: "c1", [`${Q}-q9.a2`]: "t23n", [`${Q}-q9.b`]: "n log n" });
+  }
+}
+
 const { keys, mcs } = pageKeys(html, weekTs, EXPECT, KEYS);
 console.log(`verify-answers: ${pass} passed, ${fail} failed (${keys} auto-graded answer keys, ${mcs} multiple-choice items)`);
 process.exit(fail ? 1 : 0);

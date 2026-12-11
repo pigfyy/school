@@ -4,11 +4,13 @@ import type { AnswerSpec } from "../../core/grader.ts";
 const week = (globalThis.WEEK ||= {});
 
 const EDGES = ["SW", "SX", "SY", "SZ", "WX", "WY", "XZ", "YZ", "AW", "BX", "CY", "DZ", "AB", "BD", "AC", "CD"];
+const W25_EDGES = ["AB", "AC", "AD", "BD", "BE", "CD", "CF", "DE", "DF", "DG", "EG", "FG"];
 const SORTS = ["insertion", "selection", "radix"];
 const CLASSES = ["NP-complete", "NP", "P"];
 const S4_QUICK = ["in-place", "stable", "comparison"];
 const set = (tokens: string[], answer: string): AnswerSpec => ({ type: "set", tokens, answer });
 week.keys = {
+  "cse332-fin-25wi-q4.f": set(W25_EDGES, "AB, DG, EG"),
   "cse332-fin-23sp-q1.b": { type: "formula", answer: "2^(h+1)-1", points: { h: ["0", "1", "2", "3", "5"] }, wrongMessage: "A heap of height h has h + 1 levels: 1 + 2 + 4 + … + 2ʰ nodes. Add them up." },
   "cse332-fin-23sp-q4.f": set(EDGES, "AW, BX, CY, DZ"),
   "cse332-fin-23sp-q4.g": set(EDGES, "AB, BD, AC, CD"),
@@ -85,6 +87,17 @@ week.messages = {
   "leftsum-own-sibling": "That's the left sibling's sum alone. Add the parent's leftSum too.",
   "amdahl-all-parallel": "That divides all of the work by P. One sixth of it stays sequential.",
   "np-not-polynomial": "It doesn't mean \"not polynomial\". The N stands for a kind of machine.",
+  "heap-min-not-max": "That's the maximum number of nodes in a heap of height 6. The minimum has just one node on the bottom level.",
+  "bst-max-minus-one": "A single node has height 0, so height 7 has 8 levels: 1 + 2 + 4 + … + 2⁷ nodes.",
+  "avl-build-nlogn": "Inserting one by one takes O(N log N), but Floyd's buildHeap builds a heap from N values in linear time.",
+  "amdahl-3x-seq": "That's the sequential fraction. The question asks for the parallelizable fraction.",
+  "amdahl-3x-naive": "3 out of 6 assumes speedup grows linearly. Solve 1 / (S + (1 − S)/6) = 3 for S, then take 1 − S.",
+  "lazy-delete-shifts": "Open addressing uses lazy deletion rather than shifting entries, so 11 stays at the slot where it was inserted.",
+  "snow-missed-outer": "The outer loop runs up to n², not n, and the inner loop runs up to i whenever i is a multiple of 5.",
+  "dijkstra-tie-bf": "b and f both reach distance 7; ties go to the lexicographically smaller letter first.",
+  "dijkstra-not-least-25au": "Going straight from B costs 4 + 7 = 11. Follow the cheaper path through G, D and E.",
+  "dijkstra-not-least-25wi": "Going straight from a costs 4 + 12 = 16. A cheaper path goes through b, e and c.",
+  "qsort-part-n2": "That's the total work across all partitions. The question asks only how many times we partition.",
 };
 
 window.Cse332Exam.prepare(week);
