@@ -5,11 +5,13 @@ const week = (globalThis.WEEK ||= {});
 
 const EDGES = ["SW", "SX", "SY", "SZ", "WX", "WY", "XZ", "YZ", "AW", "BX", "CY", "DZ", "AB", "BD", "AC", "CD"];
 const W25_EDGES = ["AB", "AC", "AD", "BD", "BE", "CD", "CF", "DE", "DF", "DG", "EG", "FG"];
+const M1_EDGES = ["AB", "AD", "AF", "BC", "BD", "BE", "CE", "CG", "DE", "DF", "DG", "EG", "FG"];
 const SORTS = ["insertion", "selection", "radix"];
 const CLASSES = ["NP-complete", "NP", "P"];
 const S4_QUICK = ["in-place", "stable", "comparison"];
 const set = (tokens: string[], answer: string): AnswerSpec => ({ type: "set", tokens, answer });
 week.keys = {
+  "cse332-fin-m1-q4.f": set(M1_EDGES, "BC, BE, FG"),
   "cse332-fin-25wi-q4.f": set(W25_EDGES, "AB, DG, EG"),
   "cse332-fin-23sp-q1.b": { type: "formula", answer: "2^(h+1)-1", points: { h: ["0", "1", "2", "3", "5"] }, wrongMessage: "A heap of height h has h + 1 levels: 1 + 2 + 4 + … + 2ʰ nodes. Add them up." },
   "cse332-fin-23sp-q4.f": set(EDGES, "AW, BX, CY, DZ"),
@@ -75,17 +77,6 @@ week.messages = {
   "s4-not-least": "That path, through E, costs 29. A cheaper one goes straight from D.",
   "s4-tie-order": "E and F both reach 18. Ties go to the lexicographically smallest letter.",
   "s4-counted-odd": "That adds every string's length. Only the even-length strings count.",
-  "avl-dup-best": "Best case, every sum is equal: each insert finds the key at the root, constant time.",
-  "avl-insert-log": "There can be about n² different sums, and each AVL insert walks the tree's height, log of its size.",
-  "sorted-heap-adds": "The in-order traversal hands keys over smallest first, so each add to the min heap stays where it lands.",
-  "rec-not-halving": "The list shrinks by one each call, not by half.",
-  "rec-sum": "Each call also loops over the whole list: add n + (n − 1) + … + 1.",
-  "parent-before-rotation": "That's the parent before the rotations. Give the parent after them.",
-  "bfs-not-dijkstra": "That's a BFS order. Dijkstra's goes by total weight: 4 is 24 away, 2 is 25.",
-  "kruskal-not-prim": "That's Kruskal's order. Prim's only adds edges that touch the tree it has grown from 3.",
-  "leftsum-copied": "That copies the parent's leftSum, the rule for a left child. A right child also adds its left sibling's sum.",
-  "leftsum-own-sibling": "That's the left sibling's sum alone. Add the parent's leftSum too.",
-  "amdahl-all-parallel": "That divides all of the work by P. One sixth of it stays sequential.",
   "np-not-polynomial": "It doesn't mean \"not polynomial\". The N stands for a kind of machine.",
   "heap-min-not-max": "That's the maximum number of nodes in a heap of height 6. The minimum has just one node on the bottom level.",
   "bst-max-minus-one": "A single node has height 0, so height 7 has 8 levels: 1 + 2 + 4 + … + 2⁷ nodes.",
@@ -98,6 +89,16 @@ week.messages = {
   "dijkstra-not-least-25au": "Going straight from B costs 4 + 7 = 11. Follow the cheaper path through G, D and E.",
   "dijkstra-not-least-25wi": "Going straight from a costs 4 + 12 = 16. A cheaper path goes through b, e and c.",
   "qsort-part-n2": "That's the total work across all partitions. The question asks only how many times we partition.",
+  "m1-heap-2nd-log": "You don't need deleteMin: the second smallest element in a min heap is always one of the root's two children.",
+  "m1-bst-max-minus-one": "A single node has height 0, so height 5 has 6 levels: 1 + 2 + 4 + … + 2⁵ nodes.",
+  "m1-dir-undir-edges": "That's the limit for an undirected graph, V(V − 1)/2. Directed graphs allow edges in both directions.",
+  "m1-heap-find-log": "A binary heap only keeps parent ≤ child, not left < right, so searching for an arbitrary key can visit every node.",
+  "m1-amdahl-seq": "That's the sequential fraction. The question asks for the parallelizable fraction.",
+  "m1-load-counted-failed": "Key 26 could not be inserted, so count only the keys that landed in the table.",
+  "m1-tie-cg": "C and G both reach distance 9; ties go to the lexicographically smaller letter first.",
+  "m1-pp-counted-pos": "That includes non-negative numbers. Only strictly negative values contribute to the sum.",
+  "m1-hail-nlogn": "The inner loop runs i times, not n times: 1 + 2 + 4 + … + n/2 is a geometric series.",
+  "m1-radix-not-const": "Six decimal digits and base 10 are both constants, so P and R drop out of Big-O.",
 };
 
 window.Cse332Exam.prepare(week);

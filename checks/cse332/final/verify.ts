@@ -320,166 +320,6 @@ const EXPECT: Record<string, string> = {};
   Object.assign(EXPECT, { [`${Q}-q9.a`]: "nondeterministic polynomial", [`${Q}-q9.b`]: "inside", [`${Q}-q9.c`]: "NP-complete, NP", [`${Q}-q9.d`]: "NP, P", [`${Q}-q9.e`]: "neither" });
 }
 
-/* ---------------------------------------------------------------- 24au */
-{
-  const Q = "cse332-fin-24au";
-  // Q1–Q3
-  Object.assign(EXPECT, { [`${Q}-q1.b49`]: "n^2", [`${Q}-q1.w49`]: "n^2 log n", [`${Q}-q1.b1013`]: "1", [`${Q}-q1.w1013`]: "n^2" });
-  // Q1 line 10-13 worst case: keys arrive in increasing order, so no add to a min heap percolates up
-  { const heap: number[] = []; let swaps = 0; for (let k = 0; k < 200; k++) { heap.push(k); let i = heap.length - 1; while (i > 0 && heap[(i - 1) >> 1] > heap[i]) { [heap[i], heap[(i - 1) >> 1]] = [heap[(i - 1) >> 1], heap[i]]; i = (i - 1) >> 1; swaps++; } } ok(swaps === 0, "24au Q1: sorted adds to a min heap never percolate up"); }
-  // compare log₂ f − log₂ g at growing n: rising without bound → C, falling → B, flat → A
-  const lg = Math.log2;
-  const big = (lf: (n: number) => number, lgg: (n: number) => number) => { const d = [2 ** 16, 2 ** 32, 2 ** 64].map((n) => lf(n) - lgg(n)); return d[2] > d[1] + 1 && d[1] > d[0] + 1 ? "C" : d[2] < d[1] - 1 && d[1] < d[0] - 1 ? "B" : "A"; };
-  EXPECT[`${Q}-q2.p1`] = big((n) => lg(n) * lg(n), (n) => 2 * lg(n)); // log of n^{log n} vs log of n²
-  EXPECT[`${Q}-q2.p2`] = big((n) => lg(n * lg(n)), (n) => 2 * lg(n)); // log₂(n^n) = n log n
-  EXPECT[`${Q}-q2.p3`] = big(() => 1, (n) => lg(n)); // n^{log_n 2} = 2
-  ok(EXPECT[`${Q}-q2.p1`] === "C" && EXPECT[`${Q}-q2.p2`] === "B" && EXPECT[`${Q}-q2.p3`] === "B", "24au Q2: C, B, B as the official key");
-  ok(Math.abs(Math.pow(1e6, Math.log(2) / Math.log(1e6)) - 2) < 1e-9, "n^{log_n 2} = 2");
-  // Q3: T(n) = T(n − 1) + n on a list where each call removes only its first number (e.g. distinct primes)
-  { let calls = 0, work = 0; const f = (xs: number[]): void => { calls++; if (!xs.length || xs[0] <= 0) return; work += xs.length; f(xs.filter((x) => x % xs[0] !== 0)); }; const primes = [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]; f(primes); ok(calls === 11 && work === 55, "24au Q3: 10 primes → 10 + 9 + … + 1 = 55 loop steps"); }
-  Object.assign(EXPECT, { [`${Q}-q3.rec`]: "n1n", [`${Q}-q3.theta`]: "n^2" });
-  // Q4: every assignment of 8 distinct values to A..H that is a valid max heap
-  {
-    const N = 8, par = (i: number) => (i - 1) >> 1, H = 7, perms: number[][] = [];
-    const go = (a: number[], rest: number[]) => { if (!rest.length) { if (a.every((v, i) => i === 0 || a[par(i)] > v)) perms.push(a); return; } rest.forEach((v, k) => go([...a, v], rest.filter((_, j) => j !== k))); };
-    go([], [1, 2, 3, 4, 5, 6, 7, 8]);
-    const verdict = (f: (a: number[]) => boolean) => { const t = perms.filter(f).length; return t === perms.length ? "always" : t === 0 ? "never" : "sometimes"; };
-    const leafAfterInsert = (a: number[]) => { // insert any new value: does H's index stay a leaf?
-      return [0, 4.5, 9].every((x) => { const b = [...a, x]; let i = N; while (i > 0 && b[par(i)] < b[i]) { [b[i], b[par(i)]] = [b[par(i)], b[i]]; i = par(i); } const at = b.indexOf(a[H]); return 2 * at + 1 >= b.length; });
-    };
-    const leafAfterRemove = (a: number[]) => { const b = a.slice(1, -1); b.unshift(a[H]); let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < b.length && b[l] > b[m]) m = l; if (r < b.length && b[r] > b[m]) m = r; if (m === i) break; [b[i], b[m]] = [b[m], b[i]]; i = m; } return 2 * b.indexOf(a[H]) + 1 >= b.length; };
-    Object.assign(EXPECT, {
-      [`${Q}-q4.s1`]: verdict((a) => a[1] < a[2]), [`${Q}-q4.s2`]: verdict((a) => a[H] < a[2]), [`${Q}-q4.s3`]: verdict((a) => a[H] === Math.min(...a)),
-      [`${Q}-q4.s4`]: "sometimes", [`${Q}-q4.s5`]: verdict(leafAfterInsert), [`${Q}-q4.s6`]: verdict(leafAfterRemove),
-    });
-    ok([1, 2, 3, 5, 6].every((k) => EXPECT[`${Q}-q4.s${k}`] === (k === 5 ? "always" : "sometimes")), `24au Q4: S S S _ A S over ${perms.length} heaps`);
-    // statement 4: insert 1..8 ascending: 8 ends at the root, so H is not the last added; descending: H = 1 is
-    const build = (xs: number[]) => { const b: number[] = []; for (const x of xs) { b.push(x); let i = b.length - 1; while (i > 0 && b[par(i)] < b[i]) { [b[i], b[par(i)]] = [b[par(i)], b[i]]; i = par(i); } } return b; };
-    ok(build([8, 7, 6, 5, 4, 3, 2, 1])[H] === 1 && build([1, 2, 3, 4, 5, 6, 7, 8])[H] !== 8, "statement 4 is sometimes: true for descending inserts, false for ascending");
-  }
-  // Q5: AVL inserts, recording rotations
-  {
-    type N = { k: number; l: N | null; r: N | null };
-    const h = (n: N | null): number => (n ? 1 + Math.max(h(n.l), h(n.r)) : -1);
-    const build = (s: string): N | null => { let i = 0; const t = (): N | null => { if (i >= s.length || ",)".includes(s[i])) return null; let j = i; while (j < s.length && !"(),".includes(s[j])) j++; const n: N = { k: Number(s.slice(i, j)), l: null, r: null }; i = j; if (s[i] === "(") { i++; n.l = t(); i++; n.r = t(); i++; } return n; }; return t(); };
-    const rotR = (n: N) => { const x = n.l!; n.l = x.r; x.r = n; return x; }, rotL = (n: N) => { const x = n.r!; n.r = x.l; x.l = n; return x; };
-    const insert = (n: N | null, k: number, rots: string[]): N => {
-      if (!n) return { k, l: null, r: null };
-      if (k < n.k) n.l = insert(n.l, k, rots); else n.r = insert(n.r, k, rots);
-      const b = h(n.l) - h(n.r);
-      if (b > 1) { if (k > n.l!.k) { n.l = rotL(n.l!); rots.push("left"); } rots.push("right"); return rotR(n); }
-      if (b < -1) { if (k < n.r!.k) { n.r = rotR(n.r!); rots.push("right"); } rots.push("left"); return rotL(n); }
-      return n;
-    };
-    const parentOf = (t: N, k: number): string => { let p: N | null = null, c: N | null = t; while (c && c.k !== k) { p = c; c = k < c.k ? c.l : c.r; } return p ? String(p.k) : "root"; };
-    const run = (k: number) => { const rots: string[] = []; const t = insert(build("10(6(2(,4),8),18(14(12,16),20))"), k, rots); const name = rots.join(" then "); return { rot: ({ "": "none", left: "left", right: "right", "left then right": "lr", "right then left": "rl" } as Record<string, string>)[name] ?? name, parent: parentOf(t, k), before: parentOf(build("10(6(2(,4),8),18(14(12,16),20))")!, k) }; };
-    const r21 = run(21), r13 = run(13), r17 = run(17);
-    ok(r21.rot === "none" && r21.parent === "20", "row 1 (given): 21, none, 20");
-    const fits = (rot: string, parent: string) => [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21, 22, 23].filter((k) => { const r = run(k); return r.rot === rot && r.parent === parent; });
-    const v2 = fits("rl", "6"), v5 = fits("left", "4");
-    ok(v2.length === 1 && v5.length === 1, `rows 2 and 5 have one integer answer each: ${v2}, ${v5}`);
-    Object.assign(EXPECT, { [`${Q}-q5.v2`]: String(v2[0]), [`${Q}-q5.p2`]: run(v2[0]).parent, [`${Q}-q5.r3`]: r13.rot, [`${Q}-q5.p3`]: r13.parent, [`${Q}-q5.r4`]: r17.rot, [`${Q}-q5.p4`]: r17.parent, [`${Q}-q5.v5`]: String(v5[0]), [`${Q}-q5.r5`]: run(v5[0]).rot });
-    ok(run(3).before === "4" && run(17).before === "16", "misconception values: 3's and 17's parents before rotating are 4 and 16");
-  }
-  // Q6
-  {
-    const keys = [3, 13, 20, 73, 30, 41], Hh = doubleHash(keys, 10, (k) => k % 10, (k) => 1 + (k % 7));
-    ok(Hh.t.join(",") === "13,73,,3,,,30,20,41,", "24au Q6: the official table 13, 73, _, 3, _, _, 30, 20, 41, _");
-    for (const k of keys) EXPECT[`${Q}-q6.k${k}`] = String(Hh.at[k]);
-    // the misconception: probing h, h + 1, … in the double-hashing table as it stood when the key arrived
-    const linearIn = (k: number) => { const t = doubleHash(keys.slice(0, keys.indexOf(k)), 10, (x) => x % 10, (x) => 1 + (x % 7)).t; let j = k % 10; while (t[j] !== null) j = (j + 1) % 10; return j; };
-    ok(linearIn(13) === 4 && linearIn(20) === 1 && linearIn(41) === 2, "linear-probing values for 13, 20, 41 in the double-hashing table");
-    ok((3 + 4) % 10 === 7 && (0 + 3) % 10 === 3, "73's and 30's first probes land on taken slots 7 and 3");
-  }
-  // Q7
-  Object.assign(EXPECT, { [`${Q}-q7.p1`]: "stable", [`${Q}-q7.a1`]: "merge", [`${Q}-q7.p2`]: "noncomp", [`${Q}-q7.a2`]: "bucket" });
-  // Q11 and Q12: add each option's edges and test the property
-  {
-    type E = [string, string];
-    const nodes = "ABCDEF".split("");
-    const und: E[] = [["A", "D"], ["B", "E"], ["C", "F"]];
-    const comps = (es: E[]) => { const p = new Map(nodes.map((n) => [n, n])); const f = (x: string): string => (p.get(x) === x ? x : f(p.get(x)!)); let cyc = false; for (const [a, b] of es) { const x = f(a), y = f(b); if (x === y) cyc = true; else p.set(x, y); } return { pieces: new Set(nodes.map(f)).size, cyc }; };
-    const U: E[][] = [[], [["A", "B"]], [["A", "B"], ["A", "E"]], [["A", "B"], ["A", "E"], ["B", "C"]]];
-    const U2: E[][] = [[], [["F", "B"], ["C", "A"]], [["E", "A"], ["D", "E"]], [["A", "B"], ["B", "C"], ["C", "D"]]];
-    const pick = (opts: E[][], has: (es: E[]) => boolean) => { const ok2 = opts.map((o, i) => [i, o.length] as const).filter(([i]) => has([...und, ...opts[i]])); if (!ok2.length) return "E"; ok2.sort((x, y) => x[1] - y[1]); return "ABCD"[ok2[0][0]]; };
-    EXPECT[`${Q}-q11.p1`] = pick(U, (es) => comps(es).pieces === 1);
-    EXPECT[`${Q}-q11.p2`] = pick(U2, (es) => !comps(es).cyc);
-    EXPECT[`${Q}-q11.p3`] = pick(U2, (es) => !comps(es).cyc && comps(es).pieces === 1);
-    ok(EXPECT[`${Q}-q11.p1`] === "D" && EXPECT[`${Q}-q11.p2`] === "A" && EXPECT[`${Q}-q11.p3`] === "B", "24au Q11: D, A, B as the official key");
-    const dir: E[] = [["A", "D"], ["D", "A"], ["B", "E"], ["E", "B"], ["C", "F"], ["F", "C"]];
-    const reach = (es: E[], s: string) => { const seen = new Set([s]), q = [s]; while (q.length) { const u = q.shift()!; for (const [a, b] of es) if (a === u && !seen.has(b)) { seen.add(b); q.push(b); } } return seen; };
-    const strong = (es: E[]) => nodes.every((n) => reach(es, n).size === nodes.length);
-    const weak = (es: E[]) => reach([...es, ...es.map(([a, b]) => [b, a] as E)], "A").size === nodes.length;
-    const acyclic = (es: E[]) => { const indeg = new Map(nodes.map((n) => [n, 0])); es.forEach(([, b]) => indeg.set(b, indeg.get(b)! + 1)); const q = nodes.filter((n) => !indeg.get(n)); let seen = 0; while (q.length) { const u = q.shift()!; seen++; for (const [a, b] of es) if (a === u) { indeg.set(b, indeg.get(b)! - 1); if (!indeg.get(b)) q.push(b); } } return seen === nodes.length; };
-    const D: E[][] = [[], [["A", "B"], ["B", "F"]], [["A", "B"], ["B", "F"], ["C", "D"]], [["A", "B"], ["B", "A"], ["B", "F"], ["F", "B"]]];
-    const pickD = (has: (es: E[]) => boolean) => { const ok2 = D.map((o, i) => [i, o.length] as const).filter(([i]) => has([...dir, ...D[i]])); if (!ok2.length) return "E"; ok2.sort((x, y) => x[1] - y[1]); return "ABCD"[ok2[0][0]]; };
-    EXPECT[`${Q}-q12.p1`] = pickD(strong); EXPECT[`${Q}-q12.p2`] = pickD(weak); EXPECT[`${Q}-q12.p3`] = pickD(acyclic);
-    ok(EXPECT[`${Q}-q12.p1`] === "C" && EXPECT[`${Q}-q12.p2`] === "B" && EXPECT[`${Q}-q12.p3`] === "E", "24au Q12: C, B, E as the official key");
-    // the drawn graphs match these edge lists
-    ok(G["f24au-star"].edges.map((e) => e.key).sort().join() === "A-D,B-E,C-F" && G["f24au-star-d"].edges.map((e) => e.key).sort().join() === dir.map(([a, b]) => `${a}>${b}`).sort().join(), "the star pictures are the edges tested");
-  }
-  // Q13–Q15: the directed graph from 3
-  {
-    const Dg = G["f24au-dir"];
-    // every BFS and stack-DFS order over every neighbor order
-    const orders = (kind: "bfs" | "dfs") => {
-      const A = adj(Dg), out = new Set<string>();
-      const perm = <T,>(xs: T[]): T[][] => (xs.length < 2 ? [xs] : xs.flatMap((x, i) => perm([...xs.slice(0, i), ...xs.slice(i + 1)]).map((p) => [x, ...p])));
-      const choices = [...A.keys()].map((u) => perm(A.get(u)!.map(([v]) => v)));
-      const combos = choices.reduce<string[][][]>((acc, c) => acc.flatMap((a) => c.map((x) => [...a, x])), [[]]);
-      const ids = [...A.keys()];
-      for (const combo of combos) {
-        const nb = new Map(ids.map((u, i) => [u, combo[i]])), seen = new Set(["3"]), ds = ["3"], o: string[] = [];
-        while (ds.length) { const u = kind === "bfs" ? ds.shift()! : ds.pop()!; o.push(u); for (const v of nb.get(u)!) if (!seen.has(v)) { seen.add(v); ds.push(v); } }
-        out.add(sp(o));
-      }
-      return [...out];
-    };
-    const bfs = orders("bfs"), dfs = orders("dfs");
-    const acceptedBfs = ["3 1 5 4 2 6 7", "3 1 5 2 4 6 7", "3 5 1 2 4 6 7", "3 5 1 4 2 6 7"];
-    ok(bfs.every((o) => acceptedBfs.includes(o)) && bfs.length === 2, `24au Q13: strict BFS gives ${bfs.join(" / ")}; the key also accepts [2 and 4] either way, as the official answer does`);
-    ok(sp(dfs.sort()) === sp(["3 1 4 2 6 7 5", "3 5 2 6 7 4 1"].sort()) && dfs.length === 2, `24au Q14: the stack DFS gives exactly the two official orders: ${dfs.join(" / ")}`);
-    EXPECT[`${Q}-q13.bfs`] = bfs[0];
-    EXPECT[`${Q}-q14.dfs`] = dfs[0];
-    replay("dijkstra", "f24au-dir", "3");
-    const dj = pqRef(Dg, "3", "sum");
-    EXPECT[`${Q}-q15.dij`] = sp(dj.order);
-    ok(sp(dj.order) === "3 1 5 4 2 6 7", "24au Q15: Dijkstra's order 3 1 5 4 2 6 7");
-  }
-  // Q16, Q17
-  {
-    const U = G["f24au-und"];
-    const ws = U.edges.map((e) => e.w!).sort((a, b) => a - b);
-    const k = Sim.run("kruskal", "f24au-und"), kept = k.steps.at(-1)!.out.map((e) => U.edges.find((x) => x.key === e.replace("–", "-"))!.w!);
-    ok(kept.slice(0, 3).join() === ws.slice(0, 3).join(), "Kruskal's keeps the three lightest edges first");
-    Object.assign(EXPECT, { [`${Q}-q16.e1`]: String(kept[0]), [`${Q}-q16.e2`]: String(kept[1]), [`${Q}-q16.e3`]: String(kept[2]) });
-    const p = pqRef(U, "3", "edge"), pw = p.order.slice(1).map((v) => p.dist.get(v)!);
-    Object.assign(EXPECT, { [`${Q}-q17.e1`]: String(pw[0]), [`${Q}-q17.e2`]: String(pw[1]), [`${Q}-q17.e3`]: String(pw[2]) });
-    ok(sp(kept.slice(0, 3)) === "1 2 6" && sp(pw.slice(0, 3)) === "1 7 2", "24au Q16 1, 2, 6 and Q17 1, 7, 2 as the official key");
-    ok(pw.reduce((a, b) => a + b, 0) === mstBrute(U).best && kept.reduce((a, b) => a + b, 0) === mstBrute(U).best, "both trees weigh the brute-force minimum");
-  }
-  // Q18
-  EXPECT[`${Q}-q18.p2`] = "taskint";
-  // Q19: prefix sums over [1..8] with 4 leaves of 2
-  {
-    const a = [1, 2, 3, 4, 5, 6, 7, 8], sum = new Map<string, number>(), left = new Map<string, number>();
-    const up = (lo: number, hi: number): number => { const v = hi - lo <= 2 ? a.slice(lo, hi).reduce((x, y) => x + y, 0) : up(lo, (lo + hi) / 2) + up((lo + hi) / 2, hi); sum.set(`${lo}-${hi}`, v); return v; };
-    const down = (lo: number, hi: number, l: number) => { left.set(`${lo}-${hi}`, l); if (hi - lo <= 2) return; const m = (lo + hi) / 2; down(lo, m, l); down(m, hi, l + sum.get(`${lo}-${m}`)!); };
-    up(0, 8); down(0, 8, 0);
-    ok([["0-8", 36, 0], ["0-4", 10, 0], ["4-8", 26, 10], ["0-2", 3, 0], ["2-4", 7, 3], ["4-6", 11, 10], ["6-8", 15, 21]].every(([k, s, l]) => sum.get(String(k)) === s && left.get(String(k)) === l), "24au Q19: the official tree");
-    Object.assign(EXPECT, { [`${Q}-q19.p1`]: "lohisum", [`${Q}-q19.root`]: String(sum.get("0-8")), [`${Q}-q19.s48`]: String(sum.get("4-8")), [`${Q}-q19.l48`]: String(left.get("4-8")), [`${Q}-q19.l24`]: String(left.get("2-4")), [`${Q}-q19.l68`]: String(left.get("6-8")) });
-    ok(sum.get("4-6") === 11 && left.get("4-6") === 10, "misconception values: 10 is the parent's leftSum, 11 the left sibling's sum");
-  }
-  // Q20: T_P = S + (1 − S)/P with S = 1/6, as exact fractions
-  {
-    const frac = (P: number): [number, number] => { let n = P + 5, d = 6 * P; const g = (x: number, y: number): number => (y ? g(y, x % y) : x); const k = g(n, d); n /= k; d /= k; return [n, d]; };
-    for (const [P, part] of [[2, "t2"], [5, "t5"], [10, "t10"]] as const) { const [n, d] = frac(P); EXPECT[`${Q}-q20.${part}`] = `${n}/${d}`; ok(Math.abs(1 / amdahl(1 / 6, P) - n / d) < 1e-12, `T_${P} = ${n}/${d}`); }
-    ok(EXPECT[`${Q}-q20.t2`] === "7/12" && EXPECT[`${Q}-q20.t5`] === "1/3" && EXPECT[`${Q}-q20.t10`] === "1/4", "24au Q20: 7/12, 1/3, 1/4 as the official key");
-  }
-  // Q22, Q24, Q25 (official answers; reasoning on the page)
-  Object.assign(EXPECT, { [`${Q}-q22.p1`]: "yes", [`${Q}-q22.p2`]: "yes", [`${Q}-q22.p3`]: "no", [`${Q}-q24.p`]: "bi", [`${Q}-q25.p1`]: "yes", [`${Q}-q25.p2`]: "no", [`${Q}-q25.p3`]: "no" });
-}
-
 /* ---------------------------------------------------------------- 25au */
 {
   const Q = "cse332-fin-25au";
@@ -663,6 +503,110 @@ const EXPECT: Record<string, string> = {};
     const fun = (n: number) => { let c = 0; for (let k = n; k > 0; k = Math.floor(k / 2)) for (let j = n; j > 0; j--) c++; return c; };
     ok([8, 16, 32, 64].every((n) => fun(n) === n * (Math.log2(n) + 1)), "25wi Q9b: fun(n) = n(log₂ n + 1) = O(n log n)");
     Object.assign(EXPECT, { [`${Q}-q8.a`]: "n", [`${Q}-q8.b`]: "true", [`${Q}-q8.c`]: "2t2n", [`${Q}-q8.d1`]: "omega", [`${Q}-q8.d2`]: "n log n", [`${Q}-q9.a1`]: "c1", [`${Q}-q9.a2`]: "t23n", [`${Q}-q9.b`]: "n log n" });
+  }
+}
+
+/* ---------------------------------------------------------------- Mock 1 */
+{
+  const Q = "cse332-fin-m1";
+  // Q1, Q2
+  {
+    const T = (n: number): number => (n <= 1 ? 1 : 4 * T(n / 2) + n);
+    ok([1, 2, 4, 8, 16, 32].every((n) => T(n) === 2 * n * n - n), "m1 Q1b: T(N) = 4T(N/2) + N = 2N² − N = O(N²)");
+    const par1 = (k: number) => Math.floor(k / 2);
+    ok(Array.from({ length: 50 }, (_, idx) => idx + 1).every((i) => par1(par1(4 * i + 2)) === i), "m1 Q1c: 1-indexed 4i + 2 is always a grandchild of i");
+    ok(2 ** (5 + 1) - 1 === 63 && 6 * 5 === 30, "m1 Q1e: max BST height 5 = 63; Q2a: 6*5=30");
+    ok(Math.abs(amdahl(3 / 8, 5) - 2) < 1e-12, "m1 Q2e: parallel fraction 5/8 gives 2x on 5 processors");
+    Object.assign(EXPECT, {
+      [`${Q}-q1.a`]: "true", [`${Q}-q1.b`]: "n^2", [`${Q}-q1.c`]: "true", [`${Q}-q1.d`]: "1", [`${Q}-q1.e`]: "63",
+      [`${Q}-q2.a`]: "30", [`${Q}-q2.b`]: "false", [`${Q}-q2.c`]: "n", [`${Q}-q2.d`]: "n", [`${Q}-q2.e`]: "5/8",
+    });
+  }
+  // Q3: double hashing with cycle failure on 26
+  {
+    const keys = [12, 22, 6, 42, 18, 32, 26];
+    const H = doubleHash(keys, 10, (k) => k % 10, (k) => (k % 3) + 2);
+    ok(H.t.join(",") === "32,,12,,42,22,6,,18," && H.at[26] === null, "m1 Q3a: 26 fails to insert");
+    for (const k of [22, 42, 32]) EXPECT[`${Q}-q3.a${k}`] = String(H.at[k]);
+    EXPECT[`${Q}-q3.a26`] = "none";
+    ok(linearAt(keys, 10, 22) === 3 && (2 + 4) % 10 === 6 && H.t[6] === 6, "m1 Q3a misconceptions");
+    Object.assign(EXPECT, { [`${Q}-q3.b`]: "6/10", [`${Q}-q3.c1`]: "yes" });
+  }
+  // Q4: directed & undirected graphs
+  {
+    const D = G["fmock1-dir"];
+    replay("dijkstra", "fmock1-dir", "A");
+    const dj = pqRef(D, "A", "sum");
+    for (const v of "BCDEFG") { EXPECT[`${Q}-q4.d${v}`] = String(dj.dist.get(v)); EXPECT[`${Q}-q4.p${v}`] = dj.prev.get(v)!; }
+    EXPECT[`${Q}-q4.b`] = sp(dj.order);
+    const path = (t: string) => { const p = [t]; while (dj.prev.has(p[0])) p.unshift(dj.prev.get(p[0])!); return sp(p); };
+    EXPECT[`${Q}-q4.c`] = path("E");
+    ok(sp(dj.order) === "A F D B C G E" && path("E") === "A D B G E", "m1 Q4: Dijkstra order and path");
+    ok(dj.dist.get("C") === 9 && dj.dist.get("G") === 9, "m1 Q4: C and G tie at 9");
+    const reach = (from: string, und = false) => {
+      const seen = new Set([from]), q = [from];
+      while (q.length) {
+        const u = q.shift()!;
+        for (const e of D.edges) {
+          if (e.u === u && !seen.has(e.v)) { seen.add(e.v); q.push(e.v); }
+          if (und && e.v === u && !seen.has(e.u)) { seen.add(e.u); q.push(e.u); }
+        }
+      }
+      return seen;
+    };
+    EXPECT[`${Q}-q4.d1`] = yn(reach("A", true).size === D.nodes.length);
+    EXPECT[`${Q}-q4.d2`] = yn(D.nodes.every((n) => reach(n.id).size === D.nodes.length));
+    // Part e: adding G->C:-5 keeps DAG acyclic, true dist(C)=4, Dijkstra returns 9
+    const Dneg: Graph = { ...D, edges: [...D.edges, { u: "G", v: "C", w: -5, key: "G>C", bend: 0, directed: true }] };
+    const djNeg = pqRef(Dneg, "A", "sum");
+    ok(djNeg.dist.get("C") === 9 && djNeg.dist.get("G")! - 5 === 4, "m1 Q4e: Dijkstra freezes C at 9, missing G->C (-5) = 4");
+    EXPECT[`${Q}-q4.e1`] = "no";
+
+    const U = G["fmock1-und"], mb = mstBrute(U);
+    EXPECT[`${Q}-q4.g`] = String(mb.best);
+    const kLast = new Set<string>();
+    for (let i = 0; i < 3000; i++) kLast.add(kruskalLast(U));
+    EXPECT[`${Q}-q4.f`] = [...kLast].sort().join(", ");
+    ok(sp([...kLast].sort()) === "BC BE FG" && mb.best === 10, `m1 Q4f,g: last edges ${[...kLast].sort()}, MST cost ${mb.best}`);
+    EXPECT[`${Q}-q4.h`] = sp(bfsOrder(U, "F"));
+    ok(EXPECT[`${Q}-q4.h`] === "F A D G B E C", "m1 Q4h: BFS from F");
+  }
+  // Q5: verify AboveTask on examples
+  {
+    const avgAbove = (a: number[], k: number): number => {
+      const go = (lo: number, hi: number): [number, number] => {
+        if (hi - lo === 1) return a[lo] > k ? [a[lo], 1] : [0, 0];
+        const mid = lo + Math.floor((hi - lo) / 2), l = go(lo, mid), r = go(mid, hi);
+        return [l[0] + r[0], l[1] + r[1]];
+      };
+      const [s, c] = go(0, a.length);
+      return c === 0 ? 0 : s / c;
+    };
+    ok(avgAbove([4, 12, 7, 15, 3, 18], 10) === 15 && avgAbove([2, 5, 1], 10) === 0, "m1 Q5: AboveTask matches examples");
+  }
+  // Q6
+  Object.assign(EXPECT, { [`${Q}-q6.a1`]: "yes", [`${Q}-q6.a2`]: "no", [`${Q}-q6.a3`]: "no", [`${Q}-q6.b1`]: "yes", [`${Q}-q6.b2`]: "no", [`${Q}-q6.b3`]: "yes" });
+  // Q7: parallel prefix sum of negative numbers
+  {
+    const runPP = (arr: number[]) => {
+      const vals = arr.map((x) => (x < 0 ? x : 0)), sum = new Map<string, number>(), fl = new Map<string, number>();
+      const up = (lo: number, hi: number): number => { const v = hi - lo === 1 ? vals[lo] : up(lo, (lo + hi) / 2) + up((lo + hi) / 2, hi); sum.set(`${lo}-${hi}`, v); return v; };
+      const down = (lo: number, hi: number, f: number) => { fl.set(`${lo}-${hi}`, f); if (hi - lo === 1) return; const m = (lo + hi) / 2; down(lo, m, f); down(m, hi, f + sum.get(`${lo}-${m}`)!); };
+      up(0, arr.length); down(0, arr.length, 0);
+      return { sum, fl, out: vals.map((x, i) => x + fl.get(`${i}-${i + 1}`)!) };
+    };
+    ok(sp(runPP([-3, 5, -2, 0, 8, -4, 1, -6]).out) === "-3 -3 -5 -5 -5 -9 -9 -15", "m1 Q7: prompt example");
+    const r = runPP([4, -6, 3, -2, -5, 9, 0, -4]);
+    ok(sp(r.out) === "0 -6 -6 -8 -13 -13 -13 -17", "m1 Q7: official output");
+    ok([["0-8", -17, 0], ["0-4", -8, 0], ["4-8", -9, -8], ["0-2", -6, 0], ["2-4", -2, -6], ["4-6", -5, -8], ["6-8", -4, -13]].every(([k, s, f]) => r.sum.get(String(k)) === s && r.fl.get(String(k)) === f), "m1 Q7: every inner node");
+    ok([4, -6, 3, -2, -5, 9, 0, -4].reduce((a, b) => a + b, 0) === -1, "m1 Q7: sum of all entries is -1 (misconception value)");
+    Object.assign(EXPECT, { [`${Q}-q7.root`]: String(r.sum.get("0-8")), [`${Q}-q7.fl48`]: String(r.fl.get("4-8")), [`${Q}-q7.fl68`]: String(r.fl.get("6-8")), [`${Q}-q7.out`]: sp(r.out), [`${Q}-q7.c`]: "from", [`${Q}-q7.d`]: "lsum" });
+  }
+  // Q8, Q9
+  {
+    const hail = (n: number) => { let s = 0; for (let i = 1; i < n; i *= 2) for (let j = 0; j < i; j++) s++; return s; };
+    ok([8, 16, 32, 64, 128].every((n) => hail(n) === n - 1), "m1 Q9b: hail(2^k) = 2^k − 1 = O(n)");
+    Object.assign(EXPECT, { [`${Q}-q8.a1`]: "n", [`${Q}-q8.b1`]: "true", [`${Q}-q8.b2`]: "false", [`${Q}-q8.c`]: "n", [`${Q}-q8.d`]: "tn1n", [`${Q}-q9.a1`]: "c1", [`${Q}-q9.a2`]: "3t2n2", [`${Q}-q9.b`]: "n" });
   }
 }
 
