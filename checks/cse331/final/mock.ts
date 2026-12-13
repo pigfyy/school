@@ -933,18 +933,18 @@ private void handle(HttpExchange exchange) throws IOException {
     } else if (method.equals("POST")) {
         handleJoin(exchange);
     } else {
-        sendJson(exchange, 200, "{\"waiting\": " + names.size() + "}");
+        sendJson(exchange, 200, "{\\"waiting\\": " + names.size() + "}");
     }
 }
 private void handleJoin(HttpExchange exchange) throws IOException {
     String name = parseForm(readBody(exchange)).get("name");
     if (name == null || names.contains(name)) {
-        sendJson(exchange, 400, "{\"message\": \"name is missing or taken\"}");
+        sendJson(exchange, 400, "{\\"message\\": \\"name is missing or taken\\"}");
         return;
     }
     int place = names.size() + 1;
     names.add(name);
-    sendJson(exchange, 200, "{\"place\": " + place + "}");
+    sendJson(exchange, 200, "{\\"place\\": " + place + "}");
 }
 ~~~`,
     parts: [
