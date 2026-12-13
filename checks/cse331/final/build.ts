@@ -2,10 +2,14 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT, UNITS, parseUnit } from "./units.ts";
 import type { Item, Question, Unit, UnitGroup } from "./units.ts";
+import { MOCK_FINAL, WALKTHROUGH_VIDEO_URL } from "./mock.ts";
+import type { Exam, ExamItem, ExamPage, ExamPart } from "./mock.ts";
 
 const COURSE = "https://courses.cs.washington.edu/courses/cse331/26au";
+const LECTURES = `${COURSE}/lectures`;
 const WALKTHROUGH = `${COURSE}/written-practice/midterm-walkthrough/`;
 const EXAMS = `${COURSE}/exams/`;
+const EXAMS_LIST: Exam[] = [MOCK_FINAL];
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const link = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
@@ -300,6 +304,100 @@ ${steps.map((s) => `      <li>${s}</li>`).join("\n")}
 
 const qTitle = (q: Question) => q.title.replace(/^Question \d+:\s*/, "").replace(/^Hoare Triples$/, "Hoare triples");
 
+/* ---------------------------------------------------------------- mock.ts's markup to HTML */
+function inline(s: string) {
+  return s.split(/«([^»]*)»/).map((part, i) => (i % 2 ? `<code>${esc(part)}</code>` : esc(part)
+    .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_, text: string, url: string) => link(url.replace(/^L\//, `${LECTURES}/`), text)))).join("");
+}
+
+function md(src: string) {
+  const out: string[] = [];
+  const lists: { tag: "ul" | "ol"; indent: number }[] = [];
+  const close = (indent: number) => { while (lists.length && lists[lists.length - 1].indent >= indent) out.push(`</li></${lists.pop()!.tag}>`); };
+  let code: { lines: string[]; listing: string | null } | null = null;
+  for (const line of src.trim().split("\n")) {
+    if (code) {
+      if (line.trim() === "~~~") {
+        if (code.listing !== null) {
+          const rows = code.lines.map((l, i) => `<div class="ln"><span class="no">${i + 1}</span><span class="src">${esc(l)}</span></div>`).join("");
+          out.push(`${code.listing ? `<p class="code-label">${esc(code.listing)}</p>` : ""}<pre class="code listing">${rows}</pre>`);
+        } else {
+          out.push(`<pre class="code"><code>${esc(code.lines.join("\n"))}\n</code></pre>`);
+        }
+        code = null;
+      } else code.lines.push(line);
+      continue;
+    }
+    const fence = /^~~~(?:listing(?:\s+(.*))?)?$/.exec(line.trim());
+    if (fence) { close(0); code = { lines: [], listing: line.trim().startsWith("~~~listing") ? (fence[1] ?? "").trim() : null }; continue; }
+    const li = /^( *)(-|\d+\.) (.*)$/.exec(line);
+    if (li) {
+      const indent = li[1].length, tag = li[2] === "-" ? "ul" : "ol";
+      close(indent + 1);
+      const top = lists[lists.length - 1];
+      if (top && top.indent === indent) out.push(`</li><li>${inline(li[3])}`);
+      else { out.push(`<${tag}><li>${inline(li[3])}`); lists.push({ tag, indent }); }
+      continue;
+    }
+    close(0);
+    if (line.trim()) out.push(`<p>${inline(line.trim())}</p>`);
+  }
+  if (code) throw new Error(`unclosed ~~~ in: ${src.slice(0, 60)}`);
+  close(0);
+  return out.join("\n");
+}
+
+function examTask(e: Exam, page: ExamPage, part: ExamPart, item: ExamItem) {
+  const { boxes } = part;
+  if (item.key.length !== boxes.length) throw new Error(`exam ${page.id} ${item.label}: ${item.key.length} keys for ${boxes.length} boxes`);
+  const specs = boxes.map((b, i) => {
+    if (!(item.key[i] in b.options)) throw new Error(`exam ${page.id} ${item.label}: key ${item.key[i]} is not an option`);
+    return specHtml({ part: `p${i + 1}`, answer: item.key[i], options: b.options, label: inline(b.label) });
+  });
+  const keyLine = boxes.map((b, i) => `${inline(b.label)} <b>${item.key[i]}</b>`).join(" · ");
+  const heading = /^(?:Triple|Candidate|Row)\s/.test(item.heading) ? inline(item.heading) : `${item.label}. ${inline(item.heading)}`;
+  return `  <article class="task" data-id="cse331-fn-${page.id}-${item.label.toLowerCase()}" data-part-checks data-compact${e.submit ? " data-hold" : ""}${part.work ? " data-work" : ""}>
+    <h2>${heading}</h2>
+${item.prompt ? `    ${md(item.prompt)}\n` : ""}${specs.join("\n")}
+    <div class="solution"><div class="steps"><ol>
+${item.steps.map((s) => `      <li>${md(s)}</li>`).join("\n")}
+      <li class="answer"><p>${keyLine}</p>${md(item.summary)}</li>
+    </ol></div></div>
+  </article>`;
+}
+
+const examItems = (e: Exam) => e.pages.flatMap((p) => p.parts.flatMap((part) => part.items));
+const examBoxes = (e: Exam) => examItems(e).reduce((n, it) => n + it.key.length, 0);
+
+function examPage(e: Exam, p: ExamPage) {
+  const key = p.id.split("-")[0];
+  const bar = e.submit ? `  <div class="exam-bar" data-exam="${key}"></div>\n` : "";
+  const blocks = p.parts.flatMap((part) => [
+    part.intro ? `  <div class="prose part-intro">\n${md(part.intro)}\n  </div>` : "",
+    ...part.items.map((it) => examTask(e, p, part, it)),
+  ]).filter(Boolean);
+  const items = `${bar}  <div data-progress-bar></div>\n${blocks.join("\n\n")}`;
+  const ref = [p.rawListingPrefix, p.listing ? md(p.listing) : ""].filter(Boolean).join("\n");
+  const body = ref
+    ? `  <div class="sheet">\n  <aside class="sheet-ref" aria-label="The code">\n${ref}\n  </aside>\n  <div class="sheet-items">\n${items}\n  </div>\n  </div>`
+    : items;
+  const examAttrs = e.submit ? ` data-exam="${key}" data-exam-name="${esc(e.name)}" data-submit="${e.submit}"${e.submit === "exam" ? ` data-minutes="${e.minutes}"` : ""}` : "";
+  const lede = `${e.about} ${e.submit === "exam"
+    ? `Take it like the exam: press Start and you have ${e.minutes} minutes, timed question by question. Nothing is checked until you submit at the end of Q${e.pages.length}; then every answer shows right or wrong and Solution opens ${e.solution}.`
+    : e.submit === "page"
+      ? `Nothing is checked until you press Submit for this question; then every answer shows right or wrong and Solution opens ${e.solution}.`
+      : `Pick an answer and it's checked at once. Solution opens ${e.solution}.`}`;
+  return `<section class="page" id="${p.id}" data-title="${esc(`${e.name} Q${p.q}: ${p.title}`)}"${examAttrs}>
+  <p class="where">${[`${e.name} · question ${p.q} of ${e.pages.length}`, p.points, ...e.links.map(([text, url]) => link(url, text))].join(" · ")}</p>
+  <h1>${esc(p.title)}</h1>
+  <p class="lede">${lede}</p>
+${body}
+
+  <nav class="pager"></nav>
+</section>`;
+}
+
 function practicePage(unit: Unit, q: Question, qCount: number) {
   const id = `${unit.id}-q${q.n}`;
   const firstIntro = adapt(q.parts[0].intro);
@@ -340,16 +438,25 @@ const groupStats = (g: UnitGroup) => {
 };
 const stats = { new: groupStats("new"), cumulative: groupStats("cumulative") };
 const total = stats.new.items + stats.cumulative.items;
+const mockItemCount = examItems(MOCK_FINAL).length;
+const mockBoxCount = examBoxes(MOCK_FINAL);
 
 const cards = (g: UnitGroup) => group(g).map((u, i) =>
   `    <a class="day" href="#${u.id}-q1"><strong>${i ? GROUPS[g].verb[1] : GROUPS[g].verb[0]}</strong><span>${u.title} · ${u.questions.length} questions · ${itemCount(u.questions)} items</span><span>${BLURB[u.id]}</span></a>`).join("\n");
 
-const rail = units.map((u) => `    <div>
+const examRails = EXAMS_LIST.map((e) => `    <div>
+      <h2>${e.name}</h2>
+      <ol class="modules">
+${e.pages.map((p) => `        <li><a href="#${p.id}">Q${p.q}: ${esc(p.title)}</a></li>`).join("\n")}
+      </ol>
+    </div>`);
+
+const rail = [...examRails, ...units.map((u) => `    <div>
       <h2>${u.title}${u.group === "new" ? " · new" : ""}</h2>
       <ol class="modules">
 ${u.questions.map((q) => `        <li><a href="#${u.id}-q${q.n}">Q${q.n}: ${qTitle(q)}</a></li>`).join("\n")}
       </ol>
-    </div>`).join("\n");
+    </div>`)].join("\n");
 
 const statLine = (g: UnitGroup) => `${stats[g].units} units, ${stats[g].questions} questions, ${stats[g].items} items`;
 
@@ -378,7 +485,7 @@ const html = `<!doctype html>
 
 <nav class="rail" aria-label="Final practice">
   <div class="rail-top">
-    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · final</span>Final practice<small>the course's ten practice units</small></a>
+    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · final</span>Final practice<small>mock final and ten practice units</small></a>
     <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
   </div>
   <div class="rail-body" id="rail-body">
@@ -388,6 +495,7 @@ ${rail}
       <ul class="plain-links">
         <li><a href="#home">Final overview</a></li>
         <li><a href="../midterm/">Midterm practice: the midterm and five mocks</a></li>
+        <li>${link(WALKTHROUGH_VIDEO_URL, "TA mock final video walkthrough ↗")}</li>
         <li>${link(WALKTHROUGH, "The course's midterm walk-through ↗")}</li>
         <li>${link(EXAMS, "The course's exams page ↗")}</li>
       </ul>
@@ -402,7 +510,7 @@ ${rail}
   <div class="hero">
     <p class="kicker">Final · <span data-date="2026-12-15" data-plain>Tue Dec 15</span></p>
     <h1>Final <em>practice</em></h1>
-    <p class="lede">The course's ten official practice units, ${total} items in the exam's format: ${stats.new.items} on what is new since the midterm, and ${stats.cumulative.items} on what the midterm covered. Pick an answer in each box, check it, and open the worked answer.</p>
+    <p class="lede">The course's official 26au mock final (${MOCK_FINAL.pages.length} questions, ${mockItemCount} items, ${mockBoxCount} boxes, timed for 110 minutes) with its official worked key, plus all ten official practice units (${total} items: ${stats.new.items} new since the midterm, ${stats.cumulative.items} cumulative).</p>
   </div>
 
   <h2>The exam</h2>
@@ -413,6 +521,11 @@ ${rail}
     <tr><th>Notes</th><td>One two-sided letter-size sheet of handwritten notes.</td></tr>
     <tr><th>Format</th><td>The midterm's: T or F, Y or N, and letter choices in boxes.</td></tr>
   </table>
+  </div>
+
+  <h2>The mock final</h2>
+  <div class="week">
+    <a class="day" href="#mock-q1"><strong>Take it</strong><span>${MOCK_FINAL.name} · ${MOCK_FINAL.pages.length} questions · ${mockItemCount} items (${mockBoxCount} boxes)</span><span>Timed like the real final: 110 minutes, one Submit at the end of Q11. Covers Hoare triples, spec strength, binary-search loop checks and termination, Time RI/AF, NoteStore subtyping, Waitlist web app, inOrder coverage, generics, Theater wrappers, Dogs in lists, and Range equals/hashCode.</span></a>
   </div>
 
   <h2>${GROUPS.new.title}</h2>
@@ -429,6 +542,7 @@ ${cards("cumulative")}
 
   <h2>Also</h2>
   <div class="prose"><ul>
+    <li>${link(WALKTHROUGH_VIDEO_URL, "TA mock final video walkthrough")}: full 2-hour video walkthrough of Q1–Q11 posted on Ed #264.</li>
     <li><a href="../midterm/">Midterm practice</a>: this quarter's midterm with its key, the course's mock and four more mocks.</li>
     <li>${link(WALKTHROUGH, "The course's midterm walk-through")}: the midterm's hardest rows, worked through.</li>
     <li>${link(EXAMS, "The course's exams page")}: the exams and their keys as PDFs.</li>
@@ -436,13 +550,15 @@ ${cards("cumulative")}
 
   <h2>How these pages work</h2>
   <div class="prose"><ul>
-    <li>Each page is one question from the course's practice pages, in the course's own wording. The answer boxes are the exam's boxes: T or F, Y or N, S, W or I, a letter, or a status code.</li>
-    <li>Each box is checked as soon as you pick. Solution opens the course's worked answer, ending with the key. Hints sit above each question's items and never give the answer.</li>
+    <li>The official mock final runs in timed exam mode (110 minutes): press Start, the clock tracks your time on each question, and nothing is graded until you submit at the end of Q11. Then every box shows right or wrong, you see your score by question, and Solution opens the official key's worked answer.</li>
+    <li>Each practice unit page is one question from the course's practice pages, in the course's own wording, checked as soon as you pick, with hints above its items.</li>
     <li>On a wide screen the code (or the list of patterns) stays beside the items. On a narrow one, a button brings it back once it scrolls away.</li>
     <li>Subtyping asks for a written justification too. Write yours in its box, open the solution, and mark how it went.</li>
     <li>Your answers save to your account like every other week's.</li>
   </ul></div>
 </section>
+
+${EXAMS_LIST.flatMap((e) => e.pages.map((p) => examPage(e, p))).join("\n\n")}
 
 ${units.flatMap((u) => u.questions.map((q) => practicePage(u, q, u.questions.length))).join("\n\n")}
 
@@ -454,10 +570,11 @@ ${units.flatMap((u) => u.questions.map((q) => practicePage(u, q, u.questions.len
 <script src="../../courses.ts"></script>
 <script src="../../core/grader.ts"></script>
 <script src="../../core/store.ts"></script>
+<script src="week.ts"></script>
 <script src="../../core/app.ts"></script>
 </body>
 </html>
 `;
 
 writeFileSync(join(ROOT, "site/cse331/final/index.html"), html);
-console.log(`wrote site/cse331/final/index.html: new ${statLine("new")}; cumulative ${statLine("cumulative")}; ${total} items`);
+console.log(`wrote site/cse331/final/index.html: mock final (${mockItemCount} items, ${mockBoxCount} boxes); new ${statLine("new")}; cumulative ${statLine("cumulative")}; ${total + mockItemCount} items total`);

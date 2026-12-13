@@ -1,0 +1,1001 @@
+                                           CSE 331 Mock Final Exam, Autumn 2026   ●
+
+
+CSE 331 Mock Final Exam, Autumn 2026
+Thursday, December 10, 2026
+                                                                                                                  ●
+Name
+
+
+UW email
+
+
+
+This exam contains 20 pages (including this cover page) and 11 questions. Let the staff know if any pages are
+missing or out of order.
+
+                Question   Title                                                      Boxes   Each box   Points
+                   1       Hoare Triples: Loops                                         7        5         35
+                    2      Specification Strength                                       6        6        36
+                    3      Loop Checks: Find the First Open Locker                     17        2        34
+                    4      A Time Represented by Seconds                                6        6        36
+                    5      Subtyping: A Store of Notes                                  8        4        32
+                    6      One Change, One Click: A Waitlist                            8        5        40
+                    7      Test Coverage: In Order                                     16        2        32
+                    8      Generics: Refused, Throws, or Runs?                          6        6        36
+                    9      Wrappers: A Theater                                         12        3        36
+                   10      Generics: Dogs in Lists                                      6        6        36
+                   11      Equality and Hash Codes: A Range of Integers                 6        6        36
+                           Total                                                       98                 389
+
+
+Write clearly. Write each answer inside its box. To change an answer, cross it out completely and write the new
+one clearly beside it, inside the box. An answer that could be read more than one way, or that cannot be read,
+earns 0 for its whole question, at the staff's discretion.
+    You have 110 minutes.
+    Have your UW ID ready to be checked.
+    You may use one letter-size sheet of handwritten notes, both sides. Otherwise the exam is closed notes.
+    Place all electronics out of sight and out of reach.
+    Work outside the answer boxes. The work pages and scratch paper are not graded. Raise your hand if you
+    need more scratch paper.
+    The supplement, a separate handout, has 4 spare copies of Question 3's code to work on. Nothing on it is
+    graded.
+
+
+
+
+                                                         Page 1 of 20
+                                                CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 1: Hoare Triples: Loops (35 points, 5 per box)
+Each row is a Hoare triple. i and n have type int , and b has type boolean . You may assume no arithmetic here
+ever overflows.
+
+Look only at the runs of a triple's code that start with its first claim true and that come to an end. The triple is valid if
+every one of those runs ends with its last claim true.
+
+For each triple, write in its box:
+       T if the triple is valid
+       F if it is not
+
+
+                                                                                                                   Valid?
+  Write only your answer in each box, clearly; work anywhere outside them.                                          (T / F)
+
+  a.     {{ true }}
+         int i = 0;
+         while (true) { i = i + 1; }
+         {{ false }}
+
+  b.     {{ true }}
+         while (b) { }
+         {{ false }}
+
+
+  c.     {{ true }}
+         int i = 0;
+         while (i < n) { i = i + 1; }
+         {{ i = n }}
+
+  d.     {{ true }}
+         int i = 1;
+         while (i != 10) { i = i + 2; }
+         {{ false }}
+
+  e.     {{ true }}
+         int i = 0;
+         while (i != n) { i = i + 1; }
+         {{ i = n }}
+
+  f.     {{ true }}
+         int i = 0;
+         while (i != 10) { i = i + 5; }
+         {{ false }}
+
+  g.     {{ true }}
+         while (b) { }
+         {{ not b }}
+
+
+
+
+                                                              Page 2 of 20
+                                            CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 2: Specification Strength (36 points, 6 per box)
+Consider four possible specifications for a method static void sort(List<Integer> list) . A list is in
+non-decreasing order when each element is less than or equal to the next one.
+
+ Spec A
+   @requires list is non-null
+   @modifies list
+   @effects rearranges the elements of list into non-decreasing order
+
+ Spec B
+   @requires list is non-null
+   @modifies list
+   @effects rearranges the elements of list into non-decreasing order
+             and removes duplicates, keeping one copy of each value
+
+ Spec C
+   @requires list is non-null, and no two of its elements are equal
+   @modifies list
+   @effects rearranges the elements of list into non-decreasing order
+
+ Spec D
+   @modifies list
+   @effects if list is null, does nothing; otherwise
+             rearranges the elements of list into non-decreasing order
+
+One specification is stronger than another if every implementation that meets the first also meets the second;
+the second is then weaker than the first. Two specifications are incomparable if neither is stronger than the
+other.
+
+For each pair, write in its box:
+     S if the first specification is stronger than the second
+     W if the first is weaker than the second
+     I if the two are incomparable
+
+
+ Write only your answer in each box,        Answer                   Write only your answer in each box,    Answer
+ clearly; work anywhere outside them.       (S / W / I)              clearly; work anywhere outside them.   (S / W / I)
+
+
+ a. A and B                                                          d. B and C
+
+
+ b. A and C                                                          e. B and D
+
+
+ c. A and D                                                          f. C and D
+
+
+
+                                                          Page 3 of 20
+                                                 CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 3: Loop Checks: Find the First Open Locker (34 points, 2 per box)
+A row of lockers is an array open , where open[j] says whether locker j is open. Every variable here is an int , except
+ open . You may assume no arithmetic here ever overflows.
+
+For nonnegative integers, / drops the remainder: 7 / 2 is 3.
+
+Write n for open.length , and k for the answer firstOpen must return: the index of the first open locker, or n if every
+locker is closed. So 0 <= k , k <= n , and for each index j of open , open[j] is true exactly when k <= j .
+
+ /**
+  * @requires open != null, and every closed locker comes before
+  *     every open one
+  * @return the index of the first open locker, or open.length if
+  *     every locker is closed
+  */
+ static int firstOpen(boolean[] open) {
+     int lo = 0;
+     int hi = open.length;
+         {{ P: lo = 0 and hi = n }}
+
+         {{ Inv: I }}
+         while (lo < hi) {
+             int mid = lo + (hi - lo) / 2;
+             if (open[mid]) {
+                 hi = mid;
+             } else {
+                 lo = mid + 1;
+             }
+         }
+         {{ Q: lo = k }}
+         return lo;
+ }
+
+
+The supplement, a separate handout, has 4 spare copies of this code to work on. Nothing on it is graded.
+
+Part 1
+
+Each row is a candidate loop invariant I . Each uses R , short for 0 <= lo and lo <= hi and hi <= n . With P and Q the
+precondition and postcondition labeled in the code, and b the loop's condition, the rule for a while loop asks three checks of
+ I:
+     Check (1): P implies I .
+     Check (2): {{ I and b }} body {{ I }} is valid.
+     Check (3): I and not b implies Q .
+
+Every check may use what the text above the code says about open , n , and k , since the loop changes none of them; only
+check (1) may use P . Checks (2) and (3) start from any state where their claims are true, even one the loop never reaches. For
+each candidate I , write in each check's box:
+     Y if the check passes
+     N if it fails
+
+
+
+
+                                                               Page 4 of 20
+                                                      CSE 331 Mock Final Exam, Autumn 2026   ●
+
+
+  Write only your answer in each box, clearly; work anywhere outside                    Check (1)      Check (2)   Check (3)
+  them.                                                                                      (Y / N)     (Y / N)     (Y / N)
+
+
+  a.     {{ R and lo <= k }}
+
+
+
+  b. {{ R and lo <= k and k <= hi and hi = n }}
+
+
+
+  c.     {{ R and lo = k }}
+
+
+
+  d. {{ R and lo <= k and k <= hi }}
+
+
+Part 2
+
+This part is about whether the loop ends. One way to show that a loop ends is to find a quantity that counts down: an integer
+that is never below 0 when the loop tests its condition, and that every pass makes smaller. Then the loop can make only so many
+passes.
+
+Each row is a quantity written with the variables lo and hi . For each quantity, write in its box:
+       Y if, for every array open that @requires allows, both of these hold:
+              its value is at least 0 each time the loop tests lo < hi
+              each pass of the loop makes its value smaller
+       N if, for some such array, one of the two fails
+
+
+                                                                                                                    Counts
+                                                                                                                    down?
+  Write only your answer in each box, clearly; work anywhere outside them.                                           (Y / N)
+
+
+  e.     hi - lo
+
+
+
+  f.     hi
+
+
+
+  g.     hi - 2 * lo
+
+
+
+  h. 2 * hi - lo
+
+
+
+  i.     hi - lo - 1
+
+
+
+
+                                                                    Page 5 of 20
+                                               CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 4: A Time Represented by Seconds (36 points, 6 per box)
+Here is a class Time , with its specification in Javadoc comments. Use a 24-hour clock with exactly 60 seconds
+per minute, 60 minutes per hour, and 24 hours per day. You may assume no arithmetic here ever overflows.
+
+ /** A time of day, from 00:00:00 through 23:59:59. */
+ class Time {
+     private int seconds; // RI: ... AF(this) = ...
+
+         /**
+          * @requires 0 <= h < 24 and 0 <= m < 60 and 0 <= s < 60
+          * @effects makes the time h:m:s
+          */
+         Time(int h, int m, int s) { seconds = 3600 * h + 60 * m + s; }
+
+         /**
+          * @modifies this
+          * @effects advances by one second, wrapping 23:59:59 to 00:00:00
+          */
+         void tick() {
+             seconds = seconds + 1;
+             if (seconds == 86400) { seconds = 0; }
+         }
+ }
+
+All expressions below use Java integer arithmetic. For nonnegative integers, / drops the remainder and %
+gives the remainder: 125 / 60 is 2 and 125 % 60 is 5.
+
+Part 1
+
+Assume every call satisfies its precondition. For each claim, write in its box:
+      T if it is true of every Time whenever no method of the class is running
+      F if not
+
+
+                                                                                                  Answer
+ Write only your answer in each box, clearly; work anywhere outside them.                           (T / F)
+
+
+ a.      0 <= seconds
+
+
+ b. seconds % 3600 < 60
+
+
+ c.      seconds / 3600 < 24
+
+
+
+
+                                                             Page 6 of 20
+                                               CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 4: A Time Represented by Seconds, continued
+Repeated for your convenience:
+
+  Part 1
+
+  Assume every call satisfies its precondition. For each claim, write in its box:
+         T if it is true of every Time whenever no method of the class is running
+         F if not
+
+
+                                                                                                       Answer
+ Write only your answer in each box, clearly; work anywhere outside them.                               (T / F)
+
+
+ d. seconds % 60 = 0
+
+
+ e.      seconds / 60 < 60
+
+Part 2
+
+Which is the abstraction function? Write its letter in the box. Each triple gives the hour, minute within the hour,
+and second within the minute, in that order:
+      A. (seconds / 3600, seconds / 60, seconds % 60)
+      B. (seconds / 3600, seconds % 60, (seconds / 60) % 60)
+      C. (seconds / 3600, seconds % 3600, seconds % 60)
+      D. (seconds / 3600, (seconds / 60) % 60, seconds % 60)
+
+
+                                                                                                       Answer
+ Write only your answer in each box, clearly; work anywhere outside them.                            (A / B / C / D)
+
+
+ f.      AF(this)
+
+
+
+
+                                                             Page 7 of 20
+                                               CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 5: Subtyping: A Store of Notes (32 points, 4 per box)
+Here is a class NoteStore, after the two exceptions it uses: StorageException, and its subclass
+CorruptException. Imports are not shown; every file has the ones it needs. The words of a note are separated
+by spaces. Notes are numbered from 0.
+
+ public class StorageException extends Exception {}
+ public class CorruptException extends StorageException {}
+
+
+ /** A list of notes, each a non-null string, kept in storage. */
+ public class NoteStore {
+     /**
+      * @requires 0 <= i < size()
+      * @return a new list containing the words of note i, in the order they appear in the note
+      * @throws StorageException if note i could not be read
+      */
+     public List<String> words(int i) throws StorageException { ... }
+     /**
+      * @requires note != null
+      * @modifies this
+      * @effects adds note at the end of the list of notes
+      * @return the index of the new note
+      */
+     public int add(String note) { ... }
+     /** @return the number of notes */
+     public int size() { ... }
+ }
+
+
+Part 1
+
+Each row is the only method declared in class LocalStore extends NoteStore . LocalStore inherits
+NoteStore's other methods. Consider each row alone. Its ... stands for a body with no error of its own, so
+only the lines shown can be at fault. For each row, write in its box:
+      Y if javac accepts LocalStore
+      N if javac refuses it
+
+
+                                                                                                  Compiles?
+ Write only your answer in each box, clearly; work anywhere outside them.                           (Y / N)
+
+
+ a.      public ArrayList<String> words(int i) { ... }
+
+
+
+ b.      public Collection<String> words(int i)
+                 throws StorageException { ... }
+
+
+ c.      public List<String> words(int i)
+                 throws IOException { ... }
+
+
+
+
+                                                             Page 8 of 20
+                                               CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 5: Subtyping: A Store of Notes, continued
+Part 1
+
+
+                                                                                                  Compiles?
+ Write only your answer in each box, clearly; work anywhere outside them.                            (Y / N)
+
+
+ d.      public List<String> words(int i)
+                 throws CorruptException { ... }
+
+
+ e.      @Override
+         public int add(Object note) { ... }
+
+Part 2
+
+Each row is the only method declared in class LocalStore extends NoteStore . Inherited methods keep
+NoteStore's specifications. Every row compiles. Consider each row alone, and judge it by its specification.
+
+A specification promises nothing about a call that breaks its @requires . LocalStore is a behavioral subtype of
+NoteStore if, on every call that meets NoteStore's @requires , LocalStore's specification promises everything
+NoteStore's does. For each row, write in its box:
+      Y if LocalStore is a behavioral subtype of NoteStore
+      N if it is not
+
+
+                                                                                                   Subtype?
+ Write only your answer in each box, clearly; work anywhere outside them.                            (Y / N)
+
+ f.      /**
+          * @requires 0 <= i < size()
+          * @return a new list containing the words of note i, in alphabetical order
+          * @throws StorageException if note i could not be read
+          */
+         public List<String> words(int i) throws StorageException { ... }
+
+
+ g.      /**
+          * @return a new ArrayList containing the words of note i, in
+          *     the order they appear in the note, or an empty list if
+          *     i < 0 or size() <= i
+          * @throws StorageException if note i could not be read
+          */
+         public ArrayList<String> words(int i) throws StorageException { ... }
+
+ h.      /**
+          * @modifies this
+          * @effects adds note at the end of the list of notes
+          * @return the index of the new note
+          * @throws IllegalArgumentException if note == null, and leaves
+          *     the list of notes unchanged
+          */
+         public int add(String note) { ... }
+
+
+                                                             Page 9 of 20
+                                          CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 6: One Change, One Click: A Waitlist (40 points, 5 per box)
+In this web app, a click adds a new name to a restaurant's waitlist and shows its place. Code not shown sends
+its page, which has a box whose id is name and a button whose id is go . The button is in no form. With the
+code as printed, the page looks like this before any click:
+
+
+                                                     Join
+       the box, id name                           the button, id go                  where show displays its argument
+
+
+  app.js
+
+   1   // show (not shown) displays its argument on the page.
+   2   // response.ok is true for a status from 200 to 299.
+   3   async function join() {
+   4     const name = document.getElementById("name").value;
+   5     if (name === "") { show("type a name"); return; }
+   6     const fields = new URLSearchParams();
+   7     fields.append("name", name);
+   8     const response = await fetch("/api/waitlist", {method: "POST", body: fields});
+   9     await report(response);
+  10   }
+  11   async function report(response) {
+  12     const data = await response.json();
+  13     if (response.ok) { show(data.place); }
+  14     else { show(data.message); }
+  15   }
+  16   document.getElementById("go").onclick = join;
+
+
+
+  WaitlistServer.java
+
+   1   // names (not shown) is the waitlist, a List<String>. readBody gives the body.
+   2   // getPath() gives "/x" for "/x?a=1". parseForm (not shown) turns "a=1&b=" into a map
+   3   // from "a" to "1" and "b" to "". sendJson and sendText send a status and a body.
+   4   private void handle(HttpExchange exchange) throws IOException {
+   5       String method = exchange.getRequestMethod();
+   6       String path = exchange.getRequestURI().getPath();
+   7       if (!path.equals("/api/waitlist")) {
+   8           sendText(exchange, 404, "text/plain", "Not Found");
+   9       } else if (method.equals("POST")) {
+  10           handleJoin(exchange);
+  11       } else {
+  12           sendJson(exchange, 200, "{\"waiting\": " + names.size() + "}");
+  13       }
+  14   }
+  15   private void handleJoin(HttpExchange exchange) throws IOException {
+  16       String name = parseForm(readBody(exchange)).get("name");
+  17       if (name == null || names.contains(name)) {
+  18           sendJson(exchange, 400, "{\"message\": \"name is missing or taken\"}");
+  19           return;
+  20       }
+  21       int place = names.size() + 1;
+  22       names.add(name);
+  23       sendJson(exchange, 200, "{\"place\": " + place + "}");
+  24   }
+
+
+
+
+                                                       Page 10 of 20
+                                               CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 6: One Change, One Click: A Waitlist, continued
+Part 1
+
+The server's waitlist holds 3 names: bo, cy and di. A user loads the page, types ada in the box, and clicks the
+button once. Each row is one change to the code, on its own. For each, write in its box what that click does:
+      A if ada is added to the waitlist, and the page shows her place, 4
+      B if ada is added to the waitlist, and the page does not show her place
+      C if the click sends a request, and ada is not added to the waitlist
+      D if the click sends no request
+
+
+                                                                                                     One click
+ Write only your answer in each box, clearly; work anywhere outside them.                            (A / B / C / D)
+
+
+ a.      WaitlistServer.java , line 23 has 201 in place of 200
+
+
+ b. app.js , line 12 has no await
+
+
+ c.      app.js , line 16 has join() in place of join
+
+
+ d. app.js , line 9 has no await
+
+
+ e.      WaitlistServer.java , line 22 is removed
+
+Part 2
+
+Now the code is as printed, with no change, and the waitlist holds bo, cy and di. Each request below is sent to
+the server. For each, write in its box the status of the response: 200, 400, or 404. A status may be the answer to
+more than one row, or to none.
+
+
+                                                                                                       Status
+ Write only your answer in each box, clearly; work anywhere outside them.                          (200 / 400 / 404)
+
+
+ f.      POST /api/waitlist , with body name=bo
+
+
+ g.      GET /api/waitlist?name=ada
+
+
+ h. POST /api/waitlist , with body name=
+
+
+
+                                                            Page 11 of 20
+                                                CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 7: Test Coverage: In Order (32 points, 2 per box)
+Here is a method, with its specification in Javadoc comments. Its code has one mistake. Don't fix it.
+
+
+ /**
+  * Says whether an array is in order.
+  *
+  * @param a the array to check; must be non-null
+  * @return true if no element of a is smaller than the element
+  *     before it, and false otherwise
+  */
+ static boolean inOrder(int[] a) {
+     for (int i = 1; i < a.length - 1; i++) {
+         if (a[i] < a[i - 1]) {
+             return false;
+         }
+     }
+     return true;
+ }
+
+Each row lists arrays. For each array a in a row, one test calls inOrder(a) and checks the result against the
+specification. Count the whole for line, i++ included, as one statement. For each row, answer each
+question about its tests:
+      Y for yes
+      N for no
+
+
+                                                         Statement                     Branch      Loop      Some test
+ Write only your answer in each box, clearly; work        coverage?              coverage?       coverage?     fails?
+ anywhere outside them.                                       (Y / N)                  (Y / N)     (Y / N)     (Y / N)
+
+ a.    {2, 1}
+
+
+
+ b. {}
+       {1, 2}
+       {2, 1, 3}
+ c.    {5}
+       {3, 2, 1}
+       {1, 3, 2, 4}
+ d. {1, 3, 2}
+       {3, 1, 2}
+
+
+
+
+                                                             Page 12 of 20
+                                               CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 8: Generics: Refused, Throws, or Runs? (36 points, 6 per box)
+A class has import java.util.*; and these two methods:
+
+
+ static <T> void copy(List<T> from, List<T> to) { to.addAll(from); }
+ static <T> void pour(List<? extends T> from, List<T> to) { to.addAll(from); }
+
+A method of the class starts with these three lines:
+
+
+ List<Integer> ints = new ArrayList<>(List.of(1, 2));
+ List<Number> nums = new ArrayList<>();
+ List<Object> things = new ArrayList<>();
+
+Integer is a Java subtype of Number , and Number of Object .
+
+Each row is the rest of that method: its lines come right after the three above, and no other row's lines are
+there. For each row, write in its box:
+      A if javac refuses the method
+      B if it compiles, and throws an exception when it runs
+      C if it compiles, and runs with no exception
+
+
+                                                                                                      Answer
+ Write only your answer in each box, clearly; work anywhere outside them.                             (A / B / C)
+
+ a.    Integer[] arr = {1, 2};
+       Object[] objs = arr;
+       objs[0] = "x";
+
+ b.    List<Object> objs = ints;
+       objs.add("x");
+
+
+
+ c.    copy(ints, nums);
+
+
+
+ d.    pour(ints, nums);
+
+
+ e.    things.add(1);
+       String s = (String) things.get(0);
+
+
+ f.    pour(ints, things);
+       Integer first = (Integer) things.get(0);
+
+
+
+
+                                                            Page 13 of 20
+                                           CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 9: Wrappers: A Theater (36 points, 3 per box)
+A wrapper is an object that holds another object in a field, and does its work by calling that object's methods.
+Three kinds of wrapper:
+    An adapter gives the wrapped object an interface its class lacks.
+    A decorator keeps the wrapped object's interface and changes what a call does.
+    A proxy keeps the wrapped object's interface and controls access to that object: when it is made, or which
+    callers may use it.
+
+A decorator and a proxy can overlap. A wrapper that controls access is a proxy, even where it also changes
+what a call does.
+
+Each class below implements Theater . Some hold a SeatMap , which comes from a library that cannot be
+changed. HallTheater is a class that satisfies Theater 's specification; new HallTheater() always
+succeeds, and makes a theater with every seat free.
+
+
+ interface Theater {
+     /** @modifies this
+      * @effects marks seat as taken; may also print
+      * @throws IllegalStateException if seat is already taken,
+      *      and leaves the theater unchanged */
+     void reserve(String seat);
+ }
+ interface SeatMap {
+     /** @modifies this
+      * @effects marks seat as taken, if it is free, and changes nothing otherwise
+      * @return true if seat was free, and false if it was already taken */
+     boolean take(String seat);
+ }
+
+
+
+
+                                                        Page 14 of 20
+                                               CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 9: Wrappers: A Theater, continued
+Each row gives the fields a class holds and the body of its reserve(String seat) . Every Theater and
+ SeatMap a class holds satisfies its interface's specification. User is an interface with one method, boolean
+isStaff() ; for some users it returns false.
+
+A class satisfies Theater 's specification if every call of its reserve does what the comment says: for a seat
+that is free, it marks the seat as taken and returns; for a seat that is already taken, it throws
+IllegalStateException and leaves the theater unchanged. For each row, write in its boxes:
+    under Pattern: A for an adapter, D for a decorator, or P for a proxy. A wrapper that controls access is P,
+    even where it also changes what a call does.
+    under Satisfies?: Y if the class satisfies Theater 's specification, or N if it does not
+
+
+                                                                                          Pattern       Satisfies?
+ Write only your answer in each box, clearly; work anywhere outside them.                 (A / D / P)     (Y / N)
+
+
+ a. Holds SeatMap map :
+
+      if (!map.take(seat)) { throw new IllegalStateException(); }
+
+
+ b. Holds Theater inner :
+
+      try { inner.reserve(seat); }
+      catch (IllegalStateException e) { System.out.println(seat); }
+
+ c. Holds Theater inner and User caller :
+
+      if (caller.isStaff()) { System.out.println(seat); }
+      inner.reserve(seat);
+
+ d. Holds Theater inner , which starts as null :
+
+      inner = new HallTheater();
+      inner.reserve(seat);
+
+ e. Holds SeatMap map :
+
+      if (map.take(seat)) { System.out.println(seat); }
+
+ f. Holds Theater inner and User caller :
+
+      if (caller.isStaff()) { inner.reserve(seat); }
+
+
+
+
+                                                            Page 15 of 20
+                                               CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 10: Generics: Dogs in Lists (36 points, 6 per box)
+Here are four classes, with their method bodies left out. A subclass has every method of the class it extends.
+Every list in this question is a java.util.List , and every variable and element in it is non-null.
+
+ class Animal { }
+ class Dog extends Animal {
+     /** @return how loud this dog barks, in decibels */
+     int volume() { ... }
+ }
+ class Puppy extends Dog { }
+ class Cat extends Animal { }
+
+Part 1
+
+Here is the start of a method with six parameters:
+
+ static void check(Animal a, Dog d, Puppy p,
+         List<Dog> dogs,
+         List<? extends Dog> from,
+         List<? super Dog> to) {
+
+For each line, alone as the body of check , write in its box:
+      Y if javac accepts it
+      N if javac refuses it
+
+
+                                                                                                      Accepted?
+ Write only your answer in each box, clearly; work anywhere outside them.                               (Y / N)
+
+
+ a.      dogs.add(p);
+
+
+ b. from.add(d);
+
+
+ c.      d = to.get(0);
+
+
+ d. a = from.get(0);
+
+
+ e.      to.add(p);
+
+
+
+
+                                                            Page 16 of 20
+                                               CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 10: Generics: Dogs in Lists, continued
+Part 2
+
+A client has a List<Puppy> named puppies , which is not empty, and writes:
+
+ Puppy p = loudest(puppies);
+
+Here is loudest , with its signature left out. Its spec:
+
+ /**
+  * @requires list is not empty
+  * @return an element of list whose volume is the highest in list
+  */
+
+Its body, which is the same under every option:
+
+ SIGNATURE {
+     int best = 0;
+     for (int i = 1; i < list.size(); i++) {
+         if (list.get(best).volume() < list.get(i).volume()) {
+             best = i;
+         }
+     }
+     return list.get(best);
+ }
+
+The options:
+      A. static Dog loudest(List<Dog> list)
+      B. static Dog loudest(List<? extends Dog> list)
+      C. static <T extends Dog> T loudest(List<T> list)
+      D. static <T> T loudest(List<T> list)
+
+Which signature makes javac accept both the method and the client's line? Exactly one does. Write its letter
+in the box.
+
+
+                                                                                                  Option
+ Write only your answer in each box, clearly; work anywhere outside them.                       (A / B / C / D)
+
+
+ f.      loudest 's signature
+
+
+
+
+                                                            Page 17 of 20
+                                               CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 11: Equality and Hash Codes: A Range of Integers (36 points, 6 per box)
+A final class Range is an immutable set of consecutive integers. Here are its fields, its abstraction function,
+and its constructor. The constructor has no precondition: new Range(5, 2) is allowed.
+
+ private final int lo;
+ private final int hi;
+ // AF(this) = the set of every integer x with lo <= x and x < hi
+
+ /** @effects makes the set of every integer x with lo <= x and x < hi */
+ public Range(int lo, int hi) { this.lo = lo; this.hi = hi; }
+
+A good equals for Range returns true exactly when its argument is a Range that stands for the same set
+as this . Math.max(a, b) is the larger of a and b . You may assume no arithmetic here ever overflows.
+
+Part 1
+
+Each row proposes the lines that replace the comment in this method:
+
+
+ @Override
+ public boolean equals(Object o) {
+     if (!(o instanceof Range)) return false;
+     Range r = (Range) o;
+     // The row's lines go here.
+ }
+
+Consider each row on its own, and write in its box:
+      T if it makes a good equals
+      F if not
+
+
+                                                                                                   Good equals?
+ Write only your answer in each box, clearly; work anywhere outside them.                              (T / F)
+
+
+ a.      if (hi <= lo || r.hi <= r.lo) { return true; }
+         return lo == r.lo && hi == r.hi;
+
+
+ b.      return Math.max(0, hi - lo) == Math.max(0, r.hi - r.lo);
+
+
+
+ c.      return Math.max(0, hi - lo) == Math.max(0, r.hi - r.lo)
+             && (hi <= lo || lo == r.lo);
+
+
+
+
+                                                            Page 18 of 20
+                                               CSE 331 Mock Final Exam, Autumn 2026   ●
+
+Question 11: Equality and Hash Codes: A Range of Integers, continued
+Repeated for your convenience:
+
+  A final class Range is an immutable set of consecutive integers. Here are its fields, its abstraction function,
+  and its constructor. The constructor has no precondition: new Range(5, 2) is allowed.
+
+
+      private final int lo;
+      private final int hi;
+      // AF(this) = the set of every integer x with lo <= x and x < hi
+
+      /** @effects makes the set of every integer x with lo <= x and x < hi */
+      public Range(int lo, int hi) { this.lo = lo; this.hi = hi; }
+
+  A good equals for Range returns true exactly when its argument is a Range that stands for the same
+  set as this . Math.max(a, b) is the larger of a and b . You may assume no arithmetic here ever
+  overflows.
+
+Part 2
+
+Now suppose Range has a good equals . Each row proposes the whole body of its hashCode() . Consider
+each row on its own, and write in its box:
+      Y if two equal Range objects always have equal hash codes
+      N if two equal Range objects can have different hash codes
+
+Unequal Range objects may share a hash code.
+
+
+                                                                                                    Equal hash
+                                                                                                      codes?
+ Write only your answer in each box, clearly; work anywhere outside them.                              (Y / N)
+
+
+ d.      return Math.max(0, hi - lo);
+
+
+
+ e.      if (hi < lo) { return 0; }
+         return 31 * lo + hi;
+
+ f.      if (hi <= lo) { return 0; }
+         return 31 * lo + hi;
+
+
+
+
+                                                            Page 19 of 20
+                       CSE 331 Mock Final Exam, Autumn 2026   ●
+
+This page is room to work. It is not graded. Keep it attached to your exam.
+
+
+
+
+                                    Page 20 of 20
+

@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { ROOT, UNITS, parseUnit } from "./units.ts";
 import type { Item } from "./units.ts";
+import { MOCK_FINAL } from "./mock.ts";
 
 let failures = 0;
 const fail = (msg: string) => { failures++; console.log(`FAIL ${msg}`); };
@@ -33,13 +34,15 @@ for (const t of page.matchAll(/<article class="task" data-id="([^"]+)"[\s\S]*?<\
 }
 const official = new Map<string, string[]>();
 for (const [unit, qs] of units) for (const q of qs) for (const it of q.items) official.set(itemId(unit, q.n, it.label), it.keys.map((k) => k.value));
+for (const p of MOCK_FINAL.pages) for (const part of p.parts) for (const it of part.items) official.set(`cse331-fn-${p.id}-${it.label.toLowerCase()}`, it.key);
 for (const [id, keys] of official) {
   const mine = onPage.get(id);
   if (!mine) fail(`${id}: missing from the page`);
   else if (mine.join() !== keys.join()) fail(`${id}: page has ${mine.join("")}, the course has ${keys.join("")}`);
 }
-for (const id of onPage.keys()) if (!official.has(id)) fail(`${id}: on the page but not in the course's units`);
+for (const id of onPage.keys()) if (!official.has(id)) fail(`${id}: on the page but not in the course's units or mock final`);
 const key = (unit: string, q: number, label: string) => official.get(itemId(unit, q, label))!;
+const mockKey = (q: number, label: string) => official.get(`cse331-fn-mock-q${q}-${label.toLowerCase()}`)!;
 
 const practice = page.slice(page.indexOf('<section class="page" id="', page.indexOf('id="home"') + 1));
 for (const leftover of ["highlighttable", "linenodiv", 'class="linenos"', 'class="highlight"', 'class="filename"', "row-text", "cse331-mt-", "\u0000"]) {
@@ -57,7 +60,7 @@ function checkTagsBalanced(html: string) {
 }
 checkTagsBalanced(page);
 const sheets = [...page.matchAll(/<aside class="sheet-ref" aria-label="([^"]+)"/g)].map((m) => m[1]);
-console.log(`1. page: ${onPage.size} tasks and ${boxes} boxes match the course's ${official.size} items in ${UNITS.length} units; ${sheets.length} reference columns (${sheets.filter((s) => s === "Patterns").length} of patterns); markup balanced`);
+console.log(`1. page: ${onPage.size} tasks and ${boxes} boxes match the course's ${official.size} items (mock final + ${UNITS.length} units); ${sheets.length} reference columns (${sheets.filter((s) => s === "Patterns").length} of patterns); markup balanced`);
 
 const work = mkdtempSync(join(tmpdir(), "cse331-final-"));
 try {
@@ -416,6 +419,224 @@ ${server}
       console.log(`4. web Q4 part 2: ListServer.java as printed answered ${asks.length} requests on 127.0.0.1 with ${statuses.join(", ")}`);
     }
   }
+
+  /* ---------------------------------------------------------------- 6. official mock final: javac, java, HttpServer */
+  const mockAgree = (q: number, label: string, got: string | string[], why = "") => {
+    const want = mockKey(q, label).join(",");
+    const have = Array.isArray(got) ? got.join(",") : got;
+    if (have !== want) fail(`mock Q${q} ${label}: ground truth says ${have}${why ? ` (${why})` : ""}, mock.ts has ${want}`);
+  };
+  let mockChecks = 0;
+
+  // Q5 Part 1: NoteStore / LocalStore overrides compiled with javac.
+  const q5Base = `import java.io.*; import java.util.*;
+class StorageException extends Exception {}
+class CorruptException extends StorageException {}
+class NoteStore {
+  public List<String> words(int i) throws StorageException { return List.of(); }
+  public int add(String note) { return 0; }
+  public int size() { return 0; }
+}\n`;
+  const q5Rows: [string, string][] = [
+    ["a", "public ArrayList<String> words(int i) { return new ArrayList<>(); }"],
+    ["b", "public Collection<String> words(int i) throws StorageException { return List.of(); }"],
+    ["c", "public List<String> words(int i) throws IOException { return List.of(); }"],
+    ["d", "public List<String> words(int i) throws CorruptException { return List.of(); }"],
+    ["e", "@Override public int add(Object note) { return 0; }"],
+  ];
+  for (const [lab, method] of q5Rows) {
+    mockAgree(5, lab, accepts(`${q5Base}class LocalStore extends NoteStore { ${method} }\n`) ? "Y" : "N");
+    mockChecks++;
+  }
+
+  // Q6 Part 2: WaitlistServer.java on 127.0.0.1.
+  {
+    const src = `import com.sun.net.httpserver.*;
+import java.io.*; import java.net.*; import java.net.http.*; import java.nio.charset.StandardCharsets; import java.util.*;
+public class WaitlistServer {
+  final List<String> names = new ArrayList<>(List.of("bo", "cy", "di"));
+  static String readBody(HttpExchange e) throws IOException { return new String(e.getRequestBody().readAllBytes(), StandardCharsets.UTF_8); }
+  static Map<String, String> parseForm(String s) {
+    Map<String, String> m = new HashMap<>();
+    if (s == null || s.isEmpty()) return m;
+    for (String kv : s.split("&")) {
+      int i = kv.indexOf('=');
+      String k = i < 0 ? kv : kv.substring(0, i), v = i < 0 ? "" : kv.substring(i + 1);
+      m.put(URLDecoder.decode(k, StandardCharsets.UTF_8), URLDecoder.decode(v, StandardCharsets.UTF_8));
+    }
+    return m;
+  }
+  static void sendJson(HttpExchange e, int status, String body) throws IOException { sendText(e, status, "application/json", body); }
+  static void sendText(HttpExchange e, int status, String type, String body) throws IOException {
+    byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+    e.getResponseHeaders().set("Content-Type", type);
+    e.sendResponseHeaders(status, bytes.length);
+    try (OutputStream out = e.getResponseBody()) { out.write(bytes); }
+  }
+  private void handle(HttpExchange exchange) throws IOException {
+    String method = exchange.getRequestMethod();
+    String path = exchange.getRequestURI().getPath();
+    if (!path.equals("/api/waitlist")) {
+      sendText(exchange, 404, "text/plain", "Not Found");
+    } else if (method.equals("POST")) {
+      handleJoin(exchange);
+    } else {
+      sendJson(exchange, 200, "{\\"waiting\\": " + names.size() + "}");
+    }
+  }
+  private void handleJoin(HttpExchange exchange) throws IOException {
+    String name = parseForm(readBody(exchange)).get("name");
+    if (name == null || names.contains(name)) {
+      sendJson(exchange, 400, "{\\"message\\": \\"name is missing or taken\\"}");
+      return;
+    }
+    int place = names.size() + 1;
+    names.add(name);
+    sendJson(exchange, 200, "{\\"place\\": " + place + "}");
+  }
+  public static void main(String[] args) throws Exception {
+    String[][] cases = { {"POST", "/api/waitlist", "name=bo"}, {"GET", "/api/waitlist?name=ada", ""}, {"POST", "/api/waitlist", "name="} };
+    HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).proxy(HttpClient.Builder.NO_PROXY).build();
+    for (String[] c : cases) {
+      WaitlistServer app = new WaitlistServer();
+      HttpServer http = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+      http.createContext("/", app::handle);
+      http.start();
+      try {
+        URI uri = URI.create("http://127.0.0.1:" + http.getAddress().getPort() + c[1]);
+        HttpRequest.Builder req = HttpRequest.newBuilder(uri);
+        req = c[0].equals("POST") ? req.POST(HttpRequest.BodyPublishers.ofString(c[2])) : req.GET();
+        System.out.println(client.send(req.build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+      } finally { http.stop(0); }
+    }
+  }
+}\n`;
+    const b = compile({ "WaitlistServer.java": src });
+    if (!b.ok) fail(`mock Q6: WaitlistServer.java failed to compile: ${b.err}`);
+    else {
+      const statuses = run(b.dir, "WaitlistServer");
+      ["f", "g", "h"].forEach((lab, i) => { mockAgree(6, lab, statuses[i]); mockChecks++; });
+    }
+  }
+
+  // Q8: Generics (Refused A, Throws B, Runs C) with real javac + java.
+  const q8Rows: [string, string][] = [
+    ["a", 'Integer[] arr = {1, 2}; Object[] objs = arr; objs[0] = "x";'],
+    ["b", 'List<Object> objs = ints; objs.add("x");'],
+    ["c", "copy(ints, nums);"],
+    ["d", "pour(ints, nums);"],
+    ["e", "things.add(1); String s = (String) things.get(0);"],
+    ["f", "pour(ints, things); Integer first = (Integer) things.get(0);"],
+  ];
+  for (const [lab, body] of q8Rows) {
+    const src = `import java.util.*;
+public class Main {
+  static <T> void copy(List<T> from, List<T> to) { to.addAll(from); }
+  static <T> void pour(List<? extends T> from, List<T> to) { to.addAll(from); }
+  public static void main(String[] args) {
+    List<Integer> ints = new ArrayList<>(List.of(1, 2));
+    List<Number> nums = new ArrayList<>();
+    List<Object> things = new ArrayList<>();
+    ${body}
+  }
+}\n`;
+    const b = compile({ "Main.java": src });
+    let got: string;
+    if (!b.ok) got = "A";
+    else {
+      const r = spawnSync("java", ["-cp", b.dir, "Main"], { encoding: "utf8", timeout: 15000 });
+      got = r.status === 0 ? "C" : "B";
+    }
+    mockAgree(8, lab, got);
+    mockChecks++;
+  }
+
+  // Q9: Theater wrappers Satisfies? check with real javac + java.
+  {
+    const src = `import java.util.*;
+interface Theater { void reserve(String seat); }
+interface SeatMap { boolean take(String seat); }
+interface User { boolean isStaff(); }
+class HallTheater implements Theater {
+  final Set<String> taken = new HashSet<>();
+  public void reserve(String seat) { if (!taken.add(seat)) throw new IllegalStateException(); }
+}
+class MapImpl implements SeatMap {
+  final Set<String> taken = new HashSet<>();
+  public boolean take(String seat) { return taken.add(seat); }
+}
+public class Main {
+  static boolean satisfies(java.util.function.Function<Boolean, Theater> make) {
+    for (boolean staff : new boolean[]{true, false}) {
+      Theater t = make.apply(staff);
+      try { t.reserve("A1"); } catch (Exception e) { return false; }
+      boolean threw = false;
+      try { t.reserve("A1"); } catch (IllegalStateException e) { threw = true; }
+      if (!threw) return false;
+      try { t.reserve("A2"); } catch (Exception e) { return false; }
+    }
+    return true;
+  }
+  public static void main(String[] args) {
+    System.out.println(satisfies(s -> { SeatMap map = new MapImpl(); return seat -> { if (!map.take(seat)) throw new IllegalStateException(); }; }) ? "Y" : "N");
+    System.out.println(satisfies(s -> { Theater inner = new HallTheater(); return seat -> { try { inner.reserve(seat); } catch (IllegalStateException e) {} }; }) ? "Y" : "N");
+    System.out.println(satisfies(s -> { Theater inner = new HallTheater(); User caller = () -> s; return seat -> { if (caller.isStaff()) {} inner.reserve(seat); }; }) ? "Y" : "N");
+    System.out.println(satisfies(s -> new Theater() { Theater inner = null; public void reserve(String seat) { inner = new HallTheater(); inner.reserve(seat); } }) ? "Y" : "N");
+    System.out.println(satisfies(s -> { SeatMap map = new MapImpl(); return seat -> { if (map.take(seat)) {} }; }) ? "Y" : "N");
+    System.out.println(satisfies(s -> { Theater inner = new HallTheater(); User caller = () -> s; return seat -> { if (caller.isStaff()) { inner.reserve(seat); } }; }) ? "Y" : "N");
+  }
+}\n`;
+    const b = compile({ "Main.java": src });
+    if (!b.ok) fail(`mock Q9: Theater check failed to compile: ${b.err}`);
+    else {
+      const outs = run(b.dir, "Main");
+      ["a", "b", "c", "d", "e", "f"].forEach((lab, i) => {
+        const want = mockKey(9, lab)[1];
+        if (outs[i] !== want) fail(`mock Q9 ${lab} Satisfies?: java says ${outs[i]}, mock.ts has ${want}`);
+        mockChecks++;
+      });
+    }
+  }
+
+  // Q10: Dogs in lists (Part 1 a-e + Part 2 loudest options A-D) with real javac.
+  const q10Types = `import java.util.*;
+class Animal {}
+class Dog extends Animal { int volume() { return 0; } }
+class Puppy extends Dog {}
+class Cat extends Animal {}\n`;
+  const q10Lines: [string, string][] = [
+    ["a", "dogs.add(p);"],
+    ["b", "from.add(d);"],
+    ["c", "d = to.get(0);"],
+    ["d", "a = from.get(0);"],
+    ["e", "to.add(p);"],
+  ];
+  for (const [lab, line] of q10Lines) {
+    const src = `${q10Types}class Main {
+  static void check(Animal a, Dog d, Puppy p, List<Dog> dogs, List<? extends Dog> from, List<? super Dog> to) { ${line} }
+}\n`;
+    mockAgree(10, lab, accepts(src) ? "Y" : "N");
+    mockChecks++;
+  }
+  {
+    const sigs: [string, string][] = [
+      ["A", "static Dog loudest(List<Dog> list)"],
+      ["B", "static Dog loudest(List<? extends Dog> list)"],
+      ["C", "static <T extends Dog> T loudest(List<T> list)"],
+      ["D", "static <T> T loudest(List<T> list)"],
+    ];
+    const winners = sigs.filter(([, sig]) => accepts(`${q10Types}class Main {
+  ${sig} {
+    int best = 0;
+    for (int i = 1; i < list.size(); i++) { if (list.get(best).volume() < list.get(i).volume()) { best = i; } }
+    return list.get(best);
+  }
+  void client(List<Puppy> puppies) { Puppy p = loudest(puppies); }
+}\n`)).map(([letter]) => letter);
+    mockAgree(10, "f", winners.length === 1 ? winners[0] : `(${winners.join(",")})`);
+    mockChecks++;
+  }
+  console.log(`6a. mock final (javac/java/HttpServer): ${mockChecks} checks across Q5, Q6, Q8, Q9, Q10`);
 } finally {
   rmSync(work, { recursive: true, force: true });
 }
@@ -520,6 +741,192 @@ function loopQuestion<V>(n: number, setup: LoopSetup<V>, cands: Candidates<V>) {
 loopQuestion(1, L1, L1_CANDIDATES);
 loopQuestion(2, L2, L2_CANDIDATES);
 console.log(`5. brute force: ${triples} Hoare triples over ${R.length ** 5 * 4} states; ${loopChecks / 3} loop candidates × 3 checks = ${loopChecks}`);
+
+/* ---------------------------------------------------------------- 6b. official mock final: brute force + official key PDF cross-check */
+{
+  const mockAgree = (q: number, label: string, got: string | string[], why = "") => {
+    const want = mockKey(q, label).join(",");
+    const have = Array.isArray(got) ? got.join(",") : got;
+    if (have !== want) fail(`mock Q${q} ${label}: ground truth says ${have}${why ? ` (${why})` : ""}, mock.ts has ${want}`);
+  };
+  let bf = 0;
+
+  // Q1: Hoare triples with loops over n in [-5..15], b in {false, true}.
+  type M1 = { i: number; n: number; b: boolean };
+  const m1Triples: [string, (s: M1) => void | "loops", (s: M1) => boolean][] = [
+    ["a", (s) => { s.i = 0; let k = 0; while (true) { s.i++; if (++k > 200) return "loops"; } }, () => false],
+    ["b", (s) => { let k = 0; while (s.b) { if (++k > 200) return "loops"; } }, () => false],
+    ["c", (s) => { s.i = 0; let k = 0; while (s.i < s.n) { s.i++; if (++k > 200) return "loops"; } }, (s) => s.i === s.n],
+    ["d", (s) => { s.i = 1; let k = 0; while (s.i !== 10) { s.i += 2; if (++k > 200) return "loops"; } }, () => false],
+    ["e", (s) => { s.i = 0; let k = 0; while (s.i !== s.n) { s.i++; if (++k > 200) return "loops"; } }, (s) => s.i === s.n],
+    ["f", (s) => { s.i = 0; let k = 0; while (s.i !== 10) { s.i += 5; if (++k > 200) return "loops"; } }, () => false],
+    ["g", (s) => { let k = 0; while (s.b) { if (++k > 200) return "loops"; } }, (s) => !s.b],
+  ];
+  for (const [lab, runFn, post] of m1Triples) {
+    let valid = true;
+    for (let n = -5; n <= 15 && valid; n++) for (const b of [false, true]) {
+      const s: M1 = { i: 0, n, b };
+      if (runFn(s) !== "loops" && !post(s)) { valid = false; break; }
+    }
+    mockAgree(1, lab, valid ? "T" : "F");
+    bf++;
+  }
+
+  // Q3: firstOpen binary search loop checks (Part 1) + termination variants (Part 2).
+  type LState = { n: number; k: number; lo: number; hi: number };
+  const lStates: LState[] = [];
+  for (let n = 0; n <= 5; n++) for (let k = 0; k <= n; k++) for (let lo = -1; lo <= n + 1; lo++) for (let hi = -1; hi <= n + 1; hi++) lStates.push({ n, k, lo, hi });
+  const inR = (s: LState) => 0 <= s.lo && s.lo <= s.hi && s.hi <= s.n;
+  const lSetup: LoopSetup<LState> = {
+    statesAll: lStates,
+    P: (s) => s.lo === 0 && s.hi === s.n,
+    cond: (s) => s.lo < s.hi,
+    body: (s) => {
+      const mid = s.lo + Math.floor((s.hi - s.lo) / 2);
+      return s.k <= mid ? { ...s, hi: mid } : { ...s, lo: mid + 1 };
+    },
+    Q: (s) => s.lo === s.k,
+  };
+  const q3P1: [string, (s: LState) => boolean][] = [
+    ["a", (s) => inR(s) && s.lo <= s.k],
+    ["b", (s) => inR(s) && s.lo <= s.k && s.k <= s.hi && s.hi === s.n],
+    ["c", (s) => inR(s) && s.lo === s.k],
+    ["d", (s) => inR(s) && s.lo <= s.k && s.k <= s.hi],
+  ];
+  for (const [lab, I] of q3P1) { mockAgree(3, lab, [...checks(lSetup, I)]); bf += 3; }
+  const q3P2: [string, (lo: number, hi: number) => number][] = [
+    ["e", (lo, hi) => hi - lo],
+    ["f", (_lo, hi) => hi],
+    ["g", (lo, hi) => hi - 2 * lo],
+    ["h", (lo, hi) => 2 * hi - lo],
+    ["i", (lo, hi) => hi - lo - 1],
+  ];
+  for (const [lab, v] of q3P2) {
+    let ok = true;
+    for (let n = 0; n <= 8 && ok; n++) for (let k = 0; k <= n && ok; k++) {
+      let lo = 0, hi = n;
+      while (true) {
+        if (v(lo, hi) < 0) { ok = false; break; }
+        if (!(lo < hi)) break;
+        const prev = v(lo, hi);
+        const mid = lo + Math.floor((hi - lo) / 2);
+        if (k <= mid) hi = mid; else lo = mid + 1;
+        if (!(v(lo, hi) < prev)) { ok = false; break; }
+      }
+    }
+    mockAgree(3, lab, ok ? "Y" : "N");
+    bf++;
+  }
+
+  // Q4: Time RI and AF over all 86,400 reachable seconds (from constructor and tick()).
+  const secs = Array.from({ length: 86400 }, (_, i) => i);
+  const q4RI: [string, (s: number) => boolean][] = [
+    ["a", (s) => 0 <= s],
+    ["b", (s) => (s % 3600) < 60],
+    ["c", (s) => Math.floor(s / 3600) < 24],
+    ["d", (s) => (s % 60) === 0],
+    ["e", (s) => Math.floor(s / 60) < 60],
+  ];
+  for (const [lab, pred] of q4RI) { mockAgree(4, lab, secs.every(pred) ? "T" : "F"); bf++; }
+  const q4AF: [string, (s: number) => [number, number, number]][] = [
+    ["A", (s) => [Math.floor(s / 3600), Math.floor(s / 60), s % 60]],
+    ["B", (s) => [Math.floor(s / 3600), s % 60, Math.floor(s / 60) % 60]],
+    ["C", (s) => [Math.floor(s / 3600), s % 3600, s % 60]],
+    ["D", (s) => [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60]],
+  ];
+  const afWinner = q4AF.filter(([, f]) => {
+    for (let h = 0; h < 24; h++) for (let m = 0; m < 60; m++) for (let s = 0; s < 60; s++) {
+      const [gh, gm, gs] = f(3600 * h + 60 * m + s);
+      if (gh !== h || gm !== m || gs !== s) return false;
+    }
+    return true;
+  }).map(([l]) => l);
+  mockAgree(4, "f", afWinner.length === 1 ? afWinner[0] : `(${afWinner.join(",")})`);
+  bf++;
+
+  // Q7: inOrder(int[] a) coverage and bug detection.
+  const runInOrder = (a: number[]) => {
+    let ifRan = false, retFalse = false, retTrue = false, loopTrue = false, loopFalse = false, ifTrue = false, ifFalse = false, iters = 0;
+    let out = true;
+    for (let i = 1; ; i++) {
+      if (i < a.length - 1) {
+        loopTrue = true; iters++; ifRan = true;
+        if (a[i] < a[i - 1]) { ifTrue = true; retFalse = true; out = false; break; }
+        else { ifFalse = true; }
+      } else { loopFalse = true; break; }
+    }
+    if (out) retTrue = true;
+    const spec = a.every((v, i) => i === 0 || v >= a[i - 1]);
+    return { ifRan, retFalse, retTrue, loopTrue, loopFalse, ifTrue, ifFalse, iters, failed: out !== spec };
+  };
+  const q7Rows: [string, number[][]][] = [
+    ["a", [[2, 1]]],
+    ["b", [[], [1, 2], [2, 1, 3]]],
+    ["c", [[5], [3, 2, 1], [1, 3, 2, 4]]],
+    ["d", [[1, 3, 2], [3, 1, 2]]],
+  ];
+  for (const [lab, suite] of q7Rows) {
+    const rs = suite.map(runInOrder);
+    const stmt = rs.some((r) => r.ifRan) && rs.some((r) => r.retFalse) && rs.some((r) => r.retTrue);
+    const branch = rs.some((r) => r.loopTrue) && rs.some((r) => r.loopFalse) && rs.some((r) => r.ifTrue) && rs.some((r) => r.ifFalse);
+    const loop = rs.some((r) => r.iters === 0) && rs.some((r) => r.iters === 1) && rs.some((r) => r.iters > 1);
+    const failed = rs.some((r) => r.failed);
+    mockAgree(7, lab, [stmt, branch, loop, failed].map((x) => (x ? "Y" : "N")));
+    bf += 4;
+  }
+
+  // Q11: Range equals and hashCode over lo, hi in [-3..5].
+  type Rng = { lo: number; hi: number };
+  const ranges: Rng[] = [];
+  for (let lo = -3; lo <= 5; lo++) for (let hi = -3; hi <= 5; hi++) ranges.push({ lo, hi });
+  const sameSet = (x: Rng, y: Rng) => {
+    const xe = x.hi <= x.lo, ye = y.hi <= y.lo;
+    if (xe && ye) return true;
+    if (xe !== ye) return false;
+    return x.lo === y.lo && x.hi === y.hi;
+  };
+  const q11Eq: [string, (x: Rng, y: Rng) => boolean][] = [
+    ["a", (x, y) => (x.hi <= x.lo || y.hi <= y.lo) ? true : x.lo === y.lo && x.hi === y.hi],
+    ["b", (x, y) => Math.max(0, x.hi - x.lo) === Math.max(0, y.hi - y.lo)],
+    ["c", (x, y) => Math.max(0, x.hi - x.lo) === Math.max(0, y.hi - y.lo) && (x.hi <= x.lo || x.lo === y.lo)],
+  ];
+  for (const [lab, eq] of q11Eq) {
+    const ok = ranges.every((x) => ranges.every((y) => eq(x, y) === sameSet(x, y)));
+    mockAgree(11, lab, ok ? "T" : "F");
+    bf++;
+  }
+  const q11Hash: [string, (x: Rng) => number][] = [
+    ["d", (x) => Math.max(0, x.hi - x.lo)],
+    ["e", (x) => (x.hi < x.lo ? 0 : 31 * x.lo + x.hi)],
+    ["f", (x) => (x.hi <= x.lo ? 0 : 31 * x.lo + x.hi)],
+  ];
+  for (const [lab, h] of q11Hash) {
+    const ok = ranges.every((x) => ranges.every((y) => !sameSet(x, y) || h(x) === h(y)));
+    mockAgree(11, lab, ok ? "Y" : "N");
+    bf++;
+  }
+
+  // Cross-check every single mock final item's key against the extracted official key PDF text.
+  const keyTxt = readFileSync(join(ROOT, "materials/cse331/final/mock/mock-final-key.txt"), "utf8");
+  const qSections = keyTxt.split(/Question (\d+): /).slice(1);
+  const byQ = new Map<number, string>();
+  for (let i = 0; i < qSections.length; i += 2) {
+    const qn = Number(qSections[i]);
+    byQ.set(qn, (byQ.get(qn) ?? "") + qSections[i + 1]);
+  }
+  let pdfMatched = 0;
+  for (const p of MOCK_FINAL.pages) {
+    const sec = byQ.get(p.q) ?? "";
+    for (const part of p.parts) for (const it of part.items) {
+      const m = new RegExp(`\\n${it.label}\\.\\s*\\n\\s*[^\\n]+\\n\\s*([A-Z0-9 ]+?)\\n`).exec(sec);
+      if (!m) { fail(`mock Q${p.q} ${it.label}: could not find worked-key box in mock-final-key.txt`); continue; }
+      const fromPdf = m[1].trim().split(/\s+/);
+      if (fromPdf.join(",") !== it.key.join(",")) fail(`mock Q${p.q} ${it.label}: PDF key says ${fromPdf.join(",")}, mock.ts has ${it.key.join(",")}`);
+      else pdfMatched++;
+    }
+  }
+  console.log(`6b. mock final (brute force + PDF key): ${bf} ground-truth checks across Q1, Q3, Q4, Q7, Q11; ${pdfMatched}/${MOCK_FINAL.pages.reduce((n, p) => n + p.parts.reduce((m, pt) => m + pt.items.length, 0), 0)} item keys match mock-final-key.txt`);
+}
 
 console.log(failures ? `${failures} failure(s)` : "all good");
 process.exit(failures ? 1 : 0);
