@@ -4,13 +4,14 @@ import { ROOT, UNITS, parseUnit } from "./units.ts";
 import type { Item, Question, Unit, UnitGroup } from "./units.ts";
 import { MOCK_FINAL, WALKTHROUGH_VIDEO_URL } from "./mock.ts";
 import { EXTRA_MOCK } from "./extra-mock.ts";
+import { EXTRA_MOCK_2 } from "./extra-mock-2.ts";
 import type { Exam, ExamItem, ExamPage, ExamPart } from "./mock.ts";
 
 const COURSE = "https://courses.cs.washington.edu/courses/cse331/26au";
 const LECTURES = `${COURSE}/lectures`;
 const WALKTHROUGH = `${COURSE}/written-practice/midterm-walkthrough/`;
 const EXAMS = `${COURSE}/exams/`;
-const EXAMS_LIST: Exam[] = [MOCK_FINAL, EXTRA_MOCK];
+const EXAMS_LIST: Exam[] = [MOCK_FINAL, EXTRA_MOCK, EXTRA_MOCK_2];
 
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const link = (href: string, text: string) => `<a href="${href}" target="_blank" rel="noopener">${text}</a>`;
@@ -443,6 +444,8 @@ const mockItemCount = examItems(MOCK_FINAL).length;
 const mockBoxCount = examBoxes(MOCK_FINAL);
 const extraItemCount = examItems(EXTRA_MOCK).length;
 const extraBoxCount = examBoxes(EXTRA_MOCK);
+const extra2ItemCount = examItems(EXTRA_MOCK_2).length;
+const extra2BoxCount = examBoxes(EXTRA_MOCK_2);
 
 const cards = (g: UnitGroup) => group(g).map((u, i) =>
   `    <a class="day" href="#${u.id}-q1"><strong>${i ? GROUPS[g].verb[1] : GROUPS[g].verb[0]}</strong><span>${u.title} · ${u.questions.length} questions · ${itemCount(u.questions)} items</span><span>${BLURB[u.id]}</span></a>`).join("\n");
@@ -488,7 +491,7 @@ const html = `<!doctype html>
 
 <nav class="rail" aria-label="Final practice">
   <div class="rail-top">
-    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · final</span>Final practice<small>two mock finals and ten practice units</small></a>
+    <a class="brand" href="#home"><span class="brand-kicker">CSE 331 · final</span>Final practice<small>three mock finals and ten practice units</small></a>
     <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
   </div>
   <div class="rail-body" id="rail-body">
@@ -513,7 +516,7 @@ ${rail}
   <div class="hero">
     <p class="kicker">Final · <span data-date="2026-12-15" data-plain>Tue Dec 15</span></p>
     <h1>Final <em>practice</em></h1>
-    <p class="lede">Two 110-minute timed mock finals — the course's official 26au mock final (${MOCK_FINAL.pages.length} questions, ${mockItemCount} items, ${mockBoxCount} boxes) and a fresh extra mock final (${EXTRA_MOCK.pages.length} questions, ${extraItemCount} items, ${extraBoxCount} boxes) calibrated to match it — plus all ten official practice units (${total} items: ${stats.new.items} new since the midterm, ${stats.cumulative.items} cumulative).</p>
+    <p class="lede">Three 110-minute timed mock finals — the course's official 26au mock final (${MOCK_FINAL.pages.length} questions, ${mockItemCount} items, ${mockBoxCount} boxes) and two fresh extra mock finals (${EXTRA_MOCK.pages.length} questions, ${extraItemCount} items, ${extraBoxCount} boxes each) calibrated to match it — plus all ten official practice units (${total} items: ${stats.new.items} new since the midterm, ${stats.cumulative.items} cumulative).</p>
   </div>
 
   <h2>The exam</h2>
@@ -530,6 +533,7 @@ ${rail}
   <div class="week">
     <a class="day" href="#mock-q1"><strong>Take it</strong><span>${MOCK_FINAL.name} · ${MOCK_FINAL.pages.length} questions · ${mockItemCount} items (${mockBoxCount} boxes)</span><span>Timed like the real final: 110 minutes, one Submit at the end of Q11. Covers Hoare triples, spec strength, binary-search loop checks and termination, Time RI/AF, NoteStore subtyping, Waitlist web app, inOrder coverage, generics, Theater wrappers, Dogs in lists, and Range equals/hashCode.</span></a>
     <a class="day" href="#emock-q1"><strong>More</strong><span>${EXTRA_MOCK.name} · ${EXTRA_MOCK.pages.length} questions · ${extraItemCount} items (${extraBoxCount} boxes)</span><span>A fresh 110-minute mock final matched to the official mock and practice units, reviewed blind by a 3-model council (GPT 6.2 Sol, Opus 5.5, Gemini 4 Neon). Fresh code in every question, keys verified by javac, Java runs, and brute force.</span></a>
+    <a class="day" href="#emock2-q1"><strong>More</strong><span>${EXTRA_MOCK_2.name} · ${EXTRA_MOCK_2.pages.length} questions · ${extra2ItemCount} items (${extra2BoxCount} boxes)</span><span>A second fresh 110-minute mock final matched to the official mock and practice units, calibrated blind by a 3-model council (GPT 6.2 Sol, Opus 5.5, Gemini 4 Neon). Covers Hoare triples, replace spec strength, right-biased binary search, FixedQueue RI/AF, Playlist subtyping, Task Board web app, allEven coverage, Shapes/Books generics, CouponRegistry wrappers, and Angle equals/hashCode.</span></a>
   </div>
 
   <h2>${GROUPS.new.title}</h2>
@@ -554,7 +558,7 @@ ${cards("cumulative")}
 
   <h2>How these pages work</h2>
   <div class="prose"><ul>
-    <li>Both mock finals run in timed exam mode (110 minutes): press Start, the clock tracks your time on each question, and nothing is graded until you submit at the end of Q11. Then every box shows right or wrong, you see your score by question, and Solution opens the worked answer.</li>
+    <li>All three mock finals run in timed exam mode (110 minutes): press Start, the clock tracks your time on each question, and nothing is graded until you submit at the end of Q11. Then every box shows right or wrong, you see your score by question, and Solution opens the worked answer.</li>
     <li>Each practice unit page is one question from the course's practice pages, in the course's own wording, checked as soon as you pick, with hints above its items.</li>
     <li>On a wide screen the code (or the list of patterns) stays beside the items. On a narrow one, a button brings it back once it scrolls away.</li>
     <li>Subtyping asks for a written justification too. Write yours in its box, open the solution, and mark how it went.</li>
@@ -581,4 +585,4 @@ ${units.flatMap((u) => u.questions.map((q) => practicePage(u, q, u.questions.len
 `;
 
 writeFileSync(join(ROOT, "site/cse331/final/index.html"), html);
-console.log(`wrote site/cse331/final/index.html: mock final (${mockItemCount} items, ${mockBoxCount} boxes); extra mock (${extraItemCount} items, ${extraBoxCount} boxes); new ${statLine("new")}; cumulative ${statLine("cumulative")}; ${total + mockItemCount + extraItemCount} items total`);
+console.log(`wrote site/cse331/final/index.html: mock final (${mockItemCount} items, ${mockBoxCount} boxes); extra mock 1 (${extraItemCount} items, ${extraBoxCount} boxes); extra mock 2 (${extra2ItemCount} items, ${extra2BoxCount} boxes); new ${statLine("new")}; cumulative ${statLine("cumulative")}; ${total + mockItemCount + extraItemCount + extra2ItemCount} items total`);

@@ -25,7 +25,7 @@ export const COURSES: Catalog = {
         { id: "w08", title: "Apps with users; design patterns", dates: "Nov 16 – Nov 20", posted: true },
         { id: "w09", title: "Upgrading apps; generics", dates: "Nov 23 – Nov 27", posted: true },
         { id: "w10", title: "Deploying apps; behavioral patterns", dates: "Nov 30 – Dec 4", posted: true },
-        { id: "final", title: "Final: mock final and practice", dates: "Final Tue Dec 15", posted: true },
+        { id: "final", title: "Final: three mock finals and practice", dates: "Final Tue Dec 15", posted: true },
       ],
     },
     {

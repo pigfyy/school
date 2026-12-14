@@ -6,6 +6,7 @@ import { ROOT, UNITS, parseUnit } from "./units.ts";
 import type { Item } from "./units.ts";
 import { MOCK_FINAL } from "./mock.ts";
 import { EXTRA_MOCK } from "./extra-mock.ts";
+import { EXTRA_MOCK_2 } from "./extra-mock-2.ts";
 
 let failures = 0;
 const fail = (msg: string) => { failures++; console.log(`FAIL ${msg}`); };
@@ -37,6 +38,7 @@ const official = new Map<string, string[]>();
 for (const [unit, qs] of units) for (const q of qs) for (const it of q.items) official.set(itemId(unit, q.n, it.label), it.keys.map((k) => k.value));
 for (const p of MOCK_FINAL.pages) for (const part of p.parts) for (const it of part.items) official.set(`cse331-fn-${p.id}-${it.label.toLowerCase()}`, it.key);
 for (const p of EXTRA_MOCK.pages) for (const part of p.parts) for (const it of part.items) official.set(`cse331-fn-${p.id}-${it.label.toLowerCase()}`, it.key);
+for (const p of EXTRA_MOCK_2.pages) for (const part of p.parts) for (const it of part.items) official.set(`cse331-fn-${p.id}-${it.label.toLowerCase()}`, it.key);
 for (const [id, keys] of official) {
   const mine = onPage.get(id);
   if (!mine) fail(`${id}: missing from the page`);
@@ -46,6 +48,7 @@ for (const id of onPage.keys()) if (!official.has(id)) fail(`${id}: on the page 
 const key = (unit: string, q: number, label: string) => official.get(itemId(unit, q, label))!;
 const mockKey = (q: number, label: string) => official.get(`cse331-fn-mock-q${q}-${label.toLowerCase()}`)!;
 const emockKey = (q: number, label: string) => official.get(`cse331-fn-emock-q${q}-${label.toLowerCase()}`)!;
+const emock2Key = (q: number, label: string) => official.get(`cse331-fn-emock2-q${q}-${label.toLowerCase()}`)!;
 
 const practice = page.slice(page.indexOf('<section class="page" id="', page.indexOf('id="home"') + 1));
 for (const leftover of ["highlighttable", "linenodiv", 'class="linenos"', 'class="highlight"', 'class="filename"', "row-text", "cse331-mt-", "\u0000"]) {
@@ -862,6 +865,230 @@ class Bike extends Vehicle {}\n`;
     emockChecks++;
   }
   console.log(`7a. extra mock final 1 (javac/java/HttpServer): ${emockChecks} checks across Q5, Q6, Q8, Q9, Q10`);
+
+  /* ---------------------------------------------------------------- 8a. extra mock final 2: javac, java, HttpServer */
+  const emock2Agree = (q: number, label: string, got: string | string[], why = "") => {
+    const want = emock2Key(q, label).join(",");
+    const have = Array.isArray(got) ? got.join(",") : got;
+    if (have !== want) fail(`emock2 Q${q} ${label}: ground truth says ${have}${why ? ` (${why})` : ""}, extra-mock-2.ts has ${want}`);
+  };
+  let emock2Checks = 0;
+
+  // Q5 Part 1: Playlist / StudyList overrides compiled with javac.
+  const e2q5Base = `import java.util.*;
+class PlaybackException extends Exception {}
+class FileMissingException extends PlaybackException {}
+class Playlist {
+  public Collection<String> titles(int from, int to) throws PlaybackException { return List.of(); }
+  public void bump(int i) {}
+  public int size() { return 0; }
+}\n`;
+  const e2q5Rows: [string, string][] = [
+    ["a", "public List<Object> titles(int from, int to) throws PlaybackException { return List.of(); }"],
+    ["b", "public ArrayList<String> titles(int from, int to) { return new ArrayList<>(); }"],
+    ["c", "@Override public void bump(long i) {}"],
+    ["d", "public Collection<String> titles(int from, int to) throws FileMissingException, IllegalStateException { return List.of(); }"],
+    ["e", "public Iterable<String> titles(int from, int to) throws PlaybackException { return List.of(); }"],
+  ];
+  for (const [lab, method] of e2q5Rows) {
+    emock2Agree(5, lab, accepts(`${e2q5Base}class StudyList extends Playlist { ${method} }\n`) ? "Y" : "N");
+    emock2Checks++;
+  }
+
+  // Q6 Part 2: TaskServer.java on 127.0.0.1.
+  {
+    const src = `import com.sun.net.httpserver.*;
+import java.io.*; import java.net.*; import java.net.http.*; import java.nio.charset.StandardCharsets; import java.util.*;
+public class TaskServer {
+  final List<String> tasks = new ArrayList<>(List.of("hw5", "lab3"));
+  static String readBody(HttpExchange e) throws IOException { return new String(e.getRequestBody().readAllBytes(), StandardCharsets.UTF_8); }
+  static Map<String, String> parseForm(String s) {
+    Map<String, String> m = new HashMap<>();
+    if (s == null || s.isEmpty()) return m;
+    for (String kv : s.split("&")) {
+      int i = kv.indexOf('=');
+      String k = i < 0 ? kv : kv.substring(0, i), v = i < 0 ? "" : kv.substring(i + 1);
+      m.put(URLDecoder.decode(k, StandardCharsets.UTF_8), URLDecoder.decode(v, StandardCharsets.UTF_8));
+    }
+    return m;
+  }
+  static void sendJson(HttpExchange e, int status, String body) throws IOException { sendText(e, status, "application/json", body); }
+  static void sendText(HttpExchange e, int status, String type, String body) throws IOException {
+    byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+    e.getResponseHeaders().set("Content-Type", type);
+    e.sendResponseHeaders(status, bytes.length);
+    try (OutputStream out = e.getResponseBody()) { out.write(bytes); }
+  }
+  private void handle(HttpExchange exchange) throws IOException {
+    String path = exchange.getRequestURI().getPath();
+    if (!path.equals("/api/tasks")) {
+      sendText(exchange, 404, "text/plain", "Not Found");
+      return;
+    }
+    if (exchange.getRequestMethod().equals("GET")) {
+      sendJson(exchange, 200, "{\\"open\\": " + tasks.size() + "}");
+      return;
+    }
+    String title = parseForm(readBody(exchange)).get("title");
+    if (title == null || title.isEmpty()) {
+      sendJson(exchange, 400, "{\\"error\\": \\"title is missing\\"}");
+      return;
+    }
+    tasks.add(title);
+    sendJson(exchange, 200, "{\\"open\\": " + tasks.size() + "}");
+  }
+  public static void main(String[] args) throws Exception {
+    String[][] cases = { {"POST", "/api/tasks/", "title=quiz"}, {"DELETE", "/api/tasks", "title=hw5"}, {"POST", "/api/tasks", "title="} };
+    HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).proxy(HttpClient.Builder.NO_PROXY).build();
+    for (String[] c : cases) {
+      TaskServer app = new TaskServer();
+      HttpServer http = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+      http.createContext("/", app::handle);
+      http.start();
+      try {
+        URI uri = URI.create("http://127.0.0.1:" + http.getAddress().getPort() + c[1]);
+        HttpRequest.Builder req = HttpRequest.newBuilder(uri).method(c[0], HttpRequest.BodyPublishers.ofString(c[2]));
+        System.out.println(client.send(req.build(), HttpResponse.BodyHandlers.ofString()).statusCode());
+      } finally { http.stop(0); }
+    }
+  }
+}\n`;
+    const b = compile({ "TaskServer.java": src });
+    if (!b.ok) fail(`emock2 Q6: TaskServer.java failed to compile: ${b.err}`);
+    else {
+      const statuses = run(b.dir, "TaskServer");
+      ["f", "g", "h"].forEach((lab, i) => { emock2Agree(6, lab, statuses[i]); emock2Checks++; });
+    }
+  }
+
+  // Q8: Shapes generics (Refused A, Throws B, Runs C) with real javac + java.
+  const e2q8Rows: [string, string][] = [
+    ["a", "transfer(tris, polys);"],
+    ["b", "Shape[] arr = new Triangle[2]; arr[0] = new Polygon();"],
+    ["c", "spill(tris, polys); Triangle t = (Triangle) polys.get(0);"],
+    ["d", "Polygon p = (Polygon) shapes.get(0);"],
+    ["e", "List<? extends Polygon> ps = tris; ps.add(new Triangle());"],
+    ["f", "spill(tris, shapes); Circle c = (Circle) shapes.get(0);"],
+  ];
+  for (const [lab, body] of e2q8Rows) {
+    const src = `import java.util.*;
+class Shape {} class Polygon extends Shape {} class Triangle extends Polygon {} class Circle extends Shape {}
+public class Main {
+  static <T> void transfer(List<T> from, List<T> to) { to.addAll(from); }
+  static <T> void spill(List<? extends T> from, List<? super T> to) { to.addAll(from); }
+  public static void main(String[] args) {
+    List<Triangle> tris = new ArrayList<>(List.of(new Triangle()));
+    List<Polygon> polys = new ArrayList<>();
+    List<Shape> shapes = new ArrayList<>(List.of(new Circle()));
+    ${body}
+  }
+}\n`;
+    const b = compile({ "Main.java": src });
+    let got: string;
+    if (!b.ok) got = "A";
+    else {
+      const r = spawnSync("java", ["-cp", b.dir, "Main"], { encoding: "utf8", timeout: 15000 });
+      got = r.status === 0 ? "C" : "B";
+    }
+    emock2Agree(8, lab, got);
+    emock2Checks++;
+  }
+
+  // Q9: CouponRegistry wrappers Satisfies? check with real javac + java.
+  {
+    const src = `import java.util.*;
+interface CouponRegistry { void redeem(String code); }
+interface CodeSet { boolean addIfAbsent(String code); }
+interface User { boolean isStaff(); }
+class MemRegistry implements CouponRegistry {
+  final Set<String> s = new HashSet<>();
+  public void redeem(String code) { if (!s.add(code)) throw new IllegalStateException(); }
+}
+class SetImpl implements CodeSet {
+  final Set<String> s = new HashSet<>();
+  public boolean addIfAbsent(String code) { return s.add(code); }
+}
+public class Main {
+  static boolean satisfies(java.util.function.Function<Boolean, CouponRegistry> make) {
+    for (boolean staff : new boolean[]{true, false}) {
+      CouponRegistry r = make.apply(staff);
+      try { r.redeem("VIP10"); } catch (Exception e) { return false; }
+      boolean threw = false;
+      try { r.redeem("VIP10"); } catch (IllegalStateException e) { threw = true; } catch (Exception e) { return false; }
+      if (!threw) return false;
+      try { r.redeem("vip10"); } catch (Exception e) { return false; }
+      try { r.redeem("PUB1"); } catch (Exception e) { return false; }
+    }
+    return true;
+  }
+  public static void main(String[] args) {
+    java.io.PrintStream realOut = System.out;
+    System.setOut(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
+    boolean[] res = new boolean[] {
+      satisfies(st -> { CouponRegistry inner = new MemRegistry(); User caller = () -> st; return code -> { if (!caller.isStaff() && !code.startsWith("PUB")) return; inner.redeem(code); }; }),
+      satisfies(st -> { CodeSet set = new SetImpl(); return code -> { if (!set.addIfAbsent(code)) throw new IllegalStateException(); System.out.println(code); }; }),
+      satisfies(st -> { CouponRegistry inner = new MemRegistry(); return code -> inner.redeem(code.toUpperCase()); }),
+      satisfies(st -> new CouponRegistry() { CouponRegistry inner = null; public void redeem(String code) { if (inner == null) inner = new MemRegistry(); inner.redeem(code); } }),
+      satisfies(st -> { CouponRegistry inner = new MemRegistry(); return code -> { inner.redeem(code); System.out.println("redeemed " + code); }; }),
+      satisfies(st -> { CodeSet set = new SetImpl(); return code -> { if (!set.addIfAbsent(code)) throw new IllegalArgumentException(); }; }),
+    };
+    System.setOut(realOut);
+    for (boolean ok : res) System.out.println(ok ? "Y" : "N");
+  }
+}\n`;
+    const b = compile({ "Main.java": src });
+    if (!b.ok) fail(`emock2 Q9: CouponRegistry check failed to compile: ${b.err}`);
+    else {
+      const outs = run(b.dir, "Main");
+      ["a", "b", "c", "d", "e", "f"].forEach((lab, i) => {
+        const want = emock2Key(9, lab)[1];
+        if (outs[i] !== want) fail(`emock2 Q9 ${lab} Satisfies?: java says ${outs[i]}, extra-mock-2.ts has ${want}`);
+        emock2Checks++;
+      });
+    }
+  }
+
+  // Q10: Books in lists (Part 1 a-e + Part 2 thicker options A-D) with real javac.
+  const e2q10Types = `import java.util.*;
+class Item {}
+class Book extends Item { int pages() { return 0; } }
+class Textbook extends Book {}
+class Magazine extends Item {}\n`;
+  const e2q10Lines: [string, string][] = [
+    ["a", "int n = from.get(0).pages();"],
+    ["b", "List<? super Textbook> ys = to;"],
+    ["c", "books.addAll(to);"],
+    ["d", "to.add(i);"],
+    ["e", "List<? extends Item> xs = from;"],
+  ];
+  for (const [lab, line] of e2q10Lines) {
+    const src = `${e2q10Types}class Main {
+  static void shelve(Item i, List<Book> books, List<? extends Book> from, List<? super Book> to) { ${line} }
+}\n`;
+    emock2Agree(10, lab, accepts(src) ? "Y" : "N");
+    emock2Checks++;
+  }
+  {
+    const sigs: [string, string][] = [
+      ["A", "static <T extends Book> T thicker(List<? extends T> first, List<? extends T> second)"],
+      ["B", "static Book thicker(List<? extends Book> first, List<? extends Book> second)"],
+      ["C", "static <T extends Book> T thicker(List<T> first, List<T> second)"],
+      ["D", "static <T> T thicker(List<? extends T> first, List<? extends T> second)"],
+    ];
+    const winners = sigs.filter(([, sig]) => accepts(`${e2q10Types}class Main {
+  ${sig} {
+    if (first.get(0).pages() >= second.get(0).pages()) { return first.get(0); }
+    return second.get(0);
+  }
+  void client(List<Textbook> texts, List<Book> books) {
+    Book b = thicker(texts, books);
+    Textbook t = thicker(texts, texts);
+  }
+}\n`)).map(([letter]) => letter);
+    emock2Agree(10, "f", winners.length === 1 ? winners[0] : `(${winners.join(",")})`);
+    emock2Checks++;
+  }
+  console.log(`8a. extra mock final 2 (javac/java/HttpServer): ${emock2Checks} checks across Q5, Q6, Q8, Q9, Q10`);
 } finally {
   rmSync(work, { recursive: true, force: true });
 }
@@ -1319,6 +1546,215 @@ console.log(`5. brute force: ${triples} Hoare triples over ${R.length ** 5 * 4} 
     bf++;
   }
   console.log(`7b. extra mock final 1 (brute force): ${bf} ground-truth checks across Q1, Q3, Q4, Q7, Q11`);
+}
+
+/* ---------------------------------------------------------------- 8b. extra mock final 2: brute force */
+{
+  const emock2Agree = (q: number, label: string, got: string | string[], why = "") => {
+    const want = emock2Key(q, label).join(",");
+    const have = Array.isArray(got) ? got.join(",") : got;
+    if (have !== want) fail(`emock2 Q${q} ${label}: ground truth says ${have}${why ? ` (${why})` : ""}, extra-mock-2.ts has ${want}`);
+  };
+  let bf = 0;
+
+  // Q1: Hoare triples with loops and state.
+  type E2Q1 = { i: number; n: number; s: number; c: number };
+  const e2q1Triples: [string, (st: E2Q1) => boolean, (st: E2Q1) => void | "loops", (st: E2Q1) => boolean][] = [
+    ["a", (st) => 0 < st.n && st.n < 1, (st) => { st.i = 0; let k = 0; while (st.i < st.n) { st.i++; if (++k > 200) return "loops"; } }, (st) => st.i === 7],
+    ["b", () => true, (st) => { st.s = 0; st.i = 0; let k = 0; while (st.i < st.n) { st.s += 2; st.i++; if (++k > 200) return "loops"; } }, (st) => st.s === 2 * st.n],
+    ["c", () => true, (st) => { st.i = 2 * st.n + 1; let k = 0; while (st.i !== 0) { st.i -= 2; if (++k > 200) return "loops"; } }, () => false],
+    ["d", () => true, (st) => { st.c = 0; st.i = 0; let k = 0; while (st.i < st.n) { if (st.i % 2 === 0) st.c++; st.i++; if (++k > 200) return "loops"; } }, (st) => st.n <= 2 * st.c],
+    ["e", () => true, (st) => { st.i = 0; let k = 0; while (st.i !== st.n) { if (st.n < 0) st.n = -st.n; st.i++; if (++k > 200) return "loops"; } }, (st) => 0 < st.i],
+    ["f", (st) => 0 <= st.n, (st) => { st.i = 0; let k = 0; while (st.i < st.n) { st.i += 3; if (++k > 200) return "loops"; } }, (st) => st.i < st.n + 3],
+    ["g", () => true, (st) => { st.i = 0; let k = 0; while (st.i * st.i !== st.n) { st.i++; if (++k > 200) return "loops"; } }, () => false],
+  ];
+  for (const [lab, pre, runFn, post] of e2q1Triples) {
+    let valid = true;
+    for (let n = -5; n <= 12 && valid; n++) for (const i0 of [-2, 0, 5]) {
+      const st: E2Q1 = { i: i0, n, s: 0, c: 0 };
+      if (!pre(st)) continue;
+      if (runFn(st) !== "loops" && !post(st)) { valid = false; break; }
+    }
+    emock2Agree(1, lab, valid ? "T" : "F");
+    bf++;
+  }
+
+  // Q2: Specification strength for replace(list, from, to) over lists of length 0..3 from {"x", "y"}.
+  const lists: string[][] = [[]];
+  for (let len = 1; len <= 3; len++) {
+    const grow = (pre: string[]): string[][] => (pre.length === len ? [pre] : ["x", "y"].flatMap((v) => grow([...pre, v])));
+    lists.push(...grow([]));
+  }
+  type RSpec = { pre: (l: string[], from: string) => boolean; post: (l: string[], from: string, to: string) => string[] };
+  const cnt = (l: string[], from: string) => l.filter((x) => x === from).length;
+  const repAll = (l: string[], from: string, to: string) => l.map((x) => (x === from ? to : x));
+  const repFirst = (l: string[], from: string, to: string) => {
+    const i = l.indexOf(from);
+    return i < 0 ? [...l] : l.map((x, j) => (j === i ? to : x));
+  };
+  const rSpecs: Record<string, RSpec> = {
+    A: { pre: () => true, post: repAll },
+    B: { pre: (l, f) => cnt(l, f) === 1, post: repAll },
+    C: { pre: (l, f) => cnt(l, f) >= 1, post: repAll },
+    D: { pre: () => true, post: repFirst },
+  };
+  const strongerOrEq = (s1: RSpec, s2: RSpec) => lists.every((l) => ["x", "y"].every((from) => ["x", "y"].every((to) => {
+    if (!s2.pre(l, from)) return true;
+    if (!s1.pre(l, from)) return false;
+    return s1.post(l, from, to).join(",") === s2.post(l, from, to).join(",");
+  })));
+  const e2q2Pairs: [string, string, string][] = [["a", "A", "B"], ["b", "A", "C"], ["c", "A", "D"], ["d", "B", "C"], ["e", "B", "D"], ["f", "C", "D"]];
+  for (const [lab, x, y] of e2q2Pairs) {
+    const xy = strongerOrEq(rSpecs[x], rSpecs[y]), yx = strongerOrEq(rSpecs[y], rSpecs[x]);
+    emock2Agree(2, lab, xy && !yx ? "S" : yx && !xy ? "W" : "I");
+    bf++;
+  }
+
+  // Q3: lastAtMost right-biased binary search loop checks + termination variants.
+  type LaState = { n: number; k: number; lo: number; hi: number };
+  const laStates: LaState[] = [];
+  for (let n = 1; n <= 5; n++) for (let k = 0; k < n; k++) for (let lo = -1; lo <= n; lo++) for (let hi = -1; hi <= n; hi++) laStates.push({ n, k, lo, hi });
+  const inLaR = (s: LaState) => 0 <= s.lo && s.lo <= s.hi && s.hi <= s.n - 1;
+  const laSetup: LoopSetup<LaState> = {
+    statesAll: laStates,
+    P: (s) => s.lo === 0 && s.hi === s.n - 1,
+    cond: (s) => s.lo < s.hi,
+    body: (s) => {
+      const mid = s.lo + Math.floor((s.hi - s.lo + 1) / 2);
+      return mid <= s.k ? { ...s, lo: mid } : { ...s, hi: mid - 1 };
+    },
+    Q: (s) => s.lo === s.k,
+  };
+  const e2q3P1: [string, (s: LaState) => boolean][] = [
+    ["a", (s) => inLaR(s) && s.lo === 0 && s.k <= s.hi],
+    ["b", (s) => inLaR(s) && s.hi === s.k],
+    ["c", (s) => inLaR(s) && s.lo <= s.k && s.k <= s.hi],
+    ["d", (s) => inLaR(s) && s.k <= s.hi],
+  ];
+  for (const [lab, I] of e2q3P1) { emock2Agree(3, lab, [...checks(laSetup, I)]); bf += 3; }
+  const e2q3P2: [string, (lo: number, hi: number) => number][] = [
+    ["e", (lo, hi) => hi - lo],
+    ["f", (_lo, hi) => hi],
+    ["g", (lo, hi) => 3 * hi - 2 * lo],
+    ["h", (lo, hi) => hi - 2 * lo],
+    ["i", (lo, hi) => hi - lo - 1],
+  ];
+  for (const [lab, v] of e2q3P2) {
+    let ok = true;
+    for (let n = 1; n <= 8 && ok; n++) for (let k = 0; k < n && ok; k++) {
+      let lo = 0, hi = n - 1;
+      while (true) {
+        if (v(lo, hi) < 0) { ok = false; break; }
+        if (!(lo < hi)) break;
+        const prev = v(lo, hi);
+        const mid = lo + Math.floor((hi - lo + 1) / 2);
+        if (mid <= k) lo = mid; else hi = mid - 1;
+        if (!(v(lo, hi) < prev)) { ok = false; break; }
+      }
+    }
+    emock2Agree(3, lab, ok ? "Y" : "N");
+    bf++;
+  }
+
+  // Q4: FixedQueue RI and AF via BFS over reachable states for capacities 1..4.
+  type FQ = { data: number[]; head: number; size: number; seq: number[] };
+  const fqStates: FQ[] = [];
+  for (let cap = 1; cap <= 4; cap++) {
+    const seen = new Set<string>();
+    const queue: FQ[] = [{ data: Array(cap).fill(0), head: 0, size: 0, seq: [] }];
+    let nextVal = 1;
+    while (queue.length && fqStates.length < 2000) {
+      const cur = queue.shift()!;
+      const sig = `${cap}:${cur.head}:${cur.size}:${cur.seq.length}`;
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      fqStates.push(cur);
+      if (cur.size < cap) {
+        const d = [...cur.data];
+        const v = nextVal++;
+        d[(cur.head + cur.size) % cap] = v;
+        queue.push({ data: d, head: cur.head, size: cur.size + 1, seq: [...cur.seq, v] });
+      }
+      if (cur.size > 0) {
+        queue.push({ data: [...cur.data], head: (cur.head + 1) % cap, size: cur.size - 1, seq: cur.seq.slice(1) });
+      }
+    }
+  }
+  const e2q4RI: [string, (q: FQ) => boolean][] = [
+    ["a", (q) => q.head + q.size <= q.data.length],
+    ["b", (q) => 0 <= q.size && q.size <= q.data.length],
+    ["c", (q) => q.size !== 0 || q.head === 0],
+    ["d", (q) => 0 <= q.head && q.head < q.data.length],
+    ["e", (q) => 0 < q.data.length],
+  ];
+  for (const [lab, pred] of e2q4RI) { emock2Agree(4, lab, fqStates.every(pred) ? "T" : "F"); bf++; }
+  const e2q4AF: [string, (q: FQ) => number[] | null][] = [
+    ["A", (q) => Array.from({ length: q.size }, (_, i) => q.data[i])],
+    ["B", (q) => (q.head + q.size > q.data.length ? null : Array.from({ length: q.size }, (_, i) => q.data[q.head + i]))],
+    ["C", (q) => Array.from({ length: q.size }, (_, i) => q.data[(q.head + i) % q.data.length])],
+    ["D", (q) => Array.from({ length: q.size }, (_, i) => q.data[(q.head + q.size - 1 - i) % q.data.length])],
+  ];
+  const fqAfWinner = e2q4AF.filter(([, f]) => fqStates.every((q) => {
+    const got = f(q);
+    return got !== null && got.length === q.seq.length && got.every((v, i) => v === q.seq[i]);
+  })).map(([l]) => l);
+  emock2Agree(4, "f", fqAfWinner.length === 1 ? fqAfWinner[0] : `(${fqAfWinner.join(",")})`);
+  bf++;
+
+  // Q7: allEven(int[] a) coverage and bug detection.
+  const runAllEven = (a: number[]) => {
+    let ifRan = false, retFalse = false, retTrue = false, loopTrue = false, loopFalse = false, ifTrue = false, ifFalse = false, iters = 0;
+    let out = true;
+    for (let i = 1; ; i++) {
+      if (i < a.length) {
+        loopTrue = true; iters++; ifRan = true;
+        if (a[i] % 2 !== 0) { ifTrue = true; retFalse = true; out = false; break; }
+        else { ifFalse = true; }
+      } else { loopFalse = true; break; }
+    }
+    if (out) retTrue = true;
+    const spec = a.every((v) => v % 2 === 0);
+    return { ifRan, retFalse, retTrue, loopTrue, loopFalse, ifTrue, ifFalse, iters, failed: out !== spec };
+  };
+  const e2q7Rows: [string, number[][]][] = [
+    ["a", [[1, 3]]],
+    ["b", [[7], [2, 9]]],
+    ["c", [[2, 4], [6, 1]]],
+    ["d", [[], [8, 3], [2, 4, 6]]],
+  ];
+  for (const [lab, suite] of e2q7Rows) {
+    const rs = suite.map(runAllEven);
+    const stmt = rs.some((r) => r.ifRan) && rs.some((r) => r.retFalse) && rs.some((r) => r.retTrue);
+    const branch = rs.some((r) => r.loopTrue) && rs.some((r) => r.loopFalse) && rs.some((r) => r.ifTrue) && rs.some((r) => r.ifFalse);
+    const loop = rs.some((r) => r.iters === 0) && rs.some((r) => r.iters === 1) && rs.some((r) => r.iters > 1);
+    const failed = rs.some((r) => r.failed);
+    emock2Agree(7, lab, [stmt, branch, loop, failed].map((x) => (x ? "Y" : "N")));
+    bf += 4;
+  }
+
+  // Q11: Angle equals and hashCode over deg in [-750..750] step 15.
+  const degs: number[] = [];
+  for (let d = -750; d <= 750; d += 15) degs.push(d);
+  const sameDir = (x: number, y: number) => (x - y) % 360 === 0;
+  const e2q11Eq: [string, (x: number, y: number) => boolean][] = [
+    ["a", (x, y) => (x % 360) === (y % 360)],
+    ["b", (x, y) => ((x - y) % 360) === 0],
+    ["c", (x, y) => (Math.abs(x) % 360) === (Math.abs(y) % 360)],
+  ];
+  for (const [lab, eq] of e2q11Eq) {
+    emock2Agree(11, lab, degs.every((x) => degs.every((y) => eq(x, y) === sameDir(x, y))) ? "T" : "F");
+    bf++;
+  }
+  const e2q11Hash: [string, (x: number) => number][] = [
+    ["d", (x) => x % 360],
+    ["e", (x) => ((x % 360) + 360) % 360],
+    ["f", (x) => ((x % 180) + 180) % 180],
+  ];
+  for (const [lab, h] of e2q11Hash) {
+    emock2Agree(11, lab, degs.every((x) => degs.every((y) => !sameDir(x, y) || h(x) === h(y))) ? "Y" : "N");
+    bf++;
+  }
+  console.log(`8b. extra mock final 2 (brute force): ${bf} ground-truth checks across Q1, Q2, Q3, Q4, Q7, Q11`);
 }
 
 console.log(failures ? `${failures} failure(s)` : "all good");
