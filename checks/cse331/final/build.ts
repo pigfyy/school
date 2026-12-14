@@ -454,19 +454,28 @@ const extra3BoxCount = examBoxes(EXTRA_MOCK_3);
 const cards = (g: UnitGroup) => group(g).map((u, i) =>
   `    <a class="day" href="#${u.id}-q1"><strong>${i ? GROUPS[g].verb[1] : GROUPS[g].verb[0]}</strong><span>${u.title} · ${u.questions.length} questions · ${itemCount(u.questions)} items</span><span>${BLURB[u.id]}</span></a>`).join("\n");
 
-const examRails = EXAMS_LIST.map((e) => `    <div>
-      <h2>${e.name}</h2>
-      <ol class="modules">
-${e.pages.map((p) => `        <li><a href="#${p.id}">Q${p.q}: ${esc(p.title)}</a></li>`).join("\n")}
-      </ol>
-    </div>`);
+// One folding row per exam or unit (core/app.ts opens the one holding the current page); the list numbers the questions.
+const fold = (name: string, links: [href: string, title: string][]) => `        <details class="rail-fold">
+          <summary>${name}<small>${links.length} Qs</small></summary>
+          <ol class="modules">
+${links.map(([href, title]) => `            <li><a href="#${href}">${title}</a></li>`).join("\n")}
+          </ol>
+        </details>`;
+const railGroup = (heading: string, folds: string[]) => `    <div>
+      <h2>${heading}</h2>
+      <div class="rail-folds">
+${folds.join("\n")}
+      </div>
+    </div>`;
+// Under "Generics", "Generics: Food in Lists" reads as "Food in Lists".
+const unitFolds = (g: UnitGroup) => group(g).map((u) => fold(u.title, u.questions.map((q) =>
+  [`${u.id}-q${q.n}`, qTitle(q).replace(new RegExp(`^${u.title}: `, "i"), "")])));
 
-const rail = [...examRails, ...units.map((u) => `    <div>
-      <h2>${u.title}${u.group === "new" ? " · new" : ""}</h2>
-      <ol class="modules">
-${u.questions.map((q) => `        <li><a href="#${u.id}-q${q.n}">Q${q.n}: ${qTitle(q)}</a></li>`).join("\n")}
-      </ol>
-    </div>`)].join("\n");
+const rail = [
+  railGroup("Mock finals", EXAMS_LIST.map((e) => fold(e.name, e.pages.map((p) => [p.id, esc(p.title)])))),
+  railGroup(GROUPS.new.title, unitFolds("new")),
+  railGroup(GROUPS.cumulative.title, unitFolds("cumulative")),
+].join("\n");
 
 const statLine = (g: UnitGroup) => `${stats[g].units} units, ${stats[g].questions} questions, ${stats[g].items} items`;
 
@@ -499,11 +508,13 @@ const html = `<!doctype html>
     <button class="menu-btn" id="menu-btn" aria-expanded="false" aria-controls="rail-body">Menu</button>
   </div>
   <div class="rail-body" id="rail-body">
+    <ul class="plain-links">
+      <li><a href="#home">Final overview</a></li>
+    </ul>
 ${rail}
     <div>
       <h2>Reference</h2>
       <ul class="plain-links">
-        <li><a href="#home">Final overview</a></li>
         <li><a href="../midterm/">Midterm practice: the midterm and five mocks</a></li>
         <li>${link(WALKTHROUGH_VIDEO_URL, "TA mock final video walkthrough ↗")}</li>
         <li>${link(WALKTHROUGH, "The course's midterm walk-through ↗")}</li>
