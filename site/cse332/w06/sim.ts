@@ -143,6 +143,11 @@ const GRAPH_LIST: Graph[] = [
     "A>F:3 A>B:10 A>D:6 F>C:9 F>B:5 D>B:1 D>G:6 B>C:2 B>G:2 B>E:9 C>E:4 G>E:2"),
   graph("fmock1-und", false, "A@10,12 B@48,4 C@88,12 D@30,40 E@68,40 F@14,68 G@84,68",
     "A-B:4 A-D:1 A-F:3 B-C:3 B-D:2 B-E:3 C-E:1 C-G:5 D-E:4 D-F:1 D-G:6 E-G:2 F-G:3"),
+  /* Mock final 2 */
+  graph("fmock2-dir", true, "C@20,8 A@4,38 B@52,8 G@32,40 D@46,66 E@70,38 F@104,42",
+    "C>A:3 C>B:2 A>B:6 A>G:2 A>D:11 G>B:3 G>D:7 G>E:6~8 B>D:3 B>F:12 D>E:1 D>F:6 E>B:2 E>F:2"),
+  graph("fmock2-und", false, "B@14,6 D@14,68 A@30,37 E@52,37 F@74,37 C@102,6 G@102,68",
+    "A-B:2 A-D:1 A-E:4 B-D:3 B-E:2 B-C:3 D-E:5 D-G:4 E-F:3 C-F:2 F-G:2 C-G:2"),
   /* 25au final */
   graph("f25au-dij", true, "A@6,8 B@48,4 C@94,14 D@34,36 E@68,36 F@6,62 G@52,70",
     "A>B:4 A>D:9 A>F:2 B>C:7 B>E:4 D>B:1 D>E:2 D>F:4 E>C:2 E>G:8 F>G:1 G>D:2"),

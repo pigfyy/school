@@ -43,6 +43,8 @@
      .tryit                        tap a choice, see one dot per n: buttons with data-dots="0011…" (1 = holds) and
                                    data-say, plus empty .tryit-dots and .tryit-out; data-from sets the first n (default 1)
      details.more                  optional depth, closed until opened
+     .rail details.rail-fold       a rail group that folds: <summary> names it; only the group holding the current page
+                                   is open
      nav.pager                     filled with previous / next
    Saved state goes through core/store.ts; it never holds answer keys. */
 import type { AnswerSpec, AnswerType, BoundResult, BoundSpec, GradeResult, JavaPart } from "./grader.ts";
@@ -188,6 +190,8 @@ function show(id: string) {
     if (a.getAttribute("href") === `#${id}`) a.setAttribute("aria-current", "page");
     else a.removeAttribute("aria-current");
   });
+  // A rail with many groups (the practice finals) folds each into <details class="rail-fold">: only the current one opens.
+  $$<HTMLDetailsElement>(".rail details.rail-fold").forEach((d) => { d.open = !!$(`a[href="#${id}"]`, d); });
   document.title = `${PAGES.find((p) => p.id === id)!.title} · ${WEEK_TITLE}`;
   closeMenu();
   window.scrollTo(0, y);
