@@ -6,28 +6,12 @@ const week = (globalThis.WEEK ||= {});
 const EDGES = ["SW", "SX", "SY", "SZ", "WX", "WY", "XZ", "YZ", "AW", "BX", "CY", "DZ", "AB", "BD", "AC", "CD"];
 const W25_EDGES = ["AB", "AC", "AD", "BD", "BE", "CD", "CF", "DE", "DF", "DG", "EG", "FG"];
 const M1_EDGES = ["AB", "AD", "AF", "BC", "BD", "BE", "CE", "CG", "DE", "DF", "DG", "EG", "FG"];
-const M2_EDGES = ["AB", "AD", "AE", "BC", "BD", "BE", "CF", "CG", "DE", "DG", "EF", "FG"];
 const SORTS = ["insertion", "selection", "radix"];
-const M2_SORTS = ["insertion", "heap", "radix"];
 const CLASSES = ["NP-complete", "NP", "P"];
 const S4_QUICK = ["in-place", "stable", "comparison"];
 const set = (tokens: string[], answer: string): AnswerSpec => ({ type: "set", tokens, answer });
-/** C-F, FC, F-C and F–C all name the edge CF. */
-const edgeSet = (edges: string[], answer: string, wrongMessage: string): AnswerSpec => {
-  const aliases = Object.fromEntries(edges.flatMap((e) => {
-    const [a, b] = e.toLowerCase();
-    return [`${a}-${b}`, `${a}–${b}`, `${b}${a}`, `${b}-${a}`, `${b}–${a}`].map((k) => [k, a + b]);
-  }));
-  return { ...set(edges, answer), aliases, wrongMessage };
-};
 week.keys = {
   "cse332-fin-m1-q4.f": set(M1_EDGES, "BC, BE, FG"),
-  "cse332-fin-m2-q4.e": edgeSet(M2_EDGES, "CF, CG, FG", "Remember that Prim's grows a single tree outward from A rather than sorting all edges globally like Kruskal's."),
-  "cse332-fin-m2-q4.g": edgeSet(M2_EDGES, "BC, EF", "Kruskal's considers edges globally in increasing weight order, adding weight-1 and weight-2 edges first before needing a weight-3 bridge."),
-  "cse332-fin-m2-q8.a1": set(M2_SORTS, "heap"),
-  "cse332-fin-m2-q8.a2": set(M2_SORTS, "none"),
-  "cse332-fin-m2-q8.a3": set(M2_SORTS, "radix"),
-  "cse332-fin-m2-q8.a4": set(M2_SORTS, "insertion"),
   "cse332-fin-25wi-q4.f": set(W25_EDGES, "AB, DG, EG"),
   "cse332-fin-23sp-q1.b": { type: "formula", answer: "2^(h+1)-1", points: { h: ["0", "1", "2", "3", "5"] }, wrongMessage: "A heap of height h has h + 1 levels: 1 + 2 + 4 + … + 2ʰ nodes. Add them up." },
   "cse332-fin-23sp-q4.f": set(EDGES, "AW, BX, CY, DZ"),
@@ -115,30 +99,6 @@ week.messages = {
   "m1-pp-counted-pos": "That includes non-negative numbers. Only strictly negative values contribute to the sum.",
   "m1-hail-nlogn": "The inner loop runs i times, not n times: 1 + 2 + 4 + … + n/2 is a geometric series.",
   "m1-radix-not-const": "Six decimal digits and base 10 are both constants, so P and R drop out of Big-O.",
-  "m2-rec-nlogn": "There is only one recursive call, so the levels don't each cost N: N + N/2 + N/4 + … is a geometric series.",
-  "m2-avl-heap-min": "That's the fewest nodes in a heap of height 4. An AVL tree may be much less full: its subtrees' heights only differ by at most 1.",
-  "m2-minheap-max-log": "A min heap only orders parents above children. The maximum is some leaf, and there are about N/2 leaves to check.",
-  "m2-strong-vs-weak": "6 edges can make a tree, which connects the vertices ignoring direction. Strongly connected needs every vertex to have an edge out, too.",
-  "m2-avl-chain-n2": "Each bucket is an AVL tree, not a linked list, so one insert into a bucket of i keys costs log i, not i.",
-  "m2-avl-chain-avg": "That's the expected total with a good hash function. Worst case, every key lands in the same bucket's AVL tree.",
-  "m2-amdahl-linear-p": "4 processors would give 4x only if the whole program ran in parallel. The sequential 20% still takes its full time.",
-  "m2-forkjoin-order": "Calling left.join() before right.compute() forces the right half to wait for the left half to finish, serializing the entire computation.",
-  "m2-amdahl-inf-p": "5 is the maximum possible speedup with infinitely many processors (1 / 0.2), not the number of processors needed for 4x speedup.",
-  "m2-load-counted-failed": "Key 53 could not be inserted, so only the 7 keys that landed in the table count.",
-  "m2-lazy-direct": "23's home slot is 3, which holds 13. find follows the same probe sequence insert did.",
-  "m2-lazy-stopped": "A lazily deleted slot isn't empty: find keeps probing past it.",
-  "m2-lazy-off-by-one": "Count every slot find looks at: the deleted slot and the slot holding 23 both count.",
-  "m2-edge-backwards": "That follows the edge between A and C backwards: it points from C to A. No edge leads into C, so A can't reach it.",
-  "m2-not-final-dist": "That was an earlier distance, not the final one. A vertex known later offers a cheaper path.",
-  "m2-not-final-pred": "That was an earlier predecessor. A cheaper path through another vertex replaced it.",
-  "m2-tie-de": "D and E both reach distance 8; ties go to the lexicographically smaller letter first.",
-  "m2-fewest-edges-f": "That path has the fewest edges, but costs 6 + 12 = 18.",
-  "m2-bfs-not-dfs": "That's the BFS order. A DFS goes as deep as it can before backing up.",
-  "m2-stack-not-rec-dfs": "That's the lecture's stack-based DFS, which pops the last pushed neighbor first. The recursive version visits the smallest unvisited neighbor first.",
-  "m2-pmax-zero-init": "Starting fromLeft at 0 overrides negative values like −3 and −7. Pick an identity that loses to every int.",
-  "m2-med3-middle": "That's just the middle element. Median-of-three takes the first, middle and last values and picks the one in between.",
-  "m2-glacier-n3": "The innermost loop doubles k, so it runs about log n times, not n.",
-  "m2-glacier-n2": "The innermost loop still runs about log n times for every (i, j) pair.",
 };
 
 window.Cse332Exam.prepare(week);
