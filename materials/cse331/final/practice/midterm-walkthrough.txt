@@ -1,0 +1,424 @@
+Source: https://courses.cs.washington.edu/courses/cse331/26au/written-practice/midterm-walkthrough/
+
+CSE 331: Midterm walk-through
+This page works through 12 of the rows from the midterm that students found
+the hardest.
+Each row is labeled with its question number and subpart letter for
+both versions of the exam, since Circle and Square asked each question's rows
+in a different order. Gradescope numbers the rows instead of using letters,
+so question 4.2 is 4b on paper.
+Specification strength
+The exam's Q2 compared specifications for this method:
+static void replace(List<Integer> list, int x, int y)
+Every call passes a non-null list. Below are two of the question's
+four specifications:
+Spec A
+@requires x occurs in list at most once
+@modifies list
+@effects replaces the occurrence of x in list, if any, with y,
+leaving the other elements unchanged
+Spec C
+@requires x occurs in list
+@modifies list
+@effects replaces the first occurrence of x in list with y,
+leaving the other elements unchanged
+1. (Circle 2b, Square 2a) Is A stronger than C (S),
+weaker than C (W), or are the two incomparable (I)?
+Answer
+A and C are incomparable. Compare the preconditions in both
+directions:
+A allows a call in which x does not occur in list, such as
+x = 1 on [2]. C forbids that call.
+C allows a call in which x occurs twice, such as x = 1 on
+[1, 1]. A forbids that call.
+Lecture 2's rule shows a specification stronger only
+when its precondition allows every call the other's allows. Neither
+precondition here does that, so the rule does not apply in either
+direction.
+By Lecture 2's definition, spec S1 is stronger than spec S2 if every
+implementation that meets S1 also meets S2. On a call that a
+specification forbids, an implementation that meets it may do
+anything. Consider the following two implementations:
+An implementation that replaces the occurrence of x when x
+occurs at most once, and otherwise leaves list as it is. It
+meets A, since it does what A asks on every call A allows. It
+does not meet C: on [1, 1] with x = 1 and y = 2 it leaves
+[1, 1], where C asks for [2, 1].
+An implementation that replaces the first occurrence of x
+when x occurs, and otherwise clears list. It meets C, since
+it does what C asks on every call C allows. It does not meet A:
+on [2] with x = 1 it leaves [], where A asks that list
+not change.
+Each specification is met by an implementation that does not meet
+the other. So neither is stronger.
+Loop checks
+The exam's Q4 gave a loop that tests whether an array is sorted.
+It uses the following setup:
+a is an array of int values and is not null. n stands for its
+length, and 0 < n.
+a[l..r] is the slice from index l up to just before r.
+A slice is sorted when its values are in nondecreasing order. An
+empty or one-element slice is sorted.
+sorted is a boolean. The answers call it the flag.
+iff means if and only if: the claims on its two sides have
+the same truth value.
+X implies Y is false only when X is true and Y is false.
+So it is true whenever X is false.
+{{ i = 1 and sorted = true }}
+{{ Inv: I }}
+while (i < n) {
+if (a[i] < a[i - 1]) {
+sorted = false;
+}
+i = i + 1;
+}
+{{ sorted iff a is sorted }}
+Each row was a candidate invariant I.
+Lecture 8's rule for a while loop asks three checks of I.
+Below, P is the claim above Inv, c is the condition i < n, and Q is the claim after the loop.
+Check (1): P implies I.
+Check (2): {{ I and c }} body {{ I }} is valid. That is,
+if a pass begins with I and c both true, then I is true
+again after the body.
+Check (3): I and not c implies Q.
+Every check may use the stated array shapes and the unchanged
+inputs, such as n as the length of a. Only check (1) may use
+P. Checks (2) and (3) start from any state in which their claims
+are true, even one the loop never reaches.
+For each candidate, say which checks pass.
+2. (Circle 4b, Square 4a)
+{{ 1 <= i <= n and not sorted and a[0..i] is not sorted }}
+Answer
+Check (1) fails. P says sorted = true, and the candidate
+says not sorted.
+Check (2) passes. The body ends with i = i + 1.
+Using backward reasoning, we get the weakest precondition
+1 <= i+1 <= n and not sorted and a[0..i+1] is not sorted.
+Now, start from any state in which the candidate and i < n are
+true. 1 <= i and i < n give 1 <= i + 1 <= n.
+The flag is false at the start and stays false.
+The prefix a[0..i] is unsorted, so it has two adjacent values
+out of order. The longer prefix a[0..i+1] keeps that pair, so it
+is unsorted too.
+Check (3) passes. The candidate gives 1 <= i <= n. If the loop condition
+i < n is false, then i = n. So the candidate's unsorted prefix is the
+whole array, a[0..n]. The flag is false too. Both sides of
+sorted iff a is sorted are false, so the claim is true.
+This candidate cannot serve as the invariant since it fails
+check (1), but it does pass the other two checks.
+3. (Circle 4f, Square 4e)
+{{ 1 <= i <= n and (sorted iff a is sorted) }}
+Answer
+Check (1) fails. The sorted flag is true initially even when the array is
+unsorted. A counterexample:
+n = 2, a = [1, 0], i = 1, sorted = true
+P is true of this state, while the candidate is false.
+Check (2) passes. Start from any state in which the candidate
+and i < n are true. The body does not change the array, so
+consider the two cases for the array:
+If the array is sorted, the candidate says the flag is true. Every
+adjacent pair is in order, so the test a[i] < a[i - 1] is
+false, and the flag stays true.
+If the array is unsorted, the candidate says the flag is false.
+The body never sets it back to true.
+Either way, the flag still agrees with the sortedness of the array. The bounds are
+true again as well: 1 <= i and i < n give 1 <= i + 1 <= n.
+Check (3) passes. The candidate includes Q itself, so
+I and not c implies it.
+4. (Circle 4c, Square 4d)
+{{ 1 <= i <= n and (sorted implies a[0..i] is sorted) }}
+Answer
+Check (1) passes. P says i = 1. Since 0 < n, that gives
+1 <= i <= n. P also says the flag is true. The one-element
+prefix a[0..1] is sorted, so the implication is true.
+Check (2) passes. After the body, i is one larger, so the
+candidate then speaks of the longer prefix a[0..i+1]. The
+implication's left side is the flag, so only a true flag after the
+body needs an argument:
+The body never sets the flag to true, so the flag was true before
+the body.
+The body sets the flag to false when a[i] < a[i - 1]. The flag
+is still true, so that pair is in order.
+Since the flag was true before, the candidate says the old prefix
+a[0..i] was sorted.
+With the pair in order, the longer prefix a[0..i+1] is sorted
+too.
+The bounds are true again as well: 1 <= i and i < n give
+1 <= i + 1 <= n.
+Check (3) fails. Q is an iff, and the candidate gives only
+one direction of it: a true flag means a sorted array. It allows a
+false flag on a sorted array. A counterexample:
+n = 1, a = [0], i = 1, sorted = false
+The candidate is true of this state, since the implication's
+left side, the flag, is false.
+i < n is false.
+Q is false, since the array is sorted and the flag is false.
+5. (Circle 4e, Square 4f)
+{{ 1 <= i <= n and (a[0..i] is sorted implies sorted) }}
+Answer
+Check (1) passes. P says i = 1. Since 0 < n, that gives
+1 <= i <= n. The one-element prefix a[0..1] is sorted. P
+says the flag is true, so the implication is true.
+Check (2) passes. After the body, i is one larger, so the
+candidate then speaks of the longer prefix a[0..i+1]. If that
+prefix is unsorted, the implication's left side is false, so the
+implication is true. If it is sorted:
+The old prefix a[0..i] is sorted too, and the new pair
+a[i - 1], a[i] is in order.
+Since the old prefix was sorted, the candidate says the flag was
+true before the body.
+With the new pair in order, the body leaves the flag true.
+The bounds are true again as well: 1 <= i and i < n give
+1 <= i + 1 <= n.
+Check (3) fails. This candidate gives the other direction of
+the iff: a sorted array means a true flag. It allows a true flag
+on an unsorted array. A counterexample:
+n = 2, a = [0, -1], i = 2, sorted = true
+The candidate is true of this state, since the implication's
+left side is false: the prefix a[0..2] is unsorted.
+i < n is false.
+Q is false, since the flag is true and the array is not sorted.
+Test coverage
+The exam's Q8 gave this method:
+/**
+* @requires 0 <= n
+* @return the number of nonzero digits in n written in base 10
+*/
+static int digits(int n) {
+int d = 0;
+while (true) {
+if (n % 10 != 0) {
+d = d + 1;
+}
+n = n / 10;
+if (n == 0) {
+break;
+}
+}
+return d;
+}
+A break; statement exits the enclosing loop. For nonnegative
+integers, / drops the remainder and % gives the remainder:
+105 / 10 is 10 and 105 % 10 is 5.
+Each row was a test suite, one test per call. Lecture 5 defines the
+three measures by what an allowed input can reach:
+statement coverage: every statement that
+some allowed input reaches is run by some test;
+branch coverage: every branch that some
+allowed input takes is run by some test;
+loop coverage: for every loop, some test runs
+its body zero times, some once, and some more than once,
+counting only the counts that some allowed input reaches.
+digits has two if statements, and each has two branches.
+Neither has an else, so its false branch is empty and implicit.
+The loop's condition is true, so no input can cover the case
+where the body is run zero times. In this case, we can achieve loop
+coverage by just covering the cases where the loop is run once and more than once.
+For each suite, say whether it has each kind of coverage.
+6. (Circle 8a, Square 8b) digits(0) digits(5) digits(9)
+Answer
+Statement coverage: yes. The calls on 5 and 9 run the increment
+d = d + 1. Every call runs the division, the break, and the
+return. So every statement runs.
+Branch coverage: no. The first if takes both branches: false
+on 0, true on 5 and 9. But every input in this suite has one
+digit, so n / 10 is 0 on the first pass, and every call breaks.
+The second if never takes its false branch. An allowed input
+takes it, such as 10, so the suite misses a branch.
+Loop coverage: no. Every call runs the body once, the call on
+0 included. No call runs it more than once, although 10 would. (No
+input runs it zero times: the loop's condition is true, and the
+break comes at the end of the body.)
+This suite runs every statement and still misses a branch. The
+missed branch is empty, so it only affects branch coverage and not
+statement coverage.
+7. (Circle 8c, Square 8d) digits(7) digits(22)
+digits(111)
+Answer
+Statement coverage: yes. Every call meets a nonzero digit, so
+the increment runs. Every call also reaches the division, the
+break, and the return.
+Branch coverage: no. This time, the suite misses a branch of
+the first if. Every digit the suite examines is nonzero, so the
+test n % 10 != 0 is never false. An allowed input such as 0 or 10
+triggers the false branch.
+Loop coverage: yes. The body runs once on 7, twice on 22, and
+three times on 111. We do not need to cover the case of zero times,
+since no allowed input gives it.
+The exam's Q1 asked about the relationship between
+branch coverage and statement coverage.
+8. (Circle 1f, Square 1f) True or false? Every test suite
+that achieves branch coverage of a method also achieves statement
+coverage of that method.
+Answer
+True. Q1's instructions said,
+"Use the course notes' terminology and coverage conventions."
+According to Lecture 5's When to stop,
+"the tests that give it branch coverage give it statement coverage."
+One may think a loop looks like an exception to this claim.
+Consider a program that contains some if statements and some loops
+and a test suite that runs both sides of every if,
+but never runs a loop's body.
+One may argue that this test suite achieves branch coverage, but not
+statement coverage.
+However, it actually does not achieve branch coverage
+because a loop's condition has two branches too (i.e., when the loop condition is true and when it is false). Lecture 5's Loop coverage counts them toward branch
+coverage. Thus, a suite with branch coverage must run every loop body
+that some allowed input reaches.
+The converse is false. The suites in exercises 6 and 7 above run every
+statement and still miss branch coverage.
+Exceptions and subtypes
+The next two rows are about exceptions, one from Q1 and one from
+Q6.
+9. (Circle 1c, Square 1c) True or false? Every subclass of
+Java's Exception class is a checked exception.
+Answer
+False. RuntimeException is a subclass of Exception, and
+every subclass of RuntimeException is unchecked.
+A checked exception extends Exception but not RuntimeException.
+A method that may throw a checked exception must declare it in a
+throws clause, and every client has to catch it or declare it in
+turn. An unchecked exception has no such requirement.
+Concretely, in Java, integer division by zero throws ArithmeticException,
+which is a subclass of Exception (and RuntimeException).
+However, it is not a checked exception (in the sense that a method that does
+division does not need to declare that it throws ArithmeticException).
+The rest of this section comes from the exam's Q6. Every
+declaration with extends there is legal Java. The question is
+whether each one is a behavioral subtype of its superclass. According to
+Lecture 14's A behavioral subtype keeps every promise,
+the subclass's specifications must keep every promise
+the superclass makes.
+The question uses the following setup:
+The comparison covers public methods and class-wide promises
+(e.g., ones in a class's comment).
+Inherited methods keep the specifications they have in the
+superclass.
+Every method leaves the abstract state it does not mention
+unchanged.
+getServings_0 and getNoodles_0 mean the counts at the
+method's entry.
+Here is the superclass for the next row and an exception the row
+uses:
+public class TooHotException extends RuntimeException {}
+public class CreamySoup {
+/** @return a new, non-null list of ingredients, oldest first */
+public List<String> getIngredients() { ... }
+/** @param item the ingredient; must be non-null
+* @modifies this
+* @effects appends item to the ingredients
+*/
+public void addIngredient(String item) { ... }
+/** @requires 0 < getServings()
+* @modifies this
+* @effects getServings() = getServings_0 - 1
+*/
+public void eat() { ... }
+/** @return the number of servings */
+public int getServings() { ... }
+}
+10. (Circle 6f, Square 6e) Is BroccoliCheddar a behavioral
+subtype of CreamySoup?
+public class BroccoliCheddar extends CreamySoup {
+/** @requires 0 < getServings()
+* @modifies this
+* @effects if not just served, decreases servings by 1;
+* otherwise leaves this unchanged
+* @throws TooHotException if this soup was just served
+*/
+public void eat() throws TooHotException { ... }
+}
+Answer
+No. Take a BroccoliCheddar with 1 serving that was just
+served, and call eat:
+The precondition 0 < getServings() is true, so both
+specifications allow the call.
+In CreamySoup, eat has no @throws. On a call its
+precondition allows, it promises to return normally. Here it
+promises a return that leaves 0 servings.
+In BroccoliCheddar, eat instead asks for a TooHotException,
+and leaves 1 serving.
+On that call the subclass does not keep the superclass's promise.
+So BroccoliCheddar is not a behavioral subtype.
+This Java subclass still compiles because TooHotException is an unchecked
+exception. In fact, javac checks nothing about an unchecked exception.
+Rather, javac only checks the compatibility of things like return types or
+a checked exception's throws clause. Whether a class is a
+behavioral subtype depends on the rest of the specifications (e.g., those in the
+Javadoc).
+The last row of this section has a different superclass. Here is
+that superclass and the exception it uses:
+public class SpoiledSoupException extends Exception {}
+public class NoodleSoup {
+/** @return a new, non-null list of ingredients, oldest first,
+* when the soup is not spoiled
+* @throws SpoiledSoupException if the soup is spoiled
+*/
+public List<String> getIngredients()
+throws SpoiledSoupException { ... }
+/** @param noodles the number to eat
+* @requires 0 < noodles and noodles <= getNoodles()
+* @modifies this
+* @effects getNoodles() = getNoodles_0 - noodles
+*/
+public void slurp(int noodles) { ... }
+/** @return the number of noodles */
+public int getNoodles() { ... }
+}
+A NoodleSoup may be fresh or spoiled. ArrayList<String> is a
+behavioral subtype of List<String>.
+11. (Circle 6a, Square 6b) Is Pho a behavioral subtype of
+NoodleSoup?
+/** A noodle soup that never spoils. */
+public class Pho extends NoodleSoup {
+/** @return a new, non-null ArrayList of ingredients,
+* oldest first
+*/
+public ArrayList<String> getIngredients() { ... }
+}
+Answer
+Yes. Consider the specification of Pho given in the class comment:
+a Pho never spoils. NoodleSoup allows a soup to spoil, but it does not promise
+that any soup will. So never spoiling, by itself, does not violate the specification
+of NoodleSoup.
+Next we consider individual methods. Consider the calls of getIngredients on
+a Pho, which are all calls on a fresh soup.
+NoodleSoup promises SpoiledSoupException only when the soup
+is spoiled. A Pho is never spoiled, so that case never arises.
+On a fresh soup, NoodleSoup promises a new, non-null list of
+ingredients, oldest first. Pho promises a new, non-null
+ArrayList of them, oldest first. Every ArrayList<String> is a
+List<String>, so the promise is kept.
+The other two methods, slurp and getNoodles, are inherited, so
+they keep the specifications they have in NoodleSoup.
+Note that the answer here depends on the class comment. Leaving out the throws
+clause would not, by itself, mean that a Pho never spoils.
+Without the comment, a Pho could be spoiled.
+In that case, Pho's getIngredients() would return a list normally,
+while NoodleSoup still promises that an exception should be thrown,
+so the answer would be no.
+Forward reasoning
+12. (Circle 1b, Square 1a) True or false? For code without
+loops, forward reasoning from a given precondition finds the
+weakest postcondition.
+Answer
+False. Lecture 7's Two directions says what each
+direction finds:
+Forward reasoning finds the strongest claim after the code that
+makes the triple valid: the strongest postcondition of the
+code from the precondition.
+Backward reasoning finds the weakest claim before the code that
+makes the triple valid: the weakest precondition of the code
+for the postcondition.
+The weakest claim of all is true, which says nothing, and it
+makes every triple valid as a postcondition. The strongest claim
+is the one that says the most. The forward rules carry every fact
+along: Lecture 7's rule for an assignment keeps everything the
+claim before the line said, and adds the new value.
+For example, here forward reasoning finds the second claim from
+the first:
+{{ y = 1 }}
+x = y + 1;
+{{ y = 1 and x = y + 1 }}
+The weaker claim {{ 0 < x }} in its place also makes the triple
+valid, but it is not the claim forward reasoning finds.

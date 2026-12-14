@@ -1,0 +1,933 @@
+Source: https://courses.cs.washington.edu/courses/cse331/26au/practice/web/
+
+CSE 331: Web apps practice
+Question 1: Web App Blanks: Party RSVP
+A visitor joins a party's guest list. The page shows the number of
+guests, or the server's error message.
+| index.html
+| 1
+2
+3
+4
+5
+| <input id="name-input" type="text">
+<button id="join-btn">Join</button>
+<p id="message"></p>
+<p id="count"></p>
+<script src="/index.js"></script>
+| index.js
+| 1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+| const nameInput = document.getElementById('name-input');
+const joinBtn = document.getElementById('join-btn');
+const messageEl = document.getElementById('message');
+const countEl = document.getElementById('count');
+async function loadCount() {
+const response = await fetch('/api/count');
+const data = await response.json();
+countEl.textContent = data.count;
+}
+async function join() {
+const name = ____(1)____;
+const response = await fetch('/api/rsvp', {
+method: 'POST',
+body: ____(2)____,
+});
+const data = ____(3)____;
+if (____(4)____) {
+messageEl.textContent = data.message;
+return;
+}
+messageEl.textContent = '';
+countEl.textContent = data.count;
+}
+joinBtn.addEventListener(____(5)____);
+loadCount();
+| PartyServer.java
+| 1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+37
+| // GET /api/count sends {"count": n}, the number of guests
+// POST /api/rsvp field name; adds the guest and sends {"count": n},
+// or an error with a message if the name is missing, empty, or taken
+// parseForm (not shown) turns a body such as "a=1&b=2" into a map.
+// sendJson and sendText (not shown) send a response with a status and a body.
+// guests is the set of names on the list.
+private void handle(HttpExchange exchange) throws IOException {
+String method = exchange.getRequestMethod();
+String path = exchange.getRequestURI().getPath();
+if (____(6)____) {
+handleCount(exchange);
+} else if (method.equals("POST") && path.equals("/api/rsvp")) {
+handleRsvp(exchange);
+} else {
+// Sending index.html and index.js is not shown.
+sendText(exchange, 404, "text/plain", "Not Found");
+}
+}
+private void handleCount(HttpExchange exchange) throws IOException {
+sendJson(exchange, 200, "{\"count\": " + guests.size() + "}");
+}
+private void handleRsvp(HttpExchange exchange) throws IOException {
+String body = ____(7)____;
+Map<String, String> fields = parseForm(body);
+String name = fields.get("name");
+if (____(8)____) {
+sendJson(exchange, ____(9)____, "{\"message\": \"name is required\"}");
+return;
+}
+if (guests.contains(name)) {
+sendJson(exchange, ____(10)____, "{\"message\": \"already on the list\"}");
+return;
+}
+guests.add(name);
+sendJson(exchange, 200, "{\"count\": " + guests.size() + "}");
+}
+Part 1
+For each blank in index.js, write in its box the letter of the snippet
+that goes there. No snippet is used twice, and some are not used.
+response.ok is true for a status from 200 to 299.
+SnippetsA new URLSearchParams({guest: name}) F !response.ok
+B nameInput.value.trim() G nameInput.textContent.trim()
+C response.json() H new URLSearchParams({name: name})
+D 'click', join() I 'click', join
+E response.ok J await response.json()
+|
+|
+| Snippet
+| a. Blank (1)
+|
+| b. Blank (2)
+|
+| c. Blank (3)
+|
+| d. Blank (4)
+|
+| e. Blank (5)
+|
+a. Blank (1)
+Answer
+| Snippet
+| B
+B, nameInput.value.trim().
+What the visitor typed in an input is its value.
+An input's textContent is empty, so the server would get no name.
+See Posting.
+b. Blank (2)
+Answer
+| Snippet
+| H
+H, new URLSearchParams({name: name}).
+The server reads the field name.
+With {guest: name}, the server finds no name.
+See Posting.
+c. Blank (3)
+Answer
+| Snippet
+| J
+J, await response.json().
+response.json() returns a promise.
+Without await, data is that promise, which has neither message
+nor count.
+See What fetch returns.
+d. Blank (4)
+Answer
+| Snippet
+| F
+F, !response.ok.
+This branch shows the error's message, so it runs when the response is
+not ok.
+See Version numbers, which says when response.ok is true.
+e. Blank (5)
+Answer
+| Snippet
+| I
+I, 'click', join.
+The listener is the function itself, for the browser to call on each
+click.
+join() calls join once, right away, and hands the listener what
+that call returns, so a click does nothing.
+See Posting.
+Part 2
+For each blank in PartyServer.java, write in its box the letter of the
+best choice.
+f.
+Blank (6)
+A method.equals("POST") && path.equals("/api/count")
+B method.equals("GET") && path.equals("/count")
+C method.equals("GET") && path.equals("/api/count")
+D method.equals("GET") || path.equals("/api/count")
+Answer
+| Choice
+| C
+C. Both the method and the path must match.
+loadCount sends GET /api/count.
+A takes a POST, and B has the wrong path.
+D uses ||, so any GET would be answered with the count.
+See Asking the server.
+g.
+Blank (7)
+A exchange.getRequestURI().getRawQuery()
+B new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)
+C exchange.getRequestURI().getPath()
+D exchange.getRequestMethod()
+Answer
+| Choice
+| B
+B. A POST's fields are in its body.
+A reads the query string, and this request has none.
+C gives the path, and D the method.
+See Posting.
+h.
+Blank (8)
+A name == null && name.isEmpty()
+B name == null
+C body == null
+D name == null || name.isEmpty()
+Answer
+| Choice
+| D
+D. Either a missing name or an empty one is an error.
+A uses &&: when name is null, calling isEmpty on it throws,
+and an empty name gets through.
+B lets an empty name through, which an empty input sends.
+C is never true, since the body is a string, possibly empty.
+See A request is text.
+i.
+Blank (9)
+A 400
+B 200
+C 404
+D 500
+Answer
+| Choice
+| A
+A, 400: the request was a mistake.
+B says success, so response.ok would be true, and the page would
+read a count that is not there.
+C says that what was asked for does not exist, but the path does.
+D says that the server failed, but the mistake is the request's.
+See A request is text.
+j.
+Blank (10)
+A 500
+B 404
+C 400
+D 200
+Answer
+| Choice
+| C
+C, 400: the request asks to add a name that is already listed.
+A says that the server failed, but the mistake is the request's.
+B says that what was asked for does not exist, but the path does.
+D says success, so response.ok would be true, and the page would
+read a count that is not there.
+See A request is text.
+Question 2: Web App Blanks: Song Likes
+Consider the web app below that lets users "like" songs. There are
+several numbered blanks in the source code. The questions below ask you
+to fill in the blanks to complete the web app.
+| app.js
+| 1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+| // showLikes and showMessage (not shown) display their argument on the page.
+async function like(song) {
+const response = await fetch(____(1)____, {
+method: 'POST',
+body: ____(2)____,
+});
+if (!response.ok) {
+showMessage(response.status);
+return;
+}
+const data = ____(3)____;
+showLikes(____(4)____);
+}
+| SongServer.java
+| 1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+| // POST /api/like field song; adds one like to the song and sends the
+// song's likes, or an error if there is no song
+// parseForm (not shown) turns text such as "a=1&b=2" into a map.
+// sendJson and sendText (not shown) send a response with a status and a body.
+// likes maps each song to its number of likes.
+private void handle(HttpExchange exchange) throws IOException {
+String method = exchange.getRequestMethod();
+String path = exchange.getRequestURI().getPath();
+if (____(5)____) {
+handleLike(exchange);
+} else {
+sendText(exchange, 404, "text/plain", "Not Found");
+}
+}
+private void handleLike(HttpExchange exchange) throws IOException {
+String fieldString = ____(6)____;
+Map<String, String> fields = parseForm(fieldString);
+String song = fields.get("song");
+if (song == null) {
+sendJson(exchange, 400, "{\"message\": \"song is required\"}");
+return;
+}
+likes.put(song, likes.getOrDefault(song, 0) + 1);
+sendJson(exchange, 200, ____(7)____);
+}
+Part 1
+For each numbered blank in app.js, choose the letter of the best
+choice for that blank.
+a.
+Blank (1)
+A '/like'
+B '/api/like'
+C '/api/likes'
+D '/'
+Answer
+| Choice
+| B
+B, '/api/like'.
+The comment atop SongServer.java says POST /api/like.
+handle answers any other path with 404.
+See A request is text.
+b.
+Blank (2)
+A 'song=' + song
+B JSON.stringify({song: song})
+C new URLSearchParams({song: song})
+D {song: song}
+Answer
+| Choice
+| C
+C, new URLSearchParams({song: song}).
+parseForm reads the body as a form sends it: name=value pairs
+joined by &, each value encoded. A URLSearchParams is sent in
+that encoding.
+A joins the strings but encodes nothing. For Rain & Shine the
+body is song=Rain & Shine, which parseForm splits at the &, so
+the like goes to another song.
+B sends JSON, not a form, so the server finds no field song and
+answers 400.
+D is an object, not a form. fetch sends it as the text
+[object Object], and the server answers 400.
+See GET asks, POST changes, for a form's encoding, and
+Posting.
+c.
+Blank (3)
+A response.json()
+B JSON.parse(response)
+C await response.text()
+D await response.json()
+Answer
+| Choice
+| D
+D, await response.json().
+Reading the body is slow, so response.json() returns a promise,
+and await gives the object the body holds.
+A, without await, makes data that promise, which has no field
+likes.
+B parses the response itself, not its body, and JSON.parse
+throws.
+C reads the body as a string, {"likes": 1}, and a string has no
+field likes.
+See What fetch returns.
+d.
+Blank (4)
+A data.likes
+B data.song
+C data
+D response.likes
+Answer
+| Choice
+| A
+A, data.likes.
+The server sends {"likes": ...}, and data is that object.
+B: the object has no field song.
+C is the whole object, not a number.
+D: the likes are in the body, and the response has no field
+likes.
+See Posting.
+Part 2
+For each numbered blank in SongServer.java, choose the letter of the
+best choice for that blank.
+e.
+Blank (5)
+A method.equals("GET") && path.equals("/api/like")
+B method.equals("POST") && path.equals("/api/like")
+C method == "POST" && path.equals("/api/like")
+D path.equals("/api/like")
+Answer
+| Choice
+| B
+B. Both the method and the path must match, compared with
+equals.
+A takes a GET, but a like changes the likes, so it is a POST, as
+app.js sends it.
+C compares with ==, which asks whether the two are the same
+object. The method the server reads from the request is a different
+String object from the literal "POST", so no like is ever taken.
+D checks only the path, so a GET of /api/like, such as a link
+or a reload, reaches handleLike too.
+See GET asks, POST changes, and Lecture 16's
+The same queue twice.
+f.
+Blank (6)
+A exchange.getRequestURI().getRawQuery()
+B exchange.getRequestHeaders().getFirst("Content-Type")
+C exchange.getRequestHeaders().getFirst("song")
+D new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)
+Answer
+| Choice
+| D
+D. A POST's fields are in its body.
+A reads the query string, where a GET's fields go. This request
+has none, so parseForm gets null, not the song.
+B reads the Content-Type header, which names the body's
+encoding but is not the body. The server finds no song and answers
+400.
+C reads a header named song, and the request has none: a
+form's fields are in the body, after the headers.
+See GET asks, POST changes.
+g.
+Blank (7)
+A "{\"likes\": " + likes.get(song) + "}"
+B "{\"likes\": " + likes.size() + "}"
+C "{\"likes\": 1}"
+D "{\"message\": \"liked\"}"
+Answer
+| Choice
+| A
+A. The page shows what the server answers, so the answer must hold
+this song's count, after this like.
+B is how many songs have any likes, not this song's likes: the
+second song liked shows 2.
+C is right only for a song's first like: a second like of the same
+song still shows 1.
+D sends no count, so data.likes is undefined and the page has
+no number to show.
+See Posting, and Lecture 15's
+The page is a drawing of the data.
+Question 3: Debugging a Web App: Poll Votes
+This web app counts the votes in a poll. The Java code is correct.
+Code that is not shown is also correct. response.ok is true for a
+status from 200 to 299.
+| PollServer.java
+| 1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+| // POST /api/vote field option; adds one vote to the option and sends its votes
+// parseForm (not shown) turns a body such as "a=1&b=2" into a map.
+// sendJson (not shown) sends a response with a status and a JSON body.
+private void handleVote(HttpExchange exchange) throws IOException {
+String body = new String(
+exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+Map<String, String> fields = parseForm(body);
+String option = fields.get("option");
+if (option == null) {
+sendJson(exchange, 400, "{\"message\": \"option is required\"}");
+return;
+}
+votes.put(option, votes.getOrDefault(option, 0) + 1);
+sendJson(exchange, 200, "{\"votes\": " + votes.get(option) + "}");
+}
+| app.js
+| 1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+| // showVotes and showMessage (not shown) display their argument on the page.
+async function vote(option) {
+const response = await fetch('/vote', {
+method: 'POST',
+body: new URLSearchParams({choice: option}),
+});
+if (!response.ok) {
+showMessage(response.status);
+return;
+}
+const data = response.json();
+showVotes(data.votes);
+}
+The Network tab shows these two requests: the first from
+vote('tea'), and the second sent without app.js.
+NetworkRequest Payload Status Response
+POST /vote choice=tea 404 Not Found
+POST /api/vote choice=tea 400 {"message": "option is required"}
+A line of app.js has a bug if it must change for vote to show
+the option's votes. Changing only the buggy lines is enough. Where a
+fault could be fixed on either of two lines, the bug is on the earlier
+one. For each line, write in its box:
+Y if the line has a bug
+N if it does not
+|
+|
+| Bug?
+| a. app.js, line 3: const response = await fetch('/vote', {
+|
+| b. app.js, line 4: method: 'POST',
+|
+| c. app.js, line 5: body: new URLSearchParams({choice: option}),
+|
+| d. app.js, line 7: if (!response.ok) {
+|
+| e. app.js, line 11: const data = response.json();
+|
+| f. app.js, line 12: showVotes(data.votes);
+|
+a. app.js, line 3: const response = await fetch('/vote', {
+Answer
+| Bug?
+| Y
+Bug. The path is wrong.
+The server's path is /api/vote.
+This line asks for /vote, and the first request gets 404.
+The fix is fetch('/api/vote', {.
+See A request is text.
+b. app.js, line 4: method: 'POST',
+Answer
+| Bug?
+| N
+No bug. The method is the right one.
+The comment atop PollServer.java says POST /api/vote.
+A vote changes what the server holds, so it is a POST.
+See Posting.
+c. app.js, line 5: body: new URLSearchParams({choice: option}),
+Answer
+| Bug?
+| Y
+Bug. The field has the wrong name.
+The server reads the field option. This line sends choice.
+The server finds no option and answers 400, as the second request
+shows.
+The fix is body: new URLSearchParams({option: option}),.
+See Posting.
+d. app.js, line 7: if (!response.ok) {
+Answer
+| Bug?
+| N
+No bug. The check is the right one.
+response.ok is false for statuses such as 400 and 404.
+On those, the function shows the status and does not read the votes.
+See Version numbers, which says when response.ok is true.
+e. app.js, line 11: const data = response.json();
+Answer
+| Bug?
+| Y
+Bug. The await is missing.
+response.json() returns a promise.
+Without await, data is that promise, which has no field votes.
+The fix is const data = await response.json();.
+See What fetch returns.
+f. app.js, line 12: showVotes(data.votes);
+Answer
+| Bug?
+| N
+No bug. The response's field is votes.
+handleVote sends {"votes": ...}.
+Once data holds the parsed body, data.votes is the number.
+See Posting.
+Question 4: Debugging a Web App: Grocery Counts
+This web app keeps how many of each item to buy. Only some of its code
+is shown; the rest is correct.
+| app.js
+| 1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+| // showCount and showMessage (not shown) display their argument on the page.
+async function getCount(item) {
+const response = await fetch('/api/count?name=' + encodeURIComponent(item));
+if (!response.ok) {
+showMessage(response.status);
+return;
+}
+const data = await response.json();
+showCount(data.total);
+}
+async function addItem(item) {
+const response = await fetch('/api/items', {
+method: 'POST',
+body: new URLSearchParams({item: item}),
+});
+if (!response.ok) {
+showMessage(response.status);
+return;
+}
+const data = await response.json();
+showCount(data.count);
+}
+| ListServer.java
+| 1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+12
+13
+14
+15
+16
+17
+18
+19
+20
+21
+22
+23
+24
+25
+26
+27
+28
+29
+30
+31
+32
+33
+34
+35
+36
+37
+38
+| // GET /api/count query parameter item; sends the item's count n as {"count": n}
+// POST /api/add field item in the body; adds one to its count, sends it the same way
+// getRawQuery() gives the part of the URL after the ?, or null if there is none.
+// parseForm (not shown) turns "a=1&b=2" into a map; given null, an empty map.
+// sendJson and sendText (not shown) send a response with a status and a body.
+private void handle(HttpExchange exchange) throws IOException {
+String method = exchange.getRequestMethod();
+String path = exchange.getRequestURI().getPath();
+if (method.equals("GET") && path.equals("/api/count")) {
+handleCount(exchange);
+} else if (method.equals("POST") && path.equals("/api/add")) {
+handleAdd(exchange);
+} else {
+sendText(exchange, 404, "text/plain", "Not Found");
+}
+}
+private void handleCount(HttpExchange exchange) throws IOException {
+String query = exchange.getRequestURI().getRawQuery();
+String item = parseForm(query).get("item");
+if (item == null) {
+sendJson(exchange, 400, "{\"message\": \"item is required\"}");
+return;
+}
+int count = counts.getOrDefault(item, 0);
+sendJson(exchange, 200, "{\"count\": " + count + "}");
+}
+private void handleAdd(HttpExchange exchange) throws IOException {
+String fields = exchange.getRequestURI().getRawQuery();
+String item = parseForm(fields).get("item");
+if (item == null) {
+sendJson(exchange, 200, "{\"message\": \"item is required\"}");
+return;
+}
+counts.put(item, counts.getOrDefault(item, 0) + 1);
+sendJson(exchange, 200, "{\"count\": " + counts.get(item) + "}");
+}
+Part 1
+The Network tab shows these three requests: the first from
+getCount('milk'), the second from addItem('eggs'), and the third
+sent without app.js. response.ok is true for a status from 200 to
+299.
+NetworkRequest Payload Status Response
+GET /api/count?name=milk (none) 400 {"message": "item is required"}
+POST /api/items item=eggs 404 Not Found
+POST /api/add item=eggs 200 {"message": "item is required"}
+A line has a bug if it must change for the app to work as the
+comments atop ListServer.java say. When item is missing from either
+of those two requests, the status must be 400. Changing only the buggy
+lines is enough. Where a fault could be fixed on either of two lines,
+the bug is on the earlier one. For each line, write in its box:
+Y if the line has a bug
+N if it does not
+|
+|
+| Bug?
+| a. app.js, line 3
+|
+| b. app.js, line 9
+|
+| c. app.js, line 13
+|
+| d. app.js, line 15
+|
+| e. app.js, line 17
+|
+| f. ListServer.java, line 11
+|
+| g. ListServer.java, line 19
+|
+| h. ListServer.java, line 30
+|
+| i. ListServer.java, line 33
+|
+a. app.js, line 3
+Answer
+| Bug?
+| Y
+Bug. The query field has the wrong name.
+The comment atop ListServer.java names the parameter item,
+and handleCount reads item. This line sends name.
+The server finds no item and answers 400, as the first request
+shows.
+The fix is '/api/count?item='.
+See A request is text.
+b. app.js, line 9
+Answer
+| Bug?
+| Y
+Bug. The response has no field total.
+The comments atop ListServer.java ask for {"count": n}, and
+handleCount sends that.
+data.total is undefined, even when the status is 200.
+The fix is showCount(data.count);.
+See What fetch returns.
+c. app.js, line 13
+Answer
+| Bug?
+| Y
+Bug. The path is wrong.
+The server's path is /api/add.
+The server has no route for /api/items, so it answers 404, as the
+second request shows.
+The fix is fetch('/api/add', {.
+See A request is text.
+d. app.js, line 15
+Answer
+| Bug?
+| N
+No bug. The field goes in the body, under the name item.
+A POST sends its fields in the body.
+The second request's payload is item=eggs.
+See Posting.
+e. app.js, line 17
+Answer
+| Bug?
+| N
+No bug. response.ok is false for statuses such as 400 and 404.
+On those, the function shows the status and does not read a count.
+The line relies on the server to send an error status for an error.
+See Version numbers, which says when response.ok is true.
+f. ListServer.java, line 11
+Answer
+| Bug?
+| N
+No bug. The method and path are the right ones, POST /api/add.
+The 404 in the second request comes from the path the frontend asks
+for, not from this one.
+See GET asks, POST changes.
+g. ListServer.java, line 19
+Answer
+| Bug?
+| N
+No bug. A GET's field arrives in the query string.
+A GET has no body, so its parameter item is in the query string.
+See GET asks, POST changes.
+h. ListServer.java, line 30
+Answer
+| Bug?
+| Y
+Bug. The POST's field is in the body, not the query string.
+POST /api/add has no query string, so fields is null.
+The server then finds no item, even though the payload is
+item=eggs: the third request.
+The fix is to read the body:
+new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8).
+See GET asks, POST changes.
+i. ListServer.java, line 33
+Answer
+| Bug?
+| Y
+Bug. An error is sent with status 200.
+The question asks for status 400 when item is missing, as
+handleCount sends.
+With 200, response.ok is true, so a page that sent such a request
+would go on to read a count that is not there.
+The third request shows an error message with status 200.
+The fix is sendJson(exchange, 400, ...).
+See Version numbers, which says when response.ok is true.
+Part 2
+Now each request below is sent to the server as printed, with no
+bugs fixed. For each, write in its box the status of the response:
+200, 400, or 404.
+|
+|
+| Status
+| j. GET /api/count?item=bread
+|
+| k. GET /api/count
+|
+| l. GET /api/total?item=milk
+|
+| m. POST /api/add, with an empty body
+|
+j. GET /api/count?item=bread
+Answer
+| Status
+| 200
+200.
+The path has a route, and the query string holds item.
+The response is bread's count. Even a count of 0 is not an error.
+See A request is text.
+k. GET /api/count
+Answer
+| Status
+| 400
+400.
+The path has a route, but there is no query string, so there is no
+item.
+handleCount sends 400.
+See A request is text.
+l. GET /api/total?item=milk
+Answer
+| Status
+| 404
+404.
+The server has no route for /api/total, so neither handler runs.
+See A request is text.
+m. POST /api/add, with an empty body
+Answer
+| Status
+| 200
+200.
+There is no query string, so handleAdd finds no item.
+As printed, it sends its error message with status 200, though this
+is an error.
+See A request is text.

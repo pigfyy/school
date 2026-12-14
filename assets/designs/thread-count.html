@@ -1,0 +1,588 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Counting threads, drawn</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --ink: #161616; --ink-soft: #4a4a46; --ink-faint: #8d8b84;
+  --paper: #f3f1ea; --surface: #fbfaf6; --line: #161616; --line-strong: #b9b6ab; --rule: #dcd9cf;
+  --hi: #f5c84b; --hi-tint: #fbedb8;
+  --s1: #2f64b0; --s1-tint: #e3ebf7; --s2: #d4612a; --s2-tint: #fbe7dc; --s3: #23805f; --s3-tint: #dcf0e6;
+  --right: #23804a; --right-tint: #dff1e5; --wrong: #c8372d; --wrong-tint: #f8e1dd;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.55 var(--mono); -webkit-font-smoothing: antialiased; }
+
+.top { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; padding: .7rem max(16px, calc((100vw - 980px) / 2)); background: rgba(243, 241, 234, .92); backdrop-filter: blur(6px); border-bottom: 1.5px solid var(--line); }
+.top b { font-weight: 800; letter-spacing: .02em; }
+.top .sub { color: var(--ink-faint); font-size: .8rem; }
+.top label { margin-left: auto; display: inline-flex; align-items: center; gap: .45rem; font-size: .82rem; font-weight: 600; cursor: pointer; user-select: none; }
+.top input { appearance: none; width: 2.1rem; height: 1.15rem; border: 1.5px solid var(--line); border-radius: 999px; position: relative; background: var(--surface); cursor: pointer; margin: 0; }
+.top input::after { content: ""; position: absolute; top: 2px; left: 2px; width: .7rem; height: .7rem; border-radius: 50%; background: var(--ink); transition: transform .2s; }
+.top input:checked { background: var(--hi); }
+.top input:checked::after { transform: translateX(.92rem); }
+
+main { max-width: 980px; margin: 0 auto; padding: 0 16px 6rem; }
+.intro { padding: 3.2rem 0 1.4rem; }
+.intro .kick { font-size: .75rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--ink-soft); }
+.intro h1 { font-size: clamp(1.7rem, 5vw, 2.7rem); line-height: 1.1; margin: .4rem 0 .9rem; font-weight: 800; letter-spacing: -.02em; }
+.intro h1 mark { background: linear-gradient(transparent 55%, var(--hi) 55%); color: inherit; padding: 0 .1em; }
+.intro p { max-width: 64ch; color: var(--ink-soft); margin: .4rem 0; }
+.intro kbd { font: 600 .78rem var(--mono); border: 1.5px solid var(--line); border-bottom-width: 3px; border-radius: 4px; padding: 0 .35rem; background: var(--surface); }
+.problem { margin: 1.2rem 0 0; background: #1b1830; color: #e9e6f5; padding: 1rem 1.2rem; font-size: .85rem; line-height: 1.6; overflow-x: auto; }
+.problem .k { color: #c9a7ff; } .problem .c { color: #8fd3c4; } .problem .m { color: #8d89a8; font-style: italic; }
+
+.part { margin: 3.2rem 0 .6rem; display: flex; align-items: baseline; gap: .8rem; flex-wrap: wrap; border-bottom: 1.5px solid var(--line); padding-bottom: .5rem; }
+.part h2 { margin: 0; font-size: 1.05rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.part span { color: var(--ink-faint); font-size: .8rem; }
+
+section.page { padding: 1.6rem 0 .4rem; scroll-margin-top: 4.5rem; }
+section.page > h3 { font-size: .78rem; letter-spacing: .1em; text-transform: uppercase; color: var(--ink-faint); margin: 0 0 .6rem; font-weight: 700; }
+
+.anim { background: var(--surface); border: 1.5px solid var(--line); padding: 1.3rem 1.4rem 1rem; transition: box-shadow .3s, opacity .3s; opacity: .55; }
+section.live .anim { opacity: 1; box-shadow: 6px 6px 0 var(--line); }
+.anim-head { display: flex; align-items: center; gap: .6rem; margin-bottom: .9rem; flex-wrap: wrap; }
+.anim-head .n { background: var(--hi); font-weight: 800; font-size: .72rem; padding: .12rem .38rem; border: 1.5px solid var(--line); }
+.anim-head .t { font-weight: 800; font-size: .92rem; letter-spacing: .05em; text-transform: uppercase; border-bottom: 2px solid var(--line); padding-bottom: .1rem; }
+.anim-head .count { margin-left: auto; display: flex; gap: .5rem; }
+.tally { border: 1.5px solid var(--line); padding: .15rem .5rem; font-size: .78rem; font-weight: 700; background: var(--surface); white-space: nowrap; }
+.tally b { font-size: 1rem; }
+.tally.hot { background: var(--hi); }
+.tally.idle { background: var(--paper); color: var(--ink-soft); }
+.say { font-size: .9rem; line-height: 1.6; margin: 0 0 .8rem; max-width: 76ch; min-height: 3.2em; }
+.say.pop { animation: in .35s ease-out; }
+.say code, .punch code, .legend code { background: var(--hi-tint); padding: 0 .25rem; font-size: .92em; }
+.punch { margin-top: .8rem; display: none; }
+.punch.on { display: block; animation: in .4s ease-out; }
+.punch .big { font-size: 1.1rem; font-weight: 800; line-height: 1.5; }
+.punch .big span { background: var(--hi); padding: .05rem .35rem; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.punch .small { margin-top: .4rem; font-size: .84rem; color: var(--ink-soft); }
+@keyframes in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
+
+.anim-bar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; margin-top: 1rem; padding-top: .8rem; border-top: 1.5px dashed var(--rule); }
+.btn { font: 700 .8rem var(--mono); padding: .42rem .8rem; border: 1.5px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; border-radius: 0; }
+.btn:hover:not(:disabled) { background: var(--hi-tint); }
+.btn.primary { background: var(--ink); color: var(--paper); }
+.btn.primary:hover:not(:disabled) { background: #333; }
+.btn:disabled { opacity: .35; cursor: default; }
+.dots { display: inline-flex; gap: .3rem; flex-wrap: wrap; }
+.dot { width: .8rem; height: .8rem; padding: 0; border: 1.5px solid var(--line); background: var(--surface); cursor: pointer; border-radius: 0; }
+.dot.done { background: var(--rule); }
+.dot[aria-current="true"] { background: var(--hi); }
+input.scrub { flex: 1 1 8rem; min-width: 6rem; height: 1.6rem; margin: 0; background: transparent; cursor: pointer; appearance: none; -webkit-appearance: none; }
+input.scrub::-webkit-slider-runnable-track { height: 4px; background: linear-gradient(90deg, var(--ink) var(--at, 0%), var(--rule) var(--at, 0%)); }
+input.scrub::-moz-range-track { height: 4px; background: linear-gradient(90deg, var(--ink) var(--at, 0%), var(--rule) var(--at, 0%)); }
+input.scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 18px; margin-top: -7px; background: var(--hi); border: 1.5px solid var(--ink); border-radius: 0; }
+input.scrub::-moz-range-thumb { width: 12px; height: 16px; background: var(--hi); border: 1.5px solid var(--ink); border-radius: 0; }
+
+/* scene 1: two versions side by side */
+.cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; }
+.ver h4 { margin: 0 0 .5rem; font-size: .8rem; letter-spacing: .06em; text-transform: uppercase; }
+.ver h4 i { font-style: normal; padding: 0 .3rem; border: 1.5px solid var(--line); margin-right: .35rem; }
+.code { background: #161616; color: #a9a69c; font-size: .78rem; line-height: 1.75; padding: .55rem 0; margin: 0 0 .8rem; overflow-x: auto; }
+.code div { padding: 0 .8rem; white-space: pre; transition: background .25s, color .25s; }
+.code div.hl { background: rgba(245, 200, 75, .25); color: #fff; }
+.code .cm { color: #77746c; }
+.code div.hl .cm { color: #d9d4c5; }
+.lanes { display: grid; grid-template-columns: 2.4rem repeat(5, 1fr); gap: 4px; font-size: .7rem; }
+.lanes .lab { font-weight: 800; align-self: center; }
+.lanes .lab.ghost { color: var(--ink-faint); text-decoration: line-through; }
+.cell { min-height: 2.1rem; border: 1.5px solid transparent; display: flex; align-items: center; justify-content: center; text-align: center; padding: 0 .15rem; line-height: 1.15; font-weight: 600; }
+.cell.ctl { border-color: var(--line); background: var(--surface); }
+.cell.work { border-color: var(--s1); background: var(--s1-tint); color: var(--s1); }
+.cell.wait { border-color: var(--line-strong); border-style: dashed; color: var(--ink-faint); background: repeating-linear-gradient(-45deg, transparent 0 5px, #e7e4da 5px 7px); }
+.cell.ok { border-color: var(--right); background: var(--right-tint); color: var(--right); }
+.cell.new { animation: in .35s ease-out; }
+.never { grid-column: 2 / -1; font-size: .7rem; color: var(--ink-faint); align-self: center; padding-left: .3rem; }
+
+/* tree scenes */
+.stage svg { display: block; width: 100%; height: auto; overflow: visible; }
+.stage text { font-family: var(--mono); dominant-baseline: central; text-anchor: middle; }
+.nd rect.box { fill: var(--surface); stroke: var(--ink); stroke-width: 1.5; transition: fill .3s, stroke .3s; }
+.nd text.sz { font-size: 25px; font-weight: 800; fill: var(--ink); }
+.nd text.tag { font-size: 14px; font-weight: 700; fill: var(--ink-soft); }
+.nd .chip rect { stroke: none; }
+.nd .chip text { font-size: 17px; font-weight: 800; fill: #fff; }
+.nd.ghost rect.box { stroke: var(--line-strong); stroke-dasharray: 4 3; fill: transparent; }
+.nd.ghost text { fill: var(--line-strong) !important; }
+.nd.ghost .chip { display: none; }
+.nd.run rect.box { fill: var(--hi-tint); }
+.nd.wait rect.box { fill: url(#hatch); stroke: var(--ink-faint); }
+.nd.wait text.sz { fill: var(--ink-faint); }
+.nd.gave rect.box { fill: var(--paper); stroke: var(--ink-faint); }
+.nd.gave text.sz { fill: var(--ink-faint); }
+.nd.split rect.box { fill: var(--surface); }
+.nd.base rect.box { fill: var(--s1-tint); stroke: var(--s1); stroke-width: 2.5; }
+.nd.base text.sz { fill: var(--s1); }
+.nd.work rect.box { fill: var(--s1-tint); stroke: var(--s1); stroke-width: 2.5; }
+.nd.done rect.box { fill: var(--right-tint); stroke: var(--right); }
+.nd.flash rect.box { stroke-width: 3.5; }
+.ed { stroke: var(--ink); stroke-width: 1.5; fill: none; transition: opacity .3s; }
+.ed.new { stroke-dasharray: 5 4; }
+.ed.same { stroke-width: 5; stroke-linecap: round; }
+.ed.off { opacity: 0; }
+.legend { display: flex; flex-wrap: wrap; gap: .4rem 1.2rem; margin-top: .7rem; font-size: .75rem; color: var(--ink-soft); }
+.legend span { display: inline-flex; align-items: center; gap: .4rem; }
+.sw { width: 1.4rem; height: .9rem; border: 1.5px solid var(--ink); display: inline-block; }
+.sw.run { background: var(--hi-tint); }
+.sw.wait { border-style: dashed; border-color: var(--ink-faint); background: repeating-linear-gradient(-45deg, transparent 0 3px, #d6d2c6 3px 5px); }
+.sw.gave { background: var(--paper); border-color: var(--ink-faint); }
+.sw.work { background: var(--s1-tint); border-color: var(--s1); }
+.sw.done { background: var(--right-tint); border-color: var(--right); }
+.ln { width: 1.6rem; height: 0; border-top: 1.5px dashed var(--ink); display: inline-block; }
+.ln.same { border-top: 5px solid var(--s2); border-radius: 3px; }
+
+/* scene 5: try any size */
+.try { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem 1.4rem; margin-bottom: 1rem; }
+.try label { display: flex; flex-direction: column; gap: .3rem; font-size: .8rem; font-weight: 700; }
+.try label output { font-size: 1.1rem; font-weight: 800; }
+.try input[type=range] { width: 100%; accent-color: var(--ink); }
+.nums { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; margin-bottom: 1rem; }
+.num { border: 1.5px solid var(--line); padding: .5rem .6rem; background: var(--surface); }
+.num .v { font-size: 1.6rem; font-weight: 800; line-height: 1.1; }
+.num .l { font-size: .72rem; color: var(--ink-soft); line-height: 1.3; margin-top: .2rem; }
+.num .f { font-size: .72rem; margin-top: .3rem; font-weight: 700; }
+.num.a { background: var(--hi-tint); }
+.toobig { font-size: .8rem; color: var(--ink-faint); padding: 1rem 0; text-align: center; border: 1.5px dashed var(--rule); }
+
+.rule3 { margin: 0; padding: 0; list-style: none; counter-reset: r; }
+.rule3 li { counter-increment: r; display: grid; grid-template-columns: 2rem 1fr; gap: .6rem; padding: .55rem 0; border-bottom: 1.5px dashed var(--rule); font-size: .88rem; }
+.rule3 li::before { content: counter(r); font-weight: 800; background: var(--hi); border: 1.5px solid var(--line); text-align: center; height: 1.6rem; line-height: 1.5rem; }
+.rule3 li:last-child { border-bottom: 0; }
+
+.end { margin-top: 4rem; padding-top: 1rem; border-top: 1.5px solid var(--line); color: var(--ink-faint); font-size: .8rem; }
+@media (max-width: 700px) {
+  body { font-size: 14px; }
+  .cmp { grid-template-columns: 1fr; }
+  .nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .try { grid-template-columns: 1fr; }
+  .anim { padding: .9rem .75rem .8rem; }
+  section.live .anim { box-shadow: 4px 4px 0 var(--line); }
+  .anim-head .t { font-size: .78rem; }
+  .anim-head .count { margin-left: 0; width: 100%; }
+  .say { font-size: .84rem; }
+  .punch .big { font-size: .98rem; }
+  section.live .anim-bar { position: sticky; bottom: 0; z-index: 5; background: var(--surface); margin: .8rem -.75rem 0; padding: .6rem .75rem; }
+  .top .sub { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation-duration: .01s !important; transition-duration: .01s !important; } }
+</style>
+</head>
+<body>
+<div class="top"><b>COUNTING THREADS, DRAWN</b><span class="sub">CSE 332 · Lecture 18 · practice 2</span><label><input type="checkbox" id="auto"> Autoplay</label></div>
+<main>
+  <div class="intro">
+    <span class="kick">CSE 332 · divide and conquer sum</span>
+    <h1>Same tree, <mark>15 threads or 8</mark>.</h1>
+    <p>The question: the lecture's divide and conquer sum on 16 items, with <code>SEQUENTIAL_CUTOFF = 3</code>. How many base cases? How many threads if every split starts both halves? How many if it starts left and runs right?</p>
+    <p>Press Next (or <kbd>→</kbd>) for the next step, <kbd>←</kbd> to go back, or drag the slider. Turn on Autoplay to watch it like a video.</p>
+    <pre class="problem"><span class="k">if</span> (hi - lo &lt; <span class="c">SEQUENTIAL_CUTOFF</span>)       <span class="m">// under 3 items: base case</span>
+  <span class="k">for</span> (<span class="k">int</span> i = lo; i &lt; hi; i++) ans += arr[i];
+<span class="k">else</span> { <span class="m">/* split at the middle into left and right */</span> }</pre>
+  </div>
+
+  <div class="part"><h2>First · what start and run do</h2><span>one split, close up</span></div>
+  <section class="page"><h3>01 · start() makes a thread, run() doesn't</h3><div class="scene" data-scene="close"></div></section>
+
+  <div class="part"><h2>Then · the whole tree</h2><span>16 items, cutoff 3</span></div>
+  <section class="page"><h3>02 · Split in half until small</h3><div class="scene" data-scene="tree"></div></section>
+  <section class="page"><h3>03 · Every split starts both halves</h3><div class="scene" data-scene="both"></div></section>
+  <section class="page"><h3>04 · Every split starts left, runs right</h3><div class="scene" data-scene="one"></div></section>
+
+  <div class="part"><h2>Last · any size</h2><span>the shortcut</span></div>
+  <section class="page"><h3>05 · Try other sizes</h3><div class="scene" data-scene="try"></div></section>
+
+  <p class="end">Every count here is computed from the same rule as the lecture's code: a range of fewer than CUTOFF items is a base case; otherwise it splits at mid = lo + (hi − lo) / 2.</p>
+</main>
+
+<script>
+(() => {
+const NS = "http://www.w3.org/2000/svg";
+const el = (tag, attrs = {}, kids = []) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) k === "html" ? (e.innerHTML = v) : e.setAttribute(k, v);
+  for (const k of [].concat(kids)) e.append(k);
+  return e;
+};
+const sv = (tag, attrs = {}) => {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
+  return e;
+};
+
+/* ---------- the model: the lecture's split rule ---------- */
+function buildTree(n, cutoff) {
+  const nodes = [];
+  (function make(lo, hi, depth, parent, side) {
+    const id = nodes.length;
+    const node = { id, lo, hi, depth, parent, side, kids: [], leaf: hi - lo < cutoff, thBoth: 0, thOne: 0 };
+    nodes.push(node);
+    if (!node.leaf) {
+      const mid = lo + Math.floor((hi - lo) / 2);
+      node.kids = [make(lo, mid, depth + 1, id, "L"), make(mid, hi, depth + 1, id, "R")];
+    }
+    return id;
+  })(0, n, 0, null, null);
+  const maxDepth = Math.max(...nodes.map(d => d.depth));
+  // number threads level by level, left to right
+  let both = 1, one = 1;
+  nodes[0].thBoth = nodes[0].thOne = 1;
+  for (let d = 0; d < maxDepth; d++) {
+    for (const p of nodes.filter(x => x.depth === d && !x.leaf)) {
+      const [L, R] = p.kids.map(k => nodes[k]);
+      L.thBoth = ++both; R.thBoth = ++both;
+      L.thOne = ++one; R.thOne = p.thOne;
+    }
+  }
+  const leaves = nodes.filter(x => x.leaf).length;
+  return { n, cutoff, nodes, maxDepth, leaves, splits: nodes.length - leaves, both, one };
+}
+
+const PALETTE = ["#161616", "#2f64b0", "#d4612a", "#23805f", "#b8860b", "#7a4fb5", "#1f8a96", "#c8372d"];
+const threadColor = t => PALETTE[(t - 1) % PALETTE.length];
+
+/* ---------- drawing a tree ---------- */
+let hatchMade = false;
+function drawTree(tree, look) {
+  const W = 640, boxW = Math.min(74, W / tree.leaves - 6), boxH = 62, rowH = 92;
+  const svg = sv("svg", { viewBox: `-4 -4 ${W + 8} ${tree.maxDepth * rowH + boxH + 8}`, role: "img" });
+  if (!hatchMade) {
+    hatchMade = true;
+    const defs = sv("defs"), pat = sv("pattern", { id: "hatch", width: 7, height: 7, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
+    pat.append(sv("rect", { width: 7, height: 7, fill: "#f3f1ea" }), sv("line", { x1: 0, y1: 0, x2: 0, y2: 7, stroke: "#d6d2c6", "stroke-width": 3 }));
+    defs.append(pat); svg.append(defs);
+  }
+  const pos = {};
+  let li = 0;
+  const slot = W / tree.leaves;
+  (function place(id) {
+    const nd = tree.nodes[id];
+    if (nd.leaf) pos[id] = { x: (li++ + .5) * slot, y: nd.depth * rowH };
+    else { nd.kids.forEach(place); pos[id] = { x: (pos[nd.kids[0]].x + pos[nd.kids[1]].x) / 2, y: nd.depth * rowH }; }
+  })(0);
+  const edges = sv("g"), boxes = sv("g");
+  svg.append(edges, boxes);
+  const refs = {};
+  for (const nd of tree.nodes) {
+    const p = pos[nd.id];
+    if (nd.parent != null) {
+      const q = pos[nd.parent];
+      const line = sv("line", { class: "ed", x1: q.x, y1: q.y + boxH, x2: p.x, y2: p.y });
+      edges.append(line);
+      refs["e" + nd.id] = line;
+    }
+    const g = sv("g", { class: "nd", transform: `translate(${p.x - boxW / 2},${p.y})` });
+    g.append(sv("rect", { class: "box", width: boxW, height: boxH }));
+    const sz = sv("text", { class: "sz", x: boxW / 2, y: look.chips ? 19 : 22 }); sz.textContent = nd.hi - nd.lo;
+    g.append(sz);
+    const tag = sv("text", { class: "tag", x: boxW / 2, y: 46 }); g.append(tag);
+    const chip = sv("g", { class: "chip", transform: `translate(${boxW / 2 - 24},35)` });
+    const cr = sv("rect", { width: 48, height: 22 }), ct = sv("text", { x: 24, y: 11.5 });
+    chip.append(cr, ct);
+    if (look.chips) { g.append(chip); tag.remove(); }
+    boxes.append(g);
+    refs[nd.id] = { g, tag, cr, ct };
+  }
+  return { svg, refs };
+}
+
+/* ---------- a scene: steps, controls, punchline ---------- */
+const scenes = [];
+function Scene(host, { n, title, steps, render, punch, tallies, body }) {
+  const anim = el("div", { class: "anim" });
+  const head = el("div", { class: "anim-head" }, [el("span", { class: "n" }, n), el("span", { class: "t" }, title)]);
+  const count = el("div", { class: "count" });
+  if (tallies) head.append(count);
+  const say = el("p", { class: "say" });
+  const punchEl = el("div", { class: "punch", html: punch || "" });
+  const back = el("button", { class: "btn" }, "← Back"), next = el("button", { class: "btn primary" }, "Next →");
+  const dots = el("span", { class: "dots" });
+  const scrub = el("input", { class: "scrub", type: "range", min: 0, max: steps.length - 1, value: 0, "aria-label": "step" });
+  steps.forEach((_, i) => { const d = el("button", { class: "dot", "aria-label": `step ${i + 1}` }); d.onclick = () => go(i); dots.append(d); });
+  const bar = el("div", { class: "anim-bar" }, [back, next, dots, scrub]);
+  anim.append(head, say, body, punchEl, bar);
+  host.append(anim);
+  let at = -1;
+  function go(i) {
+    i = Math.max(0, Math.min(steps.length - 1, i));
+    if (i === at) return;
+    at = i;
+    say.innerHTML = steps[i].say;
+    say.classList.remove("pop"); void say.offsetWidth; say.classList.add("pop");
+    render(steps[i], i);
+    if (tallies) count.innerHTML = tallies(steps[i], i);
+    punchEl.classList.toggle("on", !!punch && i === steps.length - 1);
+    back.disabled = i === 0; next.disabled = i === steps.length - 1;
+    [...dots.children].forEach((d, k) => { d.classList.toggle("done", k < i); d.setAttribute("aria-current", k === i); });
+    scrub.value = i; scrub.style.setProperty("--at", steps.length > 1 ? `${100 * i / (steps.length - 1)}%` : "0%");
+  }
+  back.onclick = () => go(at - 1);
+  next.onclick = () => go(at + 1);
+  scrub.oninput = () => go(+scrub.value);
+  const s = { section: host.closest("section"), go, step: d => go(at + d), atEnd: () => at === steps.length - 1 };
+  scenes.push(s);
+  go(0);
+  return s;
+}
+
+/* ---------- 01: one split, close up ---------- */
+function sceneClose(host) {
+  const A = {
+    code: ["left.start();  <span class=cm>// new thread T2: left half</span>", "right.start(); <span class=cm>// new thread T3: right half</span>", "left.join();   <span class=cm>// wait for T2</span>", "right.join();  <span class=cm>// wait for T3</span>", "return leftAns + rightAns;"],
+    lanes: {
+      T1: [["ctl", "split"], ["ctl", "start L"], ["ctl", "start R"], ["wait", "waits"], ["ctl", "L + R"]],
+      T2: [null, ["work", "adds left"], ["work", "adds left"], ["ok", "done"], null],
+      T3: [null, null, ["work", "adds right"], ["ok", "done"], null],
+    },
+  };
+  const B = {
+    code: ["left.start();  <span class=cm>// new thread T2: left half</span>", "right.run();   <span class=cm>// plain call: T1 does it</span>", "left.join();   <span class=cm>// wait for T2</span>", "return leftAns + rightAns;"],
+    lanes: {
+      T1: [["ctl", "split"], ["ctl", "start L"], ["work", "adds right"], ["ctl", "join L"], ["ctl", "L + R"]],
+      T2: [null, ["work", "adds left"], ["work", "adds left"], ["ok", "done"], null],
+      T3: "never",
+    },
+  };
+  const hl = [[[], []], [[0], [0]], [[1], [1]], [[2, 3], [2]], [[4], [3]]];
+  function column(name, letter, v) {
+    const code = el("div", { class: "code" }, v.code.map(c => el("div", { html: c })));
+    const lanes = el("div", { class: "lanes" });
+    const cells = {};
+    for (const [t, row] of Object.entries(v.lanes)) {
+      lanes.append(el("span", { class: "lab" + (row === "never" ? " ghost" : "") }, t));
+      if (row === "never") { lanes.append(el("span", { class: "never" }, "never made")); continue; }
+      cells[t] = row.map(() => { const c = el("div", { class: "cell" }); lanes.append(c); return c; });
+    }
+    const box = el("div", { class: "ver" }, [el("h4", { html: `<i>${letter}</i>${name}` }), code, lanes]);
+    return { box, code, cells, v };
+  }
+  const a = column("start both", "A", A), b = column("start left, run right", "B", B);
+  const body = el("div", { class: "cmp" }, [a.box, b.box]);
+  const steps = [
+    { say: "Thread T1 has the range [0, 4): 4 items, too many for one base case. It splits it into a left half [0, 2) and a right half [2, 4). Below, the two versions run side by side, one column of boxes per moment in time." },
+    { say: "Line 1 is the same in both: <code>left.start()</code> makes a <b>new thread</b>, T2, to add the left half. T1 doesn't wait for it; it goes straight to the next line." },
+    { say: "Line 2 is the difference. A: <code>right.start()</code> makes another new thread, T3, for the right half. B: <code>right.run()</code> is a plain method call. No new thread: T1 adds the right half itself." },
+    { say: "Now T1 needs both answers. In A, T1 has nothing of its own to add, so it just waits for T2 and T3. In B, T1 already has the right half's sum and only waits for T2." },
+    { say: "Both add the two halves and return the same sum." },
+  ];
+  function render(_, i) {
+    for (const [col, k] of [[a, 0], [b, 1]]) {
+      [...col.code.children].forEach((d, j) => d.classList.toggle("hl", hl[i][k].includes(j)));
+      for (const [t, cs] of Object.entries(col.cells)) cs.forEach((c, j) => {
+        const spec = col.v.lanes[t][j];
+        const show = spec && j <= i;
+        const was = c.dataset.on === "1";
+        c.className = "cell" + (show ? ` ${spec[0]}` + (!was ? " new" : "") : "");
+        c.textContent = show ? spec[1] : "";
+        c.dataset.on = show ? "1" : "0";
+      });
+    }
+  }
+  Scene(host, {
+    n: "01", title: "start vs run", steps, render, body,
+    tallies: (_, i) => `<span class="tally">A: <b>${[1, 2, 3, 3, 3][i]}</b> threads</span><span class="tally">B: <b>${[1, 2, 2, 2, 2][i]}</b> threads</span>`,
+    punch: `<div class="big"><span>start()</span> hands work to a new thread. <span>run()</span> does it in this one.</div><div class="small">A used 3 threads, and T1 spent its time waiting. B used 2, and both of them added numbers. Same work, same answer.</div>`,
+  });
+}
+
+/* ---------- 02 to 04: the full tree ---------- */
+const T = buildTree(16, 3);
+const levels = [...Array(T.maxDepth + 1).keys()];
+const sizeAt = d => T.nodes.find(x => x.depth === d).hi - T.nodes.find(x => x.depth === d).lo;
+
+function sceneTree(host) {
+  const { svg, refs } = drawTree(T, { chips: false });
+  const stage = el("div", { class: "stage" }, svg);
+  const legend = el("div", { class: "legend", html: `<span><i class="sw"></i> splits (size ≥ 3)</span><span><i class="sw work"></i> base case: size &lt; 3, adds its items</span>` });
+  const body = el("div", {}, [stage, legend]);
+  const steps = levels.map(d => {
+    const s = sizeAt(d), k = 2 ** d;
+    const say = d === 0
+      ? `The top task has all 16 items. Is <code>16 &lt; 3</code>? No, so it splits at the middle.`
+      : s < 3
+        ? `Size ${s}. Is <code>${s} &lt; 3</code>? <b>Yes</b>: these ${k} tasks are base cases and add their items with the loop. The splitting stops here, not at size 1.`
+        : `${k} tasks of ${s} items. Is <code>${s} &lt; 3</code>? No, so each one splits again.`;
+    return { d, say };
+  });
+  steps.push({ d: T.maxDepth, say: `Count the boxes. Bottom row: ${T.leaves} base cases. Every box above it is a split: 1 + 2 + 4 = ${T.splits}. ${T.nodes.length} tasks in all.`, final: true });
+  function render(st) {
+    for (const nd of T.nodes) {
+      const r = refs[nd.id], on = nd.depth <= st.d;
+      r.g.setAttribute("class", "nd " + (!on ? "ghost" : nd.leaf ? "base" : "split"));
+      r.tag.textContent = on ? (nd.leaf ? "base" : "split") : "";
+      if (refs["e" + nd.id]) refs["e" + nd.id].setAttribute("class", "ed" + (on ? "" : " off"));
+    }
+  }
+  Scene(host, {
+    n: "02", title: "split until small", steps, render, body,
+    tallies: st => `<span class="tally">base cases: <b>${T.nodes.filter(x => x.leaf && x.depth <= st.d).length}</b></span><span class="tally">splits: <b>${T.nodes.filter(x => !x.leaf && x.depth < st.d).length}</b></span>`,
+    punch: `<div class="big">Answer 1: <span>${T.leaves} base cases</span>.</div><div class="small">Sizes go 16 → 8 → 4 → 2, and 2 &lt; 3. A tree with ${T.leaves} base cases always has ${T.leaves} − 1 = ${T.splits} splits. The next two scenes count threads on this same tree.</div>`,
+  });
+}
+
+function sceneThreads(host, mode) {
+  const one = mode === "one";
+  const { svg, refs } = drawTree(T, { chips: true });
+  const stage = el("div", { class: "stage" }, svg);
+  const legend = el("div", { class: "legend", html: one
+    ? `<span><i class="ln"></i> <code>left.start()</code>: a new thread</span><span><i class="ln same"></i> <code>right.run()</code>: the same thread carries on</span><span><i class="sw gave"></i> its thread moved down</span><span><i class="sw work"></i> adding</span><span><i class="sw done"></i> returned</span>`
+    : `<span><i class="ln"></i> <code>start()</code>: a new thread</span><span><i class="sw run"></i> just started</span><span><i class="sw wait"></i> only waits for join</span><span><i class="sw work"></i> adding</span><span><i class="sw done"></i> returned</span>` });
+  const body = el("div", {}, [stage, legend]);
+  const th = nd => one ? nd.thOne : nd.thBoth;
+
+  // each step: what every node looks like
+  const steps = [];
+  const state = {};
+  T.nodes.forEach(nd => (state[nd.id] = "ghost"));
+  const snap = (say, extra = {}) => steps.push({ say, state: { ...state }, ...extra });
+  state[0] = "run";
+  snap(`T1 runs the top task: all 16 items. 16 ≥ 3, so it splits. One thread so far.`, { made: 1 });
+  let made = 1;
+  for (let d = 0; d < T.maxDepth; d++) {
+    const parents = T.nodes.filter(x => x.depth === d && !x.leaf);
+    for (const p of parents) {
+      const [L, R] = p.kids.map(k => T.nodes[k]);
+      state[L.id] = L.leaf ? "work" : "run";
+      state[R.id] = R.leaf ? "work" : "run";
+      state[p.id] = one ? "gave" : "wait";
+    }
+    const add = one ? parents.length : 2 * parents.length;
+    made += add;
+    const kidSize = sizeAt(d + 1), leafNext = kidSize < 3;
+    const say = one
+      ? `The ${parents.length === 1 ? "task" : parents.length + " tasks"} of size ${sizeAt(d)} split. Each calls <code>left.start()</code>, one new thread (+${add}), and <code>right.run()</code>: the thread that split carries on into its right half (the thick line). ${leafNext ? "Size 2 < 3, so every thread now sits at a base case and adds." : ""}`
+      : `The ${parents.length === 1 ? "task" : parents.length + " tasks"} of size ${sizeAt(d)} split. Each calls <code>left.start()</code> <i>and</i> <code>right.start()</code>: two new threads per split (+${add}). The thread that split has nothing left to do but wait. ${leafNext ? "Size 2 < 3: the newest threads are base cases and add." : ""}`;
+    snap(say, { made });
+  }
+  const waiting = T.nodes.filter(x => !x.leaf).length;
+  snap(one
+    ? `Look along the bottom: ${T.leaves} base cases, ${T.leaves} different threads, and every thread is adding. Follow any color up and to the left: it's one thread, which went down-right until it hit a base case.`
+    : `${made} threads now. The ${T.leaves} at the bottom add. The ${waiting} hatched ones above only wait: each started two threads and has nothing of its own to add.`, { made, look: true });
+  for (let d = T.maxDepth; d >= 0; d--) T.nodes.filter(x => x.depth === d).forEach(x => (state[x.id] = "done"));
+  snap(one
+    ? `The answers come back up. Each thread returns from <code>right.run()</code>, calls <code>left.join()</code>, and adds the two halves. T1 returns the total.`
+    : `The answers come back up. Each waiting thread's <code>join()</code>s return, it adds the two halves, and T1 returns the total.`, { made });
+
+  function render(st, i) {
+    for (const nd of T.nodes) {
+      const r = refs[nd.id], s = st.state[nd.id];
+      r.g.setAttribute("class", `nd ${s}`);
+      const t = th(nd);
+      r.ct.textContent = "T" + t;
+      r.cr.setAttribute("fill", s === "wait" ? "#b9b6ab" : one ? threadColor(t) : "#161616");
+      const e = refs["e" + nd.id];
+      if (e) {
+        const same = one && nd.side === "R";
+        e.setAttribute("class", `ed ${same ? "same" : "new"}${s === "ghost" ? " off" : ""}`);
+        e.setAttribute("stroke", same ? threadColor(t) : "#161616");
+        e.style.stroke = same ? threadColor(t) : "";
+      }
+    }
+  }
+  const idleAt = st => Object.values(st.state).filter(s => s === "wait").length;
+  Scene(host, {
+    n: one ? "04" : "03", title: one ? "start left, run right" : "start both halves", steps, render, body,
+    tallies: st => `<span class="tally hot">threads: <b>${st.made}</b></span>` + (one ? "" : `<span class="tally idle">only waiting: <b>${idleAt(st)}</b></span>`),
+    punch: one
+      ? `<div class="big">Answer 3: <span>1 + ${T.splits} = ${T.one} threads</span>, one per base case.</div><div class="small">Each split makes only one new thread, because the thread that split does the right half itself. Half the threads, the same work, and no thread sits idle.</div>`
+      : `<div class="big">Answer 2: <span>1 + 2 × ${T.splits} = ${T.both} threads</span>, one per box.</div><div class="small">The top thread, plus two for each of the ${T.splits} splits. ${waiting} of those threads never add a number: they start two threads and wait.</div>`,
+  });
+}
+
+/* ---------- 05: try any size ---------- */
+function sceneTry(host) {
+  const nIn = el("input", { type: "range", min: 2, max: 64, value: 16 });
+  const cIn = el("input", { type: "range", min: 2, max: 10, value: 3 });
+  const nOut = el("output"), cOut = el("output");
+  const controls = el("div", { class: "try" }, [
+    el("label", {}, [el("span", { html: "items (n): " }), nOut, nIn]),
+    el("label", {}, [el("span", { html: "SEQUENTIAL_CUTOFF: " }), cOut, cIn]),
+  ]);
+  const nums = el("div", { class: "nums" });
+  const stage = el("div", { class: "stage" });
+  const rules = el("ol", { class: "rule3", html: `<li><span>Halve the size until it is under the cutoff. The ranges left are the base cases: call that <b>b</b>.</span></li><li><span>A tree with b base cases has <b>b − 1</b> splits.</span></li><li><span>Start both halves: 1 + 2(b − 1) = <b>2b − 1</b> threads. Start left, run right: 1 + (b − 1) = <b>b</b> threads.</span></li>` });
+  const body = el("div", {}, [controls, nums, stage]);
+  function update() {
+    const t = buildTree(+nIn.value, +cIn.value);
+    nOut.textContent = t.n; cOut.textContent = t.cutoff;
+    nums.innerHTML = `
+      <div class="num"><div class="v">${t.leaves}</div><div class="l">base cases (b)</div></div>
+      <div class="num"><div class="v">${t.splits}</div><div class="l">splits</div><div class="f">b − 1</div></div>
+      <div class="num a"><div class="v">${t.both}</div><div class="l">threads, start both</div><div class="f">2b − 1</div></div>
+      <div class="num a"><div class="v">${t.one}</div><div class="l">threads, start left, run right</div><div class="f">b</div></div>`;
+    stage.innerHTML = "";
+    if (t.leaves <= 16) {
+      const { svg, refs } = drawTree(t, { chips: true });
+      for (const nd of t.nodes) {
+        refs[nd.id].g.setAttribute("class", "nd " + (nd.leaf ? "work" : "split"));
+        refs[nd.id].ct.textContent = "T" + nd.thOne;
+        refs[nd.id].cr.setAttribute("fill", threadColor(nd.thOne));
+        const e = refs["e" + nd.id];
+        if (e) { const same = nd.side === "R"; e.setAttribute("class", "ed " + (same ? "same" : "new")); e.style.stroke = same ? threadColor(nd.thOne) : ""; }
+      }
+      stage.append(svg);
+    } else stage.append(el("div", { class: "toobig" }, `${t.leaves} base cases: too many to draw. The numbers above still hold.`));
+  }
+  nIn.oninput = cIn.oninput = update;
+  const steps = [
+    { say: "Move the sliders. The tree is drawn the start-left-run-right way, one color per thread. Try n = 16 with cutoff 3 to get this problem back, or n = 8 with cutoff 2." },
+    { say: "Here is the shortcut for any version of this question:" },
+  ];
+  Scene(host, {
+    n: "05", title: "any n, any cutoff", steps, body,
+    render: (_, i) => { if (i === 1 && !rules.isConnected) body.append(rules); if (i === 0) rules.remove(); },
+    punch: `<div class="big"><span>Start both: 2b − 1.</span> <span>Start left, run right: b.</span></div><div class="small">The trees are the same. Only the number of threads changes.</div>`,
+  });
+  update();
+}
+
+/* ---------- mount, live scene, keys, autoplay ---------- */
+for (const host of document.querySelectorAll(".scene")) {
+  const k = host.dataset.scene;
+  if (k === "close") sceneClose(host);
+  else if (k === "tree") sceneTree(host);
+  else if (k === "both" || k === "one") sceneThreads(host, k);
+  else if (k === "try") sceneTry(host);
+}
+let live = scenes[0];
+function pickLive() {
+  const mid = innerHeight * .45;
+  let best = null, bestD = Infinity;
+  for (const s of scenes) {
+    const r = s.section.getBoundingClientRect();
+    const d = r.top <= mid && r.bottom >= mid ? 0 : Math.min(Math.abs(r.top - mid), Math.abs(r.bottom - mid));
+    if (d < bestD) { bestD = d; best = s; }
+  }
+  live = best;
+  scenes.forEach(s => s.section.classList.toggle("live", s === live));
+}
+addEventListener("scroll", pickLive, { passive: true });
+addEventListener("resize", pickLive);
+pickLive();
+addEventListener("keydown", e => {
+  if (e.target.matches("input")) return;
+  if (e.key === "ArrowRight") { live.step(1); e.preventDefault(); }
+  if (e.key === "ArrowLeft") { live.step(-1); e.preventDefault(); }
+});
+const auto = document.getElementById("auto");
+let timer = null;
+auto.onchange = () => {
+  clearInterval(timer);
+  if (auto.checked) timer = setInterval(() => {
+    if (!live.atEnd()) return live.step(1);
+    const i = scenes.indexOf(live);
+    if (i < scenes.length - 1) scenes[i + 1].section.scrollIntoView({ behavior: "smooth", block: "start" });
+    else { auto.checked = false; clearInterval(timer); }
+  }, 3200);
+};
+})();
+</script>
+</body>
+</html>

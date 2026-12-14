@@ -1,0 +1,514 @@
+Source: https://courses.cs.washington.edu/courses/cse331/26au/practice/design-patterns/
+
+CSE 331: Design patterns practice
+Question 1: Design Patterns: Name the Pattern
+Each row describes a design problem. A wrapper is an object that
+holds another object in a field, and does its work by calling that
+object's methods.
+For each situation, write in its box the letter of the design pattern
+that best solves it. If more than one seems to fit, pick the most
+specific one. A letter may be used more than once, or not at all.
+A Static factory method: a static method that clients call,
+instead of a constructor, to get an object.
+B Factory Method: a method that a class declares for making an
+object, and that each subclass overrides to say which class of
+object to make.
+C Singleton: a class that the program has only one object of,
+with one method that hands that object to every client.
+D Interning: keeping one object for each value, and returning
+that same object every time that value is asked for.
+E Builder: an object that holds another object's parts while a
+client sets them, one named method per part, and then makes that
+object with every part at once.
+F Adapter: a wrapper that gives the wrapped object an interface
+its class lacks.
+G Decorator: a wrapper that keeps the wrapped object's
+interface, and changes what that object does.
+H Proxy: a wrapper that has the same interface as the object it
+wraps, and controls access to that object.
+|
+|
+| Pattern
+| a. An immutable Email has a recipient, a subject, a body, and five optional parts, almost all of them Strings. Its one constructor takes all eight in order, and callers keep swapping the subject and the body.
+|
+| b. A library's PolarPoint class does all the math you need, but your program is written against an interface RectPoint, with methods x() and y(). You write a class that implements RectPoint, holds a PolarPoint, and computes x() and y() from it.
+|
+| c. A library's Connection interface has several implementations that you can't change. You want every connection attempt printed to a log, whichever implementation is in use, while clients keep using a Connection.
+|
+| d. An immutable class has only a few distinct values, but the program makes millions of objects of it, most of them duplicates. You want to save that memory.
+|
+| e. Clients ask for a NumberSet that will hold numbers up to max. When max is small the program should make an ArrayNumberSet, and otherwise a SortedNumberSet. Clients should never have to name either class.
+|
+| f. An abstract test class has 40 tests written only against the HelpQueue interface. For each class that implements HelpQueue, you want all 40 tests to run on it, by writing a subclass of the test class with one short method that says which class of queue to make.
+|
+| g. Each user's saved book of messages is large, and reading every book from disk when the program starts is slow. You want an object that clients use exactly like a book, which reads that book's file only the first time a message is asked for.
+|
+| h. Day.of("Mon") should return the very same object every time it is called with "Mon". There are seven days.
+|
+a. An immutable Email has a recipient, a subject, a body, and five optional parts, almost all of them Strings. Its one constructor takes all eight in order, and callers keep swapping the subject and the body.
+Answer
+| Pattern
+| E
+Builder. A builder sets each part by a method named for it, so a
+swapped subject and body show in the call.
+The constructor takes its parts by position, and the subject and
+the body are both Strings, so javac accepts them in either order.
+A static factory method would give the call a name, but not each
+argument: the swap would still not show.
+The pattern: Lecture 21's A builder names each part.
+b. A library's PolarPoint class does all the math you need, but your program is written against an interface RectPoint, with methods x() and y(). You write a class that implements RectPoint, holds a PolarPoint, and computes x() and y() from it.
+Answer
+| Pattern
+| F
+Adapter. The wrapper gives the PolarPoint an interface,
+RectPoint, that its class lacks.
+PolarPoint already does the work; only the interface is missing.
+A decorator or a proxy keeps the wrapped object's interface. Only
+an adapter changes it.
+The pattern: Lecture 21's Wrappers, and an adapter for the help
+queue.
+c. A library's Connection interface has several implementations that you can't change. You want every connection attempt printed to a log, whichever implementation is in use, while clients keep using a Connection.
+Answer
+| Pattern
+| G
+Decorator. The wrapper keeps the Connection interface and adds
+a behavior, the log line, for any implementation.
+One class wraps every implementation, so none of them changes.
+A proxy also keeps the interface, but it controls access to the
+object. Here every call still reaches the connection, and logging
+changes what each call does.
+The pattern: Lecture 21's A decorator for every help
+queue.
+d. An immutable class has only a few distinct values, but the program makes millions of objects of it, most of them duplicates. You want to save that memory.
+Answer
+| Pattern
+| D
+Interning. Keep one object for each value, and hand out that
+object whenever the value is asked for.
+The duplicates then share one object per value, so only a few
+objects exist.
+Sharing is safe only because the class is immutable: no client can
+change a shared object under another.
+A singleton keeps one object for the whole class, and this class
+has several values.
+The pattern: Lecture 21's Interning.
+e. Clients ask for a NumberSet that will hold numbers up to max. When max is small the program should make an ArrayNumberSet, and otherwise a SortedNumberSet. Clients should never have to name either class.
+Answer
+| Pattern
+| A
+Static factory method. Clients call one static method in place of
+a constructor, and its body picks the class.
+A constructor makes an object of its own class, so it cannot pick
+another.
+The choice lives in one method, so clients name only NumberSet.
+A Factory Method is overridden by a subclass, and no subclass
+decides anything here.
+The pattern: Lecture 20's That fix is a design pattern,
+and One place names the class.
+f. An abstract test class has 40 tests written only against the HelpQueue interface. For each class that implements HelpQueue, you want all 40 tests to run on it, by writing a subclass of the test class with one short method that says which class of queue to make.
+Answer
+| Pattern
+| B
+Factory Method. The test class declares a method for making a
+queue, and each subclass overrides it to say which class to make.
+The 40 tests are written once, against the interface.
+Each new implementation costs one subclass with one method.
+Each subclass has to say which class to make, and a subclass cannot
+override a static method. So a static factory method does not fit.
+The pattern: Lecture 20's A Factory Method in the help queue's
+tests.
+g. Each user's saved book of messages is large, and reading every book from disk when the program starts is slow. You want an object that clients use exactly like a book, which reads that book's file only the first time a message is asked for.
+Answer
+| Pattern
+| H
+Proxy. The wrapper has the book's interface and does what a book
+does; it only controls when the real book is read.
+Clients use the proxy exactly as they use a book.
+A decorator changes what the wrapped object does. This wrapper
+changes only when the work happens.
+The pattern: Lecture 21's A proxy for each saved book.
+h. Day.of("Mon") should return the very same object every time it is called with "Mon". There are seven days.
+Answer
+| Pattern
+| D
+Interning. Day.of keeps one object for each day, and returns
+that object every time the day is asked for.
+Day.of is a static factory method too. That pattern alone does not
+promise the same object for the same day; interning does.
+There are seven objects, one per value. A singleton would be one
+object for the whole class.
+The pattern: Lecture 21's Interning.
+Question 2: Design Patterns: Which Pattern Fits?
+A wrapper is an object that holds another object in a field, and
+does its work by calling that object's methods.
+Each row states a problem that one of these design patterns solves.
+Write that pattern's letter in the row's box. A letter may be the
+answer to more than one row, or to none. A singleton's method, or one
+that interns, may be a static factory method too: where C or D
+solves a row's problem, write that letter, not A.
+A Static factory method: a static method that clients call, in
+place of a constructor, to get an object.
+B Factory Method: a method that a class declares for making an
+object, and that each subclass overrides to say which class of
+object to make.
+C Singleton: a class that the program has only one object of,
+with one method that hands that object to every client.
+D Interning: keeping one object for each value, and returning
+that one object every time the value is asked for.
+E Builder: an object that holds another object's parts while a
+client sets them, one named method per part, and then makes that
+object with every part at once.
+F Adapter: a wrapper that gives the wrapped object an interface
+its class lacks.
+G Decorator: a wrapper that keeps the wrapped object's
+interface, and changes what that object does.
+H Proxy: a wrapper that has the interface of the object it
+wraps, and controls access to that object.
+I Observer: an object registered with another object, to be told
+of each change to it. Which objects are registered may change while
+the program runs.
+|
+|
+| Pattern
+| a. new Email(to, from, subject, body) takes four Strings, and callers keep passing the subject where the body goes. A reader of a call should see which String is which.
+|
+| b. Many parts of a program add jobs to its PrintQueue, and all of them must use the same one. No code should be able to make a second PrintQueue.
+|
+| c. Every call of a method of an Inbox, even one that only reads the inbox, should also print a line. One new class should do this for every class that implements Inbox.
+|
+| d. Clients ask for a NumberSet for the numbers from 0 to max. One method should pick SmallSet for a small max and BigSet otherwise. Clients name neither class.
+|
+| e. There are seven days of the week, but a program makes millions of Day objects, most of them equal to another. It should never have more than seven.
+|
+| f. Reading an Inbox from disk is slow, and many are never looked at. Each should be read only when it is first used, and no client's code should change.
+|
+| g. An abstract class SetTest has 40 tests, written against NumberSet. Its subclass SmallSetTest should run all 40 on a SmallSet, and BigSetTest on a BigSet.
+|
+| h. Screens show each message added to an Inbox. All day, new screens are connected and old ones removed. Each should show every message added while it is connected.
+|
+| i. A User is made from one String, its NetID. One call, given a NetID, should return an Optional that holds the User if the NetID is a real one, and that is empty if it is not.
+|
+| j. A library's MailBag holds messages, but under other method names than Inbox's, and the library can't be changed. The program's code is written against Inbox.
+|
+a. new Email(to, from, subject, body) takes four Strings, and callers keep passing the subject where the body goes. A reader of a call should see which String is which.
+Answer
+| Pattern
+| E
+Builder. Each part is set by a method named for it, so a reader sees subject(...) and body(...) in the call.
+The four parts are all Strings, so javac accepts them in any order, with the constructor or with a builder.
+A static factory method would give the call one name, not a name for each argument.
+The pattern: Lecture 21's A builder names each part.
+b. Many parts of a program add jobs to its PrintQueue, and all of them must use the same one. No code should be able to make a second PrintQueue.
+Answer
+| Pattern
+| C
+Singleton. The class makes its one object and hands that object to every client.
+With a private constructor, javac refuses a second PrintQueue anywhere outside the class.
+The method that hands the object out is a static factory method too. That pattern alone does not promise the same object at every call; a singleton does.
+Interning keeps one object for each value. Here there is one object, whatever is asked for.
+The pattern: Lecture 20's One queue for the whole program.
+c. Every call of a method of an Inbox, even one that only reads the inbox, should also print a line. One new class should do this for every class that implements Inbox.
+Answer
+| Pattern
+| G
+Decorator. One wrapper keeps the Inbox interface, passes each call on to the wrapped inbox, and prints a line.
+It wraps any Inbox, so no implementation changes.
+A proxy keeps the interface too, but it controls access to the object. Printing changes what a call does.
+An observer is told of each change to an object. A call that only reads the inbox changes nothing, so no observer hears of it.
+The pattern: Lecture 21's A decorator for every help queue.
+d. Clients ask for a NumberSet for the numbers from 0 to max. One method should pick SmallSet for a small max and BigSet otherwise. Clients name neither class.
+Answer
+| Pattern
+| A
+Static factory method. Clients call one static method in place of a constructor, and it chooses the class.
+A constructor can only make an object of its own class. A static method may return an object of any subtype of its result type.
+A Factory Method leaves the choice to a subclass of the class that needs the object. Here one method chooses, from max.
+The pattern: Lecture 20's That fix is a design pattern and Lecture 20's One place names the class.
+e. There are seven days of the week, but a program makes millions of Day objects, most of them equal to another. It should never have more than seven.
+Answer
+| Pattern
+| D
+Interning. Keep one object for each of the seven values, and return that object each time its value is asked for.
+A singleton is a class with only one object. Day has seven.
+The method that does this is a static factory method too. That pattern alone does not promise the same object for the same day; interning does.
+A Day must be immutable for this to be safe: every part of the program that asked for Monday shares one object.
+The pattern: Lecture 21's Interning.
+f. Reading an Inbox from disk is slow, and many are never looked at. Each should be read only when it is first used, and no client's code should change.
+Answer
+| Pattern
+| H
+Proxy. A wrapper with the Inbox interface reads the real inbox at the first call.
+Clients use it as an Inbox, so their code does not change.
+It controls when the object is made, and leaves what each call does alone. A decorator changes what a call does.
+The pattern: Lecture 21's A proxy for each saved book.
+g. An abstract class SetTest has 40 tests, written against NumberSet. Its subclass SmallSetTest should run all 40 on a SmallSet, and BigSetTest on a BigSet.
+Answer
+| Pattern
+| B
+Factory Method. SetTest declares a method that makes the set to test, and each subclass overrides it to make its own class of set.
+SetTest cannot say which class to make: it is written against NumberSet alone.
+One static method would have to name the class itself. Here each subclass of SetTest names its own.
+The pattern: Lecture 20's A Factory Method in the help queue's tests.
+h. Screens show each message added to an Inbox. All day, new screens are connected and old ones removed. Each should show every message added while it is connected.
+Answer
+| Pattern
+| I
+Observer. Each screen registers with the inbox, which tells every registered screen of each message added.
+The inbox keeps a list of the connected screens, and goes through it at each new message. Connecting a screen adds it to the list, and removing a screen takes it off.
+A decorator is fixed where it is wrapped. A screen connected later would need a new wrapper, and code that already holds the inbox would never reach it.
+The object that keeps the list may itself wrap an Inbox. What solves the problem is the list, and that is the observer pattern.
+The pattern: Lecture 24's The observer.
+i. A User is made from one String, its NetID. One call, given a NetID, should return an Optional that holds the User if the NetID is a real one, and that is empty if it is not.
+Answer
+| Pattern
+| A
+Static factory method. A static method declares its own return type, so it may return an Optional.
+A constructor can only give back a new User or throw.
+A builder could check the NetID in build(), but it takes a call for the builder, one for the part, and one to build. The row asks for one call, and a User has one part.
+Nothing here limits how many User objects there are, so this is not a singleton or interning.
+The pattern: Lecture 20's That fix is a design pattern.
+j. A library's MailBag holds messages, but under other method names than Inbox's, and the library can't be changed. The program's code is written against Inbox.
+Answer
+| Pattern
+| F
+Adapter. A wrapper implements Inbox, holds a MailBag, and calls its methods.
+MailBag already does the work. Only the interface is missing.
+A decorator and a proxy keep the wrapped object's interface. Only an adapter gives it another.
+The pattern: Lecture 21's Wrappers, and an adapter for the help queue.
+Question 3: Adapter, Decorator, or Proxy?
+Here is the FleaMarket ADT.
+interface FleaMarket {
+/** @modifies this
+* @effects buys item for price */
+void buy(String item, int price);
+/** @modifies this
+* @effects lists item for sale at price; does not complete a purchase */
+void sell(String item, int price);
+}
+In the choices, VendorMarket is an existing library class that cannot
+be changed. MarketAccess.mayTrade() returns whether the current user
+may trade. Prices are whole-dollar amounts from 0 through 1000.
+A. Adapter: gives an existing class an interface its class lacks.
+interface NegotiableFleaMarket extends FleaMarket {
+int negotiatePrice(String item, int price);
+}
+class VendorMarket {
+/** @modifies this
+* @effects buys item for price, as FleaMarket.buy does */
+void purchase(int price, String item) { }
+/** @modifies this
+* @effects lists item for sale at price, as FleaMarket.sell does */
+void consign(String item, int price) { }
+int negotiatePrice(String item, int price) { return price; }
+}
+class VendorMarketAdapter implements NegotiableFleaMarket {
+private final VendorMarket inner;
+public VendorMarketAdapter(VendorMarket inner) {
+this.inner = inner;
+}
+public void buy(String item, int price) {
+inner.purchase(price, item);
+}
+public void sell(String item, int price) {
+inner.consign(item, price);
+}
+public int negotiatePrice(String item, int price) {
+return inner.negotiatePrice(item, price);
+}
+}
+B. Decorator: keeps a FleaMarket interface and adds behavior.
+An audit decorator:
+class AuditMarket implements FleaMarket {
+private final FleaMarket inner;
+public AuditMarket(FleaMarket inner) {
+this.inner = inner;
+}
+public void buy(String item, int price) {
+inner.buy(item, price);
+System.out.println("audit: buy " + item);
+}
+public void sell(String item, int price) {
+inner.sell(item, price);
+System.out.println("audit: sell " + item);
+}
+}
+A listing-fee decorator:
+class ListingFeeMarket implements FleaMarket {
+private final FleaMarket inner;
+private int feesOwed = 0; // dollars owed in listing fees
+public ListingFeeMarket(FleaMarket inner) {
+this.inner = inner;
+}
+public void buy(String item, int price) {
+inner.buy(item, price);
+}
+public void sell(String item, int price) {
+inner.sell(item, price);
+feesOwed = feesOwed + 2;
+}
+}
+C. Proxy: keeps a FleaMarket interface and controls access to
+the wrapped market.
+interface MarketAccess {
+boolean mayTrade();
+}
+class AuthorizedMarket implements FleaMarket {
+private final FleaMarket inner;
+private final MarketAccess access;
+public AuthorizedMarket(FleaMarket inner, MarketAccess access) {
+this.inner = inner;
+this.access = access;
+}
+private void checkAccess() {
+if (!access.mayTrade()) throw new SecurityException();
+}
+public void buy(String item, int price) {
+checkAccess();
+inner.buy(item, price);
+}
+public void sell(String item, int price) {
+checkAccess();
+inner.sell(item, price);
+}
+}
+For each row, write in its box the letter of the pattern that fits the
+requested change. A pattern may be used for more than one row.
+a.
+A vendor library has purchase(int price, String item),
+consign(String item, int price), and
+negotiatePrice(String item, int price). New clients need an interface
+with buy, sell, and negotiatePrice, but the vendor class cannot be
+changed. Here, consign lists the item for sale at the given price,
+which is the effect of FleaMarket.sell; it does not complete a
+purchase.
+Answer
+| Pattern
+| A
+A: the adapter gives the vendor object the interface the new clients
+need.
+The vendor's purchase and consign methods have different names or
+parameter orders from FleaMarket's buy and sell.
+Here, consign and sell both list the item for sale at the given
+price.
+NegotiableFleaMarket also asks for negotiatePrice.
+VendorMarketAdapter implements that new interface and translates
+each call to the corresponding vendor method.
+The definition: Lecture 21's adapter.
+b.
+Add an audit line after each successful buy and sell call
+for every current or future FleaMarket implementation. A caller should
+still use the same FleaMarket methods.
+Answer
+| Pattern
+| B
+B: the decorator adds the audit behavior and keeps the FleaMarket
+interface.
+AuditMarket holds any FleaMarket and forwards both calls.
+Each audit line follows the forwarded call, so a call that throws
+does not print a success line.
+The same wrapper works with each implementation, and wrappers can
+stack.
+The definition: Lecture 21's decorator.
+c.
+Charge a fixed $2 listing fee on each sell call for any
+FleaMarket implementation, without changing the methods clients call.
+Answer
+| Pattern
+| B
+B: the decorator changes what sell does while preserving the market's
+interface.
+ListingFeeMarket holds any FleaMarket and forwards buy
+unchanged.
+Its sell forwards the call unchanged and adds 2 to the fees owed.
+Clients keep calling sell(String, int) on a FleaMarket.
+The definition: Lecture 21's decorator.
+d.
+Refuse a buy or sell call unless MarketAccess.mayTrade()
+is true. Otherwise forward the call unchanged, and keep the
+FleaMarket interface.
+Answer
+| Pattern
+| C
+C: the proxy controls whether a call reaches the market.
+AuthorizedMarket has the same two methods as FleaMarket.
+It checks access before forwarding each call.
+An unauthorized call never reaches the wrapped market.
+The definition: Lecture 21's proxy.
+Question 4: Design Patterns: What Does javac Check?
+Each claim describes Java code that uses a design pattern. Assume that
+the parts of the code a claim does not describe compile.
+For each claim, write in its box:
+T if javac refuses the code
+F if javac accepts it
+a.
+In the visitor pattern, ExprVisitor adds an abstract
+visitSub(Sub) method. The concrete class Show implements
+ExprVisitor<String> but does not implement visitSub(Sub).
+javac refuses Show.
+Answer
+| Refused?
+| T
+True. Show is concrete, so it has to implement every abstract
+method of ExprVisitor.
+The new visitSub(Sub) method has no body in Show.
+javac refuses the incomplete class.
+The rule: Lecture 24's What javac checks about a visitor.
+b.
+In the observer pattern, ObservedQueue.join calls
+tell() before inner.join(netid). ObservedQueue wraps a
+HelpQueue in inner, and tell() calls each registered observer's
+changed method. The method's comment promises a call after each
+change. javac refuses this order.
+Answer
+| Refused?
+| F
+False. javac accepts the call order.
+The calls have valid types.
+javac does not check the changed comment's promise that the
+subject tells observers after a change.
+An observer can therefore see the old queue.
+The rule: Lecture 24's What javac checks about an observer.
+c.
+In the iterator pattern, SelfQueue.iterator() returns
+this, and SelfQueue.next() removes the next element from the
+queue. SelfQueue implements both Iterable<String> and
+Iterator<String>. javac refuses the code because an iteration
+should leave the queue unchanged.
+Answer
+| Refused?
+| F
+False. javac accepts the iterator's methods.
+iterator, hasNext, and next have the required types.
+The method bodies can change the queue without a type error.
+Whether a walk changes the collection is left for a reader to check.
+The rule: Lecture 24's What javac checks about an iterator.
+d.
+In a variation of the proxy pattern from lecture, Book
+is an interface, and LazyBook is a class that implements Book and
+holds a SavedBook. Suppose Book.messages() declares no checked
+exceptions, but LazyBook.messages() adds throws IOException.
+javac refuses the override.
+Answer
+| Refused?
+| T
+True. An implementation cannot add a checked exception that the
+interface method does not declare.
+IOException is checked.
+Book.messages() declares no such exception.
+javac refuses LazyBook.messages().
+The rule: Lecture 21's What javac checks about a proxy.
+e.
+In the builder pattern, Message.Builder has
+author(String), owner(String), and text(String) methods.
+build() checks that all three parts were set. A client calls
+new Message.Builder().author("bob").text("hi").build() without
+calling owner(...). javac refuses the call because the builder
+requires every part.
+Answer
+| Refused?
+| F
+False. javac accepts the call.
+Each method in the call exists and gets a String.
+javac does not require the client to call every setter.
+build() detects the missing owner only when the program runs.
+The rule: Lecture 21's A builder names each part.

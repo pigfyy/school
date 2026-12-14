@@ -1,0 +1,662 @@
+            CSE 331: Software Design & Implementation
+                          Practice Final Exam, Adapted from Spring 2019
+
+
+Name:                                                    UW Email:                               @uw.edu
+
+This exam contains 15 pages and 10 problems, worth 122 points total.
+
+
+Instructions
+
+  • Do not open the exam until instructed to do so.
+
+  • This is a closed-book, closed-notes exam. No electronic devices (and, per the original: closed telepa-
+    thy).
+
+  • Write your name and UW email at the top of this page.
+
+  • Two reference-code pages appear in the middle of the exam, each right before the group of questions
+    that uses it.
+
+  • Keep your answers brief and to the point.
+
+  • If you need more room, continue on the back of the page and write “continued on back” next to the
+    problem.
+
+  • If a problem is ambiguous, write down the interpretation you chose and answer under that interpre-
+    tation.
+
+  • Budget your time. Point values are a rough guide to how long each problem should take.
+
+
+
+
+                    Problem     Topic                               Points    Score
+                       1        Correct code via proofs               20
+                       2        Specifying CharQueue                  12
+                       3        Specifying CharQueue’s methods        12
+                       4        Debugging CharQueue                   14
+                       5        Food class behavior                   14
+                       6        Generics                              10
+                       7        React                                 12
+                       8        Design patterns                        8
+                       9        String subtyping                       8
+                       10       Multiple choice                       12
+                     Total                                           122
+
+
+
+
+                                              Page 1 of 15
+Problem 1: Correct code via proofs (20 points)
+
+Recall that Java supports multi-dimensional arrays, but they are different than the ones found in C and
+other languages. A 2-D Java array is really an array of arrays. The top-level array has one entry for each
+row pointing to the array containing the elements of that row, and each row can have a different length.
+So, for example, if we declare int[][] a2d = {{1,2,3}, {4}, {}, {5,6,7,8}}; we have an array with
+4 rows. The first row has three elements (1, 2, 3), the second row has one element (4), the third row is
+empty, and the fourth row has four elements. An individual element of an array can be referenced using the
+notation a[r][c], and a[r] by itself references the array that is stored in row r. The expression a.length
+returns the number of rows in array a, and a[r].length returns the number of elements in row r.
+
+
+(a) (12 points) The following method is alleged to return the total number of elements in a 2-D
+Java array. Provide a suitable loop invariant inv and assertions to prove that it returns the correct
+result.
+
+
+public static int numElts(int[][] lst) {
+
+     { pre:                                                                                             }
+
+    int num = 0;
+
+    int i = 0;
+
+     { inv:                                                                                             }
+
+    while (i != lst.length) {
+
+          {                                                                                             }
+
+        num += lst[i].length;
+
+          {                                                                                             }
+
+        i++;
+
+          {                                                                                             }
+
+    }
+
+     { post:                                                                                            }
+
+    return num;
+
+}
+
+
+
+
+                                               Page 2 of 15
+(b) (8 points) The following method, flatten, returns all of the elements of a 2-D array in a single
+1-D array. For example, the result of flatten on our example 2-D array containing {{1,2,3},
+{4}, {}, {5,6,7,8}} is the 1-D array whose contents are {1,2,3,4,5,6,7,8}. Your only job in
+this part of the question is to provide a suitable loop invariant inv to complete the proof. All of the
+rest of the code and proof are provided for you. In the postcondition we write a[i..j] with the
+usual CSE 331 meaning: the elements of a at indices from i (inclusive) up to j (exclusive). This is
+not legal Java code, but is helpful for writing assertions in the proof.
+
+Write the appropriate loop invariant in the blank line right before the start of the loop.
+
+
+public static int[] flatten(int[][] lst) {
+   { pre: lst != null && for all 0<=i<lst.length, lst[i] != null }
+  int[] res = new int[numElts(lst)];
+  int iOuter = 0;
+  int iInner = 0;
+  int iRes = 0;
+
+
+
+
+      { inv:                                                                                         }
+    while (iRes != res.length) {
+       if (iInner != lst[iOuter].length) {
+         res[iRes] = lst[iOuter][iInner];
+         iInner++;
+         iRes++;
+       } else {
+         iOuter++;
+         iInner = 0;
+       }
+    }
+      { post: for all 0 <= i < lst.length and 0 <= j < lst[i].length,
+              res[numElts(lst[0..i]) + j] = lst[i][j] }
+    return res;
+}
+
+
+
+
+                                                Page 3 of 15
+Reference code: the CharQueue class
+
+The following code implements a very simple queue ADT. In the usual CSE 331 exam style, it is woefully
+lacking in various forms of documentation, it may not be correct (i.e., it may be buggy), and there may be
+other problems (or maybe it actually does work).
+
+
+// a finite queue of characters
+// add() can only be called a finite number of times before the
+// queue is "used up", no matter how many times get() is called
+public class CharQueue {
+  // instance variables
+  private char[] chars;
+  private int current; // current position
+  private int end;       // end of data
+
+    // construct new CharQueue with given capacity
+    public CharQueue(int n) {
+      chars = new char[n];
+      current = 0;
+      end = 0;
+    }
+
+    // append new character to queue if room.
+    // return true if character appended, otherwise return false.
+    public boolean add(char ch) {
+      if (end < chars.length) {
+        chars[end] = ch;
+        end = end + 1;
+        return true;
+      } else {
+        return false;
+      }
+    }
+
+    // return oldest character in the queue and remove it
+    // throw NoSuchElementException if queue contains no characters
+    public char get() {
+      if (current <= end) {
+        char result = chars[current];
+        current++;
+        return result;
+      } else {
+        throw new NoSuchElementException();
+      }
+    }
+}
+
+
+Problems 2–4 refer to this code.
+
+
+
+
+                                               Page 4 of 15
+Problem 2: Specifying CharQueue (12 points)
+
+Class specification. The CharQueue class on the reference page is lacking the appropriate CSE331-style
+documentation. For this question, supply a proper abstract description of the class, a rep invariant, and
+an abstraction function. You should base your specifications on the intended behavior inferred from the
+original code and comments.
+
+
+(a) (4 points) Give an appropriate abstract description of the class that should appear in the
+JavaDoc comment right before the first line of the class.
+
+/**
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ */
+public class CharQueue { ... }
+
+
+
+
+(b) (5 points) Give a suitable representation invariant for this class. You should use the existing
+instance variables that are already present in the code.
+
+
+
+
+(c) (3 points) Give a suitable abstraction function for this class. Your answer should use information
+from your answers to parts (a) and (b) of the question as needed.
+
+
+
+
+                                              Page 5 of 15
+Problem 3: Specifying CharQueue’s methods (12 points)
+
+Method specifications (6 points each). Give appropriate CSE331-style JavaDoc specifications for methods
+add and get of the CharQueue class on the reference page. Write the CSE 331 tags (@requires, @modifies,
+@effects, @returns, @throws) the way we do in class. You should base your specifications on the intended
+behavior inferred from the original code and comments.
+
+
+/**
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ */
+public boolean add(char ch) { ... }
+
+
+
+/**
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ *
+ */
+public char get() { ... }
+
+
+
+
+                                              Page 6 of 15
+Problem 4: Debugging CharQueue (14 points)
+
+There’s a bug in the code!! (well, at least one)
+
+
+(a) (4 points) What problematic behavior do you observe in the code and where is it located?
+
+
+
+
+(b) (6 points) Write a JUnit test that demonstrates the presence of the defect by failing when
+executed with the original code.
+
+
+
+
+(c) (4 points) Describe how to repair the defect to fix the problem. After the repair, the test
+from part (b) should succeed. You can either give a very precise description of what to fix in the
+original code, or rewrite the original code for the modified method(s) below showing how to repair
+the defect. Be sure it is clear what you have changed.
+
+
+
+
+                                                   Page 7 of 15
+Reference code: the picnic Food classes
+
+It’s summer and it’s time for picnics! But since it’s a CSE 331 picnic, we have to write some code to keep
+track of the food. Here is the code.
+
+
+/** food for picnics */
+abstract class Food {
+  /** request n servings of this Food item */
+  abstract public void order(int n);
+}
+
+class Hotdog extends Food {
+  public void order(int n)
+                    { System.out.println(n + " hotdogs"); }
+}
+
+class Dessert extends Food {
+  public void order(int n)
+                    { System.out.println(n + " desserts"); }
+  public void order()      { this.order(1); }
+}
+
+class Icecream extends Dessert {
+  public void order()      { this.order(2); }
+  public void order(int n) { System.out.println(n + " scoops"); }
+}
+
+class Cake extends Dessert {
+  public void order()
+              { this.order(2); System.out.println("cake"); }
+}
+
+class ChocolateCake extends Cake {
+  public void order(int n)
+              { System.out.println(n + " chocolate cake"); }
+}
+
+
+The following questions refer to this code.
+
+
+
+
+                                               Page 8 of 15
+Problem 5: Food class behavior (14 points)
+
+(2 points each) Here are several groups of statements that might be found in a program that uses the classes
+on the Food classes reference page. For each group, if the statements compile and execute successfully
+without any errors, write the output that is produced. If there is an error, explain in a sentence what is
+wrong.
+
+
+(a)
+Food meat = new Hotdog();
+meat.order(4);
+
+
+
+
+(b)
+Dessert yum = new ChocolateCake();
+yum.order();
+
+
+
+
+(c)
+Cake yummy = new ChocolateCake();
+yummy.order(2);
+
+
+
+
+(d)
+Food strawberry = new Icecream();
+strawberry.order();
+
+
+
+
+(e)
+Icecream vanilla = new Icecream();
+vanilla.order();
+
+
+
+
+(f)
+Dessert chocolate = new Icecream();
+chocolate.order();
+
+
+
+
+(g)
+Food lemon = new Cake();
+lemon.order(3);
+
+
+
+                                                Page 9 of 15
+Problem 6: Generics (10 points)
+
+(1 point each) And now for the dreaded generics question. ⌣ ¨ Using the Food class hierarchy from the
+Food classes reference page (before Problem 5), assume we have the following variables:
+
+
+Object obj; Food food; Hotdog hot; Dessert des;
+Icecream ice; Cake cake; ChocolateCake choc;
+
+List<? extends Dessert> extd;
+List<? extends Cake> extc;
+List<? super Cake> supc;
+
+
+For each of the following, circle OK if the statement has correct Java types and will compile without
+type-checking errors; circle ERROR if there is some sort of type error.
+
+
+OK        ERROR          extd.add(des);
+
+
+OK        ERROR          extd.add(cake);
+
+
+OK        ERROR          supc.add(cake);
+
+
+OK        ERROR          supc.add(choc);
+
+
+OK        ERROR          supc.add(des);
+
+
+OK        ERROR          cake = extc.get(1);
+
+
+OK        ERROR          cake = supc.get(1);
+
+
+OK        ERROR          choc = extc.get(1);
+
+
+OK        ERROR          choc = supc.get(1);
+
+
+OK        ERROR          food = supc.get(1);
+
+
+
+
+                                            Page 10 of 15
+Problem 7: React (12 points)
+
+A little bit of React. We have discovered the following fragment of a React web app. App is the top-level
+component, and the page is rendered once. This code runs without errors.
+
+
+import { useState } from "react";
+
+export default function App() {
+  const [favorite, setFavorite] = useState("Raspberry");
+  return (
+     <div>
+       <Basket fruit={favorite} />
+       <Basket fruit={"Apple"} veggie={"Broccoli"} />
+     </div>
+  );
+}
+
+function Basket(props) {
+  const [fruit, setFruit] = useState("Blueberry");
+  console.log(props);
+  return <p>Basket of: {props.fruit}</p>;
+}
+
+
+
+
+(a) (6 points) What output is written to the console log when this code is executed?
+
+
+
+
+(b) (6 points) What html code is generated when this code is executed?
+
+
+
+
+                                              Page 11 of 15
+Problem 8: Design patterns (8 points)
+
+(2 points each) Here is an approximate list of the design patterns (and other 331 “principles”) we covered
+this quarter.
+Adapter, Builder, Decorator, Dependency Injection, Factory (method or object), Interning, Observer,
+Proxy, Separating UI from data, Singleton, Visitor.
+For each of the situations below, identify the most specific pattern or principle used in that situation. You
+only need to write the pattern name, you do not need to explain further. If there is more than one possible
+answer, pick the one that is the best match.
+
+
+(a) Create an object by calling a single method to return the appropriate object rather than using
+the Java new operator.
+
+
+
+
+(b) Creating an object by calling successive methods to add details and adjust the created object
+step-by-step rather than having a single constructor do all the work.
+
+
+
+
+(c) Registering a function to be called when a user event happens (like a click on a GUI button)
+
+
+
+
+(d) Writing a new class with the same behavior as another class, but while declaring that the new
+class implements an interface that the old class did not
+
+
+
+
+                                                Page 12 of 15
+Problem 9: String subtyping (8 points)
+
+A couple of short questions about types to wrap up.
+In the Java language, type String is a Java subtype of Object. It also is true that the array type String[]
+is a Java subtype of Object[].
+
+
+(a) (5 points) From what we know about behavioral subtyping, is String[] actually a behavioral
+subtype of Object[]? Give a brief justification for your answer, either explaining why this subtyping
+relationship is correct, or give an example showing how this allows programs to typecheck with no
+errors at compile time and yet have a type error during execution.
+
+
+
+
+(b) (3 points) Why did the Java designers decide to specify that String[] is a Java subtype of
+Object[]? (You can explain this in terms of your answer to part (a) if that is useful.)
+
+
+
+
+                                               Page 13 of 15
+Problem 10: Multiple choice (12 points)
+
+Circle the best answer for each of the following questions.
+
+
+(a) (2 points) Here are two specifications for a method indexOf(int[] a, int x):
+S1.   @requires a != null and x appears in a
+      @return an index i such that a[i] == x
+
+S2.   @requires a != null
+      @return an index i such that a[i] == x, or -1 if x
+              does not appear in a
+
+
+ A. S1 is stronger than S2.
+ B. S2 is stronger than S1.
+ C. The two specifications are equally strong.
+ D. Neither specification is stronger than the other.
+
+
+(b) (2 points) Here are two specifications for a method f(int x):
+S3.   @requires x >= 0
+      @return an int that is greater than x
+
+S4.   @requires x > 5
+      @return x * 2
+
+
+ A. S3 is stronger than S4.
+ B. S4 is stronger than S3.
+ C. The two specifications are equally strong.
+ D. Neither specification is stronger than the other.
+
+
+(c) (2 points) A Duration class defines the equals method below, and defines no other equals
+method. What is printed?
+public boolean equals(Duration d) {
+  return this.min == d.min && this.sec == d.sec;
+}
+
+Duration d1 = new Duration(1, 2);
+Duration d2 = new Duration(1, 2);
+Object   o1 = d1;
+Object   o2 = d2;
+System.out.println(d1.equals(d2));
+System.out.println(o1.equals(o2));
+
+
+ A. true then true
+ B. true then false
+ C. false then false
+ D. false then true
+
+                                               Page 14 of 15
+(d) (2 points) Is List<Integer> a Java subtype of List<Number>?
+A. Yes — a generic type is a subtype of another whenever its type argument is, so the relationship carries
+   over from Integer and Number.
+B. No — List<Integer> and List<Number> are unrelated types, neither one a subtype of the other.
+C. No — the relationship is the other way around: List<Number> is a subtype of List<Integer>.
+D. Yes — but only when the list is never modified through the supertype reference.
+
+
+(e) (2 points) Consider this Dafny method and the client that calls it. Dafny rejects the assertion
+w == 20. Why?
+method foo(x: int) returns (z: int)
+  requires x >= 0
+  ensures z >= x + 10
+{
+  return x + 10;
+}
+
+method Main() {
+  var w := foo(10);
+  assert w == 20;
+}
+
+
+A. The assertion is false: foo(10) does not return 20.
+B. Dafny reasons about the call from foo’s specification rather than its body, and ensures z >= x +
+   10 guarantees only that w >= 20.
+C. The call violates foo’s precondition.
+D. Dafny cannot prove assertions about a variable assigned from a method call.
+
+
+(f) (2 points) You click a button in your web app and nothing appears on the page. The browser’s
+network tab shows the request to /api/messages coming back with status 404. What does that
+point to?
+A. The server has no route for that path. Either it was never registered, or the path is spelled differently
+   on the two sides.
+B. The server’s handler for that path threw an exception while it ran.
+C. The request body the frontend sent was not valid JSON.
+D. The fetch call is missing an await, so the response has not arrived yet.
+
+
+
+
+                                               Page 15 of 15
+
