@@ -14,7 +14,7 @@ export const WALKTHROUGH_VIDEO_URL = "https://drive.google.com/file/d/1pT8c_bogP
 export type ExamBox = { label: string; options: Record<string, string> };
 export type ExamItem = { label: string; heading: string; prompt?: string; key: string[]; summary: string; steps: string[] };
 export type ExamPart = { intro: string; boxes: ExamBox[]; work?: boolean; items: ExamItem[] };
-export type ExamPage = { id: string; q: number; title: string; points: string; listing?: string; rawListingPrefix?: string; parts: ExamPart[] };
+export type ExamPage = { id: string; q: number; title: string; points: string; listing?: string; rawListingPrefix?: string; refLabel?: string; parts: ExamPart[] };
 export type Exam = { name: string; about: string; solution: string; links: [text: string, url: string][]; pages: ExamPage[] }
   & ({ submit?: "page" } | { submit: "exam"; minutes: number });
 

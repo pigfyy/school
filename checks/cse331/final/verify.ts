@@ -7,6 +7,7 @@ import type { Item } from "./units.ts";
 import { MOCK_FINAL } from "./mock.ts";
 import { EXTRA_MOCK } from "./extra-mock.ts";
 import { EXTRA_MOCK_2 } from "./extra-mock-2.ts";
+import { EXTRA_MOCK_3 } from "./extra-mock-3.ts";
 
 let failures = 0;
 const fail = (msg: string) => { failures++; console.log(`FAIL ${msg}`); };
@@ -39,6 +40,7 @@ for (const [unit, qs] of units) for (const q of qs) for (const it of q.items) of
 for (const p of MOCK_FINAL.pages) for (const part of p.parts) for (const it of part.items) official.set(`cse331-fn-${p.id}-${it.label.toLowerCase()}`, it.key);
 for (const p of EXTRA_MOCK.pages) for (const part of p.parts) for (const it of part.items) official.set(`cse331-fn-${p.id}-${it.label.toLowerCase()}`, it.key);
 for (const p of EXTRA_MOCK_2.pages) for (const part of p.parts) for (const it of part.items) official.set(`cse331-fn-${p.id}-${it.label.toLowerCase()}`, it.key);
+for (const p of EXTRA_MOCK_3.pages) for (const part of p.parts) for (const it of part.items) official.set(`cse331-fn-${p.id}-${it.label.toLowerCase()}`, it.key);
 for (const [id, keys] of official) {
   const mine = onPage.get(id);
   if (!mine) fail(`${id}: missing from the page`);
@@ -49,6 +51,7 @@ const key = (unit: string, q: number, label: string) => official.get(itemId(unit
 const mockKey = (q: number, label: string) => official.get(`cse331-fn-mock-q${q}-${label.toLowerCase()}`)!;
 const emockKey = (q: number, label: string) => official.get(`cse331-fn-emock-q${q}-${label.toLowerCase()}`)!;
 const emock2Key = (q: number, label: string) => official.get(`cse331-fn-emock2-q${q}-${label.toLowerCase()}`)!;
+const emock3Key = (q: number, label: string) => official.get(`cse331-fn-emock3-q${q}-${label.toLowerCase()}`)!;
 
 const practice = page.slice(page.indexOf('<section class="page" id="', page.indexOf('id="home"') + 1));
 for (const leftover of ["highlighttable", "linenodiv", 'class="linenos"', 'class="highlight"', 'class="filename"', "row-text", "cse331-mt-", "\u0000"]) {
@@ -1089,6 +1092,392 @@ class Magazine extends Item {}\n`;
     emock2Checks++;
   }
   console.log(`8a. extra mock final 2 (javac/java/HttpServer): ${emock2Checks} checks across Q5, Q6, Q8, Q9, Q10`);
+
+  /* ---------------------------------------------------------------- 9a. extra mock final 3: javac, java, HttpServer */
+  const emock3Agree = (q: number, label: string, got: string | string[], why = "") => {
+    const want = emock3Key(q, label).join(",");
+    const have = Array.isArray(got) ? got.join(",") : got;
+    if (have !== want) fail(`emock3 Q${q} ${label}: ground truth says ${have}${why ? ` (${why})` : ""}, extra-mock-3.ts has ${want}`);
+  };
+  let emock3Checks = 0;
+
+  // Q1f: instanceof List<String> refused by javac.
+  emock3Agree(1, "f", accepts(`import java.util.*; class Main { boolean f(Object x) { return x instanceof List<String>; } }`) ? "F" : "T");
+  emock3Checks++;
+
+  // Q5 Part 2: TagBag rep exposure checks via real Java runs.
+  {
+    const src = `import java.util.*;
+public class Main {
+  static class BagE {
+    private final Map<String, Integer> counts = new HashMap<>();
+    private final List<String> tags = new ArrayList<>();
+    private int total = 0;
+    public List<String> distinctTags() { return tags; }
+    boolean riHolds() { return counts.size() == tags.size(); }
+  }
+  static class BagF {
+    private final Map<String, Integer> counts = new HashMap<>();
+    private final List<String> tags = new ArrayList<>();
+    private int total = 0;
+    public List<String> distinctTags() { return Collections.unmodifiableList(tags); }
+    boolean riHolds() { return counts.size() == tags.size(); }
+  }
+  static class BagG {
+    private final Map<String, Integer> counts;
+    private final List<String> tags;
+    private int total;
+    public BagG(List<String> initial) {
+      tags = initial;
+      counts = new HashMap<>();
+      for (String s : initial) counts.put(s, 1);
+      total = initial.size();
+    }
+    boolean riHolds() { return counts.size() == tags.size(); }
+  }
+  public static void main(String[] args) {
+    BagE e = new BagE();
+    e.distinctTags().add("ghost");
+    System.out.println(!e.riHolds() ? "Y" : "N");
+
+    BagF f = new BagF();
+    boolean brokeF = false;
+    try { f.distinctTags().add("ghost"); brokeF = !f.riHolds(); } catch (UnsupportedOperationException ex) { brokeF = false; }
+    System.out.println(brokeF ? "Y" : "N");
+
+    List<String> xs = new ArrayList<>(List.of("a"));
+    BagG g = new BagG(xs);
+    xs.clear();
+    System.out.println(!g.riHolds() ? "Y" : "N");
+  }
+}\n`;
+    const b = compile({ "Main.java": src });
+    if (!b.ok) fail(`emock3 Q5: TagBag rep exposure check failed to compile: ${b.err}`);
+    else {
+      const outs = run(b.dir, "Main");
+      ["e", "f", "g"].forEach((lab, i) => { emock3Agree(5, lab, outs[i]); emock3Checks++; });
+    }
+  }
+
+  // Q6 Part 1: TicketBooth / SubBooth overrides compiled with javac.
+  const e3q6Base = `import java.io.*; import java.util.*;
+class SoldOutException extends Exception {}
+class VenueClosedException extends SoldOutException {}
+class InvalidCodeException extends RuntimeException {}
+class TicketBooth {
+  public List<String> claim(int count) throws SoldOutException { return List.of(); }
+  public void checkIn(String code) {}
+  public int remaining() { return 0; }
+}\n`;
+  const e3q6Rows: [string, string][] = [
+    ["a", "public List<Object> claim(int count) throws SoldOutException { return List.of(); }"],
+    ["b", "public ArrayList<String> claim(int count) throws VenueClosedException, InvalidCodeException { return new ArrayList<>(); }"],
+    ["c", "public List<String> claim(int count) throws IOException { return List.of(); }"],
+    ["d", "@Override public void checkIn(Object code) {}"],
+  ];
+  for (const [lab, method] of e3q6Rows) {
+    emock3Agree(6, lab, accepts(`${e3q6Base}class SubBooth extends TicketBooth { ${method} }\n`) ? "Y" : "N");
+    emock3Checks++;
+  }
+
+  // Q8 Part 1 (Badge equals) & Part 2 (E1/E2/E3 x H1..H4 grid) with real javac + java.
+  {
+    const mkBadge = (pkg: string, eqBody: string) => `package ${pkg};
+import java.util.*;
+public final class Badge {
+  private final String handle;
+  private final int year;
+  private final String role;
+  public Badge(String handle, int year, String role) { this.handle = handle; this.year = year; this.role = role; }
+  private String norm() { return handle.toLowerCase(Locale.ROOT); }
+${eqBody}
+  public static String report() {
+    String[] hs = {"Ada", "ada", "ADA", "Bob", "bob"};
+    int[] ys = {2025, 2026};
+    String[] rs = {"speaker", "guest"};
+    List<Badge> all = new ArrayList<>();
+    for (String h : hs) for (int y : ys) for (String r : rs) { all.add(new Badge(h, y, r)); all.add(new Badge(h, y, r)); }
+    try {
+      for (Badge x : all) {
+        if (x.equals((Object) null) || x.equals((Badge) null) || x.equals((Object) "Ada")) return "true for non-Badge/null";
+        for (Badge y : all) {
+          boolean same = x.handle.toLowerCase().equals(y.handle.toLowerCase()) && x.year == y.year;
+          Object o = y;
+          Badge b = y;
+          if (x.equals(o) != same) return "wrong on Object arg";
+          if (x.equals(b) != same) return "wrong on Badge arg";
+        }
+      }
+    } catch (Throwable t) { return t.getClass().getSimpleName(); }
+    return "good";
+  }
+}\n`;
+    const eqVariants: [string, string][] = [
+      ["a", `@Override public boolean equals(Object o) { if (!(o instanceof Badge)) return false; Badge b = (Badge) o; return norm() == b.norm() && year == b.year; }`],
+      ["b", `@Override public boolean equals(Object o) { Badge b = (Badge) o; return norm().equals(b.norm()) && year == b.year; }`],
+      ["c", `public boolean equals(Badge b) { if (b == null) return false; return norm().equals(b.norm()) && year == b.year; }`],
+      ["d", `@Override public boolean equals(Object o) { if (!(o instanceof Badge)) return false; Badge b = (Badge) o; return handle.equalsIgnoreCase(b.handle) && year == b.year; }`],
+    ];
+    const files: Record<string, string> = {};
+    for (const [lab, body] of eqVariants) files[`p${lab}/Badge.java`] = mkBadge(`p${lab}`, body);
+    files["Main.java"] = `public class Main { public static void main(String[] a) {\n${eqVariants.map(([l]) => `  System.out.println(p${l}.Badge.report());`).join("\n")}\n} }\n`;
+    const b = compile(files);
+    if (!b.ok) fail(`emock3 Q8 Part 1 failed to compile: ${b.err}`);
+    else {
+      const outs = run(b.dir, "Main");
+      eqVariants.forEach(([lab], i) => { emock3Agree(8, lab, outs[i] === "good" ? "T" : "F", outs[i]); emock3Checks++; });
+    }
+  }
+  {
+    const src = `import java.util.*;
+public class Main {
+  static final class Badge {
+    final String handle, role; final int year;
+    Badge(String h, int y, String r) { handle = h; year = y; role = r; }
+    String norm() { return handle.toLowerCase(Locale.ROOT); }
+  }
+  interface Eq { boolean eq(Badge a, Badge b); }
+  interface Hash { int h(Badge a); }
+  public static void main(String[] args) {
+    String[] hs = {"Ada", "ada", "Bob", "bo", "AB"};
+    int[] ys = {2025, 2026};
+    String[] rs = {"a", "ab", "speaker"};
+    List<Badge> all = new ArrayList<>();
+    for (String h : hs) for (int y : ys) for (String r : rs) all.add(new Badge(h, y, r));
+    Eq[] eqs = {
+      (a, b) -> a.norm().equals(b.norm()),
+      (a, b) -> a.norm().equals(b.norm()) && a.year == b.year,
+      (a, b) -> a.handle.equals(b.handle) && a.role.equals(b.role),
+    };
+    Hash[] hashes = {
+      a -> a.handle.hashCode(),
+      a -> a.handle.length(),
+      a -> a.norm().hashCode() + 31 * a.year,
+      a -> a.year * 7 + a.role.length(),
+    };
+    for (Hash h : hashes) {
+      StringBuilder sb = new StringBuilder();
+      for (int e = 0; e < eqs.length; e++) {
+        boolean ok = true;
+        for (Badge x : all) for (Badge y : all) if (eqs[e].eq(x, y) && h.h(x) != h.h(y)) ok = false;
+        if (e > 0) sb.append(",");
+        sb.append(ok ? "Y" : "N");
+      }
+      System.out.println(sb);
+    }
+  }
+}\n`;
+    const b = compile({ "Main.java": src });
+    if (!b.ok) fail(`emock3 Q8 Part 2 failed to compile: ${b.err}`);
+    else {
+      const outs = run(b.dir, "Main");
+      ["e", "f", "g", "h"].forEach((lab, i) => { emock3Agree(8, lab, outs[i].split(",")); emock3Checks += 3; });
+    }
+  }
+
+  // Q9 Part 1 (wildcards/erasure) & Part 2 (longer signature matrix) with real javac.
+  const e3q9P1Types = `import java.util.*;
+class Media {}
+class Audio extends Media { int seconds() { return 0; } }
+class Podcast extends Audio {}
+class Video extends Media {}\n`;
+  const e3q9P1Rows: [string, string][] = [
+    ["a", "forPods = forAudio;"],
+    ["b", "forAudio = forPods;"],
+    ["c", "anyMedia = forAudio;"],
+    ["d", "anyAudio.add(null);"],
+    ["e", "boolean ok = anyMedia instanceof List<Audio>;"],
+  ];
+  for (const [lab, stmt] of e3q9P1Rows) {
+    const src = `${e3q9P1Types}class Main {
+  static void check(List<Media> media, List<? extends Media> anyMedia, List<? extends Audio> anyAudio, List<? super Podcast> forPods, List<? super Audio> forAudio) {
+    ${stmt}
+  }
+}\n`;
+    emock3Agree(9, lab, accepts(src) ? "Y" : "N");
+    emock3Checks++;
+  }
+  {
+    const types = `import java.util.*;
+interface Track { int seconds(); }
+interface Episode extends Track {}\n`;
+    const body = `{ if (x.get(0).seconds() < y.get(0).seconds()) return y.get(0); return x.get(0); }`;
+    const calls = [
+      "String s = longer(titles, titles);",
+      "Track t = longer(eps, tracks);",
+      "Episode e = longer(eps, eps);",
+    ];
+    const sigs: [string, string][] = [
+      ["f", "<T extends Track> T longer(List<T> x, List<T> y)"],
+      ["g", "<T> T longer(List<T> x, List<T> y)"],
+      ["h", "Track longer(List<? extends Track> x, List<? extends Track> y)"],
+      ["i", "<T extends Track> T longer(List<? extends T> x, List<? extends T> y)"],
+    ];
+    for (const [lab, sig] of sigs) {
+      const bodyOk = accepts(`${types}class Main { ${sig} ${body} }\n`) ? "Y" : "N";
+      const callOks = calls.map((c) => accepts(`${types}class Main {
+  ${sig} { throw new UnsupportedOperationException(); }
+  void client(List<String> titles, List<Track> tracks, List<Episode> eps) { ${c} }
+}\n`) ? "Y" : "N");
+      emock3Agree(9, lab, [bodyOk, ...callOks]);
+      emock3Checks += 4;
+    }
+  }
+
+  // Q11 Part 1 (what javac checks) & Part 2 (overloading/overriding/visitor double dispatch).
+  const e3q11Claims: [string, string][] = [
+    ["a", `interface Stmt {} class Assign implements Stmt {} class If implements Stmt {}
+interface StmtVisitor<R> { R visitAssign(Assign a); R visitIf(If s); }
+class PrettyPrint implements StmtVisitor<String> { public String visitAssign(Assign a) { return ""; } }`],
+    ["b", `import java.util.*;
+interface Cache { void put(String k, String v); }
+interface Obs { void changed(); }
+class ObservedCache implements Cache {
+  private final Cache inner; private final List<Obs> obs = new ArrayList<>();
+  ObservedCache(Cache inner) { this.inner = inner; }
+  private void notifyObservers() { for (Obs o : obs) o.changed(); }
+  public void put(String k, String v) { notifyObservers(); inner.put(k, v); }
+}`],
+    ["c", `import java.io.*;
+interface Cache { String get(String key); }
+class FileCacheProxy implements Cache {
+  public String get(String key) throws IOException { return ""; }
+}`],
+    ["d", `class Query {
+  private final String table; private final int limit;
+  private Query(String t, int l) { table = t; limit = l; }
+  static class Builder {
+    private String table; private int limit;
+    Builder table(String t) { table = t; return this; }
+    Builder limit(int l) { limit = l; return this; }
+    Query build() { if (table == null) throw new IllegalStateException(); return new Query(table, limit); }
+  }
+}
+class Main { Query q() { return new Query.Builder().limit(10).build(); } }`],
+  ];
+  for (const [lab, src] of e3q11Claims) {
+    emock3Agree(11, lab, accepts(src) ? "F" : "T");
+    emock3Checks++;
+  }
+  {
+    const src = `interface Node { String kind(); String accept(Printer p); }
+class Lit implements Node { public String kind() { return "Lit"; } public String accept(Printer p) { return p.visit(this); } }
+class Add implements Node { public String kind() { return "Add"; } public String accept(Printer p) { return p.visit(this); } }
+class Printer {
+  String label(Node n) { return "Node"; }
+  String label(Lit n) { return "Lit"; }
+  String label(Add n) { return "Add"; }
+  String visit(Lit n) { return "V-Lit"; }
+  String visit(Add n) { return "V-Add"; }
+}
+public class Main {
+  public static void main(String[] args) {
+    Node x = new Lit();
+    Printer p = new Printer();
+    System.out.println(p.label(x) + "/" + x.kind());
+    System.out.println(x.accept(p));
+  }
+}\n`;
+    const b = compile({ "Main.java": src });
+    if (!b.ok) fail(`emock3 Q11 Part 2 failed to compile: ${b.err}`);
+    else {
+      const [outE, outF] = run(b.dir, "Main");
+      emock3Agree(11, "e", outE === "Node/Lit" ? "B" : outE);
+      emock3Agree(11, "f", outF === "V-Lit" ? "A" : outF);
+      emock3Checks += 2;
+    }
+  }
+
+  // Q12 Part 1: verify NotesServer.java live on 127.0.0.1 (broken behavior matches Network Tab; fixed behavior passes).
+  {
+    const src = `import com.sun.net.httpserver.*;
+import java.io.*; import java.net.*; import java.net.http.*; import java.nio.charset.StandardCharsets; import java.util.*;
+public class NotesServer {
+  final Map<String, String> notes = new HashMap<>(Map.of("dune", "great"));
+  final boolean fixRoute, fixBody, fixStatus;
+  NotesServer(boolean r, boolean b, boolean s) { fixRoute = r; fixBody = b; fixStatus = s; }
+  static Map<String, String> parseForm(String s) {
+    Map<String, String> m = new HashMap<>();
+    if (s == null || s.isEmpty()) return m;
+    for (String kv : s.split("&")) {
+      int i = kv.indexOf('=');
+      String k = i < 0 ? kv : kv.substring(0, i), v = i < 0 ? "" : kv.substring(i + 1);
+      m.put(URLDecoder.decode(k, StandardCharsets.UTF_8), URLDecoder.decode(v, StandardCharsets.UTF_8));
+    }
+    return m;
+  }
+  static void sendJson(HttpExchange e, int status, String body) throws IOException { sendText(e, status, "application/json", body); }
+  static void sendText(HttpExchange e, int status, String type, String body) throws IOException {
+    byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+    e.getResponseHeaders().set("Content-Type", type);
+    e.sendResponseHeaders(status, bytes.length);
+    try (OutputStream out = e.getResponseBody()) { out.write(bytes); }
+  }
+  private void handle(HttpExchange exchange) throws IOException {
+    String method = new String(exchange.getRequestMethod()); // distinct String instance
+    String path = exchange.getRequestURI().getPath();
+    if (method.equals("GET") && path.equals("/api/note")) {
+      handleGet(exchange);
+    } else if ((fixRoute ? method.equals("POST") : method == "POST") && path.equals("/api/note")) {
+      handlePost(exchange);
+    } else {
+      sendText(exchange, 404, "text/plain", "Not Found");
+    }
+  }
+  private void handleGet(HttpExchange exchange) throws IOException {
+    String query = exchange.getRequestURI().getRawQuery();
+    String book = parseForm(query).get("book");
+    if (book == null) { sendJson(exchange, 400, "{\\"error\\": \\"book required\\"}"); return; }
+    sendJson(exchange, 200, "{\\"text\\": \\"" + notes.getOrDefault(book, "") + "\\"}");
+  }
+  private void handlePost(HttpExchange exchange) throws IOException {
+    String body = fixBody
+      ? new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8)
+      : exchange.getRequestURI().getRawQuery();
+    Map<String, String> fields = parseForm(body);
+    String book = fields.get("book");
+    String text = fields.get("text");
+    if (book == null || text == null) {
+      sendJson(exchange, fixStatus ? 400 : 200, "{\\"error\\": \\"missing field\\"}");
+      return;
+    }
+    notes.put(book, text);
+    sendJson(exchange, 200, "{\\"text\\": \\"" + text + "\\"}");
+  }
+  static String req(NotesServer app, String method, String path, String body) throws Exception {
+    HttpServer http = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+    http.createContext("/", app::handle);
+    http.start();
+    HttpClient client = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).proxy(HttpClient.Builder.NO_PROXY).build();
+    try {
+      URI uri = URI.create("http://127.0.0.1:" + http.getAddress().getPort() + path);
+      HttpRequest.Builder b = HttpRequest.newBuilder(uri);
+      b = method.equals("POST") ? b.POST(HttpRequest.BodyPublishers.ofString(body)) : b.GET();
+      HttpResponse<String> r = client.send(b.build(), HttpResponse.BodyHandlers.ofString());
+      return r.statusCode() + "|" + r.body();
+    } finally { http.stop(0); }
+  }
+  public static void main(String[] args) throws Exception {
+    System.out.println(req(new NotesServer(false, false, false), "GET", "/api/note?book=dune", ""));
+    System.out.println(req(new NotesServer(false, false, false), "POST", "/api/note", "book=&text=great"));
+    System.out.println(req(new NotesServer(true, false, false), "POST", "/api/note", "book=dune&text=great"));
+    System.out.println(req(new NotesServer(true, true, true), "POST", "/api/note", "book=dune&text=amazing"));
+    System.out.println(req(new NotesServer(true, true, true), "POST", "/api/note", "book=dune"));
+  }
+}\n`;
+    const b = compile({ "NotesServer.java": src });
+    if (!b.ok) fail(`emock3 Q12: NotesServer failed to compile: ${b.err}`);
+    else {
+      const [r1, r2, r3, r4, r5] = run(b.dir, "NotesServer");
+      if (r1 !== '200|{"text": "great"}') fail(`emock3 Q12 GET broken: got ${r1}`);
+      if (r2 !== "404|Not Found") fail(`emock3 Q12 broken POST route: got ${r2}`);
+      if (r3 !== '200|{"error": "missing field"}') fail(`emock3 Q12 broken handlePost: got ${r3}`);
+      if (r4 !== '200|{"text": "amazing"}') fail(`emock3 Q12 fixed POST: got ${r4}`);
+      if (r5 !== '400|{"error": "missing field"}') fail(`emock3 Q12 fixed POST 400: got ${r5}`);
+      emock3Checks += 5;
+    }
+  }
+  console.log(`9a. extra mock final 3 (javac/java/HttpServer): ${emock3Checks} checks across Q1, Q5, Q6, Q8, Q9, Q11, Q12`);
 } finally {
   rmSync(work, { recursive: true, force: true });
 }
@@ -1755,6 +2144,224 @@ console.log(`5. brute force: ${triples} Hoare triples over ${R.length ** 5 * 4} 
     bf++;
   }
   console.log(`8b. extra mock final 2 (brute force): ${bf} ground-truth checks across Q1, Q2, Q3, Q4, Q7, Q11`);
+}
+
+/* ---------------------------------------------------------------- 9b. extra mock final 3: brute force */
+{
+  const emock3Agree = (q: number, label: string, got: string | string[], why = "") => {
+    const want = emock3Key(q, label).join(",");
+    const have = Array.isArray(got) ? got.join(",") : got;
+    if (have !== want) fail(`emock3 Q${q} ${label}: ground truth says ${have}${why ? ` (${why})` : ""}, extra-mock-3.ts has ${want}`);
+  };
+  let bf = 0;
+
+  // Q2: Specification strength for findRoom(rooms, need).
+  // Outcomes are (ret: string | "THROWS", mutated: boolean).
+  type RoomMap = Record<string, number>;
+  const roomMaps: RoomMap[] = [{}, { A: 2 }, { A: 5 }, { A: 5, B: 5 }, { A: 2, B: 5 }, { A: 5, B: 2 }];
+  const needs = [3, 5, 8];
+  type Outcome = string; // `${ret}|${mutated}`
+  type FSpec = { pre: (m: RoomMap, need: number) => boolean; allowed: (m: RoomMap, need: number) => Set<Outcome> };
+  const fitting = (m: RoomMap, need: number) => Object.keys(m).filter((k) => m[k] >= need).sort();
+  const fSpecs: Record<string, FSpec> = {
+    A: {
+      pre: (m, need) => fitting(m, need).length > 0,
+      allowed: (m, need) => new Set([`${fitting(m, need)[0]}|false`]),
+    },
+    B: {
+      pre: () => true,
+      allowed: (m, need) => {
+        const fs = fitting(m, need);
+        return new Set([`${fs.length ? fs[0] : ""}|false`]);
+      },
+    },
+    C: {
+      pre: () => true,
+      allowed: (m, need) => {
+        const fs = fitting(m, need);
+        return new Set(fs.length ? fs.map((k) => `${k}|false`) : ["THROWS|false"]);
+      },
+    },
+    D: {
+      pre: (m, need) => fitting(m, need).length > 0,
+      allowed: (m, need) => new Set([`${fitting(m, need)[0]}|false`, `${fitting(m, need)[0]}|true`]),
+    },
+  };
+  const fStrongerOrEq = (s1: FSpec, s2: FSpec) => roomMaps.every((m) => needs.every((need) => {
+    if (!s2.pre(m, need)) return true;
+    if (!s1.pre(m, need)) return false;
+    const a1 = s1.allowed(m, need), a2 = s2.allowed(m, need);
+    return [...a1].every((o) => a2.has(o));
+  }));
+  const e3q2Pairs: [string, string, string][] = [["a", "A", "B"], ["b", "A", "C"], ["c", "A", "D"], ["d", "B", "C"], ["e", "B", "D"], ["f", "C", "D"]];
+  for (const [lab, x, y] of e3q2Pairs) {
+    const xy = fStrongerOrEq(fSpecs[x], fSpecs[y]), yx = fStrongerOrEq(fSpecs[y], fSpecs[x]);
+    emock3Agree(2, lab, xy && !yx ? "S" : yx && !xy ? "W" : "I");
+    bf++;
+  }
+
+  // Q3: Hoare triples (branches, sequences, division, loops).
+  type E3Q3 = { x: number; y: number; n: number; i: number };
+  const e3q3Triples: [string, (s: E3Q3) => boolean, (s: E3Q3) => void | "loops", (s: E3Q3) => boolean][] = [
+    ["a", (s) => s.x < s.y, (s) => { s.x = s.x + s.y; s.y = s.x - s.y; s.x = s.x - s.y; }, (s) => s.y < s.x],
+    ["b", () => true, (s) => { if (s.x <= 0) s.x = -s.x; if (s.x >= 0) s.x = s.x - 1; }, (s) => 0 <= s.x],
+    ["c", (s) => s.x < s.y, (s) => { let k = 0; while (s.x !== s.y) { s.x++; s.y--; if (++k > 200) return "loops"; } }, () => false],
+    ["d", () => true, (s) => { if (s.x < 0) { let k = 0; while (s.x < 0) { s.x--; if (++k > 200) return "loops"; } } else { s.y = 2 * s.x; } }, (s) => 0 <= s.y],
+    ["e", () => true, (s) => { s.y = Math.trunc((s.x + 1) / 2); }, (s) => 2 * s.y <= s.x + 1],
+    ["f", (s) => s.x * s.x === 2, (s) => { s.y = s.x + 1; }, (s) => s.y === 99],
+    ["g", (s) => 0 <= s.n, (s) => { s.i = 1; let k = 0; while (s.i !== s.n) { s.i *= 2; if (++k > 60) return "loops"; } }, (s) => s.i === s.n],
+  ];
+  for (const [lab, pre, runFn, post] of e3q3Triples) {
+    let valid = true;
+    for (let x = -4; x <= 4 && valid; x++) for (let y = -4; y <= 4 && valid; y++) for (let n = -2; n <= 9 && valid; n++) {
+      const s: E3Q3 = { x, y, n, i: 0 };
+      if (!pre(s)) continue;
+      if (runFn(s) !== "loops" && !post(s)) { valid = false; break; }
+    }
+    emock3Agree(3, lab, valid ? "T" : "F");
+    bf++;
+  }
+
+  // Q4 Part 1: Linear scan with boolean flag (hasNeg).
+  type NegState = { a: number[]; i: number; found: boolean };
+  const negStates: NegState[] = [];
+  for (const a of arrays) {
+    for (let i = -1; i <= a.length + 1; i++) for (const found of [false, true]) negStates.push({ a, i, found });
+  }
+  const hasNegSlice = (a: number[], end: number) => a.slice(0, Math.max(0, end)).some((v) => v < 0);
+  const inNegR = (s: NegState) => 0 <= s.i && s.i <= s.a.length;
+  const negSetup: LoopSetup<NegState> = {
+    statesAll: negStates,
+    P: (s) => s.i === 0 && !s.found,
+    cond: (s) => s.i < s.a.length,
+    body: (s) => ({ ...s, found: s.found || s.a[s.i] < 0, i: s.i + 1 }),
+    Q: (s) => s.found === hasNegSlice(s.a, s.a.length),
+  };
+  const e3q4P1: [string, (s: NegState) => boolean][] = [
+    ["a", (s) => inNegR(s) && (!s.found || hasNegSlice(s.a, s.i))],
+    ["b", (s) => inNegR(s) && (!hasNegSlice(s.a, s.i) || s.found)],
+    ["c", (s) => inNegR(s) && s.found && hasNegSlice(s.a, s.i)],
+    ["d", (s) => inNegR(s) && (s.found === hasNegSlice(s.a, s.i))],
+  ];
+  for (const [lab, I] of e3q4P1) { emock3Agree(4, lab, [...checks(negSetup, I)]); bf += 3; }
+
+  // Q4 Part 2: countPairs two-pointer termination.
+  const pairArrays: number[][] = [];
+  for (let len = 1; len <= 4; len++) {
+    const grow = (pre: number[]): number[][] => (pre.length === len ? [pre] : [0, 1, 2, 3].flatMap((v) => grow([...pre, v])));
+    pairArrays.push(...grow([]));
+  }
+  const e3q4P2: [string, (l: number, r: number) => number][] = [
+    ["e", (l, r) => r - l],
+    ["f", (l, r) => r - l + 1],
+    ["g", (_l, r) => r],
+    ["h", (l, r) => 2 * r - l + 2],
+    ["i", (l, r) => r - 2 * l + 1],
+  ];
+  for (const [lab, v] of e3q4P2) {
+    let ok = true;
+    for (const a of pairArrays) {
+      if (!ok) break;
+      for (const target of [0, 2, 3, 5, 10]) {
+        let left = 0, right = a.length - 1;
+        while (true) {
+          if (v(left, right) < 0) { ok = false; break; }
+          if (!(left < right)) break;
+          const prev = v(left, right);
+          const s = a[left] + a[right];
+          if (s === target) { left++; right--; }
+          else if (s < target) left++;
+          else right--;
+          if (!(v(left, right) < prev)) { ok = false; break; }
+        }
+        if (!ok) break;
+      }
+    }
+    emock3Agree(4, lab, ok ? "Y" : "N");
+    bf++;
+  }
+
+  // Q5 Part 1 (TagBag RI) & Part 3 (AF) via BFS of reachable states.
+  type TB = { counts: Record<string, number>; tags: string[]; total: number };
+  const tbStates: TB[] = [];
+  const tbSeen = new Set<string>();
+  const tbQ: TB[] = [{ counts: {}, tags: [], total: 0 }];
+  while (tbQ.length) {
+    const cur = tbQ.shift()!;
+    const sig = `${cur.tags.join(",")}|${cur.tags.map((t) => cur.counts[t]).join(",")}`;
+    if (tbSeen.has(sig)) continue;
+    tbSeen.add(sig);
+    tbStates.push(cur);
+    if (cur.total < 4) {
+      for (const t of ["a", "b"]) {
+        const counts = { ...cur.counts };
+        const tags = [...cur.tags];
+        if (counts[t]) counts[t]++;
+        else { counts[t] = 1; tags.push(t); }
+        tbQ.push({ counts, tags, total: cur.total + 1 });
+      }
+    }
+    for (const t of ["a", "b"]) {
+      if (!cur.counts[t]) continue;
+      const counts = { ...cur.counts };
+      const tags = [...cur.tags];
+      if (counts[t] === 1) { delete counts[t]; tags.splice(tags.indexOf(t), 1); }
+      else counts[t]--;
+      tbQ.push({ counts, tags, total: cur.total - 1 });
+    }
+  }
+  const e3q5RI: [string, (b: TB) => boolean][] = [
+    ["a", (b) => Object.values(b.counts).every((v) => 1 <= v)],
+    ["b", (b) => b.tags.some((t) => (b.counts[t] ?? 0) >= 1)],
+    ["c", (b) => Object.keys(b.counts).length === b.tags.length],
+    ["d", (b) => b.total === b.tags.length],
+  ];
+  for (const [lab, pred] of e3q5RI) { emock3Agree(5, lab, tbStates.every(pred) ? "T" : "F"); bf++; }
+  const sameMultiset = (a: Record<string, number>, b: Record<string, number>) => {
+    const ka = Object.keys(a).filter((k) => a[k] > 0).sort();
+    const kb = Object.keys(b).filter((k) => b[k] > 0).sort();
+    return ka.join(",") === kb.join(",") && ka.every((k) => a[k] === b[k]);
+  };
+  const e3q5AF: [string, (b: TB) => Record<string, number>][] = [
+    ["A", (b) => Object.fromEntries(b.tags.map((t) => [t, 1]))],
+    ["B", (b) => ({ ...b.counts })],
+    ["C", (b) => Object.fromEntries(b.tags.map((t) => [t, b.total]))],
+    ["D", (b) => Object.fromEntries(Object.keys(b.counts).map((k) => [k, b.total - b.counts[k]]))],
+  ];
+  const tbAfWinner = e3q5AF.filter(([, f]) => tbStates.every((b) => sameMultiset(f(b), b.counts))).map(([l]) => l);
+  emock3Agree(5, "h", tbAfWinner.length === 1 ? tbAfWinner[0] : `(${tbAfWinner.join(",")})`);
+  bf++;
+
+  // Q7: evenDigits(n) coverage and bug detection.
+  const runEvenDigits = (n0: number) => {
+    let n = n0, count = 0, incRan = false, if1T = false, if1F = false, if2T = false, if2F = false, iters = 0;
+    while (true) {
+      iters++;
+      if ((n % 10) % 2 === 0) { if1T = true; incRan = true; count++; }
+      else { if1F = true; }
+      n = Math.trunc(n / 10);
+      if (n < 10) { if2T = true; break; }
+      else { if2F = true; }
+    }
+    const spec = [...String(n0)].filter((ch) => Number(ch) % 2 === 0).length;
+    return { incRan, if1T, if1F, if2T, if2F, iters, failed: count !== spec };
+  };
+  const e3q7Rows: [string, number[]][] = [
+    ["a", [0, 5]],
+    ["b", [21]],
+    ["c", [5, 132]],
+    ["d", [24, 124]],
+  ];
+  for (const [lab, suite] of e3q7Rows) {
+    const rs = suite.map(runEvenDigits);
+    const stmt = rs.some((r) => r.incRan); // all other statements run on every allowed input
+    const branch = rs.some((r) => r.if1T) && rs.some((r) => r.if1F) && rs.some((r) => r.if2T) && rs.some((r) => r.if2F);
+    const loop = rs.some((r) => r.iters === 1) && rs.some((r) => r.iters > 1); // 0 passes unreachable
+    const failed = rs.some((r) => r.failed);
+    emock3Agree(7, lab, [stmt, branch, loop, failed].map((x) => (x ? "Y" : "N")));
+    bf += 4;
+  }
+  console.log(`9b. extra mock final 3 (brute force): ${bf} ground-truth checks across Q2, Q3, Q4, Q5, Q7`);
 }
 
 console.log(failures ? `${failures} failure(s)` : "all good");
